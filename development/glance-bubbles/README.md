@@ -1,7 +1,7 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-03: design agreed with the owner; no code yet. Next step is a small test
-build that proves the risky mechanics (see "Plan").
+Status on 2026-12-03: design agreed with the owner; the test build proved the risky
+mechanics (see "Test build results"). Next: the bubble UI.
 
 ## The idea
 
@@ -87,12 +87,33 @@ Also check: the page keeps loading at full speed while hidden; "leave site?" pro
 fullscreen still work; closing goes through `permitUnload`; closing the home tab closes its
 bubbles (as with a normal Glance); turning the mod off un-hides every page.
 
+## Test build results (2026-12-03, Zen 1.25b, disposable headless Linux profile)
+
+Scripts: `spike/spike1.py` and `spike/spike2_restart.py` (run with `python3 -I`; each
+starts its own local test server and disposable Zen).
+
+Minimise, as tested, runs in one go, without waiting:
+`fullyOpenGlance({forSplit: true})` (returns synchronously), unpin if Zen pinned it,
+`gBrowser.selectedTab = home`, `gBrowser.hideTab(page)`.
+
+| Question | Result |
+| --- | --- |
+| Flash on minimise? | **No in-between frame.** Event order: converted, home selected, page hidden, then the first paint. (Headless; a real window still needs the owner's eyes.) |
+| State after minimise | Page is an ordinary hidden tab: no `zen-glance-tab`/`glance-id`, out of `gBrowser.visibleTabs`, same Space as home, no Glance overlay left. |
+| New Glance on the same tab while a bubble waits | Works; the bubble stays hidden and alive. |
+| Restore with `openGlance(data, page, home)` | Works: a normal Glance with Close, Expand and Split buttons. Expand afterwards works too. |
+| Loading while minimised | Download speed unchanged. A page that finishes 3.0 s in plus a 0.5 s timer reached "done" in 3.08 s as a Glance and 3.6 s minimised: the page's own timers are slowed, as in any background tab. |
+| Space switching | The page stays hidden in another Space and after switching back. |
+| Restart | Zen un-hides the page and restores it unloaded. Values from `SessionStore.setCustomTabValue` survive, so the mod can re-link page and home tab, hide the page again, and restore it as a Glance, which then loads it. |
+
+Still open: whether the page shows briefly in the sidebar at startup before the mod hides
+it again; folder-pinned home tabs (the unpin path is untested); essentials and split view;
+"leave site?" prompts on close; and the look in a real window.
+
 ## Plan
 
-1. **Test build** in a disposable profile (`development/tools/zenprobe.py`): minimise
-   without a visible flash, page keeps loading (timed against normal), restore on the same
-   tab, restart brings bubbles back. If the flash or hiding can't be solved cleanly, stop
-   and reconsider before building the bubble UI.
+1. **Test build:** done; see the results above. The risky mechanics work, so the bubble
+   UI is next.
 2. **v1:** bubble UI (favicon, loading ring, title on hover, close on hover, right-click
    menu), drag with pointer capture, clamped inside the window, position remembered.
 3. **Definition of done:** every Glance works exactly as before when Minimise isn't used;
