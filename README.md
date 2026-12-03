@@ -49,4 +49,6 @@ See each mod's README and license. Linked forks retain their own licenses and up
 
 ## Development archives
 
+Rules for people and AI agents working on these mods are in [AGENTS.md](AGENTS.md) and the [mod development skill](.claude/skills/zen-sine-mod-dev/SKILL.md). The [November 2026 performance audit](development/perf-audit-2026-11/) records how the mods were made cheap with many tabs open, and [Glance Bubbles](development/glance-bubbles/) holds the design notes for a mod in progress. [development/tools](development/tools/) sets up a disposable Linux Zen for tests.
+
 [Better Pins candidate 4](development/better-pins/) preserves experimental source, build and test tools, design decisions, known limitations and the inputs needed to resume development. It is a development archive, not an everyday-profile release or an entry in the installable catalogue.
