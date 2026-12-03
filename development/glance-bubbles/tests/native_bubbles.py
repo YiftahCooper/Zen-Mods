@@ -97,7 +97,7 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.1' and r['tpl'], r)
+    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.2' and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -110,18 +110,27 @@ def run_checks(z):
     # Minimise a loading page: bubble with loading ring, page hidden from the sidebar.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1], false);
         window.__h = h; window.__p = p;
-        // Freeze the minimise animation on its last frame to see where the Glance ends up.
-        const wrapper = G.browserWrapper; T.button().doCommand(); await sleep(0);
-        const anims = wrapper.getAnimations(); anims.forEach(a => a.pause()); anims.forEach(a => { a.currentTime = 319; });
-        const end = wrapper.getBoundingClientRect(); const behindDuring = getComputedStyle(h.linkedBrowser.closest('.browserSidebarContainer')).opacity;
+        // Freeze the minimise animation at several moments: the Glance must fade into the
+        // bubble with no moment where neither shows, and end exactly on the bubble.
+        const wrapper = G.browserWrapper; const before = new Set(document.getAnimations());
+        T.button().doCommand(); await sleep(0);
+        const anims = document.getAnimations().filter(a => !before.has(a)); anims.forEach(a => a.pause());
+        const ghost = T.bubbles().find(x => x._page === p);
+        const frames = [];
+        for (const t of [0, 120, 160, 200, 240, 280, 319]) {
+          anims.forEach(a => { a.currentTime = t; });
+          frames.push([t, +(+getComputedStyle(wrapper).opacity).toFixed(2), ghost ? +(+getComputedStyle(ghost).opacity).toFixed(2) : -1]);
+        }
+        const end = wrapper.getBoundingClientRect(); const ghostRect = ghost?.getBoundingClientRect();
         anims.forEach(a => a.play()); await until(() => !T.api().busy); await sleep(30);
         const ok = p.hidden;
         const b = T.bubbles()[0];
         const br = b?.getBoundingClientRect();
         const behind = getComputedStyle(h.linkedBrowser.closest('.browserSidebarContainer'));
-        const anim = {count: anims.length, dx: br && Math.round(end.left + end.width / 2 - (br.left + br.width / 2)),
+        const anim = {count: anims.length, frames, sameBubble: T.bubbles()[0] === ghost,
+                      ghostMoved: ghostRect && br && Math.round(Math.abs(ghostRect.left - br.left) + Math.abs(ghostRect.top - br.top)), dx: br && Math.round(end.left + end.width / 2 - (br.left + br.width / 2)),
                       dy: br && Math.round(end.top + end.height / 2 - (br.top + br.height / 2)), endWidth: Math.round(end.width),
-                      behindDuring, behindAfter: [behind.opacity, behind.transform], left: wrapper.getAnimations().length,
+                      behindAfter: [behind.opacity, behind.transform], left: wrapper.getAnimations().length,
                       corner: b && getComputedStyle(b).getPropertyValue('corner-top-left-shape'),
                       plainCorner: getComputedStyle(T.layer()).getPropertyValue('corner-top-left-shape')};
         return {ok, selectedHome: gBrowser.selectedTab === h, hidden: p.hidden, sidebar: T.inSidebar(p),
@@ -133,7 +142,11 @@ def run_checks(z):
           and r['count'] == 1 and r['visible'] and r['hit'] and r['glanceLeft'] == 0, r)
     a = r['anim']
     check('Minimise animates the Glance into the spot where its bubble appears',
-          a['count'] >= 1 and abs(a['dx']) <= 2 and abs(a['dy']) <= 2 and a['endWidth'] <= 70, a)
+          a['count'] >= 2 and abs(a['dx']) <= 2 and abs(a['dy']) <= 2 and a['endWidth'] <= 70, a)
+    fr = a['frames']
+    check('the bubble fades in while the Glance lands, with no gap between them',
+          a['sameBubble'] and a['ghostMoved'] is not None and a['ghostMoved'] <= 1 and fr[0][2] == 0 and fr[-1][2] >= 0.95
+          and all(max(w, b) >= 0.5 for _, w, b in fr), fr)
     check('the page behind is fully back after Minimise, and no animation is left running',
           a['behindAfter'] == ['1', 'none'] and a['left'] == 0, a)
     check('the bubble is round even where Zen makes corners squircles',
@@ -156,21 +169,26 @@ def run_checks(z):
 
     # A second bubble on the same tab.
     r = js('''const p2 = await T.glance(arguments[0]); window.__p2 = p2; await T.clickMinimise(); await sleep(200);
-        return {count: T.bubbles().length, hidden: p2.hidden, firstStill: window.__p.hidden};''', BASE + '/second')
-    check('a new Glance opens on the same tab and minimises into a second bubble',
-          r['count'] == 2 and r['hidden'] and r['firstStill'], r)
+        const [a, b] = T.bubbles().map(x => x.getBoundingClientRect());
+        return {count: T.bubbles().length, hidden: p2.hidden, firstStill: window.__p.hidden,
+                overlap: !!b && Math.abs(a.left - b.left) < a.width && Math.abs(a.top - b.top) < a.height};''', BASE + '/second')
+    check('a new Glance opens on the same tab and minimises into a second bubble beside the first',
+          r['count'] == 2 and r['hidden'] and r['firstStill'] and not r['overlap'], r)
 
-    # Drag moves the stack and snaps to a side; the position is saved.
+    # Drag moves one bubble on its own and snaps it to a side; its position is saved.
     r = js('''const before = Services.prefs.getStringPref('glance.bubbles.position', '');
-        const b = T.bubbles()[0]; const [x0] = T.center(b);
+        const [b, other] = T.bubbles(); const [x0] = T.center(b); const o0 = T.center(other);
         const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
         await T.drag(b, panel.left + 60 - x0, 120); await sleep(150);
         const after = Services.prefs.getStringPref('glance.bubbles.position', '');
-        const [x1] = T.center(T.bubbles()[0]);
-        return {before, after, moved: x1 < x0 - 100, count: T.bubbles().length, stillHidden: window.__p.hidden};''')
-    check('dragging moves the bubbles, snaps to a side and saves the position (no restore)',
-          r['after'] and r['after'] != r['before'] and r['after'].startswith('0,') and r['moved']
-          and r['count'] == 2 and r['stillHidden'], r)
+        const [x1] = T.center(b); const o1 = T.center(other);
+        return {before, after, moved: x1 < x0 - 100, snapped: Math.round(b.getBoundingClientRect().left - panel.left),
+                otherStayed: Math.abs(o1[0] - o0[0]) + Math.abs(o1[1] - o0[1]) < 1,
+                saved: SessionStore.getCustomTabValue(b._page, 'glance-bubbles-position'),
+                count: T.bubbles().length, stillHidden: window.__p.hidden};''')
+    check('dragging moves only that bubble, snaps it to a side and saves its position (no restore)',
+          r['after'] and r['after'] != r['before'] and r['after'].startswith('0,') and r['moved'] and r['snapped'] == 12
+          and r['otherStayed'] and (r['saved'] or '').startswith('0,') and r['count'] == 2 and r['stillHidden'], r)
 
     # Click restores as a normal Glance.
     r = js('''const b = T.bubbles().find(x => x._page === window.__p); await T.click(b);
@@ -224,12 +242,42 @@ def run_checks(z):
         return {id, items: [...(document.getElementById('glance-bubbles-menu')?.children || [])].map(i => i.label)};''', BASE + '/menu')
     check('right-clicking a bubble opens its menu', r['id'] == 'glance-bubbles-menu' and len(r['items']) == 3, r)
 
-    # A page with a "leave page?" handler is closed through the Glance (its own prompt).
+    # A page that listens for "leave page?" but would not ask (you never interacted with
+    # it) closes straight from its bubble, without opening as a Glance first.
     r = js('''const p = await T.glance(arguments[0]); await T.clickMinimise(); await sleep(150);
-        const has = p.linkedBrowser.hasBeforeUnload; await T.api().closePage(p); await until(() => !p.isConnected, 5000);
-        return {has, gone: !p.isConnected, bubbles: T.bubbles().length};''', BASE + '/unload?unload=1')
-    check('closing a page with a "leave page?" handler goes through the Glance and closes it',
-          r['has'] and r['gone'], r)
+        let shown = false; const onSelect = () => { if (gBrowser.selectedTab === p) shown = true; };
+        gBrowser.tabContainer.addEventListener('TabSelect', onSelect);
+        const has = p.linkedBrowser.hasBeforeUnload; T.bubbles().find(b => b._page === p).querySelector('.glance-bubble-close').click();
+        await until(() => !p.isConnected, 5000); gBrowser.tabContainer.removeEventListener('TabSelect', onSelect);
+        return {has, gone: !p.isConnected, shown, glance: p.hasAttribute('zen-glance-tab')};''', BASE + '/unload?unload=1')
+    check('a page that would not ask "leave page?" closes straight from its bubble',
+          r['has'] and r['gone'] and not r['shown'] and not r['glance'], r)
+
+    # A page that would ask: it is shown as a Glance, Firefox asks, and "Leave" closes it.
+    nav = js('''const p = await T.glance(arguments[0]); window.__ask = p;
+        const {NavigableManager} = ChromeUtils.importESModule('chrome://remote/content/shared/NavigableManager.sys.mjs');
+        return NavigableManager.getIdForBrowser(p.linkedBrowser);''', BASE + '/ask?unload=1')
+    original = z.m.command('WebDriver:GetWindowHandle')['value']
+    z.m.command('WebDriver:SwitchToWindow', {'handle': nav, 'focus': False})
+    z.m.command('Marionette:SetContext', {'value': 'content'})
+    z.m.command('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'gb', 'parameters': {'pointerType': 'mouse'},
+        'actions': [{'type': 'pointerMove', 'x': 40, 'y': 40, 'origin': 'viewport'}, {'type': 'pointerDown', 'button': 0},
+                    {'type': 'pointerUp', 'button': 0}]}]})
+    z.m.command('WebDriver:ReleaseActions')
+    active = z.m.command('WebDriver:ExecuteScript', {'script': 'return navigator.userActivation.hasBeenActive', 'args': []})['value']
+    z.m.command('WebDriver:SwitchToWindow', {'handle': original, 'focus': False})
+    r = js('''const p = window.__ask; await T.clickMinimise(); await sleep(150);
+        let dialog = null;
+        const observer = subject => {
+          dialog = {asGlance: gBrowser.selectedTab === p && p.hasAttribute('zen-glance-tab')};
+          subject.setTimeout(() => subject.document.querySelector('dialog').getButton('accept').click(), 200);
+        };
+        Services.obs.addObserver(observer, 'common-dialog-loaded');
+        T.bubbles().find(b => b._page === p).querySelector('.glance-bubble-close').click();
+        await until(() => !p.isConnected, 8000); Services.obs.removeObserver(observer, 'common-dialog-loaded');
+        return {dialog, gone: !p.isConnected};''')
+    check('a page that would ask "leave page?" is shown as a Glance, asks, and closes on "Leave"',
+          active and r['dialog'] and r['dialog']['asGlance'] and r['gone'], {'active': active, **r})
 
     # Closing the home tab closes its bubbles.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); await T.clickMinimise(); await sleep(150);
@@ -324,6 +372,8 @@ def restart_check(how):
         z.ready()
         z.m.chrome(LIB)
         z.m.chrome(WRAP % '''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); await T.clickMinimise();
+            await sleep(200); const b = T.bubbles()[0]; const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
+            await T.drag(b, panel.left + 60 - T.center(b)[0], 0);
             await sleep(3000); return true;''', BASE + '/restart-home', BASE + '/restart-page')
         if how == 'window':
             z.m.chrome('setTimeout(() => window.close(), 100); return 1;')
@@ -337,12 +387,15 @@ def restart_check(how):
             const h = [...gBrowser.tabs].find(t => t.linkedBrowser.currentURI.spec.endsWith('/restart-home'));
             const p = [...gBrowser.tabs].find(t => t.linkedBrowser.currentURI.spec.endsWith('/restart-page'));
             gBrowser.selectedTab = h; await sleep(300);
-            const state = {hidden: p.hidden, count: T.bubbles().length, visible: T.visible()};
+            const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
+            const state = {hidden: p.hidden, count: T.bubbles().length, visible: T.visible(),
+                           left: T.bubbles()[0] && Math.round(T.bubbles()[0].getBoundingClientRect().left - panel.left)};
             await T.click(T.bubbles()[0]); await until(() => p.hasAttribute('zen-glance-tab') && !G.animatingOpen);
             await until(() => !p.hasAttribute('busy') && !p.hasAttribute('pending'));
             return {...state, restored: p.hasAttribute('zen-glance-tab'), url: p.linkedBrowser.currentURI.spec};''')
-        check(f'after a restart ({how}) the page comes back as a bubble on its tab, and reopens as a Glance',
-              r['hidden'] and r['count'] == 1 and r['visible'] and r['restored'] and r['url'].endswith('/restart-page'), r)
+        check(f'after a restart ({how}) the page comes back as a bubble where you left it, and reopens as a Glance',
+              r['hidden'] and r['count'] == 1 and r['visible'] and r['left'] == 12 and r['restored']
+              and r['url'].endswith('/restart-page'), r)
     finally:
         for b in (z2, z):
             if b and b.p.poll() is None:

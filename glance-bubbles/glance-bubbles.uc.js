@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.1
+// Glance Bubbles 0.1.2
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -34,6 +34,7 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const KEY_HOME = 'glance-bubbles-home-id';   // on a tab that has bubbles
   const KEY_PAGE = 'glance-bubbles-page-of';   // on a minimised page: its home's id
+  const KEY_POS = 'glance-bubbles-position';   // on a minimised page: its bubble's "x,y"
   const ATTR = 'glance-bubble';                // on a minimised page tab
   const BUTTON = 'glance-bubbles-minimise';
   const CONTAINER = 'zen-glance-sidebar-container';
@@ -43,6 +44,9 @@
 
   const pages = new Map();          // page tab -> home tab
   const homeIds = new WeakMap();    // home tab -> id
+  const positions = new Map();      // page tab -> [x, y], 0..1 across the content area
+  const closingPages = new WeakSet();
+  let incoming = null;              // { page, home, bubble } while Minimise animates
   let layer = null, menu = null, menuPage = null;
   let shownHome = null, frame = 0, closing = false, destroyed = false, started = false, minimising = false;
   const ownShows = new WeakSet();   // pages this mod is un-hiding itself
@@ -80,7 +84,9 @@
   function unlink(page) {
     const home = pages.get(page);
     pages.delete(page);
+    positions.delete(page);
     if (SS.getCustomTabValue(page, KEY_PAGE)) SS.deleteCustomTabValue(page, KEY_PAGE);
+    if (SS.getCustomTabValue(page, KEY_POS)) SS.deleteCustomTabValue(page, KEY_POS);
     if (home && ![...pages.values()].includes(home) && SS.getCustomTabValue(home, KEY_HOME)) {
       SS.deleteCustomTabValue(home, KEY_HOME);
       homeIds.delete(home);
@@ -101,41 +107,74 @@
   }
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Where the bubble for one more page on this tab will appear (no layout read but one).
-  function nextBubbleRect(home) {
-    const index = [...pages.values()].filter(h => h === home).length;
-    const rect = area();
+  // ---------- where bubbles sit ----------
+  // A position is a pair of fractions across the content area, so bubbles keep their
+  // place when the window or the sidebar changes size.
+  function area() {
+    const r = document.getElementById('tabbrowser-tabpanels')?.getBoundingClientRect();
+    return r && r.width ? r : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  }
+  function spans(rect) {
+    return [Math.max(1, rect.width - 2 * MARGIN - prefs.size), Math.max(1, rect.height - 2 * MARGIN - prefs.size)];
+  }
+  function toPixels(rect, [fx, fy]) {
+    const [sx, sy] = spans(rect);
+    return [rect.left + MARGIN + fx * sx, rect.top + MARGIN + fy * sy];
+  }
+  const clamp = v => Math.min(1, Math.max(0, v));
+  function savePosition(page, pos) {
+    positions.set(page, pos);
+    const value = pos.map(v => +v.toFixed(4)).join(',');
+    if (SS.getCustomTabValue(page, KEY_POS) !== value) SS.setCustomTabValue(page, KEY_POS, value);
+  }
+  function savedPosition(page) {
+    const [x, y] = (SS.getCustomTabValue(page, KEY_POS) || '').split(',').map(Number);
+    return Number.isFinite(x) && Number.isFinite(y) ? [clamp(x), clamp(y)] : null;
+  }
+  // A free spot for a new bubble on this tab: where you last dropped a bubble, or the
+  // nearest spot below (then above) it that no other bubble covers.
+  function freeSpot(home, rect) {
     const size = prefs.size;
-    const stack = (index + 1) * size + index * GAP;
-    const left = rect.left + MARGIN + prefs.x * Math.max(0, rect.width - 2 * MARGIN - size);
-    const top = rect.top + MARGIN + prefs.y * Math.max(0, rect.height - 2 * MARGIN - stack)
-      + index * (size + GAP);
-    return { left, top, width: size, height: size };
+    const [sx, sy] = spans(rect);
+    const taken = [...pages].filter(([p, h]) => h === home && positions.has(p))
+      .map(([p]) => toPixels(rect, positions.get(p)));
+    const step = (size + GAP) / sy;
+    for (const dir of [1, -1]) {
+      for (let fy = prefs.y; fy >= 0 && fy <= 1; fy += dir * step) {
+        const [x, y] = toPixels(rect, [prefs.x, fy]);
+        if (!taken.some(([tx, ty]) => Math.abs(tx - x) < size && Math.abs(ty - y) < size)) return [prefs.x, fy];
+      }
+    }
+    return [prefs.x, prefs.y];
   }
 
   // Shrink the Glance into its bubble's spot while the page behind it comes back, the
-  // way Zen closes a Glance. Only transform and opacity change, so the compositor does
-  // the work. Resolves when done (or at once with reduced motion).
-  function animateMinimise(page, home) {
+  // way Zen closes a Glance, and fade the bubble in on that spot as the Glance arrives.
+  // Only translate, scale and opacity change, so the compositor does the work.
+  // Resolves when done (or at once with reduced motion).
+  const DURATION = 320, CROSSFADE = 0.5;
+  function animateMinimise(page, home, rect, spot, bubble) {
     const wrapper = G.browserWrapper;
     if (reducedMotion.matches || !wrapper?.isConnected || !wrapper.contains(page.linkedBrowser)) {
       return Promise.resolve([]);
     }
     const from = wrapper.getBoundingClientRect();
     if (!from.width || !from.height) return Promise.resolve([]);
-    const to = nextBubbleRect(home);
-    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    const scale = Math.max(to.width / from.width, to.height / from.height);
-    const timing = { duration: 320, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' };
+    const [left, top] = toPixels(rect, spot);
+    const size = prefs.size;
+    const dx = left + size / 2 - (from.left + from.width / 2);
+    const dy = top + size / 2 - (from.top + from.height / 2);
+    const scale = size / Math.min(from.width, from.height);
+    const timing = { duration: DURATION, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' };
     // translate and scale, not transform: Zen pins an open Glance with
     // `transform: none !important`, which would win over the animation.
+    // The Glance fades out exactly as the bubble fades in (same timing), so one of them
+    // is always clearly visible.
+    const fade = { delay: DURATION * CROSSFADE, duration: DURATION * (1 - CROSSFADE), easing: 'ease-in-out', fill: 'both' };
     const animations = [
-      wrapper.animate([
-        { translate: '0 0', scale: '1', opacity: 1, offset: 0 },
-        { opacity: 1, offset: 0.6 },
-        { translate: `${dx}px ${dy}px`, scale: `${scale}`, opacity: 0, offset: 1 },
-      ], timing),
+      wrapper.animate({ translate: ['0 0', `${dx}px ${dy}px`], scale: ['1', `${scale}`] }, timing),
+      wrapper.animate({ opacity: [1, 0] }, fade),
+      bubble.animate({ opacity: [0, 1], transform: ['scale(0.85)', 'none'] }, fade),
     ];
     const buttons = wrapper.querySelector(`.${CONTAINER}`);
     if (buttons) animations.push(buttons.animate({ opacity: [1, 0] }, { duration: 120, fill: 'forwards' }));
@@ -159,22 +198,34 @@
     // Firefox never hides a tab that is sharing the camera, microphone or screen.
     if (page.linkedBrowser?._sharingState?.webRTC?.sharing) return false;
     minimising = true;
+    const rect = area();
+    const spot = freeSpot(home, rect);
+    // The bubble exists from the start, invisible, so it can fade in as the Glance lands.
+    ensureLayer();
+    layer.style.setProperty('--glance-bubble-size', `${prefs.size}px`);
+    const bubble = makeBubble(page);
+    incoming = { page, home, bubble };
+    layer.append(bubble);
+    layer.hidden = false;
+    placeBubble(bubble, rect, spot);
     let animations = [];
     try {
-      animations = await animateMinimise(page, home);
+      animations = await animateMinimise(page, home, rect, spot, bubble);
     } catch (e) {
       console.error(LOG, e);
     } finally {
       minimising = false;
     }
-    const done = convert(page, home);
+    const done = convert(page, home, spot);
+    incoming = null;
     // The animations hold their last frame until the page is converted, then let go.
     for (const a of animations) a.cancel();
-    if (done) popIn(page);
+    if (!done) bubble.remove();
+    render();
     return done;
   }
 
-  function convert(page, home) {
+  function convert(page, home, spot) {
     // Zen or you may have closed or switched the Glance during the animation.
     if (destroyed || gBrowser.selectedTab !== page || !page.hasAttribute('zen-glance-tab')
         || G.getTabOrGlanceParent(page) !== home || home.closing) return false;
@@ -191,15 +242,8 @@
     if (gBrowser.selectedTab === page) gBrowser.selectedTab = home;
     gBrowser.hideTab(page);
     link(page, home);
-    render();
+    savePosition(page, spot);
     return true;
-  }
-
-  function popIn(page) {
-    if (reducedMotion.matches || !layer) return;
-    const bubble = [...layer.children].find(b => b._page === page);
-    bubble?.animate({ transform: ['scale(0.6)', 'scale(1)'], opacity: [0, 1] },
-                    { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1.4)' });
   }
 
   function contentPoint(el) {
@@ -251,16 +295,29 @@
     render();
   }
 
+  // Close a page from its bubble. Like Firefox closing several tabs at once: ask the page
+  // quietly whether it would show "Leave this page?" (most pages that listen for it never
+  // ask). Only a page that would ask is reopened as a Glance, so you see its question.
   async function closePage(page) {
-    if (!pages.has(page)) return;
-    // A page that asks "Leave this page?" must ask where you can see it: reopen it as a
-    // Glance and close that, which runs the page's own prompt.
+    if (!pages.has(page) || closingPages.has(page)) return;
     if (!page.hasAttribute('pending') && page.linkedBrowser?.hasBeforeUnload) {
-      if (await restore(page) === page) G.closeGlance({});
-      return;
+      closingPages.add(page);
+      let permit = true;
+      try {
+        ({ permitUnload: permit } = await page.linkedBrowser.asyncPermitUnload('dontUnload'));
+      } catch (e) {
+        console.error(LOG, e);
+      } finally {
+        closingPages.delete(page);
+      }
+      if (!pages.has(page) || page.closing) return;
+      if (!permit) {
+        if (await restore(page) === page) G.closeGlance({});
+        return;
+      }
     }
     unlink(page);
-    gBrowser.removeTab(page, { animate: false });
+    gBrowser.removeTab(page, { animate: false, skipPermitUnload: true });
     render();
   }
 
@@ -338,53 +395,57 @@
     if (destroyed) return;
     const home = currentHome();
     const list = [...pages].filter(([, h]) => h === home).map(([p]) => p);
-    if (!list.length) {
+    const arriving = incoming?.home === home ? incoming.bubble : null;
+    if (!list.length && !arriving) {
       if (layer && !layer.hidden) layer.hidden = true;
       layer?.replaceChildren();   // drop references to closed or restored pages
       shownHome = null;
       return;
     }
     ensureLayer();
-    const have = new Map([...layer.children].map(b => [b._page, b]));
+    const have = new Map([...layer.children].filter(b => b !== incoming?.bubble).map(b => [b._page, b]));
     for (const [page, bubble] of have) if (!list.includes(page)) bubble.remove();
-    for (const page of list) if (!have.has(page)) layer.append(makeBubble(page));
+    if (incoming && !arriving) incoming.bubble.remove();
+    for (const page of list) {
+      if (have.has(page) || page === arriving?._page) continue;
+      layer.append(makeBubble(page));
+    }
     shownHome = home;
     layer.hidden = false;
     scheduleLayout();
   }
 
-  function area() {
-    const r = document.getElementById('tabbrowser-tabpanels')?.getBoundingClientRect();
-    return r && r.width ? r : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-  }
-  function place(rect, fx, fy) {
-    const count = layer.children.length;
-    const size = prefs.size;
-    const stack = count * size + (count - 1) * GAP;
-    const left = rect.left + MARGIN + fx * Math.max(0, rect.width - 2 * MARGIN - size);
-    const top = rect.top + MARGIN + fy * Math.max(0, rect.height - 2 * MARGIN - stack);
-    layer.style.setProperty('--glance-bubble-size', `${size}px`);
-    layer.style.setProperty('--glance-bubbles-left', `${Math.round(left)}px`);
-    layer.style.setProperty('--glance-bubbles-top', `${Math.round(top)}px`);
+  function placeBubble(bubble, rect, pos) {
+    const [x, y] = toPixels(rect, pos);
+    const value = `${Math.round(x)}px ${Math.round(y)}px`;
+    if (bubble.style.translate !== value) bubble.style.translate = value;
   }
   function layout() {
-    if (layer && !layer.hidden) place(area(), prefs.x, prefs.y);
+    if (!layer || layer.hidden) return;
+    layer.style.setProperty('--glance-bubble-size', `${prefs.size}px`);
+    const rect = area();
+    for (const bubble of layer.children) {
+      if (bubble === drag?.bubble || bubble === incoming?.bubble) continue;
+      const page = bubble._page;
+      if (!positions.has(page)) savePosition(page, freeSpot(pages.get(page), rect));
+      placeBubble(bubble, rect, positions.get(page));
+    }
   }
   function scheduleLayout() {
     if (frame || !layer || layer.hidden) return;
     frame = requestAnimationFrame(() => { frame = 0; layout(); });
   }
 
-  // ---------- pointer: click to restore, drag to move ----------
+  // ---------- pointer: click to restore, drag one bubble to move it ----------
   let drag = null;
   function onPointerDown(event) {
     const bubble = event.target.closest?.('.glance-bubble');
-    if (!bubble || event.button !== 0) return;
+    if (!bubble || event.button !== 0 || bubble === incoming?.bubble) return;
     event.preventDefault();
     if (event.target.closest('.glance-bubble-close')) return; // handled on click
     const rect = area();
     drag = { bubble, id: event.pointerId, x: event.clientX, y: event.clientY, rect,
-             fx: prefs.x, fy: prefs.y, moved: false };
+             start: positions.get(bubble._page) || [prefs.x, prefs.y], moved: false };
     try { bubble.setPointerCapture(event.pointerId); } catch {}
     bubble.addEventListener('pointermove', onPointerMove);
     bubble.addEventListener('pointerup', onPointerUp);
@@ -395,42 +456,38 @@
     const close = event.target.closest?.('.glance-bubble-close');
     if (close && event.button === 0) closePage(close.parentNode._page);
   }
-  function fractions(d, event) {
-    const count = layer.children.length;
-    const stack = count * prefs.size + (count - 1) * GAP;
-    const spanX = Math.max(1, d.rect.width - 2 * MARGIN - prefs.size);
-    const spanY = Math.max(1, d.rect.height - 2 * MARGIN - stack);
-    const fx = Math.min(1, Math.max(0, d.fx + (event.clientX - d.x) / spanX));
-    const fy = Math.min(1, Math.max(0, d.fy + (event.clientY - d.y) / spanY));
-    return [fx, fy];
+  function dragged(d, event) {
+    const [sx, sy] = spans(d.rect);
+    return [clamp(d.start[0] + (event.clientX - d.x) / sx), clamp(d.start[1] + (event.clientY - d.y) / sy)];
   }
   function onPointerMove(event) {
     if (!drag || event.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START) return;
     drag.moved = true;
-    layer.setAttribute('dragging', '');
-    const [fx, fy] = fractions(drag, event);
-    place(drag.rect, fx, fy);
+    drag.bubble.setAttribute('dragging', '');
+    placeBubble(drag.bubble, drag.rect, dragged(drag, event));
   }
   function onPointerUp(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    const { bubble, moved } = drag;
+    const d = drag;
+    const { bubble, moved } = d;
+    drag = null;
     bubble.removeEventListener('pointermove', onPointerMove);
     bubble.removeEventListener('pointerup', onPointerUp);
     bubble.removeEventListener('pointercancel', onPointerUp);
     bubble.removeEventListener('lostpointercapture', onPointerUp);
     try { if (bubble.hasPointerCapture(event.pointerId)) bubble.releasePointerCapture(event.pointerId); } catch {}
-    layer.removeAttribute('dragging');
+    bubble.removeAttribute('dragging');
     if (moved) {
-      let [fx, fy] = fractions(drag, event);
+      let [fx, fy] = dragged(d, event);
       if (prefs.snap) fx = fx < 0.5 ? 0 : 1;
-      drag = null;
-      // The pref observer re-reads and re-lays out.
+      if (!pages.has(bubble._page)) return;
+      savePosition(bubble._page, [fx, fy]);
+      placeBubble(bubble, d.rect, [fx, fy]);
+      // New bubbles appear where you last put one.
       Services.prefs.setStringPref('glance.bubbles.position', `${+fx.toFixed(4)},${+fy.toFixed(4)}`);
-      layout();
       return;
     }
-    drag = null;
     if (event.type === 'pointerup' && bubble.isConnected) restore(bubble._page, bubble);
   }
 
@@ -525,13 +582,20 @@
     // page that would ask "Leave this page?": that one becomes a normal tab instead.
     for (const [page, home] of [...pages]) {
       if (home !== tab) continue;
+      pages.delete(page);
+      positions.delete(page);
+      // Reopened later, it's a normal tab.
+      SS.deleteCustomTabValue(page, KEY_PAGE);
+      if (SS.getCustomTabValue(page, KEY_POS)) SS.deleteCustomTabValue(page, KEY_POS);
       if (!page.hasAttribute('pending') && page.linkedBrowser?.hasBeforeUnload) {
-        unlink(page);
-        unhide(page);
+        // Ask quietly; a page that would ask "Leave this page?" stays, as a normal tab.
         gBrowser.moveTabAfter(page, tab);
+        page.linkedBrowser.asyncPermitUnload('dontUnload').then(({ permitUnload }) => {
+          if (page.closing || !page.isConnected) return;
+          if (permitUnload) gBrowser.removeTab(page, { animate: false, skipPermitUnload: true });
+          else unhide(page);
+        }, () => { if (page.isConnected) unhide(page); });
       } else {
-        pages.delete(page);
-        SS.deleteCustomTabValue(page, KEY_PAGE); // reopened later, it's a normal tab
         gBrowser.removeTab(page, { animate: false, skipPermitUnload: true });
       }
     }
@@ -568,6 +632,8 @@
       page.setAttribute(ATTR, 'true');
       if (!page.hidden) gBrowser.hideTab(page);
       link(page, home);
+      const pos = savedPosition(page);
+      if (pos) positions.set(page, pos);
     }
     render();
   }
@@ -628,6 +694,8 @@
     window.removeEventListener('resize', scheduleLayout);
     window.removeEventListener('beforeunload', onBeforeUnload, true);
     if (frame) cancelAnimationFrame(frame);
+    incoming?.bubble.remove();
+    incoming = null;
     template?.content.querySelectorAll(`.${BUTTON}`).forEach(b => b.remove());
     document.querySelectorAll(`.${BUTTON}`).forEach(b => b.remove());
     layer?.remove();
@@ -655,7 +723,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.1', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.2', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

@@ -26,7 +26,7 @@ https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles
 
 Allow JavaScript mods in Sine and restart Zen once after installing.
 
-Version 0.1.1 is being tried out on its own branch, which is why the URL above says
+Version 0.1.2 is being tried out on its own branch, which is why the URL above says
 `glance-bubbles` instead of `main`. Once it moves to `main`, your installed copy updates
 itself to follow it.
 
@@ -38,9 +38,12 @@ itself to follow it.
   bubble pulses twice.
 - **Bring it back:** click the bubble. The page opens again as a Glance over the same tab.
   If another Glance is open on that tab, the two swap: the open one becomes a bubble.
-- **Move the bubbles:** drag any bubble. They stay together in one column and snap to the
-  nearest side. Their position is remembered.
-- **Close a page:** hover the bubble and click the small ×, or right-click the bubble.
+- **Move a bubble:** drag it. Each bubble moves on its own and snaps to the nearest side.
+  Each one remembers its place, even after a restart. A new bubble appears where you last
+  dropped one, below any bubble already there.
+- **Close a page:** hover the bubble and click the small ×, or right-click the bubble. It
+  closes straight away. Only a page that would ask "Leave this page?" (for example a form
+  you started filling in) opens again first, so you can answer it.
 - **Right-click menu:** Open as Glance, Open as tab, Close page.
 - **Keyboard:** Tab to a bubble, then Enter to bring it back, or Delete to close it.
 

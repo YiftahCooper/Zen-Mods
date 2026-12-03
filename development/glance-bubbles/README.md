@@ -1,6 +1,6 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-03: version 0.1.1 is built ([`glance-bubbles/`](../../glance-bubbles/))
+Status on 2026-12-03: version 0.1.2 is built ([`glance-bubbles/`](../../glance-bubbles/))
 and passes its native tests (see "Tests"). It is on the `glance-bubbles` branch, waiting
 for the owner's everyday use; it moves to `main` once he accepts it.
 
@@ -117,7 +117,7 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 31 of 31 on 2026-12-03 (Zen 1.25b, Linux).
+passed 33 of 33 on 2026-12-03 (Zen 1.25b, Linux).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -154,6 +154,22 @@ Test notes:
 - An open Glance panel has `transform: none !important`, so animating `transform` on it
   does nothing. Animate the separate `translate` and `scale` properties instead.
 
+## Owner feedback on 0.1.1 (2026-12-03), fixed in 0.1.2
+
+- **The × opened the Glance before closing.** Many sites listen for "leave page?" without
+  ever asking. The × now asks the page quietly first, the way Firefox does when it closes
+  several tabs (`browser.asyncPermitUnload("dontUnload")`), and only a page that would
+  really ask is shown as a Glance so its question is visible. Closing the home tab does
+  the same.
+- **Bubbles moved as a group.** Each bubble now has its own position (fractions of the
+  content area, saved per page in the session as `glance-bubbles-position`). A new
+  bubble goes where you last dropped one (the `glance.bubbles.position` pref), at the
+  nearest spot no other bubble covers.
+- **A gap between the Glance arriving and the bubble appearing.** The bubble now exists,
+  invisible, from the start of Minimise and fades in on its spot exactly as the Glance
+  fades out; the test samples seven moments and checks one of them is always at least
+  half visible.
+
 ## Minimise animation (0.1.1)
 
 Like Zen's own Glance closing: the Glance panel shrinks and moves to the spot where its
@@ -161,12 +177,18 @@ bubble will appear (worked out from the bubble settings, one layout read), fadin
 near the end; its buttons fade; the page behind returns from its dimmed, 97% size. Only
 `translate`, `scale` and `opacity` are animated (Web Animations API), so the compositor
 does the work. The page is converted into a hidden tab in one step when the animation
-ends, as before, and the new bubble pops in. With the system's "reduce motion" setting
+ends, as before. Since 0.1.2 the bubble fades in on its spot during the last half
+while the Glance fades out (same timing for both). With the system's "reduce motion" setting
 there is no animation. During the 320 ms, a second Minimise is ignored; if the Glance is
 closed or switched meanwhile, Minimise is called off.
 
-- Firefox shows a "leave page?" dialog only after you've interacted with the page; the
-  test page never is, so its Glance closes without asking.
+- Firefox shows a "leave page?" dialog only after you've interacted with the page. The
+  test gives a page that interaction with a real click through Marionette: get the
+  page's handle from chrome with `NavigableManager.getIdForBrowser(browser)`
+  (`chrome://remote/content/shared/NavigableManager.sys.mjs`), `WebDriver:SwitchToWindow`
+  to it (it isn't in `GetWindowHandles`, but switching works), then
+  `WebDriver:PerformActions`. It answers the dialog from a `common-dialog-loaded`
+  observer: `subject.document.querySelector('dialog').getButton('accept')` is "Leave".
 - Sine's manager is reachable from chrome code as `SineAPI.manager` (`rebuildMods()`,
   `toggleTheme(await SineAPI.utils.getMods(), id)`).
 
