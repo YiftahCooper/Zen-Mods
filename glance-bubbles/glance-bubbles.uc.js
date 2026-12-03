@@ -22,7 +22,10 @@
   let handoff = null;
   if (window.gGlanceBubbles) {
     try { handoff = window.gGlanceBubbles.destroy({ reload: true }); } catch (e) { console.error(LOG, e); }
-  } else if (window.__glanceBubblesHandoff && Date.now() - window.__glanceBubblesHandoff.at < 10000) {
+  } else if (window.__glanceBubblesHandoff) {
+    // Sine unloaded the previous copy moments ago (a mod update or a rebuild of all
+    // mods) and its pages are still hidden: take them over before they are un-hidden.
+    clearTimeout(window.__glanceBubblesHandoff.timer);
     handoff = window.__glanceBubblesHandoff.pages;
   }
   delete window.__glanceBubblesHandoff;
@@ -35,13 +38,13 @@
   const BUTTON = 'glance-bubbles-minimise';
   const CONTAINER = 'zen-glance-sidebar-container';
   const SIZES = { small: 36, medium: 44, large: 56 };
-  const MARGIN = 12, GAP = 8, DRAG_START = 4;
+  const MARGIN = 12, GAP = 8, DRAG_START = 4, RELEASE_DELAY = 3000;
   const WATCHED = new Set(['busy', 'image', 'label', 'pending']);
 
   const pages = new Map();          // page tab -> home tab
   const homeIds = new WeakMap();    // home tab -> id
   let layer = null, menu = null, menuPage = null;
-  let shownHome = null, frame = 0, closing = false, destroyed = false;
+  let shownHome = null, frame = 0, closing = false, destroyed = false, started = false;
   const ownShows = new WeakSet();   // pages this mod is un-hiding itself
 
   // ---------- preferences (read once, then follow changes) ----------
@@ -101,6 +104,8 @@
     if (!page?.hasAttribute('zen-glance-tab') || glanceBusy()) return false;
     const home = G.getTabOrGlanceParent(page);
     if (!home || home === page || home.closing) return false;
+    // Firefox never hides a tab that is sharing the camera, microphone or screen.
+    if (page.linkedBrowser?._sharingState?.webRTC?.sharing) return false;
     // Everything below runs in one go, so Zen never draws the in-between state
     // (the page briefly selected as a full tab).
     page.setAttribute(ATTR, 'true');
@@ -191,6 +196,7 @@
     layer.id = 'glance-bubbles-layer';
     layer.hidden = true;
     layer.addEventListener('pointerdown', onPointerDown);
+    layer.addEventListener('click', onClick);
     layer.addEventListener('keydown', onKeyDown);
     layer.addEventListener('contextmenu', onContextMenu);
     document.body.append(layer);
@@ -263,7 +269,7 @@
     for (const page of list) if (!have.has(page)) layer.append(makeBubble(page));
     shownHome = home;
     layer.hidden = false;
-    layout();
+    scheduleLayout();
   }
 
   function area() {
@@ -294,10 +300,7 @@
     const bubble = event.target.closest?.('.glance-bubble');
     if (!bubble || event.button !== 0) return;
     event.preventDefault();
-    if (event.target.closest('.glance-bubble-close')) {
-      closePage(bubble._page);
-      return;
-    }
+    if (event.target.closest('.glance-bubble-close')) return; // handled on click
     const rect = area();
     drag = { bubble, id: event.pointerId, x: event.clientX, y: event.clientY, rect,
              fx: prefs.x, fy: prefs.y, moved: false };
@@ -305,6 +308,11 @@
     bubble.addEventListener('pointermove', onPointerMove);
     bubble.addEventListener('pointerup', onPointerUp);
     bubble.addEventListener('pointercancel', onPointerUp);
+    bubble.addEventListener('lostpointercapture', onPointerUp);
+  }
+  function onClick(event) {
+    const close = event.target.closest?.('.glance-bubble-close');
+    if (close && event.button === 0) closePage(close.parentNode._page);
   }
   function fractions(d, event) {
     const count = layer.children.length;
@@ -329,6 +337,7 @@
     bubble.removeEventListener('pointermove', onPointerMove);
     bubble.removeEventListener('pointerup', onPointerUp);
     bubble.removeEventListener('pointercancel', onPointerUp);
+    bubble.removeEventListener('lostpointercapture', onPointerUp);
     try { if (bubble.hasPointerCapture(event.pointerId)) bubble.releasePointerCapture(event.pointerId); } catch {}
     layer.removeAttribute('dragging');
     if (moved) {
@@ -341,7 +350,7 @@
       return;
     }
     drag = null;
-    if (event.type === 'pointerup') restore(bubble._page, bubble);
+    if (event.type === 'pointerup' && bubble.isConnected) restore(bubble._page, bubble);
   }
 
   function onKeyDown(event) {
@@ -420,6 +429,17 @@
       render();
       return;
     }
+    if (event.detail?.adoptedBy) {
+      // The tab is moving to another window: its pages stay here as normal tabs.
+      for (const [page, home] of [...pages]) {
+        if (home !== tab) continue;
+        pages.delete(page);
+        SS.deleteCustomTabValue(page, KEY_PAGE);
+        unhide(page);
+      }
+      render();
+      return;
+    }
     // The home tab is closing. Like a normal Glance, its pages close with it, except a
     // page that would ask "Leave this page?": that one becomes a normal tab instead.
     for (const [page, home] of [...pages]) {
@@ -430,6 +450,7 @@
         gBrowser.moveTabAfter(page, tab);
       } else {
         pages.delete(page);
+        SS.deleteCustomTabValue(page, KEY_PAGE); // reopened later, it's a normal tab
         gBrowser.removeTab(page, { animate: false, skipPermitUnload: true });
       }
     }
@@ -445,11 +466,17 @@
       render();
     }
   }
-  function onResize() {
-    scheduleLayout();
+  function onTabRestoring(event) {
+    // A reopened closed tab or a duplicated tab carries old saved links; only tabs this
+    // mod is tracking keep theirs.
+    const tab = event.target;
+    if (!started || pages.has(tab)) return;
+    if (SS.getCustomTabValue(tab, KEY_PAGE)) SS.deleteCustomTabValue(tab, KEY_PAGE);
+    if (!homeIds.has(tab) && SS.getCustomTabValue(tab, KEY_HOME)) SS.deleteCustomTabValue(tab, KEY_HOME);
   }
-  function onBeforeUnload() {
-    closing = true; // the window is closing: leave pages hidden for session restore
+  function onBeforeUnload(event) {
+    // Only this window's own document; pages such as about:settings fire it too.
+    if (event.target === document) closing = true; // leave pages hidden for session restore
   }
 
   // ---------- adopt bubbles: after a restart, a reload of this mod, or a double load ----------
@@ -490,14 +517,19 @@
   tabs.addEventListener('TabAttrModified', onTabAttrModified);
   tabs.addEventListener('TabClose', onTabClose);
   tabs.addEventListener('TabShow', onTabShow);
-  window.addEventListener('resize', onResize, { passive: true });
+  tabs.addEventListener('SSTabRestoring', onTabRestoring);
+  // The content area also moves when the sidebar collapses or compact mode changes.
+  const panels = document.getElementById('tabbrowser-tabpanels');
+  const resizeObserver = new ResizeObserver(() => scheduleLayout());
+  if (panels) resizeObserver.observe(panels);
+  window.addEventListener('resize', scheduleLayout, { passive: true });
   // Capture phase: runs before Sine's own beforeunload handler unloads this script.
   window.addEventListener('beforeunload', onBeforeUnload, true);
 
   if (handoff) adopt(handoff.filter(([p, h]) => p && h));
   // Zen un-hides every tab while it starts, so look for saved bubbles only after that.
   Promise.all([SS.promiseAllWindowsRestored, window.gZenWorkspaces?.promiseInitialized])
-    .then(() => { if (!destroyed) scanSession(); })
+    .then(() => { if (!destroyed) { scanSession(); started = true; } })
     .catch(e => console.error(LOG, e));
 
   // ---------- stop ----------
@@ -510,7 +542,9 @@
     tabs.removeEventListener('TabAttrModified', onTabAttrModified);
     tabs.removeEventListener('TabClose', onTabClose);
     tabs.removeEventListener('TabShow', onTabShow);
-    window.removeEventListener('resize', onResize);
+    tabs.removeEventListener('SSTabRestoring', onTabRestoring);
+    resizeObserver.disconnect();
+    window.removeEventListener('resize', scheduleLayout);
     window.removeEventListener('beforeunload', onBeforeUnload, true);
     if (frame) cancelAnimationFrame(frame);
     template?.content.querySelectorAll(`.${BUTTON}`).forEach(b => b.remove());
@@ -521,14 +555,22 @@
     const pairs = [...pages];
     if (window.gGlanceBubbles === api) delete window.gGlanceBubbles;
     if (closing || reload) return pairs; // keep pages hidden and linked
-    // Switched off: every minimised page becomes a normal tab next to its home tab,
-    // unless the same window loads the mod again within a few seconds (an update).
-    for (const [page, home] of pairs) {
-      unlink(page);
-      unhide(page);
-      if (home.isConnected && !home.closing) gBrowser.moveTabAfter(page, home);
-    }
-    window.__glanceBubblesHandoff = { at: Date.now(), pages: pairs };
+    // Switched off: every minimised page becomes a normal tab next to its home tab. Wait
+    // a moment first: Sine reloads mods by unloading and loading them again (updates,
+    // turning any mod on or off), and the new copy cancels this. If the window closes
+    // first, the pages stay hidden and linked for the next start.
+    const handoff = { pages: pairs, timer: 0 };
+    handoff.timer = setTimeout(() => {
+      if (window.__glanceBubblesHandoff === handoff) delete window.__glanceBubblesHandoff;
+      for (const [page, home] of pairs) {
+        if (!page.isConnected || page.closing) continue;
+        pages.set(page, home); // so unlink() also clears the home's id
+        unlink(page);
+        unhide(page);
+        if (home.isConnected && !home.closing) gBrowser.moveTabAfter(page, home);
+      }
+    }, RELEASE_DELAY);
+    window.__glanceBubblesHandoff = handoff;
     return pairs;
   }
 

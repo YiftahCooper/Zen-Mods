@@ -69,7 +69,7 @@ The bubbles respect the system's "reduce motion" setting: no spinning or pulsing
 ## Turning it off
 
 Disabling or removing the mod turns every minimised page back into a normal tab next to
-the tab it came from. No page is lost.
+the tab it came from, after about 3 seconds. No page is lost.
 
 ## How it works
 
@@ -87,7 +87,11 @@ at the same size.
 ## Known limits
 
 - Tested on Zen 1.25b. Essentials and split view as the source tab are not yet tested.
-- Opening many minimised pages costs the same memory as the same number of tabs.
+- A page that is using your camera, microphone or screen can't be minimised (Firefox
+  never hides such a tab).
+- Made for one window. Moving a tab to another window turns its minimised pages into
+  normal tabs.
+- Minimised pages use as much memory as the same number of open tabs.
 
 ## License
 

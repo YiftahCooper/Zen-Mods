@@ -179,9 +179,13 @@ def run_checks(z):
     # Close button removes the page.
     r = js('''gBrowser.selectedTab = window.__h; await sleep(200); const b = T.bubbles()[0]; const p = b._page;
         const x = b.querySelector('.glance-bubble-close'); const [cx, cy] = T.center(x);
-        T.mouse('pointerdown', cx, cy); await until(() => !p.isConnected);
-        return {gone: !p.isConnected, count: T.bubbles().length, visible: T.visible()};''')
-    check('the bubble close button closes the page', r['gone'] and r['count'] == 0 and not r['visible'], r)
+        // Hidden, it can't be hit (a tap on the bubble's corner restores instead of closing).
+        const hiddenHit = document.elementFromPoint(cx, cy) === x;
+        T.mouse('pointerdown', cx, cy, x); await sleep(100); const afterDown = p.isConnected;
+        x.click(); await until(() => !p.isConnected);
+        return {hiddenHit, afterDown, gone: !p.isConnected, count: T.bubbles().length, visible: T.visible()};''')
+    check('the bubble close button closes the page on click, and only when shown',
+          not r['hiddenHit'] and r['afterDown'] and r['gone'] and r['count'] == 0 and not r['visible'], r)
 
     # Open as tab (right-click menu action).
     r = js('''const p = await T.glance(arguments[0]); T.clickMinimise(); await sleep(150);
@@ -235,35 +239,78 @@ def run_checks(z):
     check('loading the script twice keeps one copy and the bubbles',
           r['layers'] == 1 and r['count'] == 1 and r['hidden'] and r['buttons'] == 1, r)
 
-    # Turning the mod off brings every page back as a normal tab, and a quick reload (update) re-adopts it.
-    r = js('''T.api().destroy(); await sleep(200);
-        const off = {hidden: window.__p.hidden, layer: !!T.layer(), next: gBrowser.tabs.indexOf(window.__p) === gBrowser.tabs.indexOf(window.__h) + 1,
-                     buttons: document.querySelectorAll('.glance-bubbles-minimise').length, api: !!T.api()};
-        gBrowser.selectedTab = window.__h; await sleep(100);
-        Services.scriptloader.loadSubScriptWithOptions('chrome://sine/content/glance-bubbles/glance-bubbles.uc.js', {target: window, ignoreCache: true});
-        await sleep(300);
-        return {off, again: {hidden: window.__p.hidden, count: T.bubbles().length}};''')
-    check('turning the mod off un-hides every page next to its tab and removes the UI',
-          not r['off']['hidden'] and not r['off']['layer'] and r['off']['next'] and r['off']['buttons'] == 0 and not r['off']['api'], r)
-    check('reloading the mod right after (an update) brings the bubbles back',
-          r['again']['hidden'] and r['again']['count'] == 1, r)
+    # Sine rebuilds every mod (an update, or turning any mod on or off) by unloading and
+    # reloading scripts. The bubbles must survive that without the page ever showing.
+    r = js('''const p = window.__p; let shows = 0; const onShow = e => { if (e.target === p) shows++; };
+        gBrowser.tabContainer.addEventListener('TabShow', onShow);
+        const id = SessionStore.getCustomTabValue(p, 'glance-bubbles-page-of'); const oldApi = T.api();
+        await SineAPI.manager.rebuildMods(); await sleep(4000);
+        gBrowser.tabContainer.removeEventListener('TabShow', onShow);
+        return {shows, hidden: p.hidden, count: T.bubbles().length, newCopy: !!T.api() && T.api() !== oldApi,
+                sameId: SessionStore.getCustomTabValue(p, 'glance-bubbles-page-of') === id,
+                layers: document.querySelectorAll('#glance-bubbles-layer').length};''')
+    check('a Sine rebuild of all mods keeps the bubbles, and the page never shows',
+          r['shows'] == 0 and r['hidden'] and r['count'] == 1 and r['newCopy'] and r['sameId'] and r['layers'] == 1, r)
+
+    # Turning the mod off in Sine brings every page back as a normal tab next to its tab.
+    # First open and close a settings page: its own "beforeunload" must not make the mod
+    # think the window is closing.
+    r = js('''const toggle = async () => SineAPI.manager.toggleTheme(await SineAPI.utils.getMods(), 'glance-bubbles');
+        const prefsTab = gBrowser.addTab('about:preferences', {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()});
+        gBrowser.selectedTab = prefsTab; await until(() => prefsTab.linkedBrowser.contentDocument?.readyState === 'complete'); await sleep(300);
+        gBrowser.removeTab(prefsTab); await sleep(300); gBrowser.selectedTab = window.__h; await sleep(200);
+        await toggle(); await sleep(500); const soon = {hidden: window.__p.hidden, api: !!T.api()};
+        await until(() => !window.__p.hidden, 6000); await sleep(200);
+        const off = {hidden: window.__p.hidden, layer: !!T.layer(), api: !!T.api(),
+                     next: gBrowser.tabs.indexOf(window.__p) === gBrowser.tabs.indexOf(window.__h) + 1,
+                     buttons: document.querySelectorAll('.glance-bubbles-minimise').length +
+                              document.getElementById('zen-glance-sidebar-template').content.querySelectorAll('.glance-bubbles-minimise').length,
+                     saved: SessionStore.getCustomTabValue(window.__p, 'glance-bubbles-page-of') + SessionStore.getCustomTabValue(window.__h, 'glance-bubbles-home-id')};
+        await toggle(); await sleep(1500);
+        return {soon, off, on: {api: !!T.api(), hidden: window.__p.hidden, count: T.bubbles().length}};''')
+    check('turning the mod off in Sine un-hides every page next to its tab and removes the UI',
+          not r['soon']['api'] and not r['off']['hidden'] and not r['off']['layer'] and not r['off']['api']
+          and r['off']['next'] and r['off']['buttons'] == 0 and not r['off']['saved'], r)
+    check('turning it back on leaves those pages as normal tabs', r['on']['api'] and not r['on']['hidden'] and r['on']['count'] == 0, r)
+
+    # Stale links: a reopened closed page must not be hidden again after a restart.
+    r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); T.clickMinimise(); await sleep(150);
+        gBrowser.removeTab(h); await until(() => !p.isConnected); await sleep(300);
+        SessionStore.undoCloseTab(window, 0); await sleep(300); SessionStore.undoCloseTab(window, 0); await sleep(1500);
+        const tabs = [...gBrowser.tabs].filter(t => /\\/(home-d|d-page)$/.test(t.linkedBrowser.currentURI.spec));
+        return {n: tabs.length, saved: tabs.map(t => SessionStore.getCustomTabValue(t, 'glance-bubbles-page-of') + SessionStore.getCustomTabValue(t, 'glance-bubbles-home-id'))};''',
+           BASE + '/home-d', BASE + '/d-page')
+    check('reopened closed tabs carry no old bubble links', r['n'] == 2 and not any(r['saved']), r)
+
+    # Moving a tab to another window keeps its minimised pages, as normal tabs here.
+    r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); T.clickMinimise(); await sleep(150);
+        const w = gBrowser.replaceTabWithWindow(h); await new Promise(res => w.addEventListener('load', res, {once: true})); await sleep(1500);
+        const out = {alive: p.isConnected, hidden: p.hidden, linked: T.api().pages.some(([pg]) => pg === p),
+                     saved: SessionStore.getCustomTabValue(p, 'glance-bubbles-page-of')};
+        w.close(); await sleep(500); return out;''', BASE + '/home-e', BASE + '/e-page')
+    check('moving a tab to another window turns its minimised pages into normal tabs, not closed',
+          r['alive'] and not r['hidden'] and not r['linked'] and not r['saved'], r)
 
     errors = js('''return Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
         && /glance-bubbles/.test(m.sourceName + ' ' + m.errorMessage)).map(m => m.errorMessage);''')
     check('no errors from the mod in the Browser Console', not errors, errors)
 
 
-def restart_check():
+def restart_check(how):
+    # how: 'quit' (File > Quit) or 'window' (closing the last window, as with its X button)
     prefs = {'browser.startup.page': 3, 'browser.sessionstore.interval': 1000}
-    z = Zen('gb-restart', mods=[MOD], prefs=prefs)
+    z = Zen(f'gb-restart-{how}', mods=[MOD], prefs=prefs)
     z2 = None
     try:
         z.ready()
         z.m.chrome(LIB)
         z.m.chrome(WRAP % '''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); T.clickMinimise();
             await sleep(3000); return true;''', BASE + '/restart-home', BASE + '/restart-page')
+        if how == 'window':
+            z.m.chrome('setTimeout(() => window.close(), 100); return 1;')
+            z.p.wait(timeout=30)
         z.close(graceful=True)
-        z2 = Zen('gb-restart', prefs=prefs, profile=z.profile)
+        z2 = Zen(f'gb-restart-{how}', prefs=prefs, profile=z.profile)
         z2.ready()
         time.sleep(3)
         z2.m.chrome(LIB)
@@ -275,7 +322,7 @@ def restart_check():
             await T.click(T.bubbles()[0]); await until(() => p.hasAttribute('zen-glance-tab') && !G.animatingOpen);
             await until(() => !p.hasAttribute('busy') && !p.hasAttribute('pending'));
             return {...state, restored: p.hasAttribute('zen-glance-tab'), url: p.linkedBrowser.currentURI.spec};''')
-        check('after a restart the page comes back as a bubble on its tab, and reopens as a Glance',
+        check(f'after a restart ({how}) the page comes back as a bubble on its tab, and reopens as a Glance',
               r['hidden'] and r['count'] == 1 and r['visible'] and r['restored'] and r['url'].endswith('/restart-page'), r)
     finally:
         for b in (z2, z):
@@ -309,7 +356,8 @@ def main():
             zen.ready()
             time.sleep(2)
             run_checks(zen)
-        restart_check()
+        restart_check('quit')
+        restart_check('window')
         side_by_side_check()
     except Exception as e:
         check('test run finished without crashing', False, repr(e)[:800])

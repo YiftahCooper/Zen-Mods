@@ -15,7 +15,8 @@
     position: fixed;
     left: var(--glance-bubbles-left, auto);
     top: var(--glance-bubbles-top, 80px);
-    z-index: 10000;
+    /* Above the page and an open Glance; below Zen's floating compact-mode sidebar (10). */
+    z-index: 5;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -123,10 +124,12 @@
     fill: currentColor;
     border: 1px solid var(--zen-colors-border, ThreeDShadow);
     opacity: 0;
+    pointer-events: none;
     transition: opacity 100ms ease;
   }
   .glance-bubble:hover > .glance-bubble-close,
   .glance-bubble:focus-visible > .glance-bubble-close {
     opacity: 1;
+    pointer-events: auto;
   }
 }

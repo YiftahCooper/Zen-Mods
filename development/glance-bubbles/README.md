@@ -115,9 +115,9 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 
 `tests/native_bubbles.py` starts a disposable headless Zen with Sine and the mod
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
-runs its own local test pages, then three browser sessions: the main checks, a restart,
-and the mod next to Glance Controls. It passed 24 of 24, three runs in a row, on
-2026-12-03 (Zen 1.25b, Linux).
+runs its own local test pages, then four browser sessions: the main checks, a restart
+by quitting, a restart by closing the window, and the mod next to Glance Controls. It
+passed 28 of 28 on 2026-12-03 (Zen 1.25b, Linux).
 
 What it checks: the stylesheet applies; Glance is unchanged when Minimise isn't used;
 Minimise hides the page and shows a bubble you can click; the loading ring, then the
@@ -125,9 +125,19 @@ pulse; bubbles follow their tab and survive Space switches; two bubbles on a tab
 snap and the saved position; click to restore as a normal Glance, swapping with an open
 one, and Expand afterwards; the close button; Open as tab; the right-click menu; a page
 with a "leave page?" handler closes through its Glance; closing the tab closes its
-bubbles; loading the script twice; turning the mod off un-hides every page, and turning
-it back on within seconds (an update) brings the bubbles back; a restart; Glance
-Controls side by side; no errors in the Browser Console.
+bubbles; loading the script twice; Sine's own "rebuild all mods" keeps the bubbles and
+never shows the page; turning the mod off in Sine (after a settings page was opened and
+closed) un-hides every page next to its tab; reopened closed tabs carry no old links;
+moving a tab to another window keeps its pages as normal tabs; both kinds of restart;
+Glance Controls side by side; no errors in the Browser Console.
+
+An independent review on 2026-12-03 found four bugs, all fixed and each now covered by a
+check that fails without its fix: a settings page closing made the mod think the window
+was closing, so turning the mod off later left pages hidden with no bubble; moving a
+tab to another window closed its pages; every Sine rebuild briefly showed the pages in
+the sidebar; reopened closed tabs kept old links and could be hidden again at the next
+restart. Turning the mod off now waits 3 seconds before showing the pages, so a Sine
+rebuild (which unloads and reloads every mod) can hand them to the new copy.
 
 Test notes:
 - This Gecko has no `windowUtils.sendMouseEvent`, so the test dispatches pointer events
@@ -136,12 +146,19 @@ Test notes:
   Glance doesn't run. Resize the normal window from a chrome script instead.
 - `tab._tPos` no longer exists; use `gBrowser.tabs.indexOf(tab)`.
 
+- Firefox shows a "leave page?" dialog only after you've interacted with the page; the
+  test page never is, so its Glance closes without asking.
+- Sine's manager is reachable from chrome code as `SineAPI.manager` (`rebuildMods()`,
+  `toggleTheme(await SineAPI.utils.getMods(), id)`).
+
 `tools/screenshots.py <folder>` captures the README pictures the same way.
 
 Not proven by these tests: the look and feel in a real window on Windows, with real
 pages and the owner's theme; essentials, split view and folder-pinned tabs as the
-source tab; a real "leave page?" dialog (the test page registers the handler, but the
-dialog itself is not answered); dark mode.
+source tab; a real "leave page?" dialog and its "Stay on page" answer; dark mode;
+compact mode; a page sharing the camera, microphone or screen (Firefox won't hide it, so
+Minimise does nothing then); several windows with Zen's window sync on (other windows
+would get a hidden copy of the page with no bubble).
 
 ## Trying it on the branch
 
