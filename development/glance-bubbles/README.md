@@ -1,8 +1,10 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-03: version 0.1.3 is built ([`glance-bubbles/`](../../glance-bubbles/))
-and passes its native tests (see "Tests"). It is on the `glance-bubbles` branch, waiting
-for the owner's everyday use; it moves to `main` once he accepts it.
+Status on 2026-12-03: version 0.1.4 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+`main`. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
+fixed (see "Owner feedback"); he then asked for a final review and release without
+trying the last fixes himself. Two independent reviews and 36 native checks (see
+"Tests") back it.
 
 ## The idea
 
@@ -111,13 +113,13 @@ Still open: whether the page shows briefly in the sidebar at startup before the 
 it again; folder-pinned home tabs (the unpin path is untested); essentials and split view;
 "leave site?" prompts on close; and the look in a real window.
 
-## Tests (version 0.1.0)
+## Tests
 
 `tests/native_bubbles.py` starts a disposable headless Zen with Sine and the mod
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 33 of 33 on 2026-12-03 (Zen 1.25b, Linux).
+passed 36 of 36 on 2026-12-03 (Zen 1.25b, Linux).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -204,14 +206,39 @@ compact mode; a page sharing the camera, microphone or screen (Firefox won't hid
 Minimise does nothing then); several windows with Zen's window sync on (other windows
 would get a hidden copy of the page with no bubble).
 
-## Trying it on the branch
+## Pre-release review (0.1.4)
 
-Sine installs a folder from any branch
-(`https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles`), but
-checks for updates at the `homepage` in `theme.json`. On the branch that points to the
-branch, because the folder doesn't exist on `main` yet. When the mod moves to `main`,
-change `homepage` to the `main` URL and bump `updatedAt` in the same commit: installed
-copies then update once from the branch and follow `main` after that.
+A second independent review before the move to `main` found, and 0.1.4 fixes:
+- **A click on the page during the 320 ms Minimise animation could close the page.**
+  Zen closes a Glance on a click on its backdrop, and on its close shortcut, with
+  `closeGlance({onTabClose: true})`, which skips Zen's own animation guard. During the
+  animation the Glance backdrop now lets clicks through to the page behind, and the
+  mod holds Zen's `cmd_zenGlanceClose` until it's done. (In the test copy the click
+  reached the backdrop without the fix; whether Zen then closed the page wasn't
+  reproduced there, but Zen's code path is clear.)
+- **Bubbles were drawn over Zen's own interface.** All of Zen's UI is inside `#browser`
+  (`z-index: 1`); the bubble layer sat at body level with `z-index: 5`, above the address
+  bar results and the compact-mode sidebar. It now lives in `#tabbrowser-tabbox`, so
+  Zen's UI covers it while it still floats over pages and an open Glance.
+- A page that finished loading during the animation kept its loading ring.
+- An error inside Minimise could leave it stuck; everything now runs in one
+  `try`/`finally`.
+- "Open as tab" and turning the mod off now put the page in its tab's Space; closed
+  pages no longer stay referenced; a page whose tab closed during a Sine rebuild becomes
+  a normal tab; keyboard focus moves to the next bubble after Delete; the × is no
+  longer a nested button for screen readers.
+
+Known and accepted: in a narrow window a bubble can sit over the Glance's buttons
+(bubbles must stay above an open Glance to allow swapping).
+
+## Release (2026-12-03)
+
+The trial ran on the `glance-bubbles` branch with `homepage` pointing there (Sine checks
+for updates at `homepage`, and the folder didn't exist on `main` yet). The release commit
+switches `homepage` to `main` and bumps `updatedAt`, then `main` fast-forwards to it. A
+copy installed from the branch updates once from the branch, picks up the new
+`homepage`, and follows `main` from then on. Keep the branch on GitHub until such
+copies have updated.
 
 ## Plan
 
@@ -219,7 +246,6 @@ copies then update once from the branch and follow `main` after that.
 2. **v1 (0.1.0):** built and tested; see "Tests". Bubble UI (favicon, loading ring,
    title on hover, close on hover, right-click menu), drag with pointer capture, clamped
    inside the window, position remembered.
-3. **Definition of done:** every Glance works exactly as before when Minimise isn't used;
-   no stray tabs in the sidebar; no Browser Console errors; disabling the mod loses no
-   pages. Then a short checklist for the owner's everyday use; installing there needs the
-   owner's OK.
+3. **Definition of done:** met in tests: every Glance works as before when Minimise
+   isn't used; no stray tabs in the sidebar; no Browser Console errors; disabling the mod
+   loses no pages. Released to `main` on 2026-12-03 (0.1.4).

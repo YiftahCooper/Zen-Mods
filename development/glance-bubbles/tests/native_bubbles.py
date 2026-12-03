@@ -97,7 +97,7 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.3' and r['tpl'], r)
+    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.4' and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -135,7 +135,9 @@ def run_checks(z):
                       plainCorner: getComputedStyle(T.layer()).getPropertyValue('corner-top-left-shape')};
         return {ok, selectedHome: gBrowser.selectedTab === h, hidden: p.hidden, sidebar: T.inSidebar(p),
                 visibleTabs: gBrowser.visibleTabs.includes(p), count: T.bubbles().length, visible: T.visible(),
-                loading: b?.hasAttribute('loading'), hit: !!b && T.hit(b), css: {layer: getComputedStyle(T.layer()).position, tab: getComputedStyle(p).display, round: b && getComputedStyle(b).borderTopLeftRadius, icon: getComputedStyle(document.querySelector('.glance-bubbles-minimise') || document.documentElement).listStyleImage}, glanceLeft: document.querySelectorAll('.zen-glance-overlay').length, anim};''',
+                loading: b?.hasAttribute('loading'), hit: !!b && T.hit(b), css: {layer: getComputedStyle(T.layer()).position, inContent: !!T.layer().closest('#tabbrowser-tabbox'),
+                  underUI: (() => { const a = T.layer().closest('#tabbrowser-tabbox'); const t = document.getElementById('navigator-toolbox');
+                    return !!a && !!t && a.closest('#browser') === t.closest('#browser'); })(), tab: getComputedStyle(p).display, round: b && getComputedStyle(b).borderTopLeftRadius, icon: getComputedStyle(document.querySelector('.glance-bubbles-minimise') || document.documentElement).listStyleImage}, glanceLeft: document.querySelectorAll('.zen-glance-overlay').length, anim};''',
            BASE + '/home-a', BASE + '/slow-a?ms=2500')
     check('Minimise hides the page and shows one bubble on its tab',
           r['ok'] and r['selectedHome'] and r['hidden'] and not r['sidebar'] and not r['visibleTabs']
@@ -151,8 +153,9 @@ def run_checks(z):
           a['behindAfter'] == ['1', 'none'] and a['left'] == 0, a)
     check('the bubble is round even where Zen makes corners squircles',
           a['corner'] in ('round', 'superellipse(1)') and a['plainCorner'] not in ('round', 'superellipse(1)'), a)
-    check('the mod stylesheet is applied (fixed layer, round bubble, hidden tab)',
-          r['css']['layer'] == 'fixed' and r['css']['tab'] == 'none' and r['css']['round'] == '50%', r['css'])
+    check('the stylesheet applies and bubbles live inside the content area, under Zen\'s own UI',
+          r['css']['layer'] == 'absolute' and r['css']['inContent'] and r['css']['underUI'] and r['css']['tab'] == 'none'
+          and r['css']['round'] == '50%', r['css'])
     check('the bubble shows a loading ring while the page loads', r['loading'], r)
 
     r = js('''const p = window.__p; const loaded = await until(() => !p.hasAttribute('busy'), 10000);
@@ -348,6 +351,39 @@ def run_checks(z):
         return {n: tabs.length, saved: tabs.map(t => SessionStore.getCustomTabValue(t, 'glance-bubbles-page-of') + SessionStore.getCustomTabValue(t, 'glance-bubbles-home-id'))};''',
            BASE + '/home-d', BASE + '/d-page')
     check('reopened closed tabs carry no old bubble links', r['n'] == 2 and not any(r['saved']), r)
+
+    # During the Minimise animation, a click on the page behind and Zen's close command
+    # must not close the page (Zen ignores its own animation guard for both).
+    r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
+        const before = new Set(document.getAnimations()); T.button().doCommand(); await sleep(0);
+        const anims = document.getAnimations().filter(a => !before.has(a)); anims.forEach(a => { a.pause(); a.currentTime = 150; });
+        const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
+        const at = document.elementFromPoint(panel.left + 30, panel.top + panel.height - 30);
+        at.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: panel.left + 30, clientY: panel.top + panel.height - 30}));
+        const cmd = document.getElementById('cmd_zenGlanceClose'); cmd?.doCommand();
+        await sleep(100); anims.forEach(a => a.play()); await until(() => !T.api().busy); await sleep(100);
+        return {hitOverlay: at === G.overlay, cmd: !!cmd, alive: p.isConnected, hidden: p.hidden,
+                bubble: T.bubbles().some(b => b._page === p)};''', BASE + '/home-f', BASE + '/f-page')
+    check('a click on the page behind or Zen\'s close shortcut during Minimise doesn\'t close the page',
+          not r['hitOverlay'] and r['cmd'] and r['alive'] and r['hidden'] and r['bubble'], r)
+
+    # A page that finishes loading during the animation: its bubble shows that afterwards.
+    r = js('''const p = await T.glance(arguments[0], false);
+        const before = new Set(document.getAnimations()); T.button().doCommand(); await sleep(0);
+        const anims = document.getAnimations().filter(a => !before.has(a)); anims.forEach(a => a.pause());
+        const wasLoading = T.bubbles().find(b => b._page === p)?.hasAttribute('loading');
+        await until(() => !p.hasAttribute('busy'), 8000); await sleep(100);
+        anims.forEach(a => a.play()); await until(() => !T.api().busy); await sleep(50);
+        const b = T.bubbles().find(x => x._page === p);
+        return {wasLoading, loading: b?.hasAttribute('loading'), ready: b?.hasAttribute('ready')};''', BASE + '/g-page?ms=800')
+    check('a page that finishes loading mid-animation shows as loaded (and pulses)',
+          r['wasLoading'] and r['loading'] is False and r['ready'], r)
+
+    # Closing a tab whose minimised page listens for "leave page?" but wouldn't ask.
+    r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); await T.clickMinimise(); await sleep(150);
+        const has = p.linkedBrowser.hasBeforeUnload; gBrowser.removeTab(h); await until(() => !p.isConnected, 5000);
+        return {has, gone: !p.isConnected};''', BASE + '/home-g', BASE + '/g2?unload=1')
+    check('closing a tab also closes its minimised page that wouldn\'t ask "leave page?"', r['has'] and r['gone'], r)
 
     # Moving a tab to another window keeps its minimised pages, as normal tabs here.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); await T.clickMinimise(); await sleep(150);

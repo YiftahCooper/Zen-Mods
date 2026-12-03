@@ -51,6 +51,6 @@ reviewing or testing mod code.
 ## Where things are
 
 - `development/perf-audit-2026-11/`: the November 2026 performance audit and its benchmark.
-- `development/glance-bubbles/`: design notes for the Glance Bubbles mod (in progress).
+- `development/glance-bubbles/`: design notes, tests and review history for the Glance Bubbles mod.
 - `development/better-pins/` and the other `development/<mod>/` folders: build and test
   tools for each mod.

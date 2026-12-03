@@ -10,12 +10,13 @@
     display: none !important;
   }
 
-  /* Covers the window but takes no clicks; each bubble is placed on its own. */
+  /* Lives in #tabbrowser-tabbox and covers it without taking clicks; each bubble is
+     placed on its own. Above pages and an open Glance (z-index 1 there); Zen's sidebar,
+     address bar and compact-mode sidebar stack above the whole content area. */
   #glance-bubbles-layer {
     --glance-bubble-size: 44px;
-    position: fixed;
+    position: absolute;
     inset: 0;
-    /* Above the page and an open Glance; below Zen's floating compact-mode sidebar (10). */
     z-index: 5;
     pointer-events: none;
   }

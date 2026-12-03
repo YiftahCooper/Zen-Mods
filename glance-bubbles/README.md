@@ -21,14 +21,10 @@ With [Sine](https://github.com/CosmoCreeper/Sine) installed, paste this URL into
 **Settings → Sine Mods → Install from GitHub**:
 
 ```text
-https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles
+https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles
 ```
 
 Allow JavaScript mods in Sine and restart Zen once after installing.
-
-Version 0.1.3 is being tried out on its own branch, which is why the URL above says
-`glance-bubbles` instead of `main`. Once it moves to `main`, your installed copy updates
-itself to follow it.
 
 ## Using it
 
@@ -95,6 +91,9 @@ at the same size.
 - Made for one window. Moving a tab to another window turns its minimised pages into
   normal tabs.
 - Minimised pages use as much memory as the same number of open tabs.
+- Bubbles stay clickable over an open Glance, so you can swap pages. In a narrow window
+  (content area under about 1,000 pixels wide) a bubble at the edge can sit over the
+  Glance's buttons; drag it aside.
 
 ## License
 
