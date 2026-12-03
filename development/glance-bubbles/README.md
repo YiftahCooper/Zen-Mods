@@ -1,6 +1,6 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-03: version 0.1.2 is built ([`glance-bubbles/`](../../glance-bubbles/))
+Status on 2026-12-03: version 0.1.3 is built ([`glance-bubbles/`](../../glance-bubbles/))
 and passes its native tests (see "Tests"). It is on the `glance-bubbles` branch, waiting
 for the owner's everyday use; it moves to `main` once he accepts it.
 
@@ -177,8 +177,11 @@ bubble will appear (worked out from the bubble settings, one layout read), fadin
 near the end; its buttons fade; the page behind returns from its dimmed, 97% size. Only
 `translate`, `scale` and `opacity` are animated (Web Animations API), so the compositor
 does the work. The page is converted into a hidden tab in one step when the animation
-ends, as before. Since 0.1.2 the bubble fades in on its spot during the last half
-while the Glance fades out (same timing for both). With the system's "reduce motion" setting
+ends, as before. The bubble fades in on its spot and is solid by 70% of the way; the
+Glance fades out over it from 65% to the end (0.1.3). In 0.1.2 the two fades crossed at
+the halfway point, and the owner still saw a dim moment where both were half
+see-through; the test now requires something at least 90% solid at every sampled
+moment. With the system's "reduce motion" setting
 there is no animation. During the 320 ms, a second Minimise is ignored; if the Glance is
 closed or switched meanwhile, Minimise is called off.
 

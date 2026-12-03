@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.2
+// Glance Bubbles 0.1.3
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -152,7 +152,7 @@
   // way Zen closes a Glance, and fade the bubble in on that spot as the Glance arrives.
   // Only translate, scale and opacity change, so the compositor does the work.
   // Resolves when done (or at once with reduced motion).
-  const DURATION = 320, CROSSFADE = 0.5;
+  const DURATION = 320;
   function animateMinimise(page, home, rect, spot, bubble) {
     const wrapper = G.browserWrapper;
     if (reducedMotion.matches || !wrapper?.isConnected || !wrapper.contains(page.linkedBrowser)) {
@@ -168,13 +168,14 @@
     const timing = { duration: DURATION, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' };
     // translate and scale, not transform: Zen pins an open Glance with
     // `transform: none !important`, which would win over the animation.
-    // The Glance fades out exactly as the bubble fades in (same timing), so one of them
-    // is always clearly visible.
-    const fade = { delay: DURATION * CROSSFADE, duration: DURATION * (1 - CROSSFADE), easing: 'ease-in-out', fill: 'both' };
+    // Staggered, never crossed: the bubble turns solid (40%-70% of the way) before the
+    // Glance fades out over it (65%-100%), so there is no moment where both are faint.
+    const fadeIn = { delay: DURATION * 0.4, duration: DURATION * 0.3, easing: 'ease-out', fill: 'both' };
+    const fadeOut = { delay: DURATION * 0.65, duration: DURATION * 0.35, easing: 'ease-in', fill: 'both' };
     const animations = [
       wrapper.animate({ translate: ['0 0', `${dx}px ${dy}px`], scale: ['1', `${scale}`] }, timing),
-      wrapper.animate({ opacity: [1, 0] }, fade),
-      bubble.animate({ opacity: [0, 1], transform: ['scale(0.85)', 'none'] }, fade),
+      wrapper.animate({ opacity: [1, 0] }, fadeOut),
+      bubble.animate({ opacity: [0, 1], transform: ['scale(0.85)', 'none'] }, fadeIn),
     ];
     const buttons = wrapper.querySelector(`.${CONTAINER}`);
     if (buttons) animations.push(buttons.animate({ opacity: [1, 0] }, { duration: 120, fill: 'forwards' }));
@@ -723,7 +724,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.2', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.3', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

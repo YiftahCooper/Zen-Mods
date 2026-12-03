@@ -97,7 +97,7 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.2' and r['tpl'], r)
+    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.3' and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -117,7 +117,7 @@ def run_checks(z):
         const anims = document.getAnimations().filter(a => !before.has(a)); anims.forEach(a => a.pause());
         const ghost = T.bubbles().find(x => x._page === p);
         const frames = [];
-        for (const t of [0, 120, 160, 200, 240, 280, 319]) {
+        for (const t of [0, 100, 130, 150, 170, 190, 210, 230, 250, 280, 300, 319]) {
           anims.forEach(a => { a.currentTime = t; });
           frames.push([t, +(+getComputedStyle(wrapper).opacity).toFixed(2), ghost ? +(+getComputedStyle(ghost).opacity).toFixed(2) : -1]);
         }
@@ -146,7 +146,7 @@ def run_checks(z):
     fr = a['frames']
     check('the bubble fades in while the Glance lands, with no gap between them',
           a['sameBubble'] and a['ghostMoved'] is not None and a['ghostMoved'] <= 1 and fr[0][2] == 0 and fr[-1][2] >= 0.95
-          and all(max(w, b) >= 0.5 for _, w, b in fr), fr)
+          and all(max(w, b) >= 0.9 for _, w, b in fr), fr)
     check('the page behind is fully back after Minimise, and no animation is left running',
           a['behindAfter'] == ['1', 'none'] and a['left'] == 0, a)
     check('the bubble is round even where Zen makes corners squircles',

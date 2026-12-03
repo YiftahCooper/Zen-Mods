@@ -26,7 +26,7 @@ https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles
 
 Allow JavaScript mods in Sine and restart Zen once after installing.
 
-Version 0.1.2 is being tried out on its own branch, which is why the URL above says
+Version 0.1.3 is being tried out on its own branch, which is why the URL above says
 `glance-bubbles` instead of `main`. Once it moves to `main`, your installed copy updates
 itself to follow it.
 
