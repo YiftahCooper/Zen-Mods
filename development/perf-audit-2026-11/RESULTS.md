@@ -10,9 +10,9 @@ Zen Icons, Context Menu Editor and Glance Controls) add almost no background cos
 Define Word and Search Engine Select were also fixed, but were not in the benchmark. The old versions roughly multiplied
 Zen's main-process work by 6 while background tabs were busy.
 
-All of this was done on feature branches and has been pushed. **Nothing has been
-merged to `main`, installed in your everyday Zen, or published to Sine.** Each of
-those needs your acceptance.
+At the time (2026-11-07), all of this was on pushed feature branches: nothing had been
+merged to `main`, installed in the everyday Zen, or published to Sine. (All of it has
+been merged since.)
 
 ## What was measured
 
@@ -78,7 +78,7 @@ live in the `Zen-Mods-*` worktrees.
   geometry), plus `process-restart` and `legacy-import`.
 - **CME harness:** on Gecko 159 the harness sometimes started a test before its test
   page had loaded. I fixed this in the local dev folder,
-  `Zen-Mods\context-menu-editor\tools\native-sine-probe.py`. That folder is not in git.
+  `Zen-Mods\context-menu-editor\tools\native-sine-probe.py`. It is now in git at `development/context-menu-editor/tools/native-sine-probe.py`.
 - **SES:** the settings harness uses `new Function()`, which Gecko 159 now blocks in
   browser windows. The harness needs rewriting; the 1.3.4 code itself is not the cause.
 
@@ -92,7 +92,7 @@ live in the `Zen-Mods-*` worktrees.
 - Physical mouse and keyboard input, and real RSS or GitHub live folders, for Better
   Zen Folders.
 
-## Decisions that are yours
+## Decisions that were open on 2026-11-07
 
 1. **Accept and install.** After you try the branches, they can be merged to `main`
    and installed.

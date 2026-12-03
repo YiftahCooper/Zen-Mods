@@ -28,8 +28,12 @@ class Marionette:
         self.sock.settimeout(60)
         self.buf = b''
         self.seq = 0
-        self.read()
-        self.command('WebDriver:NewSession', {'capabilities': {'alwaysMatch': {}}})
+        try:
+            self.read()
+            self.command('WebDriver:NewSession', {'capabilities': {'alwaysMatch': {}}})
+        except Exception:
+            self.sock.close()
+            raise
         self.profile = profile
 
     def read(self):
@@ -41,7 +45,10 @@ class Marionette:
         n, self.buf = self.buf.split(b':', 1)
         n = int(n)
         while len(self.buf) < n:
-            self.buf += self.sock.recv(65536)
+            part = self.sock.recv(65536)
+            if not part:
+                raise EOFError('disconnected')
+            self.buf += part
         pkt, self.buf = self.buf[:n], self.buf[n:]
         return json.loads(pkt)
 
@@ -78,9 +85,15 @@ class Zen:
         (self.profile / 'user.js').write_text(
             '\n'.join(f'user_pref({json.dumps(k)}, {json.dumps(v)});' for k, v in p.items()))
         if sine and fresh:
-            head = subprocess.run(['git', '-C', str(SINE), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-            if head != SINE_PIN:
-                print(f'warning: Sine checkout is at {head or "?"}, not the pinned {SINE_PIN[:7]}', file=sys.stderr)
+            # Same Sine code as the pinned commit? (The fork's main adds files outside src/.)
+            paths = ['src', 'engine.json', 'locales']
+            same = subprocess.run(['git', '-C', str(SINE), 'diff', '--quiet', SINE_PIN, '--', *paths],
+                                  capture_output=True).returncode == 0
+            untracked = subprocess.run(['git', '-C', str(SINE), 'status', '--porcelain', '--', *paths],
+                                       capture_output=True, text=True).stdout.strip()
+            same = same and not untracked
+            if not same:
+                print(f'warning: Sine code in {SINE} differs from the pinned {SINE_PIN[:7]}', file=sys.stderr)
             js = self.profile / 'chrome' / 'JS'
             shutil.copytree(SINE / 'src', js)
             shutil.copy(SINE / 'engine.json', js / 'engine.json')

@@ -109,8 +109,8 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
   `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` on the Zen process (Gecko 159+). Without it, chrome
   scripts fail with "System access is required", even with `--remote-allow-system-access`
   and `remote.allowSystemAccess` **(checked 2026-12-03)**.
-- **Sine bootstrap fixture** (pinned Sine commit `fb0bd4ca6af888f10648e126947f7d1f82228433`,
-  which is also the fork's `main`):
+- **Sine bootstrap fixture** (pinned Sine commit `fb0bd4ca6af888f10648e126947f7d1f82228433`;
+  the fork's `main` has the same Sine code plus `everyday-tools/`):
   - `chrome/JS/` holds Sine `src/*`, plus `engine.json` and `locales/`.
   - `chrome/utils/chrome.manifest` contains:
     ```

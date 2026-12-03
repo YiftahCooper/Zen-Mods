@@ -28,6 +28,7 @@ DESC = '''return [...gBrowser.tabs].map(t => ({url: t.linkedBrowser?.currentURI?
   bubbleOf: SessionStore.getCustomTabValue(t, 'glance-bubble-home') || null,
   homeId: SessionStore.getCustomTabValue(t, 'glance-bubble-id') || null, pending: t.hasAttribute('pending')}));'''
 out = {}
+z = z2 = None
 try:
     z = Zen('bubbles-restart', prefs=PREFS)
     z.ready()
@@ -57,9 +58,11 @@ try:
         const res = await G.openGlance({clientX: 50, clientY: 50, width: 40, height: 40}, page, home); await sleep(2000);
         return {found: !!page && !!home, hidden, restored: res === page, glance: page.hasAttribute('zen-glance-tab'),
                 loadedUrl: page.linkedBrowser.currentURI.spec, title: page.linkedBrowser.contentTitle, pending: page.hasAttribute('pending')};''')
-    z2.close()
 except Exception as e:
     out['error'] = repr(e)[:600]
 finally:
+    for b in (z2, z):
+        if b and b.p.poll() is None:
+            b.close()
     srv.shutdown()
 print(json.dumps(out, indent=1))
