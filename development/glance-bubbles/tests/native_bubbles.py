@@ -4,13 +4,13 @@ Run: python3 -I development/glance-bubbles/tests/native_bubbles.py
 Needs development/tools/setup-linux-zen.sh and a Sine checkout (see zenprobe.py).
 Starts its own local test server; never touches any other profile.
 """
-import http.server, json, socketserver, sys, threading, time
+import http.server, json, shutil, socketserver, sys, threading, time
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'development' / 'tools'))
-from zenprobe import Zen  # noqa: E402
+from zenprobe import HERE, Zen  # noqa: E402
 
 MOD = REPO / 'glance-bubbles'
 
@@ -351,6 +351,7 @@ def side_by_side_check():
 
 
 def main():
+    start = time.time_ns()
     try:
         with Zen('gb-native', mods=[MOD]) as zen:
             zen.ready()
@@ -366,6 +367,10 @@ def main():
 
     failed = [n for n, ok, _ in results if not ok]
     print(f'\n{len(results) - len(failed)}/{len(results)} passed')
+    if not failed:  # keep the disposable profiles only when something needs looking at
+        for d in (HERE / 'zenprobe-profiles').glob('gb-*'):
+            if int(d.name.rsplit('-', 1)[-1]) > start:
+                shutil.rmtree(d, ignore_errors=True)
     sys.exit(1 if failed else 0)
 
 
