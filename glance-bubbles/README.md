@@ -1,0 +1,97 @@
+# Glance Bubbles
+
+Minimise a Glance into a small round bubble and keep reading the page you opened it from.
+The minimised page keeps loading. Click the bubble to bring it back as a normal Glance.
+
+Glance itself is unchanged: it opens the same way and keeps its Close, Expand and Split
+buttons. This mod adds one more button, **Minimise**, at the bottom of that column.
+
+![A Glance with the Minimise button at the bottom of its button column](screenshots/minimise-button.png)
+
+Two minimised pages as bubbles on the right. The lower one is still loading; the upper
+one is selected with the keyboard, showing its close button:
+
+![Two bubbles on the right edge of the page, one with a loading ring](screenshots/bubbles.png)
+
+Captured in a test copy of Zen 1.25b with simple test pages, next to Glance Controls.
+
+## Install
+
+With [Sine](https://github.com/CosmoCreeper/Sine) installed, paste this URL into
+**Settings → Sine Mods → Install from GitHub**:
+
+```text
+https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles
+```
+
+Allow JavaScript mods in Sine and restart Zen once after installing.
+
+Version 0.1.0 is being tried out on its own branch, which is why the URL above says
+`glance-bubbles` instead of `main`. Once it moves to `main`, your installed copy updates
+itself to follow it.
+
+## Using it
+
+- **Minimise:** in an open Glance, press the Minimise button (two arrows pointing
+  at a line). The Glance closes into a bubble on the page's edge, and the page keeps loading.
+- **Loading:** a ring spins around the bubble while the page loads. When it finishes, the
+  bubble pulses twice.
+- **Bring it back:** click the bubble. The page opens again as a Glance over the same tab.
+  If another Glance is open on that tab, the two swap: the open one becomes a bubble.
+- **Move the bubbles:** drag any bubble. They stay together in one column and snap to the
+  nearest side. Their position is remembered.
+- **Close a page:** hover the bubble and click the small ×, or right-click the bubble.
+- **Right-click menu:** Open as Glance, Open as tab, Close page.
+- **Keyboard:** Tab to a bubble, then Enter to bring it back, or Delete to close it.
+
+## Where bubbles belong
+
+A Glance belongs to the tab you opened it from, and so do its bubbles. Switch to another
+tab and its bubbles hide; come back and they're there again. Closing a tab closes its
+minimised pages, just as closing a tab closes its Glance. A page that would ask "Leave this
+page?" becomes a normal tab instead, so nothing you typed is lost.
+
+After a restart, minimised pages come back as bubbles on their tab. They reload when you
+open them, like any tab after a restart.
+
+## Settings
+
+Open **Glance Bubbles → Configure** in Sine.
+
+| Setting | What it does |
+| --- | --- |
+| **Bubble Size** | Small, Medium or Large. |
+| **Snap bubbles to the nearest side after dragging** | On by default. Turn it off to leave them exactly where you drop them. |
+| **Pulse when a minimised page finishes loading** | On by default. |
+
+The bubbles respect the system's "reduce motion" setting: no spinning or pulsing then.
+
+## Turning it off
+
+Disabling or removing the mod turns every minimised page back into a normal tab next to
+the tab it came from. No page is lost.
+
+## How it works
+
+A minimised page is an ordinary tab that Zen keeps hidden, so it loads as any background
+tab does. Like any background tab, its timers run a little slower while hidden. The mod
+remembers which tab each page belongs to in Zen's saved session, which is how bubbles
+survive a restart.
+
+Zen has no official mod interface, so this mod uses Zen's Glance internals. It checks
+for them when Zen starts and stays inactive if a Zen update changes them.
+
+Works alongside [Glance Controls](../glance-controls/): Minimise sits below its buttons
+at the same size.
+
+## Known limits
+
+- Tested on Zen 1.25b. Essentials and split view as the source tab are not yet tested.
+- Opening many minimised pages costs the same memory as the same number of tabs.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Development notes and tests:
+[development/glance-bubbles](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-bubbles).

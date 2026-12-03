@@ -11,6 +11,7 @@ Each mod has its own settings, version and README. Install only the mods you wan
 | [Better Zen Folders](better-zen-folders/) | Sticky tabs, clearer folder controls, colours, grouped previews and precise drag destinations. | [Better Zen Folders folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/better-zen-folders) |
 | [Zen Icons](zen-icons/) | Searchable icons, emoji and custom images for tabs, folders and Spaces. | [Zen Icons folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/zen-icons) |
 | [Glance Controls](glance-controls/) | Choose the side, vertical position, size, order, and visibility of Glance buttons, with a Copy URL button. | [Glance Controls folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls) |
+| [Glance Bubbles](glance-bubbles/) | Minimise a Glance into a draggable bubble on its tab while the page keeps loading. | [Glance Bubbles folder](https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles) (trial branch) |
 | [Context Menu Editor](context-menu-editor/) | Arrange right-click menus, create submenus and customize item names and icons. | [Context Menu Editor folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/context-menu-editor) |
 | [Define Word](define-word/) | Compact English and Hebrew definitions, configurable dictionaries and a keyboard shortcut. | [Define Word folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word) |
 
@@ -49,6 +50,6 @@ See each mod's README and license. Linked forks retain their own licenses and up
 
 ## Development archives
 
-Rules for people and AI agents working on these mods are in [AGENTS.md](AGENTS.md) and the [mod development skill](.claude/skills/zen-sine-mod-dev/SKILL.md). The [November 2026 performance audit](development/perf-audit-2026-11/) records how the mods were made cheap with many tabs open, and [Glance Bubbles](development/glance-bubbles/) holds the design notes for a mod in progress. [development/tools](development/tools/) sets up a disposable Linux Zen for tests.
+Rules for people and AI agents working on these mods are in [AGENTS.md](AGENTS.md) and the [mod development skill](.claude/skills/zen-sine-mod-dev/SKILL.md). The [November 2026 performance audit](development/perf-audit-2026-11/) records how the mods were made cheap with many tabs open, and [Glance Bubbles](development/glance-bubbles/) holds that mod's design notes and tests. [development/tools](development/tools/) sets up a disposable Linux Zen for tests.
 
 [Better Pins candidate 4](development/better-pins/) preserves experimental source, build and test tools, design decisions, known limitations and the inputs needed to resume development. It is a development archive, not an everyday-profile release or an entry in the installable catalogue.

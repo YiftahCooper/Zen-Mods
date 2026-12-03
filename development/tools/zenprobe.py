@@ -66,8 +66,34 @@ class Marionette:
         return self.command('WebDriver:ExecuteScript', {'script': script, 'args': list(args)}).get('value')
 
 
+def install_mods(target, mods):
+    """Stage mod folders the way Sine installs them: sine-mods/<id>/, mods.json, chrome.css."""
+    target.mkdir()
+    installed = {}
+    for order, folder in enumerate(mods):
+        folder = Path(folder)
+        manifest = json.loads((folder / 'theme.json').read_text())
+        mod_id = manifest['id']
+        dest = target / mod_id
+        files = [*manifest.get('scripts', {}), manifest.get('preferences'),
+                 manifest.get('style', {}).get('chrome'), manifest.get('style', {}).get('content'), 'theme.json']
+        dest.mkdir()
+        for name in filter(None, files):
+            shutil.copy(folder / name, dest / name)
+        manifest.update(enabled=True, **{'no-updates': True})
+        for script in manifest.get('scripts', {}).values():
+            script.setdefault('loadOrder', 10 + order)
+        installed[mod_id] = manifest
+    (target / 'mods.json').write_text(json.dumps(installed))
+    (target / 'chrome.css').write_text('\n'.join(
+        f'@import url("chrome://sine/content/{m["id"]}/{m["style"]["chrome"]}");'
+        for m in installed.values() if m.get('style', {}).get('chrome')))
+    (target / 'content.css').write_text('')
+
+
 class Zen:
-    def __init__(self, name, sine=True, system_env=True, extra_args=(), prefs=None, profile=None):
+    def __init__(self, name, sine=True, system_env=True, extra_args=(), prefs=None, profile=None, mods=()):
+        """mods: folders of Sine mods (each with theme.json) to install, as Sine would."""
         fresh = profile is None
         self.profile = Path(profile or HERE / 'zenprobe-profiles' / f'{name}-{time.time_ns()}').resolve()
         if not self.profile.is_relative_to(HERE.resolve()):
@@ -80,7 +106,8 @@ class Zen:
              'zen.welcome-screen.seen': True, 'browser.startup.page': 0,
              'browser.shell.checkDefaultBrowser': False, 'app.update.disabledForTesting': True,
              'datareporting.policy.dataSubmissionEnabled': False,
-             'sine.auto-updates': False, 'sine.engine.auto-update': False}
+             'sine.auto-updates': False, 'sine.engine.auto-update': False,
+             'sine.allow-unsafe-js': True}
         p.update(prefs or {})
         (self.profile / 'user.js').write_text(
             '\n'.join(f'user_pref({json.dumps(k)}, {json.dumps(v)});' for k, v in p.items()))
@@ -98,7 +125,10 @@ class Zen:
             shutil.copytree(SINE / 'src', js)
             shutil.copy(SINE / 'engine.json', js / 'engine.json')
             shutil.copytree(SINE / 'locales', js / 'locales')
-            (self.profile / 'chrome' / 'sine-mods').mkdir()
+            engine = json.loads((SINE / 'engine.json').read_text())
+            engine['version'] = engine['updates'][0]['version']
+            (js / 'engine.json').write_text(json.dumps(engine))
+            install_mods(self.profile / 'chrome' / 'sine-mods', mods)
             u = self.profile / 'chrome' / 'utils'
             u.mkdir()
             (u / 'chrome.manifest').write_text(

@@ -1,0 +1,539 @@
+// Glance Bubbles 0.1.0
+// Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
+// ordinary tab; clicking the bubble reopens it as a normal Glance.
+// Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
+(() => {
+  const LOG = '[Glance Bubbles]';
+  const G = window.gZenGlanceManager;
+  const SS = window.SessionStore;
+  // Zen has no mod API: check every internal this mod relies on, and stay out of the
+  // way (no button, no bubbles) if any of them is missing.
+  if (!G || !SS || !window.gBrowser
+      || typeof G.openGlance !== 'function' || typeof G.fullyOpenGlance !== 'function'
+      || typeof G.getTabOrGlanceParent !== 'function' || typeof G.closeGlance !== 'function'
+      || typeof gBrowser.hideTab !== 'function' || typeof gBrowser.showTab !== 'function'
+      || typeof SS.setCustomTabValue !== 'function') {
+    console.warn(LOG, 'Zen Glance internals not found; the mod stays inactive.');
+    return;
+  }
+
+  // Sine can load a script twice in one window (Sine #790). Replace an older copy,
+  // handing its bubbles over instead of turning them into tabs.
+  let handoff = null;
+  if (window.gGlanceBubbles) {
+    try { handoff = window.gGlanceBubbles.destroy({ reload: true }); } catch (e) { console.error(LOG, e); }
+  } else if (window.__glanceBubblesHandoff && Date.now() - window.__glanceBubblesHandoff.at < 10000) {
+    handoff = window.__glanceBubblesHandoff.pages;
+  }
+  delete window.__glanceBubblesHandoff;
+
+  const XHTML = 'http://www.w3.org/1999/xhtml';
+  const SVG = 'http://www.w3.org/2000/svg';
+  const KEY_HOME = 'glance-bubbles-home-id';   // on a tab that has bubbles
+  const KEY_PAGE = 'glance-bubbles-page-of';   // on a minimised page: its home's id
+  const ATTR = 'glance-bubble';                // on a minimised page tab
+  const BUTTON = 'glance-bubbles-minimise';
+  const CONTAINER = 'zen-glance-sidebar-container';
+  const SIZES = { small: 36, medium: 44, large: 56 };
+  const MARGIN = 12, GAP = 8, DRAG_START = 4;
+  const WATCHED = new Set(['busy', 'image', 'label', 'pending']);
+
+  const pages = new Map();          // page tab -> home tab
+  const homeIds = new WeakMap();    // home tab -> id
+  let layer = null, menu = null, menuPage = null;
+  let shownHome = null, frame = 0, closing = false, destroyed = false;
+  const ownShows = new WeakSet();   // pages this mod is un-hiding itself
+
+  // ---------- preferences (read once, then follow changes) ----------
+  const prefs = {};
+  function readPrefs() {
+    const P = Services.prefs;
+    prefs.size = SIZES[P.getStringPref('glance.bubbles.size', 'medium')] || SIZES.medium;
+    prefs.snap = P.getBoolPref('glance.bubbles.snap', true);
+    prefs.pulse = P.getBoolPref('glance.bubbles.pulse', true);
+    const [x, y] = P.getStringPref('glance.bubbles.position', '1,0.15').split(',').map(Number);
+    prefs.x = Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 1;
+    prefs.y = Number.isFinite(y) ? Math.min(1, Math.max(0, y)) : 0.15;
+  }
+  const prefObserver = { observe() { readPrefs(); scheduleLayout(); } };
+  readPrefs();
+  Services.prefs.addObserver('glance.bubbles.', prefObserver);
+
+  // ---------- links between pages and their home tab (survive restarts) ----------
+  function homeId(home) {
+    let id = homeIds.get(home) || SS.getCustomTabValue(home, KEY_HOME);
+    if (!id) {
+      id = Services.uuid.generateUUID().toString();
+      SS.setCustomTabValue(home, KEY_HOME, id);
+    }
+    homeIds.set(home, id);
+    return id;
+  }
+  function link(page, home) {
+    const id = homeId(home);
+    if (SS.getCustomTabValue(page, KEY_PAGE) !== id) SS.setCustomTabValue(page, KEY_PAGE, id);
+    pages.set(page, home);
+  }
+  function unlink(page) {
+    const home = pages.get(page);
+    pages.delete(page);
+    if (SS.getCustomTabValue(page, KEY_PAGE)) SS.deleteCustomTabValue(page, KEY_PAGE);
+    if (home && ![...pages.values()].includes(home) && SS.getCustomTabValue(home, KEY_HOME)) {
+      SS.deleteCustomTabValue(home, KEY_HOME);
+      homeIds.delete(home);
+    }
+  }
+  function unhide(page) {
+    page.removeAttribute(ATTR);
+    if (page.hidden) {
+      ownShows.add(page);
+      gBrowser.showTab(page);
+      ownShows.delete(page);
+    }
+  }
+
+  // ---------- minimise / restore / open as tab / close ----------
+  function glanceBusy() {
+    return G._animating || G.animatingOpen || G.animatingFullOpen || G.closingGlance;
+  }
+  function minimise() {
+    const page = gBrowser.selectedTab;
+    if (!page?.hasAttribute('zen-glance-tab') || glanceBusy()) return false;
+    const home = G.getTabOrGlanceParent(page);
+    if (!home || home === page || home.closing) return false;
+    // Everything below runs in one go, so Zen never draws the in-between state
+    // (the page briefly selected as a full tab).
+    page.setAttribute(ATTR, 'true');
+    G.fullyOpenGlance({ forSplit: true });
+    if (page.hasAttribute('zen-glance-tab')) {   // Zen did not convert it
+      page.removeAttribute(ATTR);
+      return false;
+    }
+    // Zen pins it when the tab is in a folder and "owned tabs in folder" is on.
+    if (page.pinned) gBrowser.unpinTab(page);
+    if (gBrowser.selectedTab === page) gBrowser.selectedTab = home;
+    gBrowser.hideTab(page);
+    link(page, home);
+    render();
+    return true;
+  }
+
+  function contentPoint(el) {
+    const panels = document.getElementById('tabbrowser-tabpanels');
+    const a = panels?.getBoundingClientRect();
+    const b = el?.getBoundingClientRect();
+    if (!a || !b || !b.width) return { clientX: MARGIN, clientY: MARGIN, width: prefs.size, height: prefs.size };
+    return { clientX: b.left - a.left, clientY: b.top - a.top, width: b.width, height: b.height };
+  }
+
+  async function restore(page, from) {
+    const home = pages.get(page);
+    if (!home) return null;
+    const selected = gBrowser.selectedTab;
+    if (selected !== home) {
+      // A Glance is open over the home tab: swap it with this bubble.
+      if (!(selected.hasAttribute('zen-glance-tab') && G.getTabOrGlanceParent(selected) === home)) return null;
+      if (!minimise()) return null;
+    }
+    const data = contentPoint(from);
+    unlink(page);
+    unhide(page);
+    if (home.hasAttribute('zen-workspace-id') && !home.hasAttribute('zen-essential')) {
+      page.setAttribute('zen-workspace-id', home.getAttribute('zen-workspace-id'));
+    }
+    render();
+    let result = null;
+    try {
+      result = await G.openGlance(data, page, home);
+    } catch (e) {
+      console.error(LOG, e);
+    }
+    if (result !== page && !page.closing && !page.hasAttribute('zen-glance-tab')) {
+      // Zen refused (for example with the sidebar fully hidden): never lose the page.
+      gBrowser.moveTabAfter(page, home);
+      gBrowser.selectedTab = page;
+    }
+    return result;
+  }
+
+  function openAsTab(page) {
+    const home = pages.get(page);
+    if (!home) return;
+    unlink(page);
+    unhide(page);
+    gBrowser.moveTabAfter(page, home);
+    gBrowser.selectedTab = page;
+    render();
+  }
+
+  async function closePage(page) {
+    if (!pages.has(page)) return;
+    // A page that asks "Leave this page?" must ask where you can see it: reopen it as a
+    // Glance and close that, which runs the page's own prompt.
+    if (!page.hasAttribute('pending') && page.linkedBrowser?.hasBeforeUnload) {
+      if (await restore(page) === page) G.closeGlance({});
+      return;
+    }
+    unlink(page);
+    gBrowser.removeTab(page, { animate: false });
+    render();
+  }
+
+  // ---------- bubble layer ----------
+  function el(tag, cls, ns = XHTML) {
+    const node = document.createElementNS(ns, tag);
+    if (cls) node.setAttribute('class', cls);
+    return node;
+  }
+  function ensureLayer() {
+    if (layer) return layer;
+    layer = el('div');
+    layer.id = 'glance-bubbles-layer';
+    layer.hidden = true;
+    layer.addEventListener('pointerdown', onPointerDown);
+    layer.addEventListener('keydown', onKeyDown);
+    layer.addEventListener('contextmenu', onContextMenu);
+    document.body.append(layer);
+    return layer;
+  }
+
+  function makeBubble(page) {
+    const bubble = el('div', 'glance-bubble');
+    bubble.setAttribute('role', 'button');
+    bubble.setAttribute('tabindex', '0');
+    bubble._page = page;
+    const icon = el('img', 'glance-bubble-icon');
+    icon.setAttribute('alt', '');
+    const ring = el('svg', 'glance-bubble-ring', SVG);
+    ring.setAttribute('viewBox', '0 0 36 36');
+    const circle = el('circle', '', SVG);
+    circle.setAttribute('cx', '18');
+    circle.setAttribute('cy', '18');
+    circle.setAttribute('r', '16');
+    ring.append(circle);
+    const close = el('div', 'glance-bubble-close');
+    close.setAttribute('role', 'button');
+    close.setAttribute('aria-label', 'Close page');
+    close.setAttribute('title', 'Close page');
+    bubble.append(icon, ring, close);
+    updateBubble(bubble, false);
+    return bubble;
+  }
+
+  function updateBubble(bubble, announce) {
+    const page = bubble._page;
+    const icon = page.getAttribute('image') || 'chrome://global/skin/icons/defaultFavicon.svg';
+    const img = bubble.firstElementChild;
+    if (img.getAttribute('src') !== icon) img.setAttribute('src', icon);
+    const title = page.getAttribute('label') || page.linkedBrowser?.currentURI?.spec || '';
+    if (bubble.getAttribute('title') !== title) {
+      bubble.setAttribute('title', title);
+      bubble.setAttribute('aria-label', `${title} (minimised Glance)`);
+    }
+    const loading = page.hasAttribute('busy');
+    const was = bubble.hasAttribute('loading');
+    if (loading !== was) bubble.toggleAttribute('loading', loading);
+    if (announce && was && !loading && prefs.pulse) {
+      bubble.removeAttribute('ready');
+      void bubble.offsetWidth; // restart the one-off animation
+      bubble.setAttribute('ready', '');
+    }
+  }
+
+  function currentHome() {
+    const selected = gBrowser.selectedTab;
+    if (!selected) return null;
+    return selected.hasAttribute('zen-glance-tab') ? G.getTabOrGlanceParent(selected) : selected;
+  }
+
+  // Show the bubbles that belong to the tab you're on.
+  function render() {
+    if (destroyed) return;
+    const home = currentHome();
+    const list = [...pages].filter(([, h]) => h === home).map(([p]) => p);
+    if (!list.length) {
+      if (layer && !layer.hidden) layer.hidden = true;
+      layer?.replaceChildren();   // drop references to closed or restored pages
+      shownHome = null;
+      return;
+    }
+    ensureLayer();
+    const have = new Map([...layer.children].map(b => [b._page, b]));
+    for (const [page, bubble] of have) if (!list.includes(page)) bubble.remove();
+    for (const page of list) if (!have.has(page)) layer.append(makeBubble(page));
+    shownHome = home;
+    layer.hidden = false;
+    layout();
+  }
+
+  function area() {
+    const r = document.getElementById('tabbrowser-tabpanels')?.getBoundingClientRect();
+    return r && r.width ? r : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  }
+  function place(rect, fx, fy) {
+    const count = layer.children.length;
+    const size = prefs.size;
+    const stack = count * size + (count - 1) * GAP;
+    const left = rect.left + MARGIN + fx * Math.max(0, rect.width - 2 * MARGIN - size);
+    const top = rect.top + MARGIN + fy * Math.max(0, rect.height - 2 * MARGIN - stack);
+    layer.style.setProperty('--glance-bubble-size', `${size}px`);
+    layer.style.setProperty('--glance-bubbles-left', `${Math.round(left)}px`);
+    layer.style.setProperty('--glance-bubbles-top', `${Math.round(top)}px`);
+  }
+  function layout() {
+    if (layer && !layer.hidden) place(area(), prefs.x, prefs.y);
+  }
+  function scheduleLayout() {
+    if (frame || !layer || layer.hidden) return;
+    frame = requestAnimationFrame(() => { frame = 0; layout(); });
+  }
+
+  // ---------- pointer: click to restore, drag to move ----------
+  let drag = null;
+  function onPointerDown(event) {
+    const bubble = event.target.closest?.('.glance-bubble');
+    if (!bubble || event.button !== 0) return;
+    event.preventDefault();
+    if (event.target.closest('.glance-bubble-close')) {
+      closePage(bubble._page);
+      return;
+    }
+    const rect = area();
+    drag = { bubble, id: event.pointerId, x: event.clientX, y: event.clientY, rect,
+             fx: prefs.x, fy: prefs.y, moved: false };
+    try { bubble.setPointerCapture(event.pointerId); } catch {}
+    bubble.addEventListener('pointermove', onPointerMove);
+    bubble.addEventListener('pointerup', onPointerUp);
+    bubble.addEventListener('pointercancel', onPointerUp);
+  }
+  function fractions(d, event) {
+    const count = layer.children.length;
+    const stack = count * prefs.size + (count - 1) * GAP;
+    const spanX = Math.max(1, d.rect.width - 2 * MARGIN - prefs.size);
+    const spanY = Math.max(1, d.rect.height - 2 * MARGIN - stack);
+    const fx = Math.min(1, Math.max(0, d.fx + (event.clientX - d.x) / spanX));
+    const fy = Math.min(1, Math.max(0, d.fy + (event.clientY - d.y) / spanY));
+    return [fx, fy];
+  }
+  function onPointerMove(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START) return;
+    drag.moved = true;
+    layer.setAttribute('dragging', '');
+    const [fx, fy] = fractions(drag, event);
+    place(drag.rect, fx, fy);
+  }
+  function onPointerUp(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const { bubble, moved } = drag;
+    bubble.removeEventListener('pointermove', onPointerMove);
+    bubble.removeEventListener('pointerup', onPointerUp);
+    bubble.removeEventListener('pointercancel', onPointerUp);
+    try { if (bubble.hasPointerCapture(event.pointerId)) bubble.releasePointerCapture(event.pointerId); } catch {}
+    layer.removeAttribute('dragging');
+    if (moved) {
+      let [fx, fy] = fractions(drag, event);
+      if (prefs.snap) fx = fx < 0.5 ? 0 : 1;
+      drag = null;
+      // The pref observer re-reads and re-lays out.
+      Services.prefs.setStringPref('glance.bubbles.position', `${+fx.toFixed(4)},${+fy.toFixed(4)}`);
+      layout();
+      return;
+    }
+    drag = null;
+    if (event.type === 'pointerup') restore(bubble._page, bubble);
+  }
+
+  function onKeyDown(event) {
+    const bubble = event.target.closest?.('.glance-bubble');
+    if (!bubble) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      restore(bubble._page, bubble);
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      closePage(bubble._page);
+    }
+  }
+
+  // ---------- right-click menu ----------
+  function ensureMenu() {
+    if (menu) return menu;
+    menu = document.createXULElement('menupopup');
+    menu.id = 'glance-bubbles-menu';
+    for (const [action, label] of [['glance', 'Open as Glance'], ['tab', 'Open as tab'], ['close', 'Close page']]) {
+      const item = document.createXULElement('menuitem');
+      item.setAttribute('label', label);
+      item.dataset.action = action;
+      menu.append(item);
+    }
+    menu.addEventListener('command', event => {
+      const page = menuPage;
+      menuPage = null;
+      if (!page || !pages.has(page)) return;
+      const action = event.target.dataset.action;
+      if (action === 'glance') restore(page, [...layer.children].find(b => b._page === page));
+      else if (action === 'tab') openAsTab(page);
+      else if (action === 'close') closePage(page);
+    });
+    document.getElementById('mainPopupSet').append(menu);
+    return menu;
+  }
+  function onContextMenu(event) {
+    const bubble = event.target.closest?.('.glance-bubble');
+    if (!bubble) return;
+    event.preventDefault();
+    menuPage = bubble._page;
+    ensureMenu().openPopupAtScreen(event.screenX, event.screenY, true);
+  }
+
+  // ---------- Minimise button in Glance's button column ----------
+  const template = document.getElementById('zen-glance-sidebar-template');
+  function addButton(container) {
+    if (!container || container.querySelector(`.${BUTTON}`)) return;
+    const button = document.createXULElement('toolbarbutton');
+    button.className = `no-squircles toolbarbutton-1 ${BUTTON}`;
+    button.setAttribute('label', 'Minimise');
+    button.setAttribute('aria-label', 'Minimise to a bubble');
+    button.setAttribute('tooltiptext', 'Minimise to a bubble');
+    container.append(button);
+  }
+  function onCommand(event) {
+    if (event.target.closest?.(`.${BUTTON}`)) minimise();
+  }
+
+  // ---------- tab events (each handles only its own tab) ----------
+  function onTabSelect() {
+    if (pages.size || shownHome) render();
+  }
+  function onTabAttrModified(event) {
+    const page = event.target;
+    if (!pages.has(page) || !layer || layer.hidden) return;
+    if (!event.detail?.changed?.some(name => WATCHED.has(name))) return;
+    const bubble = [...layer.children].find(b => b._page === page);
+    if (bubble) updateBubble(bubble, true);
+  }
+  function onTabClose(event) {
+    const tab = event.target;
+    if (pages.has(tab)) {
+      pages.delete(tab);
+      render();
+      return;
+    }
+    // The home tab is closing. Like a normal Glance, its pages close with it, except a
+    // page that would ask "Leave this page?": that one becomes a normal tab instead.
+    for (const [page, home] of [...pages]) {
+      if (home !== tab) continue;
+      if (!page.hasAttribute('pending') && page.linkedBrowser?.hasBeforeUnload) {
+        unlink(page);
+        unhide(page);
+        gBrowser.moveTabAfter(page, tab);
+      } else {
+        pages.delete(page);
+        gBrowser.removeTab(page, { animate: false, skipPermitUnload: true });
+      }
+    }
+    render();
+  }
+  function onTabShow(event) {
+    // Something else showed a minimised page (another mod, window sync): treat it as an
+    // ordinary tab from now on rather than fight over it.
+    const page = event.target;
+    if (pages.has(page) && !ownShows.has(page)) {
+      unlink(page);
+      page.removeAttribute(ATTR);
+      render();
+    }
+  }
+  function onResize() {
+    scheduleLayout();
+  }
+  function onBeforeUnload() {
+    closing = true; // the window is closing: leave pages hidden for session restore
+  }
+
+  // ---------- adopt bubbles: after a restart, a reload of this mod, or a double load ----------
+  function adopt(pairs) {
+    for (const [page, home] of pairs) {
+      if (!page.isConnected || !home.isConnected || page.closing || home.closing) continue;
+      if (gBrowser.selectedTab === page) continue; // you're looking at it: leave it a tab
+      page.setAttribute(ATTR, 'true');
+      if (!page.hidden) gBrowser.hideTab(page);
+      link(page, home);
+    }
+    render();
+  }
+  function scanSession() {
+    const homes = new Map();
+    const found = [];
+    for (const tab of gBrowser.tabs) {
+      const id = SS.getCustomTabValue(tab, KEY_HOME);
+      if (id) homes.set(id, tab);
+    }
+    if (!homes.size) return;
+    for (const tab of gBrowser.tabs) {
+      const id = SS.getCustomTabValue(tab, KEY_PAGE);
+      if (!id) continue;
+      const home = homes.get(id);
+      if (home) found.push([tab, home]);
+      else SS.deleteCustomTabValue(tab, KEY_PAGE); // its tab is gone: stays a normal tab
+    }
+    adopt(found);
+  }
+
+  // ---------- start ----------
+  addButton(template?.content.querySelector(`.${CONTAINER}`));
+  for (const group of document.querySelectorAll(`.${CONTAINER}`)) addButton(group);
+  document.addEventListener('command', onCommand);
+  const tabs = gBrowser.tabContainer;
+  tabs.addEventListener('TabSelect', onTabSelect);
+  tabs.addEventListener('TabAttrModified', onTabAttrModified);
+  tabs.addEventListener('TabClose', onTabClose);
+  tabs.addEventListener('TabShow', onTabShow);
+  window.addEventListener('resize', onResize, { passive: true });
+  // Capture phase: runs before Sine's own beforeunload handler unloads this script.
+  window.addEventListener('beforeunload', onBeforeUnload, true);
+
+  if (handoff) adopt(handoff.filter(([p, h]) => p && h));
+  // Zen un-hides every tab while it starts, so look for saved bubbles only after that.
+  Promise.all([SS.promiseAllWindowsRestored, window.gZenWorkspaces?.promiseInitialized])
+    .then(() => { if (!destroyed) scanSession(); })
+    .catch(e => console.error(LOG, e));
+
+  // ---------- stop ----------
+  function destroy({ reload = false } = {}) {
+    if (destroyed) return null;
+    destroyed = true;
+    Services.prefs.removeObserver('glance.bubbles.', prefObserver);
+    document.removeEventListener('command', onCommand);
+    tabs.removeEventListener('TabSelect', onTabSelect);
+    tabs.removeEventListener('TabAttrModified', onTabAttrModified);
+    tabs.removeEventListener('TabClose', onTabClose);
+    tabs.removeEventListener('TabShow', onTabShow);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('beforeunload', onBeforeUnload, true);
+    if (frame) cancelAnimationFrame(frame);
+    template?.content.querySelectorAll(`.${BUTTON}`).forEach(b => b.remove());
+    document.querySelectorAll(`.${BUTTON}`).forEach(b => b.remove());
+    layer?.remove();
+    menu?.remove();
+    layer = menu = null;
+    const pairs = [...pages];
+    if (window.gGlanceBubbles === api) delete window.gGlanceBubbles;
+    if (closing || reload) return pairs; // keep pages hidden and linked
+    // Switched off: every minimised page becomes a normal tab next to its home tab,
+    // unless the same window loads the mod again within a few seconds (an update).
+    for (const [page, home] of pairs) {
+      unlink(page);
+      unhide(page);
+      if (home.isConnected && !home.closing) gBrowser.moveTabAfter(page, home);
+    }
+    window.__glanceBubblesHandoff = { at: Date.now(), pages: pairs };
+    return pairs;
+  }
+
+  const api = { version: '0.1.0', minimise, restore, openAsTab, closePage, destroy,
+                get pages() { return [...pages]; } };
+  window.gGlanceBubbles = api;
+  window.addUnloadListener?.(() => destroy());
+})();

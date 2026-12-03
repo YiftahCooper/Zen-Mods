@@ -1,7 +1,8 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-03: design agreed with the owner; the test build proved the risky
-mechanics (see "Test build results"). Next: the bubble UI.
+Status on 2026-12-03: version 0.1.0 is built ([`glance-bubbles/`](../../glance-bubbles/))
+and passes its native tests (see "Tests"). It is on the `glance-bubbles` branch, waiting
+for the owner's everyday use; it moves to `main` once he accepts it.
 
 ## The idea
 
@@ -110,12 +111,53 @@ Still open: whether the page shows briefly in the sidebar at startup before the 
 it again; folder-pinned home tabs (the unpin path is untested); essentials and split view;
 "leave site?" prompts on close; and the look in a real window.
 
+## Tests (version 0.1.0)
+
+`tests/native_bubbles.py` starts a disposable headless Zen with Sine and the mod
+(`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
+runs its own local test pages, then three browser sessions: the main checks, a restart,
+and the mod next to Glance Controls. It passed 24 of 24, three runs in a row, on
+2026-12-03 (Zen 1.25b, Linux).
+
+What it checks: the stylesheet applies; Glance is unchanged when Minimise isn't used;
+Minimise hides the page and shows a bubble you can click; the loading ring, then the
+pulse; bubbles follow their tab and survive Space switches; two bubbles on a tab; drag,
+snap and the saved position; click to restore as a normal Glance, swapping with an open
+one, and Expand afterwards; the close button; Open as tab; the right-click menu; a page
+with a "leave page?" handler closes through its Glance; closing the tab closes its
+bubbles; loading the script twice; turning the mod off un-hides every page, and turning
+it back on within seconds (an update) brings the bubbles back; a restart; Glance
+Controls side by side; no errors in the Browser Console.
+
+Test notes:
+- This Gecko has no `windowUtils.sendMouseEvent`, so the test dispatches pointer events
+  at the element under the point and checks separately that the point hits the bubble.
+- Zen's `-width`/`-height` command-line flags open a "Little Zen" mini window, where
+  Glance doesn't run. Resize the normal window from a chrome script instead.
+- `tab._tPos` no longer exists; use `gBrowser.tabs.indexOf(tab)`.
+
+`tools/screenshots.py <folder>` captures the README pictures the same way.
+
+Not proven by these tests: the look and feel in a real window on Windows, with real
+pages and the owner's theme; essentials, split view and folder-pinned tabs as the
+source tab; a real "leave page?" dialog (the test page registers the handler, but the
+dialog itself is not answered); dark mode.
+
+## Trying it on the branch
+
+Sine installs a folder from any branch
+(`https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles`), but
+checks for updates at the `homepage` in `theme.json`. On the branch that points to the
+branch, because the folder doesn't exist on `main` yet. When the mod moves to `main`,
+change `homepage` to the `main` URL and bump `updatedAt` in the same commit: installed
+copies then update once from the branch and follow `main` after that.
+
 ## Plan
 
-1. **Test build:** done; see the results above. The risky mechanics work, so the bubble
-   UI is next.
-2. **v1:** bubble UI (favicon, loading ring, title on hover, close on hover, right-click
-   menu), drag with pointer capture, clamped inside the window, position remembered.
+1. **Test build:** done; see the results above.
+2. **v1 (0.1.0):** built and tested; see "Tests". Bubble UI (favicon, loading ring,
+   title on hover, close on hover, right-click menu), drag with pointer capture, clamped
+   inside the window, position remembered.
 3. **Definition of done:** every Glance works exactly as before when Minimise isn't used;
    no stray tabs in the sidebar; no Browser Console errors; disabling the mod loses no
    pages. Then a short checklist for the owner's everyday use; installing there needs the

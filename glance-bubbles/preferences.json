@@ -1,0 +1,26 @@
+[
+  {
+    "type": "dropdown",
+    "property": "glance.bubbles.size",
+    "label": "Bubble Size",
+    "defaultValue": "medium",
+    "placeholder": false,
+    "options": [
+      { "label": "Small", "value": "small" },
+      { "label": "Medium", "value": "medium" },
+      { "label": "Large", "value": "large" }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "property": "glance.bubbles.snap",
+    "label": "Snap bubbles to the nearest side after dragging",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "property": "glance.bubbles.pulse",
+    "label": "Pulse when a minimised page finishes loading",
+    "defaultValue": true
+  }
+]
