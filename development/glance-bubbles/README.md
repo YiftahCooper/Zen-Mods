@@ -1,6 +1,6 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-03: version 0.1.0 is built ([`glance-bubbles/`](../../glance-bubbles/))
+Status on 2026-12-03: version 0.1.1 is built ([`glance-bubbles/`](../../glance-bubbles/))
 and passes its native tests (see "Tests"). It is on the `glance-bubbles` branch, waiting
 for the owner's everyday use; it moves to `main` once he accepts it.
 
@@ -117,9 +117,11 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 28 of 28 on 2026-12-03 (Zen 1.25b, Linux).
+passed 31 of 31 on 2026-12-03 (Zen 1.25b, Linux).
 
-What it checks: the stylesheet applies; Glance is unchanged when Minimise isn't used;
+What it checks: the stylesheet applies; the bubble is round; Minimise animates the
+Glance into the exact spot where its bubble appears and leaves the page behind fully
+restored; Glance is unchanged when Minimise isn't used;
 Minimise hides the page and shows a bubble you can click; the loading ring, then the
 pulse; bubbles follow their tab and survive Space switches; two bubbles on a tab; drag,
 snap and the saved position; click to restore as a normal Glance, swapping with an open
@@ -145,6 +147,23 @@ Test notes:
 - Zen's `-width`/`-height` command-line flags open a "Little Zen" mini window, where
   Glance doesn't run. Resize the normal window from a chrome script instead.
 - `tab._tPos` no longer exists; use `gBrowser.tabs.indexOf(tab)`.
+- Zen gives every element squircle corners (`corner-shape: superellipse(...)`) unless it
+  has the class `no-squircles`; a `border-radius: 50%` circle then looks like a rounded
+  square. The squircle is stronger on Windows than in the Linux build. Firefox reports
+  `corner-shape: round` as `superellipse(1)`.
+- An open Glance panel has `transform: none !important`, so animating `transform` on it
+  does nothing. Animate the separate `translate` and `scale` properties instead.
+
+## Minimise animation (0.1.1)
+
+Like Zen's own Glance closing: the Glance panel shrinks and moves to the spot where its
+bubble will appear (worked out from the bubble settings, one layout read), fading out
+near the end; its buttons fade; the page behind returns from its dimmed, 97% size. Only
+`translate`, `scale` and `opacity` are animated (Web Animations API), so the compositor
+does the work. The page is converted into a hidden tab in one step when the animation
+ends, as before, and the new bubble pops in. With the system's "reduce motion" setting
+there is no animation. During the 320 ms, a second Minimise is ignored; if the Glance is
+closed or switched meanwhile, Minimise is called off.
 
 - Firefox shows a "leave page?" dialog only after you've interacted with the page; the
   test page never is, so its Glance closes without asking.

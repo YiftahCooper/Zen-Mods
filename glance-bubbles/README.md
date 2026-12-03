@@ -26,14 +26,14 @@ https://github.com/YiftahCooper/Zen-Mods/tree/glance-bubbles/glance-bubbles
 
 Allow JavaScript mods in Sine and restart Zen once after installing.
 
-Version 0.1.0 is being tried out on its own branch, which is why the URL above says
+Version 0.1.1 is being tried out on its own branch, which is why the URL above says
 `glance-bubbles` instead of `main`. Once it moves to `main`, your installed copy updates
 itself to follow it.
 
 ## Using it
 
 - **Minimise:** in an open Glance, press the Minimise button (two arrows pointing
-  at a line). The Glance closes into a bubble on the page's edge, and the page keeps loading.
+  at a line). The Glance shrinks into a bubble on the page's edge, and the page keeps loading.
 - **Loading:** a ring spins around the bubble while the page loads. When it finishes, the
   bubble pulses twice.
 - **Bring it back:** click the bubble. The page opens again as a Glance over the same tab.

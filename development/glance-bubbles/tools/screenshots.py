@@ -27,7 +27,7 @@ try:
         z.m.chrome(WRAP % '''await T.home(arguments[0]); await T.glance(arguments[1]); await sleep(800); return 1;''',
                    BASE + '/home-page', BASE + '/glance-page')
         shot('1-glance')
-        z.m.chrome(WRAP % '''T.clickMinimise(); await sleep(300); await T.glance(arguments[0], false); T.clickMinimise();
+        z.m.chrome(WRAP % '''await T.clickMinimise(); await sleep(300); await T.glance(arguments[0], false); await T.clickMinimise();
             await sleep(400); return 1;''', BASE + '/slow?ms=6000')
         shot('2-bubbles')
         z.m.chrome(WRAP % '''T.bubbles()[0].focus(); await sleep(300); return 1;''')

@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.0
+// Glance Bubbles 0.1.1
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -44,7 +44,7 @@
   const pages = new Map();          // page tab -> home tab
   const homeIds = new WeakMap();    // home tab -> id
   let layer = null, menu = null, menuPage = null;
-  let shownHome = null, frame = 0, closing = false, destroyed = false, started = false;
+  let shownHome = null, frame = 0, closing = false, destroyed = false, started = false, minimising = false;
   const ownShows = new WeakSet();   // pages this mod is un-hiding itself
 
   // ---------- preferences (read once, then follow changes) ----------
@@ -97,15 +97,87 @@
 
   // ---------- minimise / restore / open as tab / close ----------
   function glanceBusy() {
-    return G._animating || G.animatingOpen || G.animatingFullOpen || G.closingGlance;
+    return minimising || G._animating || G.animatingOpen || G.animatingFullOpen || G.closingGlance;
   }
-  function minimise() {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Where the bubble for one more page on this tab will appear (no layout read but one).
+  function nextBubbleRect(home) {
+    const index = [...pages.values()].filter(h => h === home).length;
+    const rect = area();
+    const size = prefs.size;
+    const stack = (index + 1) * size + index * GAP;
+    const left = rect.left + MARGIN + prefs.x * Math.max(0, rect.width - 2 * MARGIN - size);
+    const top = rect.top + MARGIN + prefs.y * Math.max(0, rect.height - 2 * MARGIN - stack)
+      + index * (size + GAP);
+    return { left, top, width: size, height: size };
+  }
+
+  // Shrink the Glance into its bubble's spot while the page behind it comes back, the
+  // way Zen closes a Glance. Only transform and opacity change, so the compositor does
+  // the work. Resolves when done (or at once with reduced motion).
+  function animateMinimise(page, home) {
+    const wrapper = G.browserWrapper;
+    if (reducedMotion.matches || !wrapper?.isConnected || !wrapper.contains(page.linkedBrowser)) {
+      return Promise.resolve([]);
+    }
+    const from = wrapper.getBoundingClientRect();
+    if (!from.width || !from.height) return Promise.resolve([]);
+    const to = nextBubbleRect(home);
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const scale = Math.max(to.width / from.width, to.height / from.height);
+    const timing = { duration: 320, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' };
+    // translate and scale, not transform: Zen pins an open Glance with
+    // `transform: none !important`, which would win over the animation.
+    const animations = [
+      wrapper.animate([
+        { translate: '0 0', scale: '1', opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.6 },
+        { translate: `${dx}px ${dy}px`, scale: `${scale}`, opacity: 0, offset: 1 },
+      ], timing),
+    ];
+    const buttons = wrapper.querySelector(`.${CONTAINER}`);
+    if (buttons) animations.push(buttons.animate({ opacity: [1, 0] }, { duration: 120, fill: 'forwards' }));
+    const behind = home.linkedBrowser?.closest('.browserSidebarContainer');
+    if (behind) {
+      const cs = getComputedStyle(behind);
+      animations.push(behind.animate(
+        { transform: [cs.transform === 'none' ? 'none' : cs.transform, 'none'], opacity: [cs.opacity, 1] },
+        timing));
+    }
+    wrapper.style.pointerEvents = 'none';
+    return Promise.all(animations.map(a => a.finished)).then(() => animations, () => animations)
+      .finally(() => { wrapper.style.pointerEvents = ''; });
+  }
+
+  async function minimise() {
     const page = gBrowser.selectedTab;
     if (!page?.hasAttribute('zen-glance-tab') || glanceBusy()) return false;
     const home = G.getTabOrGlanceParent(page);
     if (!home || home === page || home.closing) return false;
     // Firefox never hides a tab that is sharing the camera, microphone or screen.
     if (page.linkedBrowser?._sharingState?.webRTC?.sharing) return false;
+    minimising = true;
+    let animations = [];
+    try {
+      animations = await animateMinimise(page, home);
+    } catch (e) {
+      console.error(LOG, e);
+    } finally {
+      minimising = false;
+    }
+    const done = convert(page, home);
+    // The animations hold their last frame until the page is converted, then let go.
+    for (const a of animations) a.cancel();
+    if (done) popIn(page);
+    return done;
+  }
+
+  function convert(page, home) {
+    // Zen or you may have closed or switched the Glance during the animation.
+    if (destroyed || gBrowser.selectedTab !== page || !page.hasAttribute('zen-glance-tab')
+        || G.getTabOrGlanceParent(page) !== home || home.closing) return false;
     // Everything below runs in one go, so Zen never draws the in-between state
     // (the page briefly selected as a full tab).
     page.setAttribute(ATTR, 'true');
@@ -123,6 +195,13 @@
     return true;
   }
 
+  function popIn(page) {
+    if (reducedMotion.matches || !layer) return;
+    const bubble = [...layer.children].find(b => b._page === page);
+    bubble?.animate({ transform: ['scale(0.6)', 'scale(1)'], opacity: [0, 1] },
+                    { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1.4)' });
+  }
+
   function contentPoint(el) {
     const panels = document.getElementById('tabbrowser-tabpanels');
     const a = panels?.getBoundingClientRect();
@@ -138,7 +217,8 @@
     if (selected !== home) {
       // A Glance is open over the home tab: swap it with this bubble.
       if (!(selected.hasAttribute('zen-glance-tab') && G.getTabOrGlanceParent(selected) === home)) return null;
-      if (!minimise()) return null;
+      if (!(await minimise())) return null;
+      if (!pages.has(page)) return null; // closed meanwhile
     }
     const data = contentPoint(from);
     unlink(page);
@@ -204,7 +284,8 @@
   }
 
   function makeBubble(page) {
-    const bubble = el('div', 'glance-bubble');
+    // no-squircles: Zen gives every element squircle corners unless it opts out.
+    const bubble = el('div', 'glance-bubble no-squircles');
     bubble.setAttribute('role', 'button');
     bubble.setAttribute('tabindex', '0');
     bubble._page = page;
@@ -217,7 +298,7 @@
     circle.setAttribute('cy', '18');
     circle.setAttribute('r', '16');
     ring.append(circle);
-    const close = el('div', 'glance-bubble-close');
+    const close = el('div', 'glance-bubble-close no-squircles');
     close.setAttribute('role', 'button');
     close.setAttribute('aria-label', 'Close page');
     close.setAttribute('title', 'Close page');
@@ -574,7 +655,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.0', minimise, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.1', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());
