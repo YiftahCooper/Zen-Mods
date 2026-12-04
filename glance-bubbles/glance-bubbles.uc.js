@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.5
+// Glance Bubbles 0.1.6
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -79,11 +79,17 @@
     prefs.size = readSize();
     prefs.snap = P.getBoolPref('glance.bubbles.snap', true);
     prefs.pulse = P.getBoolPref('glance.bubbles.pulse', true);
+    prefs.animate = P.getBoolPref('glance.bubbles.animations', true);
     const [x, y] = P.getStringPref('glance.bubbles.position', '1,0.15').split(',').map(Number);
     prefs.x = Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 1;
     prefs.y = Number.isFinite(y) ? Math.min(1, Math.max(0, y)) : 0.15;
   }
-  const prefObserver = { observe() { readPrefs(); scheduleLayout(); } };
+  const prefObserver = { observe() { readPrefs(); syncMotion(); scheduleLayout(); } };
+  // "Animations" off in the settings: no Minimise animation, and the bubbles keep still
+  // (chrome.css, as with the system's "reduce motion").
+  function syncMotion() {
+    if (layer && layer.hasAttribute('no-motion') === prefs.animate) layer.toggleAttribute('no-motion', !prefs.animate);
+  }
   readPrefs();
   Services.prefs.addObserver('glance.bubbles.', prefObserver);
 
@@ -195,12 +201,14 @@
 
   // Shrink the Glance into its bubble's spot while the page behind it comes back, the
   // way Zen closes a Glance, and fade the bubble in on that spot as the Glance arrives.
-  // Only translate, scale and opacity change, so the compositor does the work.
-  // Resolves when done (or at once with reduced motion).
+  // On the way the page's corners round off until it is a circle the bubble's size, so
+  // it lands as the bubble's shape. translate, scale and opacity run on the compositor;
+  // the clip is the one property that may not. Resolves when done (or at once with
+  // animations off or reduced motion).
   const DURATION = 320;
   function animateMinimise(page, home, rect, spot, bubble) {
     const wrapper = G.browserWrapper;
-    if (reducedMotion.matches || !wrapper?.isConnected || !wrapper.contains(page.linkedBrowser)) {
+    if (!prefs.animate || reducedMotion.matches || !wrapper?.isConnected || !wrapper.contains(page.linkedBrowser)) {
       return Promise.resolve([]);
     }
     const from = wrapper.getBoundingClientRect();
@@ -218,11 +226,38 @@
     // Glance fades out over it (65%-100%), so there is no moment where both are faint.
     const fadeIn = { delay: DURATION * 0.4, duration: DURATION * 0.3, easing: 'ease-out', fill: 'both' };
     const fadeOut = { delay: DURATION * 0.65, duration: DURATION * 0.35, easing: 'ease-in', fill: 'both' };
+    // Shrink by the same ratio in each moment (like a zoom), not the same number of
+    // pixels: a straight line from 1 to 0.06 would leave the Glance large until the very
+    // end, still twice the bubble's size when the bubble shows.
+    const steps = [0, 0.25, 0.5, 0.75, 1];
     const animations = [
-      wrapper.animate({ translate: ['0 0', `${dx}px ${dy}px`], scale: ['1', `${scale}`] }, timing),
+      wrapper.animate({ translate: ['0 0', `${dx}px ${dy}px`] }, timing),
+      wrapper.animate(steps.map(t => ({ scale: `${scale ** t}`, offset: t })), timing),
       wrapper.animate({ opacity: [1, 0] }, fadeOut),
-      bubble.animate({ opacity: [0, 1], transform: ['scale(0.85)', 'none'] }, fadeIn),
+      // The bubble rides along: same centre and the same size as the Glance's circle at
+      // every moment (Zen scales the Glance about its centre), so as it fades in the
+      // round Glance turns into the bubble rather than landing beside it.
+      bubble.animate(steps.map(t => ({
+        transform: `translate(${-dx * (1 - t)}px, ${-dy * (1 - t)}px) scale(${scale ** (t - 1)})`, offset: t,
+      })), { ...timing, fill: 'both' }),
+      bubble.animate({ opacity: [0, 1] }, fadeIn),
     ];
+    // The clip goes on the page, not the whole Glance: its buttons sit just outside the
+    // page and fade out on their own. It reaches the full circle at 70% of the way, so
+    // the Glance is round by the time the bubble shows through it.
+    const stack = page.linkedBrowser.closest('.browserStack');
+    const s = stack && wrapper.contains(stack) ? stack.getBoundingClientRect() : null;
+    if (s?.width && s.height) {
+      const m = Math.min(from.width, from.height);
+      const cx = from.left + from.width / 2 - s.left, cy = from.top + from.height / 2 - s.top;
+      const r0 = parseFloat(getComputedStyle(stack).borderTopLeftRadius) || 0;
+      const end = `inset(${cy - m / 2}px ${s.width - cx - m / 2}px ${s.height - cy - m / 2}px ${cx - m / 2}px round ${m / 2}px)`;
+      animations.push(stack.animate([
+        { clipPath: `inset(0px 0px 0px 0px round ${r0}px)` },
+        { clipPath: end, offset: 0.7 },
+        { clipPath: end },
+      ], timing));
+    }
     const buttons = wrapper.querySelector(`.${CONTAINER}`);
     if (buttons) animations.push(buttons.animate({ opacity: [1, 0] }, { duration: 120, fill: 'forwards' }));
     const behind = home.linkedBrowser?.closest('.browserSidebarContainer');
@@ -389,6 +424,7 @@
     layer = el('div');
     layer.id = 'glance-bubbles-layer';
     layer.hidden = true;
+    layer.toggleAttribute('no-motion', !prefs.animate);
     layer.addEventListener('pointerdown', onPointerDown);
     layer.addEventListener('click', onClick);
     layer.addEventListener('keydown', onKeyDown);
@@ -807,7 +843,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.5', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.6', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

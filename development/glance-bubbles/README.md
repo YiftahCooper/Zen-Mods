@@ -1,11 +1,11 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-04: version 0.1.5 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+Status on 2026-12-04: version 0.1.6 ([`glance-bubbles/`](../../glance-bubbles/)) is on
 `main`. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
 fixed (see "Owner feedback"); he then asked for a final review and release without
 trying the last fixes himself (0.1.4), and updated his everyday copy to it. 0.1.5 adds
-his next three requests (see "Owner requests on 0.1.4"). Two independent reviews and 42
-native checks (see "Tests") back it.
+his next three requests (see "Owner requests on 0.1.4"), 0.1.6 the two after that (see
+"Owner requests on 0.1.5"). Two independent reviews and 45 native checks (see "Tests") back it.
 
 ## The idea
 
@@ -120,11 +120,13 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 42 of 42 on 2026-12-04 (Zen 1.25b, Linux).
+passed 45 of 45 on 2026-12-04 (Zen 1.25b, Linux).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
-restored; Glance is unchanged when Minimise isn't used;
+restored; the page rounds into a circle exactly the bubble's size and the bubble rides on
+it as it fades in; Animations off minimises without animating and keeps bubbles still;
+Glance is unchanged when Minimise isn't used;
 Minimise hides the page and shows a bubble you can click; the × appears at once when the
 pointer reaches the bubble's corner; the outline and exact size; the loading ring, then the
 pulse; a size change resizes open bubbles and moves overlapping ones apart; the old
@@ -239,6 +241,29 @@ would get a hidden copy of the page with no bubble).
   page. The bubble is now `box-sizing: border-box`, so it is exactly the chosen size, and
   the loading ring is drawn in CSS pixels at a fixed 4 px outside the edge for any size.
 
+## Owner requests on 0.1.5 (2026-12-04), in 0.1.6
+
+- **"It's kind of a square fadeaway into the circular bubble; make it more like it's
+  fading into a circle."** Three changes to the Minimise animation:
+  - The page's `.browserStack` gets an animated `clip-path: inset(... round ...)` that
+    goes from the Glance's rounded rectangle to a centred circle (reached at 70% of the
+    way), so it arrives as a circle exactly the bubble's size. The clip is on the page,
+    not the whole Glance, because the Glance's buttons sit just outside the page.
+  - The Glance shrinks geometrically (the same ratio each moment, five keyframes)
+    instead of linearly. Linearly it stayed large until the end: still about twice the
+    bubble's size when the bubble appeared.
+  - The bubble no longer waits at its spot. It rides on the shrinking Glance with the
+    same centre and size as its circle (Zen scales the Glance about its centre), so as
+    it fades in the round Glance turns into it. The fade timings (bubble 40-70%, Glance
+    65-100%) are unchanged, so the earlier "gap in time" fix holds.
+
+  The clip is the one animated property that may not run on the compositor.
+- **"An option in settings to disable animations, in case of performance problems on
+  weaker PCs."** Checkbox `glance.bubbles.animations` (on by default). Off: no Minimise
+  animation (the Glance becomes its bubble at once), and the layer gets `no-motion`, which
+  chrome.css treats like the system's "reduce motion" (no spin, pulse, × fade or hover
+  transition; the loading ring shows still).
+
 ## Pre-release review (0.1.4)
 
 A second independent review before the move to `main` found, and 0.1.4 fixes:
@@ -281,4 +306,4 @@ copies have updated.
    inside the window, position remembered.
 3. **Definition of done:** met in tests: every Glance works as before when Minimise
    isn't used; no stray tabs in the sidebar; no Browser Console errors; disabling the mod
-   loses no pages. Released to `main` on 2026-12-03 (0.1.4); 0.1.5 on 2026-12-04.
+   loses no pages. Released to `main` on 2026-12-03 (0.1.4); 0.1.5 and 0.1.6 on 2026-12-04.

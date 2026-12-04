@@ -20,6 +20,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        try:
+            self.serve()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the test closed the page while it was still loading
+
+    def serve(self):
         url = urlparse(self.path)
         q = parse_qs(url.query)
         ms = int(q.get('ms', ['0'])[0])
@@ -98,7 +104,7 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.5' and r['tpl'], r)
+    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.6' and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -118,9 +124,19 @@ def run_checks(z):
         const anims = document.getAnimations().filter(a => !before.has(a)); anims.forEach(a => a.pause());
         const ghost = T.bubbles().find(x => x._page === p);
         const frames = [];
+        // The page's clip, as it looks on screen: visible width and height, corner radius.
+        const stack = p.linkedBrowser.closest('.browserStack'); const clips = {};
+        const clipAt = () => { const v = getComputedStyle(stack).clipPath;
+          const m = /inset\\(([^)]*?)(?:\\s+round\\s+([\\d.]+)px)?\\)/.exec(v); if (!m) return {v};
+          const [t, r = t, b = t, l = r] = m[1].trim().split(/\\s+/).map(parseFloat);
+          const f = stack.getBoundingClientRect().width / stack.offsetWidth;
+          return {w: Math.round((stack.offsetWidth - l - r) * f), h: Math.round((stack.offsetHeight - t - b) * f), radius: Math.round((+m[2] || 0) * f)}; };
         for (const t of [0, 100, 130, 150, 170, 190, 210, 230, 250, 280, 300, 319]) {
           anims.forEach(a => { a.currentTime = t; });
           frames.push([t, +(+getComputedStyle(wrapper).opacity).toFixed(2), ghost ? +(+getComputedStyle(ghost).opacity).toFixed(2) : -1]);
+          if (t === 0 || t === 230 || t === 319) clips[t] = clipAt();
+          if (t === 230 && ghost) { const g = ghost.getBoundingClientRect(), wr = wrapper.getBoundingClientRect();
+            clips.ride = {size: Math.round(g.width), off: Math.round(Math.hypot(g.left + g.width / 2 - (wr.left + wr.width / 2), g.top + g.height / 2 - (wr.top + wr.height / 2)))}; }
         }
         const end = wrapper.getBoundingClientRect(); const ghostRect = ghost?.getBoundingClientRect();
         anims.forEach(a => a.play()); await until(() => !T.api().busy); await sleep(30);
@@ -131,7 +147,8 @@ def run_checks(z):
         const anim = {count: anims.length, frames, sameBubble: T.bubbles()[0] === ghost,
                       ghostMoved: ghostRect && br && Math.round(Math.abs(ghostRect.left - br.left) + Math.abs(ghostRect.top - br.top)), dx: br && Math.round(end.left + end.width / 2 - (br.left + br.width / 2)),
                       dy: br && Math.round(end.top + end.height / 2 - (br.top + br.height / 2)), endWidth: Math.round(end.width),
-                      behindAfter: [behind.opacity, behind.transform], left: wrapper.getAnimations().length,
+                      behindAfter: [behind.opacity, behind.transform], left: wrapper.getAnimations().length, clips,
+                      clipAfter: getComputedStyle(stack).clipPath,
                       corner: b && getComputedStyle(b).getPropertyValue('corner-top-left-shape'),
                       plainCorner: getComputedStyle(T.layer()).getPropertyValue('corner-top-left-shape')};
         return {ok, selectedHome: gBrowser.selectedTab === h, hidden: p.hidden, sidebar: T.inSidebar(p),
@@ -147,6 +164,14 @@ def run_checks(z):
     check('Minimise animates the Glance into the spot where its bubble appears',
           a['count'] >= 2 and abs(a['dx']) <= 2 and abs(a['dy']) <= 2 and a['endWidth'] <= 70, a)
     fr = a['frames']
+    c = a['clips']
+    check('the Glance rounds into a circle the size of its bubble as it shrinks',
+          c['0'].get('w', 0) > 300 and c['0'].get('radius', 99) < 20 and c['230'].get('w') is not None
+          and abs(c['230']['w'] - c['230']['h']) <= 1 and 2 * c['230']['radius'] >= c['230']['w'] - 1
+          and 43 <= c['319'].get('w', 0) <= 45 and 43 <= c['319'].get('h', 0) <= 45 and 21 <= c['319'].get('radius', 0) <= 23
+          and a['clipAfter'] == 'none', a)
+    check('the bubble fades in riding on the shrinking Glance: same centre, same size as its circle',
+          c.get('ride') and c['ride']['off'] <= 2 and abs(c['ride']['size'] - c['230'].get('w', 0)) <= 2, c)
     check('the bubble fades in while the Glance lands, with no gap between them',
           a['sameBubble'] and a['ghostMoved'] is not None and a['ghostMoved'] <= 1 and fr[0][2] == 0 and fr[-1][2] >= 0.95
           and all(max(w, b) >= 0.9 for _, w, b in fr), fr)
@@ -433,6 +458,26 @@ def run_checks(z):
         w.close(); await sleep(500); return out;''', BASE + '/home-e', BASE + '/e-page')
     check('moving a tab to another window turns its minimised pages into normal tabs, not closed',
           r['alive'] and not r['hidden'] and not r['linked'] and not r['saved'], r)
+
+    # "Animations" off in the settings (for slower computers): Minimise still works but
+    # nothing moves, and the bubbles keep still; turning it on again restores motion.
+    r = js('''const P = Services.prefs; P.setBoolPref('glance.bubbles.animations', false); await sleep(50);
+        const h = await T.home(arguments[0]); const p = await T.glance(arguments[1], false);
+        const w = G.browserWrapper, behind = h.linkedBrowser.closest('.browserSidebarContainer');
+        const ours = a => { const t = a.effect?.target; return !!t && (w.contains(t) || t === behind || !!T.layer()?.contains(t)); };
+        const before = new Set(document.getAnimations()); T.button().doCommand(); await sleep(0);
+        const started = document.getAnimations().filter(a => !before.has(a) && ours(a)).length;
+        await until(() => !T.api().busy); await sleep(50);
+        const b = T.bubbles().find(x => x._page === p); const ring = b?.querySelector('.glance-bubble-ring');
+        const out = {started, hidden: p.hidden, bubble: !!b, loading: b?.hasAttribute('loading'), noMotion: T.layer().hasAttribute('no-motion'),
+                     ring: ring && getComputedStyle(ring).animationName};
+        P.setBoolPref('glance.bubbles.animations', true); await sleep(50);
+        out.backOn = !T.layer().hasAttribute('no-motion') && ring && getComputedStyle(ring).animationName;
+        await T.api().closePage(p); gBrowser.removeTab(h); await sleep(200);
+        return out;''', BASE + '/still-home', BASE + '/still-page?ms=3000')
+    check('with Animations off, Minimise works without animating and bubbles keep still',
+          r['started'] == 0 and r['hidden'] and r['bubble'] and r['loading'] and r['noMotion'] and r['ring'] == 'none'
+          and r['backOn'] == 'glance-bubble-spin', r)
 
     # Sine's settings for the mod: the number box becomes a slider with a preview; turning
     # the mod off gives the number box back.

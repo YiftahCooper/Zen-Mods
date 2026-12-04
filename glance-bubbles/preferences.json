@@ -15,6 +15,12 @@
   },
   {
     "type": "checkbox",
+    "property": "glance.bubbles.animations",
+    "label": "Animations (turn off if minimising feels slow on this computer)",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
     "property": "glance.bubbles.pulse",
     "label": "Pulse when a minimised page finishes loading",
     "defaultValue": true

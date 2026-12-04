@@ -119,9 +119,12 @@
     100% { box-shadow: var(--glance-bubble-shadow), 0 0 0 12px transparent; }
   }
 
+  /* The system's "reduce motion", or "Animations" turned off in the mod's settings: no
+     spinning, pulsing or fading. */
   @media (prefers-reduced-motion: reduce) {
     .glance-bubble,
-    .glance-bubble[ready] {
+    .glance-bubble[ready],
+    .glance-bubble-close {
       transition: none;
       animation: none;
     }
@@ -129,6 +132,16 @@
       animation: none;
       opacity: 0.6;
     }
+  }
+  #glance-bubbles-layer[no-motion] .glance-bubble,
+  #glance-bubbles-layer[no-motion] .glance-bubble[ready],
+  #glance-bubbles-layer[no-motion] .glance-bubble-close {
+    transition: none;
+    animation: none;
+  }
+  #glance-bubbles-layer[no-motion] .glance-bubble[loading] > .glance-bubble-ring {
+    animation: none;
+    opacity: 0.6;
   }
 
   /* Close button, shown on hover or keyboard focus: at once, then fades on the way out. */
