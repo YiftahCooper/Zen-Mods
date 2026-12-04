@@ -15,6 +15,7 @@
      address bar and compact-mode sidebar stack above the whole content area. */
   #glance-bubbles-layer {
     --glance-bubble-size: 44px;
+    --glance-bubble-close-size: clamp(16px, calc(var(--glance-bubble-size) * 0.46), 24px);
     position: absolute;
     inset: 0;
     z-index: 5;
@@ -31,6 +32,7 @@
     top: 0;
     width: var(--glance-bubble-size);
     height: var(--glance-bubble-size);
+    box-sizing: border-box;
     border-radius: 50%;
     corner-shape: round;
     display: flex;
@@ -42,9 +44,24 @@
     user-select: none;
     background: var(--zen-dialog-background, Field);
     color: var(--toolbox-textcolor, FieldText);
-    border: 1px solid var(--zen-colors-border, ThreeDShadow);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    /* Two-tone edge, so the bubble stands out on dark and light pages alike: a ring in
+       the text colour, then a hairline in the bubble's own colour around it. */
+    border: 2px solid color-mix(in srgb, currentColor 55%, transparent);
+    --glance-bubble-shadow: 0 0 0 1.5px color-mix(in srgb, var(--zen-dialog-background, Field) 85%, transparent),
+      0 2px 10px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--glance-bubble-shadow);
     transition: transform 120ms ease;
+  }
+  /* The close button pokes out of the circle's corner. Hovering that corner counts as
+     hovering the bubble, so the × is there the moment the pointer reaches it. */
+  .glance-bubble::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: var(--glance-bubble-close-size);
+    height: var(--glance-bubble-close-size);
+    border-radius: 50%;
   }
   .glance-bubble:hover {
     transform: scale(1.06);
@@ -70,14 +87,15 @@
   /* Loading ring: a spinning arc while the page loads. */
   .glance-bubble-ring {
     position: absolute;
-    inset: -4px;
-    width: calc(100% + 8px);
-    height: calc(100% + 8px);
+    inset: -8px;   /* from inside the 2px edge: 6px beyond the bubble */
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
     pointer-events: none;
     overflow: visible;
     opacity: 0;
   }
   .glance-bubble-ring > circle {
+    r: calc(50% - 2px);   /* 4px outside the bubble's edge */
     fill: none;
     stroke: var(--zen-primary-color, AccentColor);
     stroke-width: 2.5;
@@ -97,8 +115,8 @@
     animation: glance-bubble-ready 700ms ease-out 2;
   }
   @keyframes glance-bubble-ready {
-    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--zen-primary-color, AccentColor) 60%, transparent); }
-    100% { box-shadow: 0 0 0 12px transparent; }
+    0% { box-shadow: var(--glance-bubble-shadow), 0 0 0 0 color-mix(in srgb, var(--zen-primary-color, AccentColor) 60%, transparent); }
+    100% { box-shadow: var(--glance-bubble-shadow), 0 0 0 12px transparent; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -113,16 +131,17 @@
     }
   }
 
-  /* Close button, shown on hover or keyboard focus. */
+  /* Close button, shown on hover or keyboard focus: at once, then fades on the way out. */
   .glance-bubble-close {
     position: absolute;
     top: -4px;
     right: -4px;
-    width: 18px;
-    height: 18px;
+    width: var(--glance-bubble-close-size);
+    height: var(--glance-bubble-close-size);
+    box-sizing: border-box;
     border-radius: 50%;
     corner-shape: round;
-    background: var(--zen-colors-tertiary, Field) url('chrome://browser/skin/zen-icons/close.svg') center / 10px no-repeat;
+    background: var(--zen-colors-tertiary, Field) url('chrome://browser/skin/zen-icons/close.svg') center / 56% no-repeat;
     -moz-context-properties: fill;
     fill: currentColor;
     border: 1px solid var(--zen-colors-border, ThreeDShadow);
@@ -134,5 +153,9 @@
   .glance-bubble:focus-visible > .glance-bubble-close {
     opacity: 1;
     pointer-events: auto;
+    transition-duration: 0s;
+  }
+  .glance-bubble-close:hover {
+    background-color: color-mix(in srgb, currentColor 25%, var(--zen-colors-tertiary, Field));
   }
 }

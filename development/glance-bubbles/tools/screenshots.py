@@ -1,7 +1,8 @@
 """Screenshots of Glance Bubbles next to Glance Controls, in a disposable headless Zen.
 
 Run: python3 -I development/glance-bubbles/tools/screenshots.py <output folder>
-Writes 1-glance.png (the Minimise button), 2-bubbles.png and 3-focus.png.
+Writes 1-glance.png (the Minimise button), 2-bubbles.png, 3-focus.png and 4-settings.png
+(the size slider in Sine's settings).
 """
 import base64, sys, time
 from pathlib import Path
@@ -32,5 +33,10 @@ try:
         shot('2-bubbles')
         z.m.chrome(WRAP % '''T.bubbles()[0].focus(); await sleep(300); return 1;''')
         shot('3-focus')
+        z.m.chrome(WRAP % '''const t = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = t;
+            const item = () => t.linkedBrowser.contentWindow?.document?.querySelector('.sineItem[mod-id="glance-bubbles"] .sineItemConfigureButton');
+            await until(() => item(), 10000); t.linkedBrowser.contentWindow.gotoPref('paneSineMods'); await sleep(500);
+            item().click(); await sleep(500); return 1;''')
+        shot('4-settings')
 finally:
     srv.shutdown()

@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.4
+// Glance Bubbles 0.1.5
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -38,7 +38,9 @@
   const ATTR = 'glance-bubble';                // on a minimised page tab
   const BUTTON = 'glance-bubbles-minimise';
   const CONTAINER = 'zen-glance-sidebar-container';
-  const SIZES = { small: 36, medium: 44, large: 56 };
+  // Bubble size in pixels: a slider in the mod's settings (glance-bubbles-settings.uc.js).
+  const SIZE_PREF = 'glance.bubbles.bubble-size', SIZE_MIN = 28, SIZE_MAX = 80, SIZE_DEFAULT = 44;
+  const OLD_SIZES = { small: 36, medium: 44, large: 56 }; // 0.1.4 and earlier: a dropdown
   const MARGIN = 12, GAP = 8, DRAG_START = 4, RELEASE_DELAY = 3000;
   const WATCHED = new Set(['busy', 'image', 'label', 'pending']);
 
@@ -53,9 +55,28 @@
 
   // ---------- preferences (read once, then follow changes) ----------
   const prefs = {};
+  function readSize() {
+    const P = Services.prefs;
+    const type = P.getPrefType(SIZE_PREF);
+    const v = type === P.PREF_INT ? P.getIntPref(SIZE_PREF)
+      : type === P.PREF_STRING ? parseInt(P.getStringPref(SIZE_PREF), 10) : SIZE_DEFAULT;
+    return Number.isFinite(v) ? Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(v))) : SIZE_DEFAULT;
+  }
+  // Carry over a size chosen in the old dropdown, once.
+  try {
+    const P = Services.prefs, OLD = 'glance.bubbles.size';
+    if (P.getPrefType(OLD) === P.PREF_STRING && P.prefHasUserValue(OLD)) {
+      const old = OLD_SIZES[P.getStringPref(OLD)];
+      P.clearUserPref(OLD);
+      if (old) {
+        if (P.getPrefType(SIZE_PREF) === P.PREF_STRING) P.clearUserPref(SIZE_PREF);
+        P.setIntPref(SIZE_PREF, old);
+      }
+    }
+  } catch (e) { console.error(LOG, e); }
   function readPrefs() {
     const P = Services.prefs;
-    prefs.size = SIZES[P.getStringPref('glance.bubbles.size', 'medium')] || SIZES.medium;
+    prefs.size = readSize();
     prefs.snap = P.getBoolPref('glance.bubbles.snap', true);
     prefs.pulse = P.getBoolPref('glance.bubbles.pulse', true);
     const [x, y] = P.getStringPref('glance.bubbles.position', '1,0.15').split(',').map(Number);
@@ -145,7 +166,7 @@
   // nearest spot below (then above) it that no other bubble covers.
   function freeSpot(home, rect) {
     const size = prefs.size;
-    const [sx, sy] = spans(rect);
+    const [, sy] = spans(rect);
     const taken = [...pages].filter(([p, h]) => h === home && positions.has(p))
       .map(([p]) => toPixels(rect, positions.get(p)));
     const step = (size + GAP) / sy;
@@ -156,6 +177,20 @@
       }
     }
     return [prefs.x, prefs.y];
+  }
+  // After the size changed: if this bubble now overlaps one already placed, move it to the
+  // nearest free spot just above or below one of them (same side, so it stays in its column).
+  function unoverlap(rect, pos, placed) {
+    const size = prefs.size;
+    const [x, y] = toPixels(rect, pos);
+    const free = ty => !placed.some(([px, py]) => Math.abs(px - x) < size && Math.abs(py - ty) < size);
+    if (free(y)) return pos;
+    const [, sy] = spans(rect);
+    const top = rect.top + MARGIN;
+    const best = placed.flatMap(([, py]) => [py + size + GAP, py - size - GAP])
+      .filter(ty => ty >= top - 0.5 && ty <= top + sy + 0.5 && free(ty))
+      .sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0];
+    return best === undefined ? pos : [pos[0], clamp((best - top) / sy)];
   }
 
   // Shrink the Glance into its bubble's spot while the page behind it comes back, the
@@ -372,12 +407,13 @@
     bubble._page = page;
     const icon = el('img', 'glance-bubble-icon');
     icon.setAttribute('alt', '');
+    // Sized in CSS pixels (no viewBox), so the ring keeps the same gap and thickness
+    // around a bubble of any size; pathLength makes the arc a share of the circle.
     const ring = el('svg', 'glance-bubble-ring', SVG);
-    ring.setAttribute('viewBox', '0 0 36 36');
     const circle = el('circle', '', SVG);
-    circle.setAttribute('cx', '18');
-    circle.setAttribute('cy', '18');
-    circle.setAttribute('r', '16');
+    circle.setAttribute('cx', '50%');
+    circle.setAttribute('cy', '50%');
+    circle.setAttribute('pathLength', '100');
     ring.append(circle);
     const close = el('div', 'glance-bubble-close no-squircles');
     // Not a nested button for screen readers: Delete and the right-click menu do the same.
@@ -444,14 +480,23 @@
     const value = `${Math.round(x)}px ${Math.round(y)}px`;
     if (bubble.style.translate !== value) bubble.style.translate = value;
   }
+  // Bubble size each tab's bubbles were last spaced out for. When the size changes
+  // (the settings slider), bubbles that now overlap move apart, once.
+  const spacedFor = new WeakMap();
   function layout() {
     if (!layer || layer.hidden) return;
-    layer.style.setProperty('--glance-bubble-size', `${prefs.size}px`);
+    const size = `${prefs.size}px`;
+    if (layer.style.getPropertyValue('--glance-bubble-size') !== size) layer.style.setProperty('--glance-bubble-size', size);
     const rect = area();
+    const respace = shownHome && spacedFor.get(shownHome) !== prefs.size;
+    if (shownHome) spacedFor.set(shownHome, prefs.size);
+    const placed = [];
     for (const bubble of layer.children) {
       if (bubble === drag?.bubble || bubble === incoming?.bubble) continue;
       const page = bubble._page;
       if (!positions.has(page)) savePosition(page, freeSpot(pages.get(page), rect));
+      else if (respace) savePosition(page, unoverlap(rect, positions.get(page), placed));
+      placed.push(toPixels(rect, positions.get(page)));
       placeBubble(bubble, rect, positions.get(page));
     }
   }
@@ -762,7 +807,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.4', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.5', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

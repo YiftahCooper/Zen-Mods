@@ -3,9 +3,9 @@
   "name": "Glance Bubbles",
   "description": "Minimise a Glance into a bubble on its tab while the page keeps loading. Click the bubble to bring the Glance back; drag it anywhere.",
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "createdAt": "2026-12-03",
-  "updatedAt": "2026-12-03T20:00:00Z",
+  "updatedAt": "2026-12-04T12:00:00Z",
   "style": {
     "chrome": "chrome.css"
   },
@@ -16,6 +16,14 @@
       "description": "Adds a Minimise button to Glance and shows minimised pages as bubbles.",
       "include": [
         "chrome://browser/content/browser.xhtml"
+      ]
+    },
+    "glance-bubbles-settings.uc.js": {
+      "name": "Glance Bubbles settings",
+      "description": "Size slider with a preview in this mod's settings.",
+      "include": [
+        "about:preferences*",
+        "about:settings*"
       ]
     }
   },

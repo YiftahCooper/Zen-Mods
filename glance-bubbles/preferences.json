@@ -1,15 +1,11 @@
 [
   {
-    "type": "dropdown",
-    "property": "glance.bubbles.size",
-    "label": "Bubble Size",
-    "defaultValue": "medium",
-    "placeholder": false,
-    "options": [
-      { "label": "Small", "value": "small" },
-      { "label": "Medium", "value": "medium" },
-      { "label": "Large", "value": "large" }
-    ]
+    "type": "string",
+    "property": "glance.bubbles.bubble-size",
+    "label": "Bubble size in pixels (28 to 80)",
+    "defaultValue": 44,
+    "value": "num",
+    "placeholder": "44"
   },
   {
     "type": "checkbox",

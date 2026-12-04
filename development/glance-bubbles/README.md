@@ -1,10 +1,11 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-03: version 0.1.4 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+Status on 2026-12-04: version 0.1.5 ([`glance-bubbles/`](../../glance-bubbles/)) is on
 `main`. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
 fixed (see "Owner feedback"); he then asked for a final review and release without
-trying the last fixes himself. Two independent reviews and 36 native checks (see
-"Tests") back it.
+trying the last fixes himself (0.1.4), and updated his everyday copy to it. 0.1.5 adds
+his next three requests (see "Owner requests on 0.1.4"). Two independent reviews and 42
+native checks (see "Tests") back it.
 
 ## The idea
 
@@ -119,13 +120,16 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 36 of 36 on 2026-12-03 (Zen 1.25b, Linux).
+passed 42 of 42 on 2026-12-04 (Zen 1.25b, Linux).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
 restored; Glance is unchanged when Minimise isn't used;
-Minimise hides the page and shows a bubble you can click; the loading ring, then the
-pulse; bubbles follow their tab and survive Space switches; two bubbles on a tab; drag,
+Minimise hides the page and shows a bubble you can click; the × appears at once when the
+pointer reaches the bubble's corner; the outline and exact size; the loading ring, then the
+pulse; a size change resizes open bubbles and moves overlapping ones apart; the old
+Small/Medium/Large choice carries over once; the size slider and preview in Sine's
+settings, and their removal when the mod is turned off; bubbles follow their tab and survive Space switches; two bubbles on a tab; drag,
 snap and the saved position; click to restore as a normal Glance, swapping with an open
 one, and Expand afterwards; the close button; Open as tab; the right-click menu; a page
 with a "leave page?" handler closes through its Glance; closing the tab closes its
@@ -206,6 +210,35 @@ compact mode; a page sharing the camera, microphone or screen (Firefox won't hid
 Minimise does nothing then); several windows with Zen's window sync on (other windows
 would get a hidden copy of the page with no bubble).
 
+## Owner requests on 0.1.4 (2026-12-04), in 0.1.5
+
+- **"A slider that users drag right and left that changes the size of bubbles, with a
+  preview in the mod settings."** Sine's preference types are only checkbox, dropdown,
+  text box and separator (`src/core/preferences.sys.mjs`), so the mod adds a second
+  script, `glance-bubbles-settings.uc.js`, loaded into `about:preferences` (Sine loads a
+  mod's `.uc.js` into any chrome document whose address matches its `include`). In
+  `preferences.json` the size is a Sine number box (`glance.bubbles.bubble-size`, an
+  integer, 28-80); the script hides that box and adds a range slider plus a preview of a
+  bubble on a light and a dark page. It writes the pref directly, without Sine's
+  "rebuild mods", and open bubbles resize live through the main script's pref observer.
+  If the script can't run (for example Zen 1.26 moves settings to their own window,
+  `CosmoCreeper/Sine#822`), the number box still works. The old `glance.bubbles.size`
+  choice (small 36, medium 44, large 56) is carried over once and then cleared. When the
+  size grows, bubbles that now overlap move to the nearest free spot just above or
+  below, once per tab and size.
+- **"The × to close has a small delay between showing up and the mouse hovering over
+  it."** Read as: the × appears a moment after the pointer arrives. Two causes, both
+  fixed: the × faded in over 100 ms, and it pokes out of the circle's corner, where the
+  pointer wasn't yet "on" the bubble (hit-testing follows the round shape), so it only
+  appeared once the pointer moved into the circle. It now appears at once (it still fades
+  out), and an invisible `::before` over that corner belongs to the bubble. A tap on the
+  corner while the × is hidden still restores rather than closes.
+- **"Make the bubble slightly clearer with an outline; if both pages are dark mode the
+  bubble is hard to make out."** A 2 px ring in the text colour at 55 %, with a 1.5 px
+  hairline in the bubble's own colour around it, so one of the two contrasts with any
+  page. The bubble is now `box-sizing: border-box`, so it is exactly the chosen size, and
+  the loading ring is drawn in CSS pixels at a fixed 4 px outside the edge for any size.
+
 ## Pre-release review (0.1.4)
 
 A second independent review before the move to `main` found, and 0.1.4 fixes:
@@ -248,4 +281,4 @@ copies have updated.
    inside the window, position remembered.
 3. **Definition of done:** met in tests: every Glance works as before when Minimise
    isn't used; no stray tabs in the sidebar; no Browser Console errors; disabling the mod
-   loses no pages. Released to `main` on 2026-12-03 (0.1.4).
+   loses no pages. Released to `main` on 2026-12-03 (0.1.4); 0.1.5 on 2026-12-04.

@@ -37,7 +37,8 @@ Allow JavaScript mods in Sine and restart Zen once after installing.
 - **Move a bubble:** drag it. Each bubble moves on its own and snaps to the nearest side.
   Each one remembers its place, even after a restart. A new bubble appears where you last
   dropped one, below any bubble already there.
-- **Close a page:** hover the bubble and click the small ×, or right-click the bubble. It
+- **Close a page:** point at the bubble and click the small × on its corner, or right-click
+  the bubble. It
   closes straight away. Only a page that would ask "Leave this page?" (for example a form
   you started filling in) opens again first, so you can answer it.
 - **Right-click menu:** Open as Glance, Open as tab, Close page.
@@ -59,9 +60,14 @@ Open **Glance Bubbles → Configure** in Sine.
 
 | Setting | What it does |
 | --- | --- |
-| **Bubble Size** | Small, Medium or Large. |
+| **Bubble size** | A slider from 28 to 80 pixels (44 by default), with a preview of a bubble on a light and a dark page. Open bubbles change size as you drag it. |
 | **Snap bubbles to the nearest side after dragging** | On by default. Turn it off to leave them exactly where you drop them. |
 | **Pulse when a minimised page finishes loading** | On by default. |
+
+![The Glance Bubbles settings: a size slider above a preview of a bubble on a light and a dark page](screenshots/settings.png)
+
+If Sine's settings page changes in a future version and the slider can't be added, a plain
+number box (28 to 80) appears in its place and works the same way.
 
 The bubbles respect the system's "reduce motion" setting: no spinning or pulsing then.
 

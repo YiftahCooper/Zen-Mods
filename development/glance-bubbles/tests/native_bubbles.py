@@ -26,7 +26,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'text/html')
         self.end_headers()
-        self.wfile.write(f'<title>{url.path}</title><body><h1>{url.path}</h1>'.encode())
+        dark = ' style="background:#18181b;color:#eee;color-scheme:dark"' if 'dark' in q else ''
+        self.wfile.write(f'<title>{url.path}</title><body{dark}><h1>{url.path}</h1>'.encode())
         self.wfile.flush()
         for i in range(10):
             time.sleep(ms / 10000)
@@ -97,7 +98,7 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.4' and r['tpl'], r)
+    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.5' and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -158,6 +159,24 @@ def run_checks(z):
           and r['css']['round'] == '50%', r['css'])
     check('the bubble shows a loading ring while the page loads', r['loading'], r)
 
+    # The × sits half outside the circle. Reaching that corner must count as hovering the
+    # bubble, and the × must be there at once (no fade-in), ready to click.
+    r = js('''const b = T.bubbles()[0]; const x = b.querySelector('.glance-bubble-close'); const xr = x.getBoundingClientRect();
+        // A point on the × that lies outside the bubble's circle (towards the corner).
+        const cx = xr.left + xr.width * 0.8, cy = xr.top + xr.height * 0.2;
+        const r0 = b.getBoundingClientRect(); const [bx, by] = T.center(b);
+        const outside = Math.hypot(cx - bx, cy - by) > r0.width / 2;
+        const corner = document.elementFromPoint(cx, cy) === b;
+        InspectorUtils.addPseudoClassLock(b, ':hover');
+        const op = getComputedStyle(x).opacity, hit = document.elementFromPoint(cx, cy) === x;
+        InspectorUtils.removePseudoClassLock(b, ':hover');
+        const cs = getComputedStyle(b);
+        return {outside, corner, op, hit, border: cs.borderTopWidth, shadow: cs.boxShadow, width: Math.round(r0.width)};''')
+    check('pointing at the corner where the × sits shows it at once, ready to click',
+          r['outside'] and r['corner'] and r['op'] == '1' and r['hit'], r)
+    check('the bubble has a two-tone outline and is exactly the chosen size',
+          r['border'] == '2px' and ' 0px 0px 0px 1.5px' in r['shadow'] and r['width'] == 44, r)
+
     r = js('''const p = window.__p; const loaded = await until(() => !p.hasAttribute('busy'), 10000);
         await sleep(100); const b = T.bubbles()[0];
         return {loaded, loading: b.hasAttribute('loading'), ready: b.hasAttribute('ready'), title: b.getAttribute('title')};''')
@@ -177,6 +196,17 @@ def run_checks(z):
                 overlap: !!b && Math.abs(a.left - b.left) < a.width && Math.abs(a.top - b.top) < a.height};''', BASE + '/second')
     check('a new Glance opens on the same tab and minimises into a second bubble beside the first',
           r['count'] == 2 and r['hidden'] and r['firstStill'] and not r['overlap'], r)
+
+    # The size slider writes glance.bubbles.bubble-size; open bubbles follow at once, and
+    # bubbles that the bigger size makes overlap move apart.
+    r = js('''const P = Services.prefs; P.setIntPref('glance.bubbles.bubble-size', 80); await sleep(150);
+        const bs = T.bubbles(); const rs = bs.map(b => b.getBoundingClientRect());
+        const out = {big: rs.map(r => Math.round(r.width)), gap: Math.round(Math.abs(rs[0].top - rs[1].top) - rs[0].height),
+                     close: Math.round(bs[0].querySelector('.glance-bubble-close').getBoundingClientRect().width)};
+        P.setIntPref('glance.bubbles.bubble-size', 44); await sleep(150);
+        out.small = T.bubbles().map(b => Math.round(b.getBoundingClientRect().width)); return out;''')
+    check('changing the size resizes open bubbles at once and moves overlapping ones apart',
+          r['big'] == [80, 80] and 0 <= r['gap'] <= 10 and r['close'] == 24 and r['small'] == [44, 44], r)
 
     # Drag moves one bubble on its own and snaps it to a side; its position is saved.
     r = js('''const before = Services.prefs.getStringPref('glance.bubbles.position', '');
@@ -309,6 +339,16 @@ def run_checks(z):
     check('loading the script twice keeps one copy and the bubbles',
           r['layers'] == 1 and r['count'] == 1 and r['hidden'] and r['buttons'] == 1, r)
 
+    # 0.1.4 and earlier had a Small/Medium/Large menu: its choice carries over, once.
+    r = js('''const P = Services.prefs; P.setStringPref('glance.bubbles.size', 'large'); P.clearUserPref('glance.bubbles.bubble-size');
+        Services.scriptloader.loadSubScriptWithOptions('chrome://sine/content/glance-bubbles/glance-bubbles.uc.js', {target: window, ignoreCache: true});
+        await sleep(300);
+        const out = {size: P.getIntPref('glance.bubbles.bubble-size', 0), old: P.prefHasUserValue('glance.bubbles.size'),
+                     width: T.bubbles()[0] && Math.round(T.bubbles()[0].getBoundingClientRect().width)};
+        P.setIntPref('glance.bubbles.bubble-size', 44); await sleep(150); return out;''')
+    check('a size chosen in the old Small/Medium/Large menu carries over once',
+          r['size'] == 56 and not r['old'] and r['width'] == 56, r)
+
     # Sine rebuilds every mod (an update, or turning any mod on or off) by unloading and
     # reloading scripts. The bubbles must survive that without the page ever showing.
     r = js('''const p = window.__p; let shows = 0; const onShow = e => { if (e.target === p) shows++; };
@@ -393,6 +433,35 @@ def run_checks(z):
         w.close(); await sleep(500); return out;''', BASE + '/home-e', BASE + '/e-page')
     check('moving a tab to another window turns its minimised pages into normal tabs, not closed',
           r['alive'] and not r['hidden'] and not r['linked'] and not r['saved'], r)
+
+    # Sine's settings for the mod: the number box becomes a slider with a preview; turning
+    # the mod off gives the number box back.
+    r = js('''const P = Services.prefs; const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;
+        const item = () => tab.linkedBrowser.contentWindow?.document?.querySelector('.sineItem[mod-id="glance-bubbles"]');
+        const open = async () => { await until(() => item()?.querySelector('.sineItemConfigureButton'), 10000);
+          item().querySelector('.sineItemConfigureButton').click(); await sleep(300); };
+        await until(() => item(), 10000); const w = tab.linkedBrowser.contentWindow; w.gotoPref('paneSineMods'); await open();
+        const d = w.document; const row = d.getElementById('glance-bubbles-bubble-size');
+        const slider = row?.querySelector('input[type=range]'), box = row?.querySelector('input:not([type=range])');
+        const out = {slider: !!slider, start: slider?.value, boxShown: !!box && w.getComputedStyle(box).display !== 'none',
+                     label: row?.querySelector('label')?.textContent};
+        if (!slider) return out;
+        slider.value = 60; slider.dispatchEvent(new w.Event('input', {bubbles: true})); await sleep(100);
+        out.pref = P.getIntPref('glance.bubbles.bubble-size'); out.box = String(box.value);
+        out.samples = [...d.querySelectorAll('.glance-bubbles-sample')].map(s => Math.round(s.getBoundingClientRect().width));
+        d.querySelector('dialog[open]')?.close();
+        const toggle = async () => SineAPI.manager.toggleTheme(await SineAPI.utils.getMods(), 'glance-bubbles');
+        await toggle(); await sleep(1500);
+        out.offScript = !!w.__glanceBubblesSettings; out.offStyle = !!d.getElementById('glance-bubbles-settings-style');
+        await toggle(); await sleep(1500); await open();
+        out.onSlider = !!d.getElementById('glance-bubbles-bubble-size')?.querySelector('input[type=range]');
+        d.querySelector('dialog[open]')?.close(); gBrowser.removeTab(tab); P.setIntPref('glance.bubbles.bubble-size', 44); await sleep(200);
+        return out;''')
+    check("the mod's settings show a size slider with a preview that sets the size",
+          r['slider'] and r['start'] == '44' and not r['boxShown'] and r['label'] == 'Bubble size' and r.get('pref') == 60
+          and r.get('box') == '60' and r.get('samples') == [60, 60], r)
+    check('turning the mod off removes the slider; turning it on brings it back',
+          r.get('offScript') is False and r.get('offStyle') is False and r.get('onSlider'), r)
 
     errors = js('''return Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
         && /glance-bubbles/.test(m.sourceName + ' ' + m.errorMessage)).map(m => m.errorMessage);''')
