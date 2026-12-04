@@ -1,6 +1,6 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-04: version 0.1.7 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+Status on 2026-12-04: version 0.1.8 ([`glance-bubbles/`](../../glance-bubbles/)) is on
 `main`. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
 fixed (see "Owner feedback"); he then asked for a final review and release without
 trying the last fixes himself (0.1.4), and updated his everyday copy to it. 0.1.5 adds
@@ -316,4 +316,4 @@ copies have updated.
    inside the window, position remembered.
 3. **Definition of done:** met in tests: every Glance works as before when Minimise
    isn't used; no stray tabs in the sidebar; no Browser Console errors; disabling the mod
-   loses no pages. Released to `main` on 2026-12-03 (0.1.4); 0.1.5 to 0.1.7 on 2026-12-04.
+   loses no pages. Released to `main` on 2026-12-03 (0.1.4); 0.1.5 to 0.1.8 on 2026-12-04 (0.1.8: clearer wording of the settings).

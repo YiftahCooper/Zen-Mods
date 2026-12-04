@@ -63,17 +63,17 @@ Open **Glance Bubbles → Configure** in Sine.
 | Setting | What it does |
 | --- | --- |
 | **Bubble size** | A slider from 28 to 80 pixels (44 by default), with a preview of a bubble on a light and a dark page. Open bubbles change size as you drag it. |
-| **Clicking beside a Glance minimises it** | On by default. Turn it off to have a click beside the Glance close it, as Zen normally does. |
-| **Animations** | On by default. Turn it off if minimising feels slow on your computer: the Glance then turns into its bubble at once, and bubbles don't spin, pulse or fade. |
-| **Snap bubbles to the nearest side after dragging** | On by default. Turn it off to leave them exactly where you drop them. |
-| **Pulse when a minimised page finishes loading** | On by default. |
+| **Click outside a Glance to minimise it instead of closing it** | On by default. Off: a click outside the Glance closes it, as Zen normally does. |
+| **Snap bubbles to the nearest edge when you drop them** | On by default. Off: bubbles stay exactly where you drop them. |
+| **Pulse a bubble when its page finishes loading** | On by default. |
+| **Animate minimising and bubbles** | On by default. Turn it off if minimising feels slow on your computer: the Glance then turns into its bubble at once, and bubbles don't spin, pulse or fade. |
 
 ![The Glance Bubbles settings: a size slider above a preview of a bubble on a light and a dark page](screenshots/settings.png)
 
 If Sine's settings page changes in a future version and the slider can't be added, a plain
 number box (28 to 80) appears in its place and works the same way.
 
-The system's "reduce motion" setting has the same effect as turning Animations off.
+The system's "reduce motion" setting has the same effect as turning animations off.
 
 ## Turning it off
 
