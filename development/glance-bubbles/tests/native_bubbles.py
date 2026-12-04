@@ -104,7 +104,7 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.6' and r['tpl'], r)
+    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.7' and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -431,6 +431,28 @@ def run_checks(z):
                 bubble: T.bubbles().some(b => b._page === p)};''', BASE + '/home-f', BASE + '/f-page')
     check('a click on the page behind or Zen\'s close shortcut during Minimise doesn\'t close the page',
           not r['hitOverlay'] and r['cmd'] and r['alive'] and r['hidden'] and r['bubble'], r)
+
+    # A click beside an open Glance (on the dimmed tab behind it) minimises it; with the
+    # setting off, Zen closes it as before.
+    r = js('''const P = Services.prefs; const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
+        const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
+        const x = panel.left + 30, y = panel.top + panel.height - 30;
+        const clickBeside = () => { const at = document.elementFromPoint(x, y);
+          at.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: x, clientY: y})); return at === G.overlay; };
+        const hit = clickBeside(); await sleep(0); await until(() => !T.api().busy); await sleep(100);
+        const on = {hit, alive: p.isConnected, hidden: p.hidden, bubble: T.bubbles().some(b => b._page === p), home: gBrowser.selectedTab === h};
+        if (!on.bubble) { await until(() => !G._animating && !G.animatingOpen); if (p.isConnected) gBrowser.removeTab(p, {skipPermitUnload: true});
+          gBrowser.removeTab(h); await sleep(300); return {on, off: {}}; }
+        P.setBoolPref('glance.bubbles.click-outside', false);
+        await T.click(T.bubbles().find(b => b._page === p));
+        await until(() => p.hasAttribute('zen-glance-tab') && !G._animating && !G.animatingOpen); await sleep(300);
+        const hit2 = clickBeside(); await until(() => !p.isConnected, 4000);
+        const off = {hit: hit2, closed: !p.isConnected};
+        P.setBoolPref('glance.bubbles.click-outside', true); gBrowser.removeTab(h); await sleep(200);
+        return {on, off};''', BASE + '/home-beside', BASE + '/beside-page')
+    check('a click beside a Glance minimises it to a bubble',
+          r['on']['hit'] and r['on']['alive'] and r['on']['hidden'] and r['on']['bubble'] and r['on']['home'], r)
+    check('with that setting off, a click beside a Glance closes it, as in Zen', r['off'].get('hit') and r['off'].get('closed'), r)
 
     # A page that finishes loading during the animation: its bubble shows that afterwards.
     r = js('''const p = await T.glance(arguments[0], false);

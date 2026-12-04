@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.6
+// Glance Bubbles 0.1.7
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -80,6 +80,7 @@
     prefs.snap = P.getBoolPref('glance.bubbles.snap', true);
     prefs.pulse = P.getBoolPref('glance.bubbles.pulse', true);
     prefs.animate = P.getBoolPref('glance.bubbles.animations', true);
+    prefs.clickOutside = P.getBoolPref('glance.bubbles.click-outside', true);
     const [x, y] = P.getStringPref('glance.bubbles.position', '1,0.15').split(',').map(Number);
     prefs.x = Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 1;
     prefs.y = Number.isFinite(y) ? Math.min(1, Math.max(0, y)) : 0.15;
@@ -272,13 +273,20 @@
       .finally(() => { wrapper.style.pointerEvents = ''; });
   }
 
-  async function minimise() {
+  // The open Glance and its tab, if it can be minimised now.
+  function minimisable() {
     const page = gBrowser.selectedTab;
-    if (!page?.hasAttribute('zen-glance-tab') || glanceBusy()) return false;
+    if (minimising || !page?.hasAttribute('zen-glance-tab') || glanceBusy()) return null;
     const home = G.getTabOrGlanceParent(page);
-    if (!home || home === page || home.closing) return false;
+    if (!home || home === page || home.closing) return null;
     // Firefox never hides a tab that is sharing the camera, microphone or screen.
-    if (page.linkedBrowser?._sharingState?.webRTC?.sharing) return false;
+    if (page.linkedBrowser?._sharingState?.webRTC?.sharing) return null;
+    return { page, home };
+  }
+  async function minimise() {
+    const target = minimisable();
+    if (!target) return false;
+    const { page, home } = target;
     minimising = true;
     // While the Glance shrinks, Zen would close it (and the page) on a click on its
     // backdrop or on its close shortcut, neither of which waits for animations. Let
@@ -313,6 +321,17 @@
       render();
     }
     return done;
+  }
+  // A click beside the Glance, on the dimmed tab behind it, minimises the Glance instead of
+  // closing it (unless turned off in the settings). Same test as Zen's onOverlayClick;
+  // this runs first (capture phase on the same element) and stops Zen's. When the Glance
+  // can't be minimised right now, Zen closes it as usual.
+  function onOverlayClick(event) {
+    if (!prefs.clickOutside || event.target !== G.overlay || !G.overlay
+        || event.originalTarget === G.contentWrapper || !minimisable()) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    minimise();
   }
   function holdGlanceClose(event) {
     if (minimising && event.target?.id === 'cmd_zenGlanceClose') event.stopImmediatePropagation();
@@ -787,6 +806,7 @@
   const panels = document.getElementById('tabbrowser-tabpanels');
   const resizeObserver = new ResizeObserver(() => scheduleLayout());
   if (panels) resizeObserver.observe(panels);
+  panels?.addEventListener('click', onOverlayClick, true);
   window.addEventListener('resize', scheduleLayout, { passive: true });
   // Capture phase: runs before Sine's own beforeunload handler unloads this script.
   window.addEventListener('beforeunload', onBeforeUnload, true);
@@ -810,6 +830,7 @@
     tabs.removeEventListener('TabShow', onTabShow);
     tabs.removeEventListener('SSTabRestoring', onTabRestoring);
     resizeObserver.disconnect();
+    panels?.removeEventListener('click', onOverlayClick, true);
     window.removeEventListener('resize', scheduleLayout);
     window.removeEventListener('beforeunload', onBeforeUnload, true);
     if (frame) cancelAnimationFrame(frame);
@@ -843,7 +864,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.6', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.7', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

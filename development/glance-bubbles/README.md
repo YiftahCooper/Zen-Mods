@@ -1,11 +1,11 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-04: version 0.1.6 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+Status on 2026-12-04: version 0.1.7 ([`glance-bubbles/`](../../glance-bubbles/)) is on
 `main`. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
 fixed (see "Owner feedback"); he then asked for a final review and release without
 trying the last fixes himself (0.1.4), and updated his everyday copy to it. 0.1.5 adds
-his next three requests (see "Owner requests on 0.1.4"), 0.1.6 the two after that (see
-"Owner requests on 0.1.5"). Two independent reviews and 45 native checks (see "Tests") back it.
+his next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that
+(see "Owner requests on 0.1.5"). Two independent reviews and 47 native checks (see "Tests") back it.
 
 ## The idea
 
@@ -120,12 +120,13 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 45 of 45 on 2026-12-04 (Zen 1.25b, Linux).
+passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
 restored; the page rounds into a circle exactly the bubble's size and the bubble rides on
-it as it fades in; Animations off minimises without animating and keeps bubbles still;
+it as it fades in; a click beside the Glance minimises it, or closes it with that
+setting off; Animations off minimises without animating and keeps bubbles still;
 Glance is unchanged when Minimise isn't used;
 Minimise hides the page and shows a bubble you can click; the × appears at once when the
 pointer reaches the bubble's corner; the outline and exact size; the loading ring, then the
@@ -264,6 +265,15 @@ would get a hidden copy of the page with no bubble).
   chrome.css treats like the system's "reduce motion" (no spin, pulse, × fade or hover
   transition; the loading ring shows still).
 
+- **"If you click off the side of the Glance onto the main tab, that closes the Glance.
+  Make the default minimise it to a bubble, with a setting to switch this off."** (0.1.7)
+  Zen closes on a `click` on `#tabbrowser-tabpanels` whose target is the Glance overlay
+  and whose `originalTarget` isn't the page (`onOverlayClick`, bubble phase). The mod
+  listens on the same element in the capture phase with the same test, stops Zen's
+  handler and minimises. If the Glance can't be minimised at that moment (still opening,
+  or sharing camera, microphone or screen), Zen's close runs as usual. Setting:
+  `glance.bubbles.click-outside` (on by default).
+
 ## Pre-release review (0.1.4)
 
 A second independent review before the move to `main` found, and 0.1.4 fixes:
@@ -306,4 +316,4 @@ copies have updated.
    inside the window, position remembered.
 3. **Definition of done:** met in tests: every Glance works as before when Minimise
    isn't used; no stray tabs in the sidebar; no Browser Console errors; disabling the mod
-   loses no pages. Released to `main` on 2026-12-03 (0.1.4); 0.1.5 and 0.1.6 on 2026-12-04.
+   loses no pages. Released to `main` on 2026-12-03 (0.1.4); 0.1.5 to 0.1.7 on 2026-12-04.

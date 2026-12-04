@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.6: settings page
+// Glance Bubbles 0.1.7: settings page
 // Turns the "Bubble size" number box in Sine's settings for this mod into a slider with
 // a live preview. Without this script (or if Sine changes its settings page) the number
 // box still works on its own.

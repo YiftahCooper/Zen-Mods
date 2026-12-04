@@ -15,6 +15,12 @@
   },
   {
     "type": "checkbox",
+    "property": "glance.bubbles.click-outside",
+    "label": "Clicking beside a Glance minimises it (off: closes it, as Zen does)",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
     "property": "glance.bubbles.animations",
     "label": "Animations (turn off if minimising feels slow on this computer)",
     "defaultValue": true

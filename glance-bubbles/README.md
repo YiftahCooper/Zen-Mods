@@ -30,7 +30,8 @@ Allow JavaScript mods in Sine and restart Zen once after installing.
 
 - **Minimise:** in an open Glance, press the Minimise button (two arrows pointing
   at a line). The Glance shrinks and rounds into a circle that becomes the bubble on the
-  page's edge, and the page keeps loading.
+  page's edge, and the page keeps loading. Clicking beside the Glance, on the dimmed tab
+  behind it, does the same (Zen would close it; there's a setting to keep Zen's way).
 - **Loading:** a ring spins around the bubble while the page loads. When it finishes, the
   bubble pulses twice.
 - **Bring it back:** click the bubble. The page opens again as a Glance over the same tab.
@@ -62,6 +63,7 @@ Open **Glance Bubbles → Configure** in Sine.
 | Setting | What it does |
 | --- | --- |
 | **Bubble size** | A slider from 28 to 80 pixels (44 by default), with a preview of a bubble on a light and a dark page. Open bubbles change size as you drag it. |
+| **Clicking beside a Glance minimises it** | On by default. Turn it off to have a click beside the Glance close it, as Zen normally does. |
 | **Animations** | On by default. Turn it off if minimising feels slow on your computer: the Glance then turns into its bubble at once, and bubbles don't spin, pulse or fade. |
 | **Snap bubbles to the nearest side after dragging** | On by default. Turn it off to leave them exactly where you drop them. |
 | **Pulse when a minimised page finishes loading** | On by default. |
