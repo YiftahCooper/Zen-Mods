@@ -28,7 +28,7 @@
   {
     "type": "checkbox",
     "property": "glance.bubbles.animations",
-    "label": "Animate minimising and bubbles (turn off on slower computers)",
+    "label": "Animate minimising and bubbles",
     "defaultValue": true
   }
 ]
