@@ -17,7 +17,28 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = REPO / '.backup-scratch'
-ZEN = Path(os.environ.get('ZENPROBE_ZEN', HERE / 'zen-1.25b-linux' / 'zen' / 'zen'))
+ZEN_VERSION = '1.25.1b'
+
+
+def _shared_scratch():
+    """The main clone's .backup-scratch/, so git worktrees reuse one Zen build and Xvfb."""
+    try:
+        common = subprocess.run(['git', '-C', str(REPO), 'rev-parse', '--path-format=absolute',
+                                 '--git-common-dir'], capture_output=True, text=True, check=True).stdout.strip()
+        return Path(common).parent / '.backup-scratch'
+    except Exception:
+        return HERE
+
+
+SHARED = _shared_scratch()
+
+
+def _first(*paths):
+    return next((p for p in paths if p.exists()), paths[0])
+
+
+ZEN = Path(os.environ.get('ZENPROBE_ZEN') or _first(
+    HERE / f'zen-{ZEN_VERSION}-linux' / 'zen' / 'zen', SHARED / f'zen-{ZEN_VERSION}-linux' / 'zen' / 'zen'))
 SINE = Path(os.environ.get('ZENPROBE_SINE', REPO.parent / 'Sine'))
 SINE_PIN = 'fb0bd4ca6af888f10648e126947f7d1f82228433'
 
@@ -107,7 +128,8 @@ class Zen:
              'browser.shell.checkDefaultBrowser': False, 'app.update.disabledForTesting': True,
              'datareporting.policy.dataSubmissionEnabled': False,
              'sine.auto-updates': False, 'sine.engine.auto-update': False,
-             'sine.allow-unsafe-js': True}
+             'sine.allow-unsafe-js': True,
+             'zen.updates.show-update-notification': False, 'zen.updates.last-version': ZEN_VERSION}
         p.update(prefs or {})
         (self.profile / 'user.js').write_text(
             '\n'.join(f'user_pref({json.dumps(k)}, {json.dumps(v)});' for k, v in p.items()))

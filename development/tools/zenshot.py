@@ -30,7 +30,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zenprobe  # noqa: E402
 
-ROOT = Path(os.environ.get('ZENSHOT_XVFB', zenprobe.HERE / 'xvfb' / 'root')).resolve()
+ROOT = Path(os.environ.get('ZENSHOT_XVFB') or zenprobe._first(
+    zenprobe.HERE / 'xvfb' / 'root', zenprobe.SHARED / 'xvfb' / 'root')).resolve()
+# Optional: Windows' Segoe UI for screenshots that look like Zen on Windows (most users).
+# Copy segoeui*.ttf, seguisb.ttf and seguiemj.ttf from C:\\Windows\\Fonts into
+# .backup-scratch/shotfonts/fonts/ and write a fonts.conf there that prefers them; the
+# fonts stay local and are never committed.
+FONTS = Path(os.environ.get('ZENSHOT_FONTCONFIG') or zenprobe._first(
+    zenprobe.HERE / 'shotfonts' / 'fonts.conf', zenprobe.SHARED / 'shotfonts' / 'fonts.conf'))
 LIB = ROOT / 'usr' / 'lib' / 'x86_64-linux-gnu'
 BIN = ROOT / 'usr' / 'bin'
 
@@ -41,6 +48,8 @@ def _env(display):
     env.pop('WAYLAND_DISPLAY', None)
     env['LD_LIBRARY_PATH'] = str(LIB) + (':' + env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
     env['PATH'] = str(BIN) + ':' + env['PATH']
+    if FONTS.exists():
+        env['FONTCONFIG_FILE'] = str(FONTS)
     return env
 
 
@@ -56,7 +65,7 @@ def _xwd_to_rgb(data):
     (header_size, _ver, _fmt, depth, width, height, _xoff, byte_order, _unit, _bit_order, _pad,
      bpp, bpl, _vclass, red_mask, green_mask, blue_mask, _bprgb, _entries, ncolors,
      *_rest) = struct.unpack('>25I', data[:100])
-    if bpp != 32 or depth not in (24, 32):
+    if bpp not in (24, 32) or depth not in (24, 32):
         raise ValueError(f'unsupported xwd: depth {depth}, {bpp} bits per pixel')
     start = header_size + ncolors * 12
     order = '<' if byte_order == 0 else '>'
@@ -64,7 +73,12 @@ def _xwd_to_rgb(data):
     rs, gs, bs = shift(red_mask), shift(green_mask), shift(blue_mask)
     try:
         import numpy as np
-        px = np.frombuffer(data, dtype=order + 'u4', count=height * bpl // 4, offset=start).reshape(height, bpl // 4)[:, :width]
+        if bpp == 24:  # packed 3-byte pixels (Xvfb picks this for some screen sizes)
+            b = np.frombuffer(data, dtype='u1', count=height * bpl, offset=start).reshape(height, bpl)[:, :width * 3]
+            b = b.reshape(height, width, 3).astype('u4')
+            px = (b[..., 0] | (b[..., 1] << 8) | (b[..., 2] << 16)) if order == '<' else ((b[..., 0] << 16) | (b[..., 1] << 8) | b[..., 2])
+        else:
+            px = np.frombuffer(data, dtype=order + 'u4', count=height * bpl // 4, offset=start).reshape(height, bpl // 4)[:, :width]
         rgb = np.stack([(px >> rs) & 255, (px >> gs) & 255, (px >> bs) & 255], axis=-1).astype('u1')
         return width, height, rgb
     except ImportError:
@@ -72,8 +86,11 @@ def _xwd_to_rgb(data):
 
 
 class Screen:
-    def __init__(self, size=(1280, 800), display='127.0.0.1:97'):
-        self.size, self.display = size, display
+    def __init__(self, size=(1280, 800), display='127.0.0.1:97', scale=1):
+        """size is in CSS pixels; scale=2 draws everything at double resolution (sharp
+        README screenshots). grab() crops take CSS pixels and are multiplied by scale."""
+        self.css_size, self.scale, self.display = size, scale, display
+        self.size = (size[0] * scale, size[1] * scale)
 
     def __enter__(self):
         if not (BIN / 'Xvfb').exists():
@@ -104,18 +121,26 @@ class Screen:
         saved = dict(os.environ)
         os.environ.update(_env(self.display))
         os.environ.pop('WAYLAND_DISPLAY', None)
+        if self.scale != 1:
+            kw['prefs'] = {'layout.css.devPixelsPerPx': str(float(self.scale)), **(kw.get('prefs') or {})}
         try:
             return zenprobe.Zen(name, headless=False, **kw)
         finally:
             os.environ.clear()
             os.environ.update(saved)
 
+    def fit(self, z):
+        """Make the Zen window fill the virtual screen exactly."""
+        w, h = self.css_size
+        z.m.chrome(f'window.moveTo(0, 0); window.resizeTo({w}, {h});')
+        time.sleep(0.5)
+
     def grab(self, path, crop=None):
         data = subprocess.run([str(BIN / 'xwd'), '-root', '-silent'], env=_env(self.display),
                               capture_output=True, check=True).stdout
         width, height, rgb = _xwd_to_rgb(data)
         if crop:
-            x, y, w, h = (int(round(v)) for v in crop)
+            x, y, w, h = (int(round(v * self.scale)) for v in crop)
             x, y = max(0, x), max(0, y)
             rgb = rgb[y:min(height, y + h), x:min(width, x + w)]
         h, w = rgb.shape[:2]
