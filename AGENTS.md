@@ -1,7 +1,8 @@
 # Rules for agents working on Zen-Mods
 
 This repository is a public collection of Sine mods for [Zen Browser](https://zen-browser.app/).
-The owner is not a programmer and uses these mods every day. Read this file, then the
+The owner uses these mods every day and judges changes as a user, not by reading code.
+Read this file, then the
 `zen-sine-mod-dev` skill (`.claude/skills/zen-sine-mod-dev/SKILL.md`) before writing,
 reviewing or testing mod code.
 
@@ -11,7 +12,8 @@ reviewing or testing mod code.
   Zen's application-data folders without the owner's explicit OK for that action.
 - Build and test in fresh disposable profiles only, kept in `.backup-scratch/` (gitignored).
   `development/tools/setup-linux-zen.sh` and `development/tools/zenprobe.py` set one up on
-  Linux or WSL.
+  Linux or WSL; `development/tools/zenshot.py` draws it on a private virtual screen for
+  screenshots and menus.
 - A disposable test does not prove real-window geometry, behaviour next to the owner's
   other mods, or everyday acceptance. Say what was and wasn't proven; the owner's own
   everyday use is the final acceptance.
@@ -28,11 +30,15 @@ reviewing or testing mod code.
 - Follow the layout rules in `README.md`: one self-contained folder per mod, each with its
   own `theme.json`, version, `updatedAt`, LICENSE and README, plus a row in the root table.
   Development tools, tests and notes go under `development/<mod>/`.
-- Mod READMEs are for users: plain, short, correct, with a screenshot of each important visual
-  feature. Don't tell users to restart Zen (usually not needed) or explain what mod settings are
-  or how to reach them; the root README's Installation section covers that once. Saying a
-  feature is "in the mod's settings" is fine. Each mod README keeps its install URL and a
-  one-line note about Sine's unofficial-JS setting.
+- Mod READMEs are for users, including people who have never used the mod or Zen's feature
+  it changes: plain, short sentences; what it does and why; each feature and setting with its
+  default; tips, limits and the Zen version it was tested on. Keep the Install section short:
+  the folder URL, one line on Sine's unofficial-JS setting, and where the settings are (link the
+  root README's Installation section for the rest). Mention a restart only when the mod really
+  needs one. Developer detail (internals, test commands) goes in `development/<mod>/`.
+- Screenshots: sharp (`zenshot.py` with `scale=2`), cropped to the feature, staged fictional
+  content only, and checked by eye before committing. Keep the script that regenerates them
+  in `development/<mod>/`.
 - The repository is public. Never commit profile names, personal paths, API keys, session
   files, profiler output or tab URLs.
 
@@ -43,13 +49,14 @@ reviewing or testing mod code.
   and fail quietly. Re-check mods after each Zen update.
 - **Mods run side by side.** Most of them change the same tab sidebar, Glance and menus,
   so check changes against the others.
-- **Sine bugs to design around** (upstream, open on 2026-12-03):
+- **Sine bugs to design around** (upstream, open on 2026-12-07):
   - `CosmoCreeper/Sine#790`: updating two mods from the same repo can delete them, and
     reloading mods can start a second copy of a `.uc.mjs`. Mod code must survive being
     loaded twice and must unload cleanly. The owner's Sine fork carries fixes; its
     `everyday-tools/` folder has a script that patches an installed Sine.
-  - `CosmoCreeper/Sine#822`: in Zen 1.26 the settings move to a separate window and Sine's
-    mods page appears blank there.
+  - `CosmoCreeper/Sine#822`: since Zen 1.25, Zen's settings open in their own window, and
+    its **Mods** button shows a blank page. **More settings → Sine Mods** (or
+    `about:preferences#sineMods`) works (checked on 1.25.1b). Give users that route.
 - **Forks** (Search Engine Select, Even Better New Tab Button, Zen Site Appearance Toggle,
   Zen Themes/SuperPins, Sine) stay in their own repositories to keep upstream history.
 
@@ -57,5 +64,8 @@ reviewing or testing mod code.
 
 - `development/perf-audit-2026-11/`: the November 2026 performance audit and its benchmark.
 - `development/glance-bubbles/`: design notes, tests and review history for the Glance Bubbles mod.
-- `development/better-pins/` and the other `development/<mod>/` folders: build and test
-  tools for each mod.
+- `development/tools/`: the disposable Linux Zen (`setup-linux-zen.sh`), the test harness
+  (`zenprobe.py`) and the screenshot helper (`zenshot.py`); their docstrings list known pitfalls.
+- `development/better-pins/` and the other `development/<mod>/` folders: build, test and
+  screenshot tools for each mod. Nothing under a mod's own folder may be dev-only: Sine copies
+  the whole folder into users' profiles.
