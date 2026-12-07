@@ -224,6 +224,21 @@ test('lifecycle reset cancels drafts and search without saving or resetting cust
   const before=f.saves;f.ui.reset();assert.equal(f.saves,before);assert.equal(f.state.roots.content.records.copy.name,'My copy');
   assert.equal(f.el.querySelector('[data-cme-find]').value,'');assert.equal(f.el.querySelector('[data-icon-editor]'),null);f.ui.destroy();
 });
+test('icon names in the gallery break only between words and keep the full name as a tooltip',async()=>{
+  // 0.2.7 let names break anywhere in 68 px cells ("Essentia / l add"). In Zen 1.25b on
+  // Linux the widest name word, "Accessibility", is 77 px; an 86 px cell with 3 px
+  // padding fits it, and a still wider word ends in an ellipsis instead of breaking.
+  const {readFile}=await import('node:fs/promises');
+  const f=fixture({realIcons:true}),style=f.dom.window.document.createElement('style');
+  style.textContent=await readFile(new URL('../style.css',import.meta.url),'utf8');f.dom.window.document.head.append(style);
+  action(f,'copy','icon').click();
+  const pick=f.el.querySelector('[data-icon-asset="essential-add"]'),name=pick.querySelector('span'),css=element=>f.dom.window.getComputedStyle(element);
+  assert.equal(pick.title,'Essential add');assert.equal(name.textContent,'Essential add');
+  assert.equal(css(pick).overflowWrap,'normal');assert.notEqual(css(pick).wordBreak,'break-all');
+  assert.equal(css(name).textOverflow,'ellipsis');assert.equal(css(name).overflow,'hidden');
+  assert.match(css(f.el.querySelector('.cme-gallery-items')).gridTemplateColumns,/minmax\(86px, 1fr\)/);
+  f.ui.destroy();
+});
 test('gallery, Unicode and pasted image draft use explicit Save and per-item Show icon',async()=>{
   const f=fixture();action(f,'copy','icon').click();f.el.querySelector('[data-icon-asset="copy"]').click();f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.state.roots.content.records.copy.icon.kind,'asset');
   action(f,'copy','icon').click();const unicode=f.el.querySelector('[data-icon-text]');unicode.value='★';fire(f,unicode,'input');const show=f.el.querySelector('[data-icon-show]');show.checked=false;fire(f,show);f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.state.roots.content.records.copy.icon.text,'★');assert.equal(f.state.roots.content.records.copy.showIcon,false);

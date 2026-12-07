@@ -274,6 +274,31 @@ original nodes and removes the editor's owned containers and styles.
   `unload` now runs every step in its own try and removes that observer only
   if it was added. Reproduced natively with the user's Sine 2.3.4.1c: edit,
   reload, Configure is empty on 0.2.6 and filled on 0.2.7.
+- **Rows Zen adds from its scripts (0.2.8).** Zen 1.25b adds many rows with
+  `parseXULToFragment` or `createXULElement` from its own modules, not
+  `browser.xhtml` (Tab menu: Add to Essentials, Change Label…, Change Icon…,
+  Move to Folder, Add Split View, Edit Pinned URL and others; Page menu: Open
+  Link in Glance, Split Link; Toolbar menu: Compact Mode, New Folder, Live
+  Folder, Theme…, Set Profile, Tabs on the right, Firefox's Menu Bar). Most
+  exist before any mod loads, so no creation record names them, and they showed
+  "Source unknown". With no mod evidence (B2 still wins), `sources.mjs` now
+  calls a row the browser's when its innermost creating frame is browser code
+  (`chrome://browser|global/`, `resource:///`, `resource://gre/`, `moz-src:`)
+  or when it has `data-l10n-id`/`data-lazy-l10n-id`: that text comes from the
+  browser's Fluent files, and none of the compatibility mods use Fluent IDs.
+  Zen's two ID'd separators there have neither; `discoverRoot` calls an
+  unattributed separator the browser's when every adjacent row is (scans run
+  on the restored native order). Residual risk: a mod row with a reused
+  browser Fluent ID, created before this editor loads and with no handler in
+  the mod's file, would show no tag. A disposable Zen 1.25b survey of all six
+  menus found 28 such Zen rows tagged "Source unknown" before and none after.
+- **Icon names (0.2.8).** The icon window's names used `overflow-wrap:
+  anywhere` in 68 px cells with 8 px padding, so 45 of 295 names broke inside a
+  word ("Essentia / l add"). They now wrap only at spaces in cells of at least
+  86 px with 3 px padding (four across in the usual window); the widest name
+  word, "Accessibility", is 77 px on Zen 1.25b Linux. A wider word would end in
+  an ellipsis; the button's tooltip has the full name. Five 72 px cells could not
+  fit common words such as Microphone, Screenshot and Translations.
 - **Unchanged owner rewrites (0.2.6).** Mods such as Open in Container Window
   and Define Word listen for `popupshowing` on `contentAreaContextMenu`, which
   also fires for every submenu opening (it bubbles), and re-set `hidden`,

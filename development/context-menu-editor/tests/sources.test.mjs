@@ -88,3 +88,33 @@ test('browser source IDs exclude XML siblings after a self-closing menu',t=>{
  const markup='<html xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"><menupopup id="contentAreaContextMenu"><menu id="inside"/></menupopup><box id="outside"/></html>';
  assert.deepEqual([...api.browserMenuIds(f.w,markup)],['inside']);
 });
+test('rows Zen adds from its own scripts are the browser\'s: they carry Fluent IDs instead of labels',t=>{
+ // Zen 1.25b adds Add to Essentials, Change Label and others with parseXULToFragment
+ // before any mod loads, so neither browser.xhtml nor a creation record names them.
+ const f=fixture(t),essentials=f.w.document.createXULElement('menuitem'),label=f.w.document.createXULElement('menuitem');
+ essentials.id='context_zen-add-essential';essentials.setAttribute('data-l10n-id','tab-context-zen-add-essential');
+ label.id='context_zen-edit-tab-title';label.setAttribute('data-lazy-l10n-id','tab-context-zen-edit-title');
+ assert.deepEqual(f.tracker.resolve(essentials),{kind:'browser',name:'Zen Browser',via:'browser'});
+ assert.equal(f.tracker.resolve(label).kind,'browser');
+ // An icon mod replacing its artwork does not make it that mod's row.
+ essentials.setAttribute('image','chrome://sine/content/alpha/icons/heart.svg');assert.equal(f.tracker.resolve(essentials).kind,'browser');
+});
+test('a mod\'s own evidence still wins over a Fluent ID, and a plain mod label stays unknown without evidence',t=>{
+ const f=fixture(t),node=f.w.document.createXULElement('menuitem'),handler=()=>{};
+ node.setAttribute('data-l10n-id','zen-toolbar-context-new-folder');
+ f.locations.set(handler,{filename:'chrome://sine/content/alpha/folders.uc.js'});f.listeners.set(node,[{type:'command',listenerObject:handler}]);
+ assert.equal(f.tracker.resolve(node).id,'alpha');
+ f.w.eval(`const item=document.createXULElement('menuitem');item.id='late-mod-row';item.setAttribute('data-l10n-id','zen-toolbar-context-new-folder');document.querySelector('menupopup').append(item);\n//# sourceURL=chrome://sine/content/beta/late.uc.js`);
+ assert.equal(f.tracker.resolve(f.w.document.getElementById('late-mod-row')).id,'beta');
+ const plain=f.w.document.createXULElement('menuitem');plain.id='early-mod-row';plain.setAttribute('label','Early action');
+ assert.equal(f.tracker.resolve(plain).kind,'unknown');
+});
+test('a row created by browser code is the browser\'s; other unattributed scripts name no source',t=>{
+ const f=fixture(t);
+ f.w.eval(`const item=document.createXULElement('menuitem');item.id='toggle_toolbar-menubar';item.setAttribute('label','Menu Bar');document.querySelector('menupopup').append(item);\n//# sourceURL=moz-src:///browser/components/customizableui/ToolbarContextMenu.sys.mjs`);
+ f.w.eval(`const item=document.createXULElement('menuitem');item.id='zen-made';document.querySelector('menupopup').append(item);\n//# sourceURL=chrome://browser/content/zen-components/ZenFolders.mjs`);
+ f.w.eval(`const item=document.createXULElement('menuitem');item.id='elsewhere';document.querySelector('menupopup').append(item);\n//# sourceURL=file:///somewhere/else.js`);
+ assert.equal(f.tracker.resolve(f.w.document.getElementById('toggle_toolbar-menubar')).kind,'browser');
+ assert.equal(f.tracker.resolve(f.w.document.getElementById('zen-made')).kind,'browser');
+ assert.equal(f.tracker.resolve(f.w.document.getElementById('elsewhere')).kind,'unknown');
+});

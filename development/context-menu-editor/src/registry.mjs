@@ -58,6 +58,14 @@ export function discoverRoot(root,{resolveSource=()=>null}={}) {
   identities.set(nativeShare,nativeShareKey);
   sources.set(nativeShare,{kind:'browser',name:'Zen Browser',via:'browser'});
  }
+ // Zen's scripts add a few separators with their rows; a separator has no text or
+ // handler to tell its source. One whose neighbouring rows are all the browser's
+ // is the browser's too. A scan sees the native order, not the user's arrangement.
+ for(const node of all){
+  if(node.localName!=='menuseparator'||sources.get(node)?.kind!=='unknown')continue;
+  const sides=[node.previousElementSibling,node.nextElementSibling].filter(side=>sources.has(side)&&side.localName!=='menuseparator');
+  if(sides.length&&sides.every(side=>sources.get(side)?.kind==='browser'))sources.set(node,{kind:'browser',name:'Zen Browser',via:'browser'});
+ }
  function identity(node){
   if(identities.has(node))return identities.get(node);
   if(stable(node)){identities.set(node,node.id);return node.id;}

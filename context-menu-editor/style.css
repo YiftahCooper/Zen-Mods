@@ -91,8 +91,11 @@ input.cme-name { background: Canvas; padding: 3px 6px !important; }
 .cme-icon-tabs button[aria-selected="true"] { background: color-mix(in srgb, Highlight 17%, Canvas); border-color: Highlight; }
 .cme-gallery { display: flex; flex-wrap: wrap; gap: 5px; }
 .cme-gallery input { flex: 1 1 140px; }.cme-gallery select { flex: 0 1 115px; }
-.cme-gallery-items { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); max-height: 200px; overflow: auto; gap: 4px; padding: 2px; }
-.cme-gallery-items button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; overflow-wrap: anywhere; }
+.cme-gallery-items { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); max-height: 200px; overflow: auto; gap: 4px; padding: 2px; }
+/* Icon names wrap only between words. A cell fits the longest name word
+   ("Accessibility"); a wider word ends in an ellipsis and the tooltip has the full name. */
+.cme-gallery-items button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 3px; font-size: 11px; overflow-wrap: normal; }
+.cme-gallery-items button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .cme-gallery-items img { width: 22px; height: 22px; object-fit: contain; }
 .cme-icon-editor [data-icon-url], .cme-icon-editor [data-icon-text], .cme-icon-editor input[type="file"] { width: 100%; }
 .cme-paste-target { margin: 8px 0; padding: 12px; border: 1px dashed currentColor; border-radius: 6px; font-size: 12px; }
