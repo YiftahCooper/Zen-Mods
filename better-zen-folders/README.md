@@ -182,11 +182,13 @@ Essentials aren't affected.
   **Reopen Closed Tab** puts it back in its folder.
 - **Delete a folder:** middle-click its name. Zen asks first (**Delete Folder** or
   **Cancel**; Enter and Escape both cancel). You can turn the question off, or
-  turn middle-click deleting off, in the settings. **Reopen Closed Tab**
-  (Ctrl+Shift+T) brings a deleted folder back in one step, in the same place
-  with its subfolders, colours, icons, tabs and Sticky choices. It can't bring
-  back an empty folder or subfolder, or new tabs that never had a page. The
-  question tells you when that's the case.
+  turn middle-click deleting off, in the settings. **Ctrl+Shift+T** (Reopen
+  Closed Tab) brings a deleted folder back in one step, in the same place with
+  its subfolders, colours, icons, tabs and Sticky choices. It can't bring back
+  an empty folder or subfolder, or new tabs that never had a page. The question
+  tells you when that's the case. Only the shortcut rebuilds subfolders: Zen's
+  History menu and its Recently Closed Tabs list don't, so use Ctrl+Shift+T for
+  a folder that had subfolders.
 - **Empty folders** are deleted when their last tab closes or moves out.
 - **Moving tabs into a folder** (with **Move to Folder**, or by dropping them on a
   folder's name) puts them at the bottom of the folder by default (see **Place

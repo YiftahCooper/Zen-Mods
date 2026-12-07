@@ -6,19 +6,15 @@ testing. Publication, source checks, native checks and user acceptance are disti
 
 ## 0.3.33: owner's Round 3 choices (unreleased, on branch `round3/bzf`)
 
-- **Ctrl+Shift+T brings back a folder with its subfolders** (r2-7). The mod
-  reopens the deleted folder's whole closed group, found from the newest close
-  action's exact `closedId`, and rebuilds the subfolders from the tabs that
-  reopened (see reference-guide "Deleting and undoing a folder"). Revised after
-  Codex's review of b0bc7a0, which reproduced three failures: a folder whose
-  tabs were all in subfolders came back loose; a stale subfolder pointer
-  swallowed the next undo; a tab closed after the folder made the folder come
-  back one tab at a time. It also adopted any pending tab in the window with a
-  matching record, and one conflicting record left every subfolder tab loose.
-  All four are fixed and unit-tested; the three failures and the stray-tab
-  adoption were reproduced on b0bc7a0 and pass on the fix in disposable Zen
-  1.25.1b, with real Ctrl+Shift+T presses. A subfolder with no page to keep
-  still can't come back, and the question says so.
+- **Ctrl+Shift+T brings back a folder with its subfolders** (r2-7). After two
+  Codex reviews the feature is deliberately narrow: only the Ctrl+Shift+T
+  command, only for a folder whose every closed tab has a valid record of this
+  mod, in the same window, from the exact newest close action. Everything else
+  (the History menu, Recently Closed Tabs, plain native groups) is left to Zen,
+  except clearing a pointer that would certainly make Firefox's own undo fail.
+  See reference-guide "Deleting and undoing a folder" for the rules and the
+  native checks. A subfolder with no page to keep still can't come back, and
+  the question says so.
 - **The delete question reads like Zen's own dialogs** (d-b3): title "Delete
   Folder?" and one paragraph, as in Zen's Delete Space dialog. It was already
   Zen's own dialog box (same font, spacing, buttons, radius and colours, checked

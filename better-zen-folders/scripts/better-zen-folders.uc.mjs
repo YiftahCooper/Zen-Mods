@@ -6678,7 +6678,8 @@ export function folderDeletionQuestion(folder, { mac = false, isSaveable = null 
   }).length;
   const name = typeof folder?.label === "string" && folder.label.trim() ? folder.label.trim() : "this folder";
   const what = tabs === 1 ? "its tab" : tabs > 1 ? `its ${tabs} tabs` : "";
-  const reopen = `Reopen Closed Tab (${mac ? "Cmd+Shift+T" : "Ctrl+Shift+T"})`;
+  const shortcut = mac ? "Cmd+Shift+T" : "Ctrl+Shift+T";
+  const reopen = `Reopen Closed Tab (${shortcut})`;
   let text = `Delete \u201c${name}\u201d${what ? ` and ${what}` : ""}? `;
   if (tabs === 0) {
     text += `It\u2019s empty, so ${reopen} can\u2019t bring it back.`;
@@ -6686,8 +6687,10 @@ export function folderDeletionQuestion(folder, { mac = false, isSaveable = null 
     text += `${tabs === 1 ? "Its tab has" : "Its tabs have"} no page to keep, so ${reopen} can\u2019t bring it back.`;
   } else {
     const kept = subfolders - lost;
-    text += `${reopen} brings it back`
-      + (kept > 0 ? ` with ${kept === 1 ? "its subfolder" : `its ${kept} subfolders`}` : "")
+    // Only the shortcut rebuilds subfolders; the History menu is Zen's own.
+    text += (kept > 0
+      ? `${shortcut} brings it back with ${kept === 1 ? "its subfolder" : `its ${kept} subfolders`}`
+      : `${reopen} brings it back`)
       + (saveable < tabs ? `, without the new tabs that have no page yet.` : ".");
     if (lost > 0) {
       text += lost === 1
@@ -6699,99 +6702,138 @@ export function folderDeletionQuestion(folder, { mac = false, isSaveable = null 
 }
 
 const RESTORE_LAST_CLOSED_COMMAND = "History:RestoreLastClosedTabOrWindowOrSession";
-const UNDO_CLOSE_TAB_COMMAND = "History:UndoCloseTab";
 
-// Plans Reopen Closed Tab for a deleted folder that Firefox can't bring back
-// whole by itself; null leaves the command to Firefox. Firefox saves a
-// deleted folder as one closed group, but each closed tab names only its
-// direct folder, and the window's "last closed group" comes from the last
-// tab saved (or is cleared when another tab closes after it). The plan
-// reopens the whole closed group, and its run() returns the reopened tabs so
-// the mod can rebuild the subfolders from their records.
-export function planNestedFolderUndo(host, event) {
-  const command = event?.target?.id;
-  if (command !== RESTORE_LAST_CLOSED_COMMAND && command !== UNDO_CLOSE_TAB_COMMAND) return null;
+// Ctrl+Shift+T for a deleted folder with subfolders. Firefox saves the folder
+// as one closed group, but each closed tab names only its direct folder, so
+// Firefox reopens it without its subfolders, or not at all. The mod takes the
+// command over only when it is certain: the newest close action is a tab of a
+// closed group in this very window, Firefox wouldn't reopen that group whole
+// (it has subfolders, or another tab closed after it cleared the pointer),
+// the pointer names nothing else, and every closed tab carries a valid record of
+// this mod that places it exactly where Firefox says it was. Anything else
+// (including the History menu and the Recently Closed list) stays Zen's.
+// Returns null, or a plan whose run() reopens the group and returns the tabs
+// it created.
+export function planNestedFolderUndo(host, event, { maxDepth = DEFAULT_MAX_FOLDER_DEPTH } = {}) {
+  if (event?.target?.id !== RESTORE_LAST_CLOSED_COMMAND) return null;
   const store = host.SessionStore;
   if (
     typeof store?.getLastClosedTabGroupId !== "function"
     || typeof store.getClosedTabGroups !== "function"
     || typeof store.undoCloseTabGroup !== "function"
+    || typeof store.getWindowForTabClosedId !== "function"
+    || typeof store.resetLastClosedTabCount !== "function"
+    || !host.gBrowser
   ) return null;
-  const closedGroupsOf = win => store.getClosedTabGroups({
-    sourceWindow: win,
-    closedTabsFromAllWindows: false,
+  const last = Array.isArray(store.lastClosedActions) ? store.lastClosedActions.at(-1) : null;
+  if (last?.type !== store.LAST_ACTION_CLOSED_TAB || !Number.isInteger(last.closedId)) return null;
+  // The tab must have been closed in this window (private windows are looked
+  // up only from a private window, as SessionStore keeps them apart).
+  const isPrivate = host.PrivateBrowsingUtils?.isWindowPrivate?.(host) === true;
+  if (store.getWindowForTabClosedId(last.closedId, isPrivate) !== host) return null;
+  const groupsHere = () => (store.getClosedTabGroups({
+    sourceWindow: host,
     closedTabsFromClosedWindows: false,
-  }) ?? [];
-  const tabsOf = group => Array.isArray(group?.tabs) ? group.tabs : [];
-  const nested = group => tabsOf(group)
-    .some(tab => tab?.closedInTabGroupId && tab.closedInTabGroupId !== group.id);
-  const idsOf = group => new Set([group.id, ...tabsOf(group).map(tab => tab?.closedInTabGroupId).filter(Boolean)]);
+  }) ?? []).filter(group => Array.isArray(group?.tabs) && group.tabs.length);
+  // closedIds are unique across windows, so this is the one group.
+  const outer = groupsHere().find(group => group.tabs.some(tab => tab?.closedId === last.closedId));
+  if (!isNonEmptyString(outer?.id)) return null;
+  const ids = new Set([outer.id, ...outer.tabs.map(tab => tab?.closedInTabGroupId).filter(Boolean)]);
+  const pointer = store.getLastClosedTabGroupId(host) ?? null;
+  if (pointer && !ids.has(pointer)) return null;
+  // A folder without subfolders that Firefox points at: Firefox does it whole.
+  if (ids.size < 2 && pointer === outer.id) return null;
 
-  let source = host;
-  let outer = null;
-  let pointer = null;
-  if (command === RESTORE_LAST_CLOSED_COMMAND) {
-    // The shortcut undoes the newest close action. Act only when that is a
-    // tab of a deleted folder, found by its exact closedId.
-    const last = Array.isArray(store.lastClosedActions) ? store.lastClosedActions.at(-1) : null;
-    if (last?.type !== store.LAST_ACTION_CLOSED_TAB || typeof store.getWindowForTabClosedId !== "function") {
-      return null;
+  const expected = [];
+  const entries = [];
+  for (const tab of outer.tabs) {
+    const raw = tab?.state?.extData?.[RESTORE_KEY];
+    let record = null;
+    try {
+      record = isNonEmptyString(raw)
+        ? validateRestoreRecord(raw, { maxDepth, deferProviderValidation: true })
+        : null;
+    } catch {
+      record = null;
     }
-    // SessionStore keeps private and ordinary windows apart: look in private
-    // windows only from a private window, and never cross between them.
-    const utils = host.PrivateBrowsingUtils;
-    const isPrivate = win => typeof utils?.isWindowPrivate === "function" ? utils.isWindowPrivate(win) === true : null;
-    const hostPrivate = isPrivate(host);
-    source = store.getWindowForTabClosedId(last.closedId, hostPrivate === true) ?? null;
-    if (!source) return null;
-    if (source !== host && (hostPrivate === null || isPrivate(source) !== hostPrivate)) return null;
-    outer = closedGroupsOf(source).find(group => tabsOf(group).some(tab => tab?.closedId === last.closedId)) ?? null;
-    if (!outer) return null;
-    pointer = store.getLastClosedTabGroupId(source) ?? null;
-    // Something else is pending in that window: Firefox's own undo applies.
-    if (pointer && !idsOf(outer).has(pointer)) return null;
-  } else {
-    // History > Reopen Closed Tab follows only the window's pointer.
-    pointer = store.getLastClosedTabGroupId(host) ?? null;
-    if (!pointer) return null;
-    const groups = closedGroupsOf(host);
-    outer = groups.find(group => group?.id === pointer)
-      ?? groups.find(group => tabsOf(group).some(tab => tab?.closedInTabGroupId === pointer))
-      ?? null;
-    if (!outer) return null;
+    if (!record || !tab.closedInTabGroupId) return null;
+    const depth = record.folders.findIndex(folder => folder.id === outer.id);
+    if (depth < 0 || record.placement.folderId !== tab.closedInTabGroupId) return null;
+    if (record.folders.at(-1)?.id !== tab.closedInTabGroupId) return null;
+    expected.push(raw);
+    entries.push({ record });
   }
-  // A folder without subfolders that Firefox points at: Firefox does it.
-  if (pointer === outer.id && !nested(outer)) return null;
+  try {
+    canonicalizeFolderSnapshotsById(entries);
+  } catch {
+    return null;
+  }
 
-  const ids = idsOf(outer);
+  const stillClosed = () => groupsHere().some(group => group.id === outer.id);
   return {
     groupId: outer.id,
-    source,
+    expected,
     run: () => {
-      const before = new Set(host.gBrowser?.tabs ?? []);
+      const before = new Set(host.gBrowser.tabs ?? []);
       let error = null;
       try {
-        // Reopening forgets the closed group and its undo actions; a failure
-        // before any tab reopens leaves them for the next try.
-        store.undoCloseTabGroup(source, outer.id, host);
+        store.undoCloseTabGroup(host, outer.id, host);
       } catch (caught) {
         error = caught;
       }
-      const tabs = Array.from(host.gBrowser?.tabs ?? []).filter(tab => !before.has(tab));
-      if (!tabs.length) {
-        if (error) throw error;
-        return { groupId: outer.id, tabs };
+      const created = Array.from(host.gBrowser.tabs ?? []).filter(tab => !before.has(tab));
+      if (stillClosed()) {
+        // Not reopened: take back anything half-made, so the closed group
+        // (still in SessionStore, with its undo action) can be tried again
+        // without duplicating tabs.
+        for (const tab of created) {
+          try {
+            host.gBrowser.removeTab(tab, { animate: false, skipSessionStore: true });
+          } catch {}
+        }
+        throw error ?? new Error("Better Zen Folders: the deleted folder did not reopen");
       }
-      // Firefox's pointer may still name a subfolder it never saved, which
-      // would make the next undo fail; the folder is back, so clear it.
+      // SessionStore has forgotten the group and its undo actions. Its pointer
+      // may still name a subfolder it never saved, which would swallow the
+      // next undo.
       try {
-        if (ids.has(store.getLastClosedTabGroupId(source))) store.resetLastClosedTabCount?.(source);
+        if (ids.has(store.getLastClosedTabGroupId(host))) store.resetLastClosedTabCount(host);
       } catch {}
-      // When the folder held no tab of its own, Zen makes no group and the
-      // select() at the end throws; the tabs are back, so that is expected.
-      return { groupId: outer.id, tabs, error };
+      // When the folder held no tab of its own, Zen makes no group and its
+      // select() throws once the tabs exist; that is expected.
+      return { groupId: outer.id, tabs: created, expected };
     },
   };
+}
+
+// Firefox's Ctrl+Shift+T reopens the window's "last closed group" when one is
+// set. A pointer that names no closed or saved group (left behind when a
+// folder with subfolders was reopened some other way) makes it throw after
+// using up the undo action. Clear only such a pointer, then let Firefox go on.
+export function clearDanglingClosedGroupPointer(host, event) {
+  if (event?.target?.id !== RESTORE_LAST_CLOSED_COMMAND) return false;
+  const store = host.SessionStore;
+  if (
+    typeof store?.getLastClosedTabGroupId !== "function"
+    || typeof store.getClosedTabGroups !== "function"
+    || typeof store.resetLastClosedTabCount !== "function"
+    || typeof store.getWindowForTabClosedId !== "function"
+  ) return false;
+  const last = Array.isArray(store.lastClosedActions) ? store.lastClosedActions.at(-1) : null;
+  if (last?.type !== store.LAST_ACTION_CLOSED_TAB) return false;
+  // The same windows Firefox uses: the pointer comes from the tab's window,
+  // and the group is looked up in this one.
+  const source = store.getWindowForTabClosedId(last.closedId) ?? host;
+  const pointer = store.getLastClosedTabGroupId(source);
+  if (!pointer) return false;
+  if (typeof store.getSavedTabGroup !== "function" || store.getSavedTabGroup(pointer)) return false;
+  const isPrivate = host.PrivateBrowsingUtils?.isWindowPrivate?.(host) === true;
+  const known = (store.getClosedTabGroups({ sourceWindow: host, closedTabsFromClosedWindows: false }) ?? [])
+    .some(group => group?.id === pointer && Array.isArray(group.tabs) && group.tabs.length
+      && store.getWindowForTabClosedId(group.tabs[0]?.closedId, isPrivate) === host);
+  if (known) return false;
+  store.resetLastClosedTabCount(source);
+  return true;
 }
 
 function sessionStoreKeepsTab(host, tab) {
@@ -7109,6 +7151,12 @@ export class FolderRestoreManager {
     if (state.settled) return;
     state.settled = true;
     state.result = result;
+    // A finished batch is done with; one cut short by an unload stays for the
+    // next copy of the mod.
+    if (
+      state.batchEntry && !this.destroyed
+      && this.folderBatches().get(state.batchEntry.groupId) === state.batchEntry
+    ) this.folderBatches().delete(state.batchEntry.groupId);
     this.pendingNativeGroupStates.delete(state);
     this.clearNativeGroupTabAssociations(state);
     if (
@@ -7135,14 +7183,6 @@ export class FolderRestoreManager {
     if (existing) this.pendingNativeGroupRestores.delete(group);
 
     const state = this.createNativeGroupRestoreGuard(group);
-    // While Zen creates the group, SessionStore still holds the closed group
-    // it comes from: keep its subfolder tabs' records to recognise them.
-    try {
-      state.closedRecords = this.adapters.closedGroupCompanionRecords?.(group?.id) ?? null;
-    } catch (error) {
-      state.closedRecords = null;
-      this.reportError(error);
-    }
     const boundaryError = this.nativeGroupRestoreBoundaryError();
     if (boundaryError) {
       this.settlePendingNativeGroup(state, false);
@@ -7163,9 +7203,9 @@ export class FolderRestoreManager {
     return true;
   }
 
-  // Firefox can't reopen a deleted folder with subfolders whole (see
-  // planNestedFolderUndo). Reopen its closed group, then rebuild the folder
-  // from exactly the tabs that reopen.
+  // Ctrl+Shift+T for a deleted folder with subfolders (see planNestedFolderUndo):
+  // reopen its closed group, then rebuild the folder from exactly the tabs that
+  // reopened. When there is no plan the command stays Firefox's.
   captureNestedFolderUndo(event) {
     if (this.destroyed || event?.defaultPrevented) return false;
     let plan = null;
@@ -7175,7 +7215,14 @@ export class FolderRestoreManager {
       this.reportError(error);
       return false;
     }
-    if (typeof plan?.run !== "function") return false;
+    if (typeof plan?.run !== "function") {
+      try {
+        this.adapters.clearDanglingClosedGroupPointer?.(event);
+      } catch (error) {
+        this.reportError(error);
+      }
+      return false;
+    }
     event.preventDefault?.();
     event.stopImmediatePropagation?.();
     let result = null;
@@ -7186,83 +7233,134 @@ export class FolderRestoreManager {
       return true;
     }
     if (Array.isArray(result?.tabs) && result.tabs.length) {
-      void this.adoptRestoredFolderBatch(result.groupId, result.tabs);
+      void this.adoptRestoredFolderBatch(result.groupId, result.tabs, result.expected);
     }
     return true;
   }
 
-  // `tabs` are the tabs one reopening of the closed group `groupId` created.
-  // When Zen made a native group for the folder's own tabs, its pending
-  // conversion takes the rest of the batch too; when it made none (every tab
-  // was in a subfolder), the batch is restored on its own.
-  adoptRestoredFolderBatch(groupId, tabs) {
+  // Batches the mod reopened but hasn't rebuilt yet, kept on the window so a
+  // second copy of the mod (after a reload) can finish them.
+  folderBatches() {
+    try {
+      const store = this.adapters.folderBatchStore?.();
+      if (store instanceof Map) return store;
+    } catch {}
+    this.localFolderBatches ??= new Map();
+    return this.localFolderBatches;
+  }
+
+  // `tabs` are exactly the tabs one reopening of closed group `groupId`
+  // created; `expected` the records SessionStore held for them. When Zen made
+  // a native group for the folder's own tabs, its pending conversion takes the
+  // whole batch; when it made none, the batch is rebuilt on its own.
+  adoptRestoredFolderBatch(groupId, tabs, expected = null) {
     if (this.destroyed || !isNonEmptyString(groupId)) return Promise.resolve(false);
     const batch = new Set(tabs);
-    for (const state of this.pendingNativeGroupStates) {
+    const entry = { groupId, tabs: [...batch], expected: Array.isArray(expected) ? [...expected] : null };
+    this.folderBatches().set(groupId, entry);
+    let state = null;
+    for (const pending of this.pendingNativeGroupStates) {
       if (
-        state.group?.id === groupId && state.group.isConnected === true
-        && !state.settled && !state.transactionStarted
+        pending.group?.id === groupId && pending.group.isConnected === true
+        && !pending.settled && !pending.transactionStarted
       ) {
-        state.batch = batch;
-        this.associateNativeGroupTabs(state, tabs.filter(tab => this.isLooseBatchTab(tab)));
-        return state.promise;
+        state = pending;
+        break;
       }
     }
-    const state = this.createNativeGroupRestoreGuard(null);
-    state.groupId = groupId;
+    const nativeGroup = state ? null : this.adapters.findNativeGroup?.(groupId) ?? null;
+    if (!state && nativeGroup) {
+      // A native group nobody is converting yet (for example after a reload).
+      return this.restoreNativeGroup(nativeGroup, { retrySettledFailure: true, batch: entry });
+    }
+    if (!state) {
+      state = this.createNativeGroupRestoreGuard(null);
+      state.groupId = groupId;
+    }
     state.batch = batch;
-    this.associateNativeGroupTabs(state, tabs.filter(tab => this.isLooseBatchTab(tab)));
-    this.beginNativeGroupRestore(null, state);
+    state.batchEntry = entry;
+    // Their own SSTabRestoring waits for the batch instead of restoring twice.
+    this.associateNativeGroupTabs(state, entry.tabs);
+    if (!state.group) this.beginNativeGroupRestore(null, state);
     return state.promise;
   }
 
+  // After a reload, finish batches an earlier copy of the mod left behind.
+  recoverFolderBatches() {
+    if (this.destroyed) return;
+    for (const entry of [...this.folderBatches().values()]) {
+      const tabs = entry.tabs.filter(tab => tab?.isConnected !== false && tab?.closing !== true);
+      if (!tabs.some(tab => this.isLooseBatchTab(tab))) {
+        this.folderBatches().delete(entry.groupId);
+        continue;
+      }
+      void this.adoptRestoredFolderBatch(entry.groupId, tabs, entry.expected);
+    }
+  }
+
+  // A tab of the batch still open and outside any folder or group.
   isLooseBatchTab(tab) {
     try {
-      return this.adapters.isSessionRestoreCandidate(tab) === true
+      return tab?.isConnected !== false && tab?.closing !== true
         && (this.adapters.getTabFolder?.(tab) ?? tab?.group ?? null) === null;
     } catch {
       return false;
     }
   }
 
-  // Tabs of a deleted folder's subfolders that Firefox reopened ungrouped in
-  // the same reopening: the batch the mod's own undo saw reopen, or else the
-  // tabs whose records match the closed group's saved ones (each record once).
-  // Only loose tabs being restored whose record places them in a missing
-  // folder inside this one qualify; `includeDirect` also takes the folder's
-  // own tabs, when Zen made no group for them.
+  // The batch's tabs outside the native group: a deleted folder's subfolder
+  // tabs (and, with `includeDirect`, its own tabs when Zen made no group).
+  // Membership comes from the reopening itself, so a tab that has since
+  // loaded still counts; one the user closed or moved meanwhile doesn't.
   nativeGroupCompanionEntries(originalGroupId, groupTabs, guard, validationOptions, includeDirect = false) {
-    let candidates;
-    let wanted = null;
-    if (guard?.batch) {
-      candidates = guard.batch;
-    } else if (Array.isArray(guard?.closedRecords) && guard.closedRecords.length) {
-      candidates = this.adapters.listTabs?.() ?? [];
-      wanted = new Map();
-      for (const raw of guard.closedRecords) wanted.set(raw, (wanted.get(raw) ?? 0) + 1);
-    } else {
-      return [];
-    }
+    if (!guard?.batch) return { entries: [], left: [] };
     const own = new Set(groupTabs);
     const entries = [];
-    for (const tab of candidates) {
-      if (own.has(tab) || !this.isLooseBatchTab(tab)) continue;
+    const left = [];
+    for (const tab of guard.batch) {
+      if (own.has(tab)) continue;
+      if (!this.isLooseBatchTab(tab)) {
+        if (tab?.isConnected !== false && tab?.closing !== true && !this.adapters.getTabFolder?.(tab)) left.push(tab);
+        continue;
+      }
       let raw;
       try {
         raw = this.adapters.sessionStore.getCustomTabValue(tab, RESTORE_KEY);
       } catch {
+        raw = null;
+      }
+      const record = raw ? validateRestoreRecord(raw, validationOptions) : null;
+      const depth = record ? record.folders.findIndex(folder => folder.id === originalGroupId) : -1;
+      if (
+        !record || depth < 0 || (!includeDirect && depth === record.folders.length - 1)
+        || this.adapters.findZenFolder?.(record.placement.folderId)
+      ) {
+        left.push(tab);
         continue;
       }
-      if (!raw || (wanted && !wanted.get(raw))) continue;
-      const record = validateRestoreRecord(raw, validationOptions);
-      if (!record) continue;
-      const depth = record.folders.findIndex(folder => folder.id === originalGroupId);
-      if (depth < 0 || (!includeDirect && depth === record.folders.length - 1)) continue;
-      if (this.adapters.findZenFolder?.(record.placement.folderId)) continue;
-      if (wanted) wanted.set(raw, wanted.get(raw) - 1);
       entries.push({ tab, raw, record });
     }
-    return entries;
+    return { entries, left };
+  }
+
+  // The batch must hold exactly the records SessionStore saved for the group.
+  batchMatchesExpected(guard) {
+    const expected = guard?.batchEntry?.expected;
+    if (!Array.isArray(expected)) return true;
+    const counts = new Map();
+    for (const raw of expected) counts.set(raw, (counts.get(raw) ?? 0) + 1);
+    for (const tab of guard.batch) {
+      let raw;
+      try {
+        raw = this.adapters.sessionStore.getCustomTabValue(tab, RESTORE_KEY);
+      } catch {
+        return false;
+      }
+      const count = counts.get(raw) ?? 0;
+      if (!count) return false;
+      counts.set(raw, count - 1);
+    }
+    return [...counts.values()].every(count => count === 0);
   }
 
   captureCloseCommand(event) {
@@ -7419,7 +7517,13 @@ export class FolderRestoreManager {
     if (existing) this.pendingNativeGroupRestores.delete(group);
 
     const state = this.createNativeGroupRestoreGuard(group);
-    if (batch) state.batch = new Set(batch);
+    if (batch) {
+      // `batch`: the tabs one reopening created, or its saved entry.
+      const entry = Array.isArray(batch) ? { groupId: group?.id, tabs: batch, expected: null } : batch;
+      state.batch = new Set(entry.tabs);
+      state.batchEntry = entry;
+      this.associateNativeGroupTabs(state, entry.tabs);
+    }
     this.beginNativeGroupRestore(group, state);
     return state.promise;
   }
@@ -7475,7 +7579,10 @@ export class FolderRestoreManager {
       };
       const entries = [];
       for (const tab of tabs) {
-        if (this.adapters.isSessionRestoreCandidate(tab) !== true) return false;
+        if (
+          this.adapters.isSessionRestoreCandidate(tab) !== true
+          && nativeGroupGuard?.batch?.has(tab) !== true
+        ) return false;
         const raw = this.adapters.sessionStore.getCustomTabValue(tab, RESTORE_KEY);
         const record = validateRestoreRecord(raw, validationOptions);
         if (!record) return false;
@@ -7491,9 +7598,18 @@ export class FolderRestoreManager {
         )
       ) return false;
 
-      const companions = this.nativeGroupCompanionEntries(
+      if (nativeGroupGuard?.batch && !this.batchMatchesExpected(nativeGroupGuard)) {
+        // Not the tabs SessionStore saved: rebuild nothing beyond what Zen did.
+        this.reportError(new Error("Better Zen Folders: reopened tabs don't match the deleted folder"));
+        if (batchOnly) return false;
+        nativeGroupGuard.batch = null;
+      }
+      const { entries: companions, left } = this.nativeGroupCompanionEntries(
         originalGroupId, tabs, nativeGroupGuard, validationOptions, batchOnly,
       );
+      if (left.length) {
+        this.reportError(new Error(`Better Zen Folders: ${left.length} reopened tab(s) left outside the folder`));
+      }
       for (const companion of companions) {
         // A record that conflicts with the folder (or with a tab taken before
         // it) leaves only that tab loose; the rest of the folder still comes back.
@@ -8004,6 +8120,7 @@ export class NativeRestoreArtifactReconciler {
         if (tabs.length !== 0) {
           await this.restoreManager.restoreNativeGroup(group, {
             retrySettledFailure: true,
+            batch: this.restoreManager.folderBatches?.().get(group.id) ?? null,
           });
           continue;
         }
@@ -8029,6 +8146,12 @@ export class NativeRestoreArtifactReconciler {
       } catch (error) {
         try { this.adapters.reportError?.(error); } catch {}
       }
+    }
+    // Reopened folders an unloaded copy of the mod didn't finish rebuilding.
+    try {
+      this.restoreManager?.recoverFolderBatches?.();
+    } catch (error) {
+      try { this.adapters.reportError?.(error); } catch {}
     }
     return true;
   }
@@ -11625,21 +11748,6 @@ export function createBrowserRestoreAdapters(
       }
       return null;
     },
-    closedGroupCompanionRecords: groupId => {
-      const store = host.SessionStore;
-      if (!isNonEmptyString(groupId) || typeof store?.getClosedTabGroups !== "function") return null;
-      const groups = store.getClosedTabGroups({
-        sourceWindow: host,
-        closedTabsFromAllWindows: true,
-        closedTabsFromClosedWindows: true,
-      }) ?? [];
-      const closed = groups.find(group => group?.id === groupId);
-      if (!Array.isArray(closed?.tabs)) return null;
-      return closed.tabs
-        .filter(tab => tab?.closedInTabGroupId && tab.closedInTabGroupId !== groupId)
-        .map(tab => tab?.state?.extData?.[RESTORE_KEY])
-        .filter(isNonEmptyString);
-    },
     deferNativeGroupRestore: callback => {
       const timer = host.setTimeout(callback, 0);
       return () => host.clearTimeout(timer);
@@ -11911,7 +12019,17 @@ export function createBrowserRestoreAdapters(
       triggeringEvent: event,
     }),
     deleteFolderFromHeader: folder => folder.delete(),
-    planNestedFolderUndo: event => planNestedFolderUndo(host, event),
+    planNestedFolderUndo(event) {
+      return planNestedFolderUndo(host, event, { maxDepth: this.getMaxFolderDepth() });
+    },
+    clearDanglingClosedGroupPointer: event => clearDanglingClosedGroupPointer(host, event),
+    folderBatchStore: () => {
+      const key = Symbol.for("betterZenFolders.folderBatches.v1");
+      if (!(host[key] instanceof Map)) host[key] = new Map();
+      return host[key];
+    },
+    findNativeGroup: id => Array.from(host.gBrowser?.tabGroups ?? [])
+      .find(group => group?.id === id && group.isZenFolder !== true && group.isConnected === true) ?? null,
     confirmFolderDelete: (folder, options) => confirmFolderDeletion(host, folder, options),
     unpinTab: tab => host.gBrowser.unpinTab(tab),
     captureDirectItemPlacement: item => ({
