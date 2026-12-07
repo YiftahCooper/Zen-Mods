@@ -46,12 +46,15 @@ export function createStore(prefs,{onError=()=>{}}={}) {
       return parseState(encoded);
     },
     subscribe(listener){if(disposed)return()=>{};listeners.add(listener);return()=>listeners.delete(listener);},
+    // One step only. Returns whether anything was undone, so the editor can say so.
+    canUndo(){return Boolean(lastUndo)&&!disposed;},
     undo(){
-      if(!lastUndo)return;
+      if(!lastUndo)return false;
       const previous=lastUndo;
       guard(previous.after);
       write(previous.before,previous.after,false);
       lastUndo=null;
+      return true;
     },
     resetInvalid(expectedRaw){
       guard(expectedRaw);

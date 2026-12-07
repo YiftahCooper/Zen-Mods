@@ -37,3 +37,11 @@ test('undo checks the latest saved value and notifications are shared',()=>{
   assert.throws(()=>a.undo(),/changed/i);assert.equal(a.read().state.options.iconGap,12);
   off();a.destroy();b.destroy();
 });
+test('undo is one step and reports whether anything was undone',()=>{
+  assert.ok(api);const p=prefs(),store=api.createStore(p);
+  assert.equal(store.canUndo(),false);assert.equal(store.undo(),false);
+  const next=createState();next.options.iconSize=20;store.save(next,'');
+  assert.equal(store.canUndo(),true);assert.equal(store.undo(),true);
+  assert.equal(store.canUndo(),false);assert.equal(store.undo(),false);
+  store.destroy();
+});

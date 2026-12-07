@@ -515,12 +515,17 @@
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
+      // One step only. Returns whether anything was undone, so the editor can say so.
+      canUndo() {
+        return Boolean(lastUndo) && !disposed;
+      },
       undo() {
-        if (!lastUndo) return;
+        if (!lastUndo) return false;
         const previous = lastUndo;
         guard(previous.after);
         write(previous.before, previous.after, false);
         lastUndo = null;
+        return true;
       },
       resetInvalid(expectedRaw) {
         guard(expectedRaw);
@@ -3333,15 +3338,20 @@
       renderedRoot = currentRoot;
       if (!inventory.length) tree.append(node("p", "Open a supported browser menu to discover its items.", { class: "cme-help" }));
       const footer = node("div", null, { class: "cme-footer" });
-      footer.append(button("Undo", () => {
+      const undo = button("Undo", () => {
         try {
-          store.undo();
+          const undone = store.undo() !== false;
           refresh(true);
-          announce("Last change undone.");
+          announce(undone ? "Last change undone." : "Nothing to undo.");
         } catch (error) {
           announce(error.message || "Could not undo.");
         }
-      }, { "data-cme-undo": "", "data-focus": "undo" }), node("span", "Drag to move · Click a name or icon to edit", { class: "cme-help" }));
+      }, { "data-cme-undo": "", "data-focus": "undo" });
+      if (typeof store.canUndo === "function" && !store.canUndo()) {
+        undo.disabled = true;
+        undo.title = "Nothing to undo";
+      }
+      footer.append(undo, node("span", "Drag to move · Click a name or icon to edit", { class: "cme-help" }));
       element.append(footer);
       status.textContent = statusMessage;
       element.append(status);
