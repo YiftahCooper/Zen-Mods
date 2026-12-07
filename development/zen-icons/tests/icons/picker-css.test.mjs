@@ -104,3 +104,22 @@ test('custom tab images preserve proportions without changing native tab or Glan
     {width:'16px',height:'16px',fit:'fill'},
   ]);
 }));
+
+test('long Filter category names stay on the same row as their icon and tick box',options,()=>page(async p=>{
+  // Two columns at the panel's width, with the button structure the runtime builds.
+  const names=['Communication','Development','Entertainment','Smileys & Emotion','Transportation','Travel & Places','Art'];
+  const rows=names.map(n=>`<div class="zen-icons-category-option"><input type="checkbox" class="zen-icons-category-toggle"><button class="zen-icons-category-link"><span class="zen-icons-category-icon">✉</span><span class="zen-icons-category-name">${n.replace('&','&amp;')}</span></button></div>`).join('');
+  await p.setContent(`<div id="zen-icons-sine-filter-panel" style="width:var(--panel-width);font:13px sans-serif"><div class="zen-icons-filter-menu"><div class="zen-icons-filter-section"><strong>Categories</strong>${rows}</div></div></div>`);
+  await p.addStyleTag({content:css});
+  for(const width of ['400px','300px']){
+    await p.evaluate(w=>document.querySelector('#zen-icons-sine-filter-panel').style.width=w,width);
+    const result=await p.evaluate(()=>[...document.querySelectorAll('.zen-icons-category-option')].map(row=>{
+      const box=row.querySelector('input').getBoundingClientRect(),button=row.querySelector('button').getBoundingClientRect();
+      const icon=row.querySelector('.zen-icons-category-icon').getBoundingClientRect(),name=row.querySelector('.zen-icons-category-name').getBoundingClientRect();
+      return {name:row.textContent,iconBeforeName:icon.right<=name.left+0.5,nameInside:name.right<=button.right+0.5,
+        sameRow:Math.abs((icon.top+icon.bottom)/2-(name.top+name.bottom)/2)<1&&Math.abs((box.top+box.bottom)/2-(button.top+button.bottom)/2)<1};
+    }));
+    for(const row of result) assert.ok(row.iconBeforeName&&row.nameInside&&row.sameRow,`${width}: ${JSON.stringify(row)}`);
+    assert.equal(await p.evaluate(()=>{const m=document.querySelector('.zen-icons-filter-menu');return m.scrollWidth>m.clientWidth;}),false,width);
+  }
+}));

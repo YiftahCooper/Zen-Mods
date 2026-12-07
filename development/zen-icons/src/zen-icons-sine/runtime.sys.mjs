@@ -683,7 +683,11 @@ function createPickerView({
       categoryButton.dataset.category = category;
       const presentation = state.categoryPresentations[category];
       const categoryIcon = categoryArtwork(document, presentation.icon, presentation.imageSources);
-      categoryButton.append(categoryIcon, document.createTextNode(categoryDisplayName(category,state.availableCategories)));
+      // The name gets its own box so a long name wraps beside the icon
+      // instead of dropping below it.
+      const categoryName = html(document, "span", "zen-icons-category-name");
+      categoryName.textContent = categoryDisplayName(category,state.availableCategories);
+      categoryButton.append(categoryIcon, categoryName);
       categoryButton.addEventListener("click", () => {
         cancelPendingSearch();
         model.navigateCategory(category);
@@ -946,6 +950,7 @@ export function initializeZenIcons(browserWindow) {
     "zen-icons-hide-folder-shape",
     "zen-icons-has-inner-icon",
     "zen-icons-enlarge-inner-icon",
+    "zen-icons-emoji-inner-icon",
     "zen-icons-recolor-inner-icon",
   ];
   const readPaint = (folder) => ({

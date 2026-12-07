@@ -8,6 +8,7 @@ import {
   applyFolderIconPresentation,
   connectFolderColorBridge,
   createFolderIconPresentation,
+  isEmojiFolderIconSource,
   isRecolorableFolderIconSource,
   normalizeProjectedFolderColor,
   selectDefaultFolderIcon,
@@ -342,5 +343,77 @@ test("expanded-sidebar folder SVGs retain native x placement and move down one p
   assert.match(
     css,
     /:root\[zen-sidebar-expanded\][^{]*:is\(zen-folder, tab-group\)[^{]*>\s*\.tab-group-label-container\s*>\s*\.tab-group-folder-icon\s*>\s*svg\s*\{[^}]*transform:\s*translate\(-1px,\s*0\)\s*!important/s,
+  );
+});
+
+const svgDataURL = (markup) =>
+  `data:image/svg+xml;base64,${Buffer.from(markup).toString("base64")}`;
+
+test("recognises emoji folder icons drawn as SVG text, and nothing else", () => {
+  // This mod's folder emoji, Zen's own picker output, and a plain-text data URL.
+  for (const source of [
+    svgDataURL(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text y="27" font-size="27" x="16" text-anchor="middle">\u{1F600}</text></svg>',
+    ),
+    svgDataURL(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text y="28" font-size="28" x="0">ð\u009f\u0098\u0080</text></svg>',
+    ),
+    "data:image/svg+xml;charset=utf-8,%3Csvg%3E%3Ctext%3EA%3C/text%3E%3C/svg%3E",
+  ]) {
+    assert.equal(isEmojiFolderIconSource(source), true, source);
+  }
+  for (const source of [
+    "",
+    null,
+    svgDataURL('<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4"/></svg>'),
+    "data:image/svg+xml;base64,@@not-base64@@",
+    "data:image/png;base64,iVBORw0KGgo=",
+    "chrome://sine/content/zen-icons-local/lucide/football.svg",
+    "file:///profile/zen-icon-packs/Sports/football.png",
+  ]) {
+    assert.equal(isEmojiFolderIconSource(source), false, String(source));
+  }
+});
+
+test("marks emoji folder icons so outline-free folders can enlarge them more", () => {
+  const { folder, attributes } = makeFolder();
+  const emoji = svgDataURL(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text y="27" font-size="27">\u{1F600}</text></svg>',
+  );
+  const result = applyFolderIconPresentation({
+    folder,
+    showFolderShape: false,
+    source: emoji,
+    unavailable: false,
+  });
+  assert.equal(result.emojiInnerIcon, true);
+  assert.equal(attributes.has("zen-icons-emoji-inner-icon"), true);
+  assert.equal(attributes.has("zen-icons-enlarge-inner-icon"), true);
+
+  applyFolderIconPresentation({
+    folder,
+    showFolderShape: false,
+    source: "chrome://sine/content/zen-icons-local/lucide/football.svg",
+    unavailable: false,
+  });
+  assert.equal(attributes.has("zen-icons-emoji-inner-icon"), false);
+
+  applyFolderIconPresentation({
+    folder,
+    showFolderShape: false,
+    source: emoji,
+    unavailable: true,
+  });
+  assert.equal(attributes.has("zen-icons-emoji-inner-icon"), false);
+});
+
+test("chrome CSS enlarges outline-free emoji more than other folder icons", async () => {
+  const css = await readFile(
+    new URL("../../sine/zen-icons/chrome.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    css,
+    /\[zen-icons-enlarge-inner-icon\]\[zen-icons-emoji-inner-icon\][^{]*>\s*\.tab-group-label-container\s*>\s*\.tab-group-folder-icon[^{]*svg[^{]*\.icon\s*\{[^}]*transform:\s*scale\(1\.5\)\s*!important/s,
   );
 });

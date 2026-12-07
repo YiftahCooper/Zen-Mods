@@ -151,3 +151,15 @@ test('Reset icon restores website favicon; Default square persists without becom
     assert.equal(tab.linkedBrowser.mIconURL,'data:image/png;base64,c2l0ZQ==');
   }finally{f.dispose();}
 });
+
+test('Filter category buttons keep the name in its own box beside the icon',async()=>{
+  const f=await fixture({emojis:[{emoji:'📨',name:'Envelope',tags:['mail'],category:'Communication'}]});await tick();
+  try{
+    const tab=new Element('tab');const icon=new Element('image');tab.append(icon);f.document.documentElement.append(tab);
+    f.browser.gZenEmojiPicker.open(icon,{emojiAsSVG:true});
+    const button=f.document.querySelectorAll('.zen-icons-category-link').find(b=>b.dataset.category==='Communication');
+    assert.ok(button,'Communication must be listed in Filter');
+    assert.deepEqual(button.children.map(c=>c.className),['zen-icons-category-icon','zen-icons-category-name']);
+    assert.equal(button.children[1].textContent,'Communication');
+  }finally{f.dispose();}
+});
