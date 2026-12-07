@@ -145,3 +145,23 @@ test('submenu commands use menu-iconic and are not blocked by the native submenu
   setBzfCommandIcon(item,'bzf.svg','mod',painted);
   assert.equal(item.getAttribute('image'),null,'an external ::before icon still wins');
 });
+
+// Break caught (review of 0.3.30): on macOS, a popup with a checkbox gutter gives
+// every row a hidden checkmark ::before (content "\2713", visibility hidden).
+// Reopening the menu after a Sticky item was ticked mistook it for another mod's
+// icon and dropped the submenu icons.
+test('a hidden macOS gutter checkmark does not block submenu icons on reopen', () => {
+  const gutter = {getComputedStyle:(_,pseudo)=>({getPropertyValue:key=>
+    pseudo==='::before' ? ({content:'"\u2713"',visibility:'hidden',display:'inline-block'})[key] ?? ''
+      : pseudo==='::after' && key==='background-image' ? 'url("chrome://global/skin/icons/arrow-right.svg")' : ''})};
+  const item=node('better-zen-folders-url-pin-menu');item.localName='menu';
+  for (const open of ['first','second']) {
+    setBzfCommandIcon(item,'bzf.svg','mod',gutter);
+    assert.equal(item.getAttribute('image'),'bzf.svg',open);
+  }
+  const shown = {getComputedStyle:(_,pseudo)=>({getPropertyValue:key=>
+    pseudo==='::before' ? ({content:'"\u2713"',visibility:'visible',display:'inline-block'})[key] ?? '' : ''})};
+  const other=node('better-zen-folders-move-folder');other.localName='menu';
+  setBzfCommandIcon(other,'bzf.svg','mod',shown);
+  assert.equal(other.getAttribute('image'),null,'a visible external ::before still wins');
+});

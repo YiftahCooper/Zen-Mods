@@ -655,14 +655,24 @@ zen-folder[data-better-zen-folders-color]
   border: 0;
   border-radius: var(--border-radius-small, 0.35em);
   color: inherit;
-  /* A straight 1px divider above each command. (A border-top would curl at
-     the rounded corners.) Hover only changes the background colour. */
-  background: linear-gradient(
-      color-mix(in srgb, currentColor 18%, transparent),
-      color-mix(in srgb, currentColor 18%, transparent))
-    top / 100% 1px no-repeat transparent;
+  background: transparent;
   font: inherit;
   text-align: start;
+}
+
+/* A square-ended 1px divider above each command. A border-top, or a background
+   line, is clipped by the button's rounded corners and tapers at its ends. The
+   divider sits on ::after (the Reset artwork uses ::before), and hover only
+   changes the button's background colour. */
+.better-zen-folders-colour-command::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 1px;
+  border-radius: 0;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  pointer-events: none;
 }
 
 .better-zen-folders-colour-command-reset::before {

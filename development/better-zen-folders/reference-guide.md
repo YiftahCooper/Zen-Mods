@@ -220,8 +220,8 @@ The Sine settings use these defaults:
 | New Subfolder Position | Bottom | Chooses whether Zen's existing **New Subfolder…** action inserts the subfolder at the **Top** or **Bottom** of its parent. |
 | Place Moved Folders | At the Bottom | Choose **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Dropping between items keeps your chosen position. Independent of tab placement and new subfolders. |
 | **URL Pins in Folders** | — | — |
-| Show Pin Badge on Top-Level Pinned Tabs | Disabled | Adds a badge to native root pins. Clicking it unpins the tab and moves it to the regular area; it does not provide Better Pins' independent area/URL system. |
-| Separate URL Pins in Folders | Enabled | First activation asks for consent before converting unknown old folder tabs to ordinary tabs or turning off native startup reset. Known choices and root pins are preserved. Disabling retains saved choices but restores native behaviour. |
+| Show Pin Badge on Top-Level Pinned Tabs | Disabled | Adds a badge to native root pins. Clicking it unpins the tab and moves it to the regular area; it does not provide Better Pins' independent area/URL system. Hidden in the icon-only (collapsed) sidebar; the menu commands still work. |
+| Separate URL Pins in Folders | Enabled | First activation asks for consent before converting unknown old folder tabs to ordinary tabs or turning off native startup reset. Known choices and root pins' saved addresses are preserved, but the native startup reset is global: turning it off also stops root pins in every Space from returning to their address on startup. Disabling retains saved choices, restores native behaviour and leaves the startup-reset preference as it is. |
 | Pin URLs for New Folder Tabs | Disabled | Only genuinely new folder tabs receive a pinned URL automatically. Moves and restores keep their existing choice. |
 | Delay Before Unpinning a URL (seconds) | 0 | 0 unpins immediately. A positive delay lets you activate the pin again to cancel without changing its saved address. Independent of Sticky removal. |
 | **Sticky and Collapsing** | — | — |

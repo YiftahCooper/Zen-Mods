@@ -68,3 +68,51 @@ for(const direction of ['ltr','rtl'])test(`URL pin badge and commands isolate po
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+// 0.3.30: the icon-only (collapsed) sidebar has room only for the favicon, so both
+// the in-folder URL pin and the optional top-level pin badge are hidden there.
+// They come back when the sidebar expands, and the menu commands work either way.
+test('URL pin badges hide in the collapsed sidebar and return when it expands',{skip:modulePath?false:'set BZF_PLAYWRIGHT_MODULE'},async()=>{
+ const browser=await createRequire(import.meta.url)(modulePath).chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const row=id=>`<tab class="tabbrowser-tab" id="${id}"><div class="tab-content"><div class="tab-icon-stack"><button class="favicon">F</button></div><span class="tab-label-container">${id}</span></div></tab>`;
+  await page.setContent(`<style>${css}body{font:14px sans-serif}.tab-content{display:flex;align-items:center;width:280px;height:36px}.tab-icon-stack{width:20px;height:20px}.tab-label-container{flex:1}button.favicon{width:20px;height:20px;padding:0}.tabbrowser-tab{display:block}</style><div id="tabs">${row('root')}<zen-folder id="f">${row('inner')}</zen-folder></div><menupopup id="tabContextMenu"><menuitem id="context_unpinTab"></menuitem><menuitem id="context_pinTab" hidden></menuitem><menuitem id="context_zen-reset-pinned-tab"></menuitem><menuitem id="context_zen-edit-pinned-page"></menuitem></menupopup>`);
+  await page.evaluate(async source=>{
+   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));const api=await import(url);URL.revokeObjectURL(url);
+   document.createXULElement=name=>{const n=document.createElement(name);n.render=()=>{};return n;};
+   const root=document.getElementById('root'),inner=document.getElementById('inner');
+   for(const tab of [root,inner]){tab.pinned=true;tab.explicit=true;}
+   window.calls={pin:0,unpin:0};
+   window.gBrowser={tabs:[root,inner],tabContainer:document.getElementById('tabs')};window.TabContextMenu={contextTab:inner};
+   const a={classify:n=>n===inner?'regular-folder':'root',getId:n=>n.id,getLocation:n=>n.closest('zen-folder'),isConnected:n=>n.isConnected,
+    captureBaseline:()=>1,ownsBaseline:()=>true,reportError:e=>{throw e;}};
+   const store={read:n=>({status:'known',explicit:n.explicit})};
+   const policy={adapters:a,blocked:()=>null,unpin:async n=>{calls.unpin++;n.explicit=false;return {ok:true};},pin:async n=>{calls.pin++;n.explicit=true;return {ok:true};},reset:async()=>({ok:true})};
+   const prefs={get:n=>n==='showRootPinBadge'?true:n==='urlUnpinGraceSeconds'?'0':n==='commandIconMode'?'mod':undefined,subscribe:()=>()=>{}};
+   window.manager=new api.FolderPinPresentation(window,prefs,store,policy);
+   manager.start();
+   window.roots=new api.FolderPinRootIntegration(window,prefs);roots.start();
+  },source);
+  const shown=()=>page.evaluate(()=>['root','inner'].map(id=>{
+   const b=document.querySelector(`#${id} .better-zen-folders-url-pin`);return b?getComputedStyle(b).display!=='none':null;}));
+  await page.locator('#inner .better-zen-folders-url-pin').waitFor({state:'attached'});
+  await page.locator('#root .better-zen-folders-url-pin').waitFor({state:'attached'});
+  assert.deepEqual(await shown(),[false,false],'collapsed sidebar hides both badges');
+  // The menu still works with the sidebar collapsed.
+  await page.evaluate(()=>{document.getElementById('tabContextMenu').dispatchEvent(new Event('popupshowing'));
+   document.getElementById('better-zen-folders-pin-url').dispatchEvent(new Event('command'));});
+  assert.equal(await page.evaluate(()=>calls.unpin),1,'Unpin URL works from the menu while collapsed');
+  const rootUnpinIcon=await page.evaluate(()=>{const m=document.getElementById('tabContextMenu');m.dispatchEvent(new Event('popuphidden'));
+   TabContextMenu.contextTab=document.getElementById('root');m.dispatchEvent(new Event('popupshowing'));
+   return document.getElementById('context_unpinTab').getAttribute('image');});
+  assert.ok(rootUnpinIcon,'the top-level Unpin command is still decorated while collapsed');
+  await page.evaluate(()=>{document.getElementById('inner').explicit=true;manager.refresh();
+   document.documentElement.setAttribute('zen-sidebar-expanded','true');});
+  assert.deepEqual(await shown(),[true,true],'expanded sidebar shows the folder and top-level badges');
+  await page.evaluate(()=>document.documentElement.removeAttribute('zen-sidebar-expanded'));
+  assert.deepEqual(await shown(),[false,false],'collapsing again hides them');
+  await page.evaluate(()=>{manager.destroy();roots.destroy();});
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

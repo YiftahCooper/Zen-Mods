@@ -48,13 +48,13 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.show-root-pin-badge",
-    "label": "Show Pin Badge on Top-Level Pinned Tabs\nClick the badge to unpin the tab and move it to the regular tab area.",
+    "label": "Show Pin Badge on Top-Level Pinned Tabs\nClick the badge to unpin the tab and move it to the regular tab area. Badges show only while the sidebar is expanded.",
     "defaultValue": false
   },
   {
     "type": "checkbox",
     "property": "better-zen-folders.folder-url-pins-enabled",
-    "label": "Separate URL Pins in Folders\nFolder tabs keep a reset address only when you choose Pin URL. First activation explains existing tabs and asks before changing Zen's startup-reset setting. Turning this off restores native behaviour but keeps your saved choices.",
+    "label": "Separate URL Pins in Folders\nFolder tabs keep a reset address only when you choose Pin URL. First activation explains existing tabs and asks before changing Zen's startup-reset setting. Turning this off restores native behaviour, keeps your saved choices and leaves Zen's startup-reset setting as it is.",
     "defaultValue": true
   },
   {
@@ -181,7 +181,7 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.show-folder-unload-button",
-    "label": "Show Unload Button on Folder Rows\nWhen you point at a folder, show Zen's minus button. It unloads the folder's tabs to free memory. The Unload All Tabs menu command works either way.",
+    "label": "Show Unload Button on Folder Rows\nShow Zen's minus button when you point at a folder where Zen offers it (a closed folder that still shows a tab you're using). It unloads the folder's tabs to free memory. The Unload All Tabs menu command works either way.",
     "defaultValue": false
   },
   { "type": "separator", "label": "Dragging" },

@@ -1,3 +1,7 @@
+// Better Zen Folders 0.3.31
+// Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
+// grouped folder previews, drop places at nested folder ends and separate URL pins.
+// Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
 /** Zen 1.22.2b routes cross-host URL-bar loads in every pinned tab to a new tab.
  * Keep ordinary navigation in the selected regular-folder tab or top-level pin
  * without changing the native preference or any prototype. */
@@ -1884,9 +1888,9 @@ export class FolderPinRuntime {
         const pending = a.coordinator.consentPrompt = new Promise(r=>resolve=r);
         try {
           const prompt = host.Services.prompt;
-          const message = (first ? 'Better Zen Folders can make tabs in folders work like ordinary tabs: they stay on the page you left them on. Only tabs you mark with Pin URL keep an address to return to.\n\nZen can\u2019t tell which of your current folder tabs you meant to pin, so they all start as ordinary tabs. To pin one again, right-click it and choose Pinned URL \u2192 Pin URL. Sticky choices and pinned tabs outside folders don\u2019t change.\n\n' : '')
-            + (startupReset ? 'This also turns off Zen\u2019s setting that sends pinned tabs back to their pinned address every time Zen starts, so every tab opens on its last page. You can still reset a tab by hand.\n\n' : 'You can still reset a tab to its pinned address by hand.\n\n')
-            + 'Not Now keeps Zen\u2019s own behaviour; you can turn this on later with the Separate URL Pins in Folders setting. If you turn it off later, your Pin URL choices are kept, but pages Zen resets meanwhile can\u2019t be brought back.';
+          const message = (first ? 'Better Zen Folders can make tabs in folders work like ordinary tabs: they stay on the page you left them on. Only tabs you mark with Pin URL keep an address to return to.\n\nFolder tabs that don\u2019t have a Pin URL choice yet start as ordinary tabs. To pin one, right-click it and choose Pinned URL \u2192 Pin URL. Sticky choices don\u2019t change.\n\n' : '')
+            + (startupReset ? 'This also turns off Zen\u2019s setting \u201cRestore pinned tabs to their originally pinned URL on startup\u201d. That setting covers pinned tabs in every Space, so pinned tabs outside folders also stop going back to their pinned address when Zen starts. They keep that address, and you can still reset a tab by hand.\n\n' : 'You can still reset a tab to its pinned address by hand.\n\n')
+            + 'Not Now keeps Zen\u2019s own behaviour; you can turn this on later with the Separate URL Pins in Folders setting. If you turn it off later, Zen\u2019s startup setting stays as it is and your Pin URL choices are kept.';
           const flags = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING
             + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_IS_STRING + prompt.BUTTON_POS_1_DEFAULT;
           const accepted = prompt.confirmEx(host,'Folder URL Pins',message,flags,
@@ -3443,7 +3447,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.30", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.31", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -9162,6 +9166,10 @@ export function setBzfCommandIcon(item, image, mode, host = item?.ownerDocument?
       }
       for (const pseudo of submenu ? ["::before"] : ["::before", "::after"]) {
         const style = host.getComputedStyle(item, pseudo);
+        // A hidden pseudo paints nothing: macOS gives every row of a popup with a
+        // checkbox gutter an invisible checkmark ::before, which is not an icon.
+        if (style.getPropertyValue("display").trim() === "none"
+          || ["hidden", "collapse"].includes(style.getPropertyValue("visibility").trim())) continue;
         if (["content", "background-image", "mask-image"].some(key => painted(style.getPropertyValue(key)))) return;
       }
     } catch { return; }
@@ -9337,7 +9345,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.30 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.31 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

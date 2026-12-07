@@ -4,6 +4,26 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.31: fixes from an independent review (unreleased, on branch `polish/bzf`)
+
+- **macOS submenu icons.** On macOS, a popup with a checkbox gutter gives every
+  row a hidden checkmark `::before`. After a Sticky item was ticked, reopening the
+  menu mistook it for another mod's icon and dropped the Move to Folder / Pinned
+  URL icons. Hidden (`visibility: hidden|collapse`, `display: none`) pseudo-elements
+  are now ignored; a visible external `::before` still wins. New unit test.
+- **First-run question and README** now say exactly what changes: only folder tabs
+  without a recorded Pin URL choice start ordinary; Zen's startup-reset setting is
+  global, so top-level pins in every Space also stop returning to their address at
+  startup (they keep it); turning the feature off later leaves that setting as it is.
+- **Colour panel dividers** moved to a square `::after`, so they no longer taper
+  where the rounded button outline clips them.
+- **Docs:** placement is "by default", Reset follows the neutral-colour setting,
+  the drag list needs a one-tab move in the same window and Space, the minus button
+  shows only where Zen offers it, Folded Corner's hover target, and both URL-pin
+  badges hide in the icon-only sidebar (new test covers collapsed/expanded and the
+  top-level badge). Install links to the root Installation steps.
+- Script version header added (the skill asks for one).
+
 ## 0.3.30: polish pass on Zen 1.25.1b (unreleased, on branch `polish/bzf`)
 
 - **Sticky menu command lines up.** The 12px Sticky glyph took the place of a 16px
