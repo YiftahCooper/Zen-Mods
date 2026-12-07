@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus without writing any CSS. Reorder rows, hide the
 ones you never use, rename them, group them into your own submenus, add
-separators and give any row a different icon. **Version 0.2.10.**
+separators and give any row a different icon. **Version 0.2.11.**
 
 ![The editor in Sine's settings showing the Tab menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -87,7 +87,8 @@ an arrow if it has a submenu, and **⋯** for more actions.
   goes back one step only, and is greyed out when there is nothing to undo.
 
 Every change is saved straight away and shows the next time you open that menu.
-There is no overall Save button.
+There is no overall Save button. Only the menus you change are saved; a menu
+you never changed keeps following Zen, including rows Zen or a mod adds later.
 
 Each list holds the rows the menu can show, not only the ones you see right
 now. That is why the Page menu list is long (link rows, image rows,
@@ -108,15 +109,15 @@ Some rows have limits, and the editor tells you why when you try:
 
 Click a row's icon. The icon window has three tabs:
 
-- **Built-in:** pick from 295 icons in two styles, FluentUI and ZenUI (Zen's
+- **Built-in:** pick from 307 icons in two styles, FluentUI and ZenUI (Zen's
   own icons). Type in **Find an icon** to search by name.
 - **Image:** choose a file, paste an image, or load an `https://` image link.
 - **Symbol:** type 1 to 8 characters or emoji.
 
-Untick **Show this icon** to show no icon on that row. **Automatic** picks the
-icon the mod suggests for that row; **Reset icon** does the same and also ticks
-**Show this icon** again. Click **Save icon** to keep your choice, or
-**Cancel** to leave the row as it was.
+The icon the row will show has a coloured frame in the Built-in grid. Untick
+**Show this icon** to show no icon on that row. **Automatic** goes back to the
+icon the mod suggests for that row and ticks **Show this icon** again. Click
+**Save icon** to keep your choice, or **Cancel** to leave the row as it was.
 
 ![The icon window for the Organise submenu, open on the Built-in tab: a grid of icons to pick from, with the chosen folder icon shown in the preview at the top.](screenshots/icon-picker.png)
 
@@ -134,22 +135,22 @@ Click **Appearance** in the editor. These apply to all menus.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Show icons | Show icons beside menu rows. | On |
-| Automatic icon pack | Style of the suggested icons: **FluentUI** or **ZenUI** (Zen's own icons). | FluentUI |
-| Icon size | Icon size in pixels, 12 to 24. | 16 |
-| Icon alignment | Left, Center or Right within the icon space. | Center |
-| Icon spacing | Gap between icon and text, 0 to 16 pixels. | 8 |
+| Show Icons | Show icons beside menu rows. | On |
+| Automatic Icon Pack | Style of the suggested icons: **FluentUI** or **ZenUI** (Zen's own icons). | FluentUI |
+| Icon Size | Icon size in pixels, 12 to 24. | 16 |
+| Icon Alignment | Left, Center or Right within the icon space. | Center |
+| Icon Spacing | Gap between icon and text, 0 to 16 pixels. | 8 |
 
 Under **Spacing and style**:
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Row spacing | Extra space above and below each row, 0 to 8 pixels. | 2 |
-| Rounded corners | Round the corners of each row. | On |
-| Hover shading | Shade the row under the mouse. | On |
-| Show separators | Show the dividing lines between groups. | On |
-| Separator strength | How visible separators are, from 0 (invisible) to 1 (solid). | 0.5 |
-| Monochrome extension icons | Show extension icons in one colour. | Off |
+| Row Spacing | Extra space above and below each row, 0 to 8 pixels. | 2 |
+| Rounded Corners | Round the corners of each row. | On |
+| Hover Shading | Shade the row under the mouse. | On |
+| Show Separators | Show the dividing lines between groups. | On |
+| Separator Strength | How visible separators are, from 0 (invisible) to 1 (solid). | 0.5 |
+| Monochrome Extension Icons | Show extension icons in one colour. | Off |
 
 ### Menu options
 
@@ -157,10 +158,10 @@ Click **⋯** at the top of the editor.
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| Enable customization | Turn all your changes on or off. Off shows Zen's normal menus. | On |
-| Hide unavailable commands | Hide greyed-out rows. This one is set for each menu separately. | Off |
-| Prefer clean links | In the Page menu, show Copy Clean Link instead of Copy Link when it works. | Off |
-| Shift shows the original menu | Hold Shift while you right-click to see Zen's normal menu. | On |
+| Enable Customization | Turn all your changes on or off. Off shows Zen's normal menus. | On |
+| Hide Unavailable Commands | Hide greyed-out rows. This one is set for each menu separately. | Off |
+| Prefer Clean Links | In the Page menu, show Copy Clean Link instead of Copy Link when it works. | Off |
+| Shift Shows the Original Menu | Hold Shift while you right-click to see Zen's normal menu. | On |
 | Restore removed items… | Bring back rows you removed from this menu. | |
 | Restore original order | Put this menu's rows back in Zen's order. Your names, icons and hidden rows stay. | |
 | Reset this menu | Undo every change to this menu. Undo can bring it back. | |
@@ -187,7 +188,7 @@ Click **⋯** at the top of the editor.
 - **Rows show rough names such as "reload Tab" instead of "Reload Tab":** Zen
   names some rows only when their menu first opens. Right-click that menu once
   and reopen the editor.
-- **My changes don't show:** check **⋯ → Enable customization** is on, and that
+- **My changes don't show:** check **⋯ → Enable Customization** is on, and that
   you are not holding Shift.
 - **The editor says your settings can't be read:** it turns your changes off
   and offers to reset them. A copy of the old value is kept first (see
@@ -244,8 +245,12 @@ Your settings are kept in your Zen profile, in the preference
 `extension.context-menu-editor.settings`. If that value can't be read, the
 editor turns your changes off and offers to reset it; it first keeps a copy in
 `extension.context-menu-editor.settings.recovery`.
+Version 0.2.11 stops saving menus you never changed. The first time it removes
+such a menu from your saved settings, it keeps a copy of the old value in the
+file `context-menu-editor-settings-backup.json` in your Zen profile folder.
+Menus you changed are not touched.
 
-**Turning the mod off** in Sine, or turning off **Enable customization**, puts
+**Turning the mod off** in Sine, or turning off **Enable Customization**, puts
 every menu back the way Zen draws it.
 
 Developer notes and test records are in
@@ -256,6 +261,13 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.11:** Better default icons: outline icons instead of the dark badges
+  (Close Multiple Tabs, clearing downloads), and different icons for rows that
+  shared one, including rows from Better Zen Folders, Glance Bubbles and Define
+  Word. **Automatic** and **Reset icon** are now one button, and the Built-in
+  grid marks the icon the row will show. Only the menus you change are saved,
+  so untouched menus keep up with Zen (your old settings are backed up first).
+  Setting names are in Title Case.
 - **0.2.10:** Undo turns itself off when you change settings in another
   window, instead of failing when clicked.
 - **0.2.9:** The editor's buttons, boxes and lists now look like the rest of
@@ -291,8 +303,8 @@ Developer notes and test records are in
 
 The editor is new code. Its design was informed by KiKaraage's Zen Context
 Menu. The icons and their command mappings come from Starry-AXQG's
-Context-Menu-Icons (MIT). The QR code, comment and highlight icons come from
-Microsoft's Fluent UI System Icons (MIT). The ZenUI pack shows the icons that
+Context-Menu-Icons (MIT). The QR code, comment, highlight and the other icons
+listed in THIRD_PARTY.md come from Microsoft's Fluent UI System Icons (MIT). The ZenUI pack shows the icons that
 come with your Zen and doesn't copy them.
 
 The mod itself is under the [Mozilla Public License 2.0](LICENSE).

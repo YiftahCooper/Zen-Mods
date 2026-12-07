@@ -355,11 +355,11 @@ test('image clipboard flavors take precedence over accompanying text and remain 
 
 test('unavailable-command controls read imported menu scope and preserve another menus choices',()=>{
  const initial=mergeInventory(createState(),'content',items);initial.roots.content.hideUnavailable=true;initial.roots.tabs={children:[],records:{},hideUnavailable:true};
- const f=fixture({initial});try{menuOption(f,'Hide unavailable commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.roots.tabs.hideUnavailable,true);assert.equal(f.state.options.hideUnavailable,false);}finally{f.ui.destroy();f.dom.window.close();}
+ const f=fixture({initial});try{menuOption(f,'Hide Unavailable Commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.roots.tabs.hideUnavailable,true);assert.equal(f.state.options.hideUnavailable,false);}finally{f.ui.destroy();f.dom.window.close();}
 });
 
 test('an older global unavailable-command setting remains the fallback until this menu is edited',()=>{
- const initial=createState();initial.options.hideUnavailable=true;const f=fixture({initial});try{menuOption(f,'Hide unavailable commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.options.hideUnavailable,true);}finally{f.ui.destroy();f.dom.window.close();}
+ const initial=createState();initial.options.hideUnavailable=true;const f=fixture({initial});try{menuOption(f,'Hide Unavailable Commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.options.hideUnavailable,true);}finally{f.ui.destroy();f.dom.window.close();}
 });
 
 test('Reset this menu explicitly clears customization while original order retains it',()=>{
