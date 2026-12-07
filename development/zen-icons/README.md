@@ -256,3 +256,49 @@ The first release that is not a release candidate.
   black in light mode, and in dark mode exactly Zen 1.25.1b's own dark folder
   stroke (`zen-folders.css`). Better Zen Folders uses the same value. The icon
   inside a folder with its outline stays black.
+
+## 0.4.0 (December 2026, round 3)
+
+Add Your Own Picture: the owner chose all three ways (upload, web address
+downloaded once, paste). The logic is `src/zen-icons-sine/picture-import.mjs`;
+the picker part is in `createPickerView` (`pictures` option) and the service in
+`initializeZenIcons` (`pictures`).
+
+- A toolbar button (`aria-expanded`) opens a section under the search box:
+  **From a File…**, **Paste Picture**, a web-address field with **Download**, a
+  limits note and a `role="status"` line. One task runs at a time; controls are
+  disabled meanwhile.
+- Every picture goes through one path: the type is sniffed from the first bytes
+  (PNG, JPEG, WebP, AVIF via `ftyp` brands, ICO with at least one image; GIF and
+  SVG get their own messages), it is opened as an image (refused above 8192 px on
+  a side, read from the header before any decode), kept byte for byte up to
+  512 px, otherwise shrunk to 512 px (halving steps, then the final size) and
+  saved as PNG. It is written to a temporary name the scanner ignores and moved
+  into `zen-icon-packs/Added Pictures/` with `noOverwrite`, so an existing file is
+  never replaced ("Cat 2.png", ...). Linked folders are refused.
+- Files: `nsIFilePicker`. The chooser takes focus and closes the picker (checked
+  with the real GTK chooser; setting `noautohide` after the popup opened has no
+  effect, since popups read it when they open). The runtime remembers the anchor
+  and options and opens the picker again with the outcome; Zen's tab, folder and
+  Space callers deliver choices through `onSelect`, which still works.
+- Web address: `fetch` from the chrome window with `credentials: "omit"`,
+  `referrerPolicy: "no-referrer"`, `cache: "no-store"`, redirects followed, a
+  20 s limit, and 5 MB checked against `Content-Length` and while streaming.
+  Only http and https. The name comes from the final address.
+- Clipboard: `navigator.clipboard.read()` for the button. Ctrl+V with only a
+  picture on the clipboard (Copy Image) fires no paste event in a text box, so
+  the key itself is handled when `Services.clipboard` has an image flavour and
+  no `text/plain`; with text, the paste event takes the picture only when the
+  text is empty or an address (`pasteWantsPicture`).
+- Pictures directly in **Added Pictures** form a category of that name
+  (`ZenCustomIconPacks.mjs`). Only those are removable: right-click, the menu
+  key or Delete on a focused one shows a confirmation bar (Cancel focused).
+- Tests: `tests/icons/picture-import.test.mjs`,
+  `tests/icons/picture-picker-runtime.test.mjs`, and in a disposable Zen
+  `tests/native/pictures_linux.py` (40 checks: local web server with cookie,
+  redirect, 404, page, over-size declared and streamed, too many pixels; stand-in
+  and real GTK chooser; Copy Image, Paste Picture and real Ctrl+V; removal by
+  keys and mouse; double load; restart). Screenshots: `scripts/picture_shots.py`.
+- Not tested: Windows and macOS file choosers (the reopen is designed for the
+  picker closing; if it stays open there, the outcome shows in place), a screen
+  reader, private windows.

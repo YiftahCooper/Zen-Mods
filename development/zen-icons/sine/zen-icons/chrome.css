@@ -667,3 +667,155 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
   stroke: var(--zen-icons-inner-icon-color) !important;
   stroke-opacity: 1 !important;
 }
+
+/*
+ * Add Your Own Picture: the toolbar button, the section it opens under the
+ * search box, and the bar that confirms removing a picture added there.
+ */
+#zen-icons-sine-root .zen-icons-add-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  padding: 6px !important;
+  background: transparent !important;
+}
+
+#zen-icons-sine-root .zen-icons-add-button:is(:hover, :focus-visible) {
+  border-color: currentColor !important;
+}
+
+#zen-icons-sine-root .zen-icons-add-button:is(:hover, :focus-visible, [zen-icons-pressed]) {
+  background: color-mix(in srgb, currentColor 13%, transparent) !important;
+}
+
+#zen-icons-sine-root :is(.zen-icons-add-section, .zen-icons-remove-bar) {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+  margin-top: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+#zen-icons-sine-root :is(.zen-icons-add-section, .zen-icons-remove-bar)[hidden] {
+  display: none;
+}
+
+#zen-icons-sine-root .zen-icons-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 6px;
+}
+
+#zen-icons-sine-root .zen-icons-add-address {
+  flex-wrap: nowrap;
+}
+
+#zen-icons-sine-root :is(.zen-icons-add-action, .zen-icons-remove-buttons > button) {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  gap: 6px;
+  border: 1px solid transparent !important;
+  border-radius: 6px;
+  padding: 5px 9px;
+  white-space: nowrap;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+#zen-icons-sine-root .zen-icons-add-address .zen-icons-add-action {
+  flex: 0 0 auto;
+}
+
+#zen-icons-sine-root :is(.zen-icons-add-action, .zen-icons-remove-buttons > button):is(:hover, :focus-visible) {
+  border-color: currentColor !important;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+
+#zen-icons-sine-root :is(.zen-icons-add-action, .zen-icons-add-address-input):disabled {
+  opacity: 0.5;
+}
+
+#zen-icons-sine-root .zen-icons-add-symbol {
+  -moz-context-properties: fill, stroke;
+  fill: none;
+  stroke: currentColor;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+#zen-icons-sine-root .zen-icons-add-address-input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 6px;
+  padding-inline: 8px;
+  color: inherit;
+  background: transparent;
+  outline: 0;
+}
+
+#zen-icons-sine-root .zen-icons-add-address-input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+#zen-icons-sine-root :is(.zen-icons-add-note, .zen-icons-add-status, .zen-icons-remove-question) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+#zen-icons-sine-root .zen-icons-add-note {
+  opacity: 0.75;
+}
+
+#zen-icons-sine-root .zen-icons-add-status[data-state="done"] {
+  font-weight: 600;
+}
+
+#zen-icons-sine-root .zen-icons-add-status[data-state="error"] {
+  font-weight: 600;
+  color: light-dark(#b3261e, #ff9a8f);
+}
+
+#zen-icons-sine-root .zen-icons-remove-question {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+#zen-icons-sine-root .zen-icons-remove-preview {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+#zen-icons-sine-root .zen-icons-remove-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+#zen-icons-sine-root .zen-icons-remove-buttons > .zen-icons-remove-confirm {
+  font-weight: 600;
+}

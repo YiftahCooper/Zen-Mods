@@ -30,11 +30,28 @@ import {
   customIconSourceAvailability,
   resolveCustomImageDisplaySource,
 } from "./modules/src/zen-icons-sine/custom-image-fallback.mjs";
+import {
+  ADDED_PICTURES_PACK,
+  MAX_PICTURE_BYTES,
+  PictureError,
+  downloadPicture,
+  isRemovablePicture,
+  nameFromAddress,
+  pasteWantsPicture,
+  pastedPictureName,
+  pictureErrorMessage,
+  preparePicture,
+  removePicture,
+  savePicture,
+  withoutExtension,
+} from "./modules/src/zen-icons-sine/picture-import.mjs";
 
 const PREFIX = "[Zen Icons]";
 const PANEL_ID = "PanelUI-zen-emojis-picker";
 const ROOT_ID = "zen-icons-sine-root";
 const FILTER_PANEL_ID = "zen-icons-sine-filter-panel";
+const ADD_SECTION_ID = "zen-icons-sine-add-picture";
+const ADD_PICTURE_HINT = "Right-click a picture you added to remove it.";
 const XHTML = "http://www.w3.org/1999/xhtml";
 const FOLDER_SHAPE_PREF = "zen.icons.folder-shapes";
 const INITIAL_RECORD_BATCH = 30;
@@ -349,6 +366,7 @@ function createPickerView({
   tabIcons = null,
   saveDefaults = null,
   refreshFolder = applyFolderShape,
+  pictures = null,
 }) {
   let destroyed = false;
   const root = document.createXULElement("vbox");
@@ -375,7 +393,102 @@ function createPickerView({
   filterIcon.style.listStyleImage =
     'url("chrome://sine/content/zen-icons-local/lucide/list-filter.svg")';
   filterButton.append(filterIcon);
-  toolbar.append(search, filterButton);
+  toolbar.append(search);
+
+  // Add Your Own Picture: a toolbar button opens a small section under the
+  // search box with the three ways to add a picture. A removal is confirmed in
+  // a bar in the same place.
+  const pictureControls = [];
+  const pictureButton = (label, icon) => {
+    const button = html(document, "button", "zen-icons-add-action");
+    button.type = "button";
+    const symbol = document.createXULElement("image");
+    symbol.classList.add("zen-icons-add-symbol");
+    symbol.setAttribute("aria-hidden", "true");
+    symbol.style.listStyleImage = `url("chrome://sine/content/zen-icons-local/lucide/${icon}.svg")`;
+    const text = html(document, "span");
+    text.textContent = label;
+    button.append(symbol, text);
+    pictureControls.push(button);
+    return button;
+  };
+  let addButton = null;
+  let addSection = null;
+  let addStatus = null;
+  let addressInput = null;
+  let removeBar = null;
+  if (pictures) {
+    addButton = html(document, "button", "zen-icons-add-button");
+    addButton.type = "button";
+    addButton.title = "Add Your Own Picture";
+    addButton.setAttribute("aria-label", "Add Your Own Picture");
+    addButton.setAttribute("aria-expanded", "false");
+    addButton.setAttribute("aria-controls", ADD_SECTION_ID);
+    const addIcon = document.createXULElement("image");
+    addIcon.classList.add("zen-icons-filter-icon");
+    addIcon.style.listStyleImage =
+      'url("chrome://sine/content/zen-icons-local/lucide/image-plus.svg")';
+    addButton.append(addIcon);
+    toolbar.append(addButton);
+
+    addSection = html(document, "section", "zen-icons-add-section");
+    addSection.id = ADD_SECTION_ID;
+    addSection.hidden = true;
+    addSection.setAttribute("aria-label", "Add Your Own Picture");
+    const actions = html(document, "div", "zen-icons-add-row");
+    const fileButton = pictureButton("From a File…", "folder-open");
+    const pasteButton = pictureButton("Paste Picture", "clipboard-paste");
+    actions.append(fileButton, pasteButton);
+    const addressRow = html(document, "div", "zen-icons-add-row zen-icons-add-address");
+    addressInput = html(document, "input", "zen-icons-add-address-input");
+    addressInput.type = "url";
+    addressInput.dir = "auto";
+    addressInput.placeholder = "Web address";
+    addressInput.setAttribute("aria-label", "Web address of a picture");
+    addressInput.spellcheck = false;
+    pictureControls.push(addressInput);
+    const downloadButton = pictureButton("Download", "download");
+    addressRow.append(addressInput, downloadButton);
+    const note = html(document, "p", "zen-icons-add-note");
+    note.textContent =
+      "PNG, JPG, WebP, AVIF or ICO, up to 5 MB. A web address is downloaded " +
+      "once; the website sees one request.";
+    addStatus = html(document, "p", "zen-icons-add-status");
+    addStatus.setAttribute("role", "status");
+    addStatus.textContent = ADD_PICTURE_HINT;
+    addSection.append(actions, addressRow, note, addStatus);
+
+    removeBar = html(document, "div", "zen-icons-remove-bar");
+    removeBar.hidden = true;
+    removeBar.setAttribute("role", "group");
+
+    fileButton.addEventListener("click", () =>
+      runPictureTask(() => pictures.fromFile(), "Choose a picture…"));
+    pasteButton.addEventListener("click", () =>
+      runPictureTask(() => pictures.fromClipboard(), "Adding the picture…"));
+    const download = () => {
+      if (!addressInput.value.trim()) {
+        setPictureStatus(pictureErrorMessage(new PictureError("bad-address")), "error");
+        addressInput.focus();
+        return;
+      }
+      runPictureTask(
+        () => pictures.fromAddress(addressInput.value),
+        "Downloading…",
+        () => { addressInput.value = ""; },
+      );
+    };
+    downloadButton.addEventListener("click", download);
+    addressInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing || event.altKey ||
+          event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      download();
+    });
+    addButton.addEventListener("click", () => showAddSection(addSection.hidden));
+  }
+  toolbar.append(filterButton);
 
   const filterMenu = html(document, "div", "zen-icons-filter-menu");
   const filterPanel = document.createXULElement("panel");
@@ -484,6 +597,8 @@ function createPickerView({
   defaultSection.append(defaultHeading, defaultContainer);
   const groupsContainer = html(document, "div", "zen-icons-groups");
   root.append(toolbar);
+  if (removeBar) root.append(removeBar);
+  if (addSection) root.append(addSection);
   if (isTabPicker) root.append(resetButton);
   root.append(defaultSection, groupsContainer);
   panel.append(root);
@@ -616,6 +731,115 @@ function createPickerView({
     });
   });
 
+  function showAddSection(show) {
+    if (!addSection) return;
+    addSection.hidden = !show;
+    addButton.setAttribute("aria-expanded", String(show));
+    addButton.toggleAttribute("zen-icons-pressed", show);
+  }
+  function setPictureStatus(text, state = "") {
+    if (!addStatus) return;
+    addStatus.textContent = text;
+    if (state) addStatus.dataset.state = state;
+    else delete addStatus.dataset.state;
+  }
+  let pictureBusy = false;
+  // One picture task at a time. The picker may close meanwhile (or the mod
+  // be unloaded): the picture is still saved, only the message is dropped.
+  async function runPictureTask(task, busyText, onDone = null) {
+    if (pictureBusy || destroyed || !pictures) return;
+    pictureBusy = true;
+    for (const control of pictureControls) control.disabled = true;
+    showAddSection(true);
+    setPictureStatus(busyText, "busy");
+    try {
+      const result = await task();
+      if (destroyed) return;
+      if (!result) {
+        setPictureStatus(ADD_PICTURE_HINT);
+        return;
+      }
+      onDone?.();
+      setPictureStatus(result.message, "done");
+      if (result.id) revealRecord(result.id);
+    } catch (error) {
+      if (!(error instanceof PictureError))
+        console.error(`${PREFIX} unable to add or remove a picture`, error);
+      if (!destroyed) setPictureStatus(pictureErrorMessage(error), "error");
+    } finally {
+      pictureBusy = false;
+      if (!destroyed) for (const control of pictureControls) control.disabled = false;
+    }
+  }
+  // Shows a picture just added: Custom Icons and its category are shown, the
+  // search is cleared and the picture is highlighted, so Enter chooses it.
+  function revealRecord(id) {
+    if (destroyed) return;
+    cancelPendingSearch();
+    search.value = "";
+    model.setQuery("");
+    model.setProviderEnabled("custom", true);
+    model.setCategoryEnabled(ADDED_PICTURES_PACK, true);
+    collapsed.delete(ADDED_PICTURES_PACK);
+    pendingFocusIconId = null;
+    setActive(null);
+    pendingActiveKey = id;
+    search.focus({ preventScroll: true });
+    render();
+    // Its category may be drawn a frame later; show its heading at the top.
+    [...groupsContainer.querySelectorAll(".zen-icons-group")]
+      .find((group) => group.dataset.category === ADDED_PICTURES_PACK)
+      ?.scrollIntoView({ block: "start" });
+  }
+  // While the removal question shows, the add section steps aside so the
+  // list keeps its room; it comes back afterwards if it was open.
+  let addSectionWasOpen = false;
+  function hideRemoveBar() {
+    if (!removeBar || removeBar.hidden) return;
+    removeBar.hidden = true;
+    removeBar.replaceChildren();
+    if (addSectionWasOpen) showAddSection(true);
+  }
+  function askToRemove(button) {
+    const record = removableRecords.get(button);
+    if (!record || !removeBar || destroyed || pictureBusy) return;
+    const question = html(document, "p", "zen-icons-remove-question");
+    const preview = html(document, "img", "zen-icons-remove-preview");
+    preview.setAttribute("src", record.source);
+    preview.setAttribute("alt", "");
+    const words = html(document, "span");
+    words.textContent = `Remove “${record.name}” from Added Pictures? ` +
+      "Tabs, folders or Spaces using it lose this icon.";
+    question.append(preview, words);
+    const cancel = html(document, "button", "zen-icons-remove-cancel");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    const confirm = html(document, "button", "zen-icons-remove-confirm");
+    confirm.type = "button";
+    confirm.textContent = "Remove";
+    const buttons = html(document, "div", "zen-icons-remove-buttons");
+    buttons.append(cancel, confirm);
+    removeBar.replaceChildren(question, buttons);
+    removeBar.setAttribute("aria-label", "Remove Picture");
+    if (removeBar.hidden) addSectionWasOpen = !addSection.hidden;
+    showAddSection(false);
+    removeBar.hidden = false;
+    cancel.addEventListener("click", () => {
+      hideRemoveBar();
+      const again = findResult(groupsContainer, record.id);
+      if (again) focusIcon(again);
+      else search.focus({ preventScroll: true });
+    });
+    confirm.addEventListener("click", () => {
+      addSectionWasOpen = false;
+      hideRemoveBar();
+      search.focus({ preventScroll: true });
+      runPictureTask(() => pictures.remove(record), "Removing…");
+    });
+    cancel.focus({ preventScroll: true });
+  }
+  const removableRecords = new WeakMap();
+
   function populateGrid(
     grid,
     records,
@@ -629,7 +853,14 @@ function createPickerView({
     }
     const fragment = document.createDocumentFragment();
     for (const record of records) {
-      fragment.append(createRecordButton(document, record, selectRecord));
+      const button = createRecordButton(document, record, selectRecord);
+      if (pictures && isRemovablePicture(record)) {
+        removableRecords.set(button, record);
+        button.dataset.removable = "true";
+        button.title = `${button.title}. Right-click to remove.`;
+        button.setAttribute("aria-label", button.title);
+      }
+      fragment.append(button);
     }
     grid.append(fragment);
     if (complete) {
@@ -971,6 +1202,12 @@ function createPickerView({
     // Typing while an icon has focus goes on with the search: any printable
     // character (capitals with Shift included), and the first key of an
     // accent (dead key) or input-method sequence, so it composes in the box.
+    if (onIcon && event.key === "Delete" && !event.shiftKey && target.dataset.removable) {
+      event.preventDefault();
+      event.stopPropagation();
+      askToRemove(target);
+      return;
+    }
     if (onIcon && startsTyping(event.key)) {
       search.focus({ preventScroll: true });
       return;
@@ -1021,6 +1258,47 @@ function createPickerView({
       else setActive(next);
     }
   });
+  if (pictures) {
+    // Right-click (or the menu key) on a picture added here asks to remove it.
+    root.addEventListener("contextmenu", (event) => {
+      const button = event.target?.closest?.(".zen-icons-result");
+      if (!button?.dataset?.removable || destroyed) return;
+      event.preventDefault();
+      event.stopPropagation();
+      askToRemove(button);
+    });
+    // Ctrl+V with only a picture on the clipboard (Copy Image) fires no paste
+    // event in a text box, because there is no text to paste: handle the key.
+    root.addEventListener("keydown", (event) => {
+      if (
+        destroyed || pictureBusy || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) ||
+        !(event.code === "KeyV" || event.key === "v" || event.key === "V") ||
+        !pictures.clipboardHasOnlyPicture?.()
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      runPictureTask(() => pictures.fromClipboard(), "Adding the picture…");
+    }, true);
+    // A picture with text (for example an address) comes as a paste event.
+    root.addEventListener("paste", (event) => {
+      if (destroyed || pictureBusy) return;
+      const data = event.clipboardData;
+      const file = [...(data?.files ?? [])].find((item) => /^image\//.test(item.type));
+      const text = data?.getData("text/plain") ?? "";
+      const wanted = event.target === addressInput
+        ? Boolean(file) && !text.trim()
+        : pasteWantsPicture({ hasPicture: Boolean(file), text });
+      if (!wanted) return;
+      event.preventDefault();
+      event.stopPropagation();
+      runPictureTask(
+        async () => pictures.fromPaste(new Uint8Array(await file.arrayBuffer())),
+        "Adding the picture…",
+      );
+    });
+  }
   filterButton.addEventListener("click", () => {
     if (filterPanel.state === "open" || filterPanel.state === "showing") {
       filterPanel.hidePopup();
@@ -1043,6 +1321,19 @@ function createPickerView({
   render();
 
   return {
+    // A picture added from a file while the chooser had closed this picker.
+    showPictureOutcome({ result = null, error = null }) {
+      if (!pictures || destroyed) return;
+      showAddSection(true);
+      if (error) {
+        if (!(error instanceof PictureError))
+          console.error(`${PREFIX} unable to add a picture`, error);
+        setPictureStatus(pictureErrorMessage(error), "error");
+      } else if (result) {
+        setPictureStatus(result.message, "done");
+        revealRecord(result.id);
+      }
+    },
     updateCatalog(nextRecords, categoryMetadata) {
       model.updateRecords(nextRecords, categoryMetadata);
       render();
@@ -1121,6 +1412,9 @@ export function initializeZenIcons(browserWindow) {
   let disconnectSettings = null;
   let disconnectGestures = null;
   let openGeneration = 0;
+  // What adding a file did while the file chooser had closed the picker; the
+  // reopened picker shows it.
+  let pendingPictureOutcome = null;
   let widthBefore = null;
   let widthApplied = null;
   const imageStates = new Map();
@@ -1471,6 +1765,154 @@ export function initializeZenIcons(browserWindow) {
     return customScanPromise;
   };
 
+  // The three ways to add a picture, and removal. Each picture is checked,
+  // shrunk if big, saved in zen-icon-packs/Added Pictures/, and the catalogue
+  // is scanned again so the open picker shows it.
+  const isSymlinkFor = (path) => {
+    const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    file.initWithPath(path);
+    return file.exists() && file.isSymlink();
+  };
+  const pictureFiles = () => ({
+    profileDir: PathUtils.profileDir,
+    pathUtils: PathUtils,
+    ioUtils: IOUtils,
+    isSymlinkFor,
+  });
+  const currentRecords = () => {
+    const liveNativeValues = [
+      ...(browserWindow.document.getElementById(
+        "PanelUI-zen-emojis-picker-svgs",
+      )?.children ?? []),
+    ].map((button) => picker.getSVGURL(button.getAttribute("icon")));
+    return reconcileNativeIcons(
+      [...baseRecords, ...customRecordsCache],
+      liveNativeValues,
+    ).records;
+  };
+  const rescanCustomCatalog = async () => {
+    // A scan that started before the file changed may miss it: wait, then scan.
+    if (customScanPromise) await customScanPromise.catch(() => {});
+    await refreshCustomCatalog();
+    if (stopped || !view || !panel || !["open", "showing"].includes(panel.state)) return;
+    view.updateCatalog(currentRecords(), customCategoryMetadataCache);
+    if (panel.state === "open") view.startDeferredRendering();
+  };
+  const addPictureBytes = async (bytes, { name, sizeLimit = true }) => {
+    const prepared = await preparePicture(browserWindow, bytes, { sizeLimit });
+    const saved = await savePicture({
+      bytes: prepared.bytes,
+      ext: prepared.ext,
+      name,
+      ...pictureFiles(),
+    });
+    await rescanCustomCatalog();
+    let message = `Added “${saved.name}”. Press Enter or click it to use it.`;
+    if (prepared.small)
+      message += ` It is only ${prepared.width} × ${prepared.height} pixels, so it may look blurry.`;
+    return { id: saved.id, message };
+  };
+  const addChosenFile = async (file) => {
+    let stat;
+    try {
+      stat = await IOUtils.stat(file.path);
+    } catch {
+      throw new PictureError("broken");
+    }
+    if (stat.type !== "regular") throw new PictureError("not-image");
+    if (stat.size > MAX_PICTURE_BYTES) throw new PictureError("too-big");
+    const bytes = await IOUtils.read(file.path);
+    return addPictureBytes(bytes, { name: withoutExtension(file.leafName) });
+  };
+  const pictures = {
+    // The system's file chooser is a separate window. Opening it takes focus
+    // from Zen, which closes the picker (checked on Linux; popups close the
+    // same way when the window loses focus on Windows). The picker is then
+    // opened again on the same tab, folder or Space, with the outcome shown:
+    // Zen's callers receive the choice through onSelect, which still works.
+    async fromFile() {
+      const opening = currentAnchor ? { anchor: currentAnchor, options: currentOptions } : null;
+      const chooser = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+      chooser.init(browserWindow.browsingContext, "Add a Picture", Ci.nsIFilePicker.modeOpen);
+      chooser.appendFilter(
+        "Pictures (PNG, JPG, WebP, AVIF, ICO)",
+        "*.png; *.jpg; *.jpeg; *.webp; *.avif; *.ico",
+      );
+      chooser.appendFilters(Ci.nsIFilePicker.filterAll);
+      const choice = await new Promise((resolve) => chooser.open(resolve));
+      let outcome;
+      try {
+        outcome = {
+          result: choice === Ci.nsIFilePicker.returnOK && chooser.file
+            ? await addChosenFile(chooser.file)
+            : null,
+        };
+      } catch (error) {
+        outcome = { error };
+      }
+      if (
+        !stopped &&
+        opening?.anchor?.isConnected &&
+        !["open", "showing"].includes(panel.state)
+      ) {
+        pendingPictureOutcome = outcome;
+        try {
+          if (picker.open(opening.anchor, opening.options) === null) pendingPictureOutcome = null;
+        } catch (error) {
+          pendingPictureOutcome = null;
+          console.error(`${PREFIX} unable to reopen the picker`, error);
+        }
+        return null;
+      }
+      if (outcome.error) throw outcome.error;
+      return outcome.result;
+    },
+    async fromAddress(text) {
+      const { bytes, url } = await downloadPicture(text, {
+        fetchImpl: (...args) => browserWindow.fetch(...args),
+        AbortControllerImpl: browserWindow.AbortController,
+        setTimeoutImpl: (...args) => browserWindow.setTimeout(...args),
+        clearTimeoutImpl: (id) => browserWindow.clearTimeout(id),
+      });
+      return addPictureBytes(bytes, { name: nameFromAddress(url) });
+    },
+    async fromClipboard() {
+      let bytes = null;
+      try {
+        for (const item of await browserWindow.navigator.clipboard.read()) {
+          const type = item.types.find((value) => /^image\//.test(value));
+          if (!type) continue;
+          bytes = new Uint8Array(await (await item.getType(type)).arrayBuffer());
+          break;
+        }
+      } catch (error) {
+        console.warn(`${PREFIX} unable to read the clipboard`, error);
+        throw new PictureError("clipboard");
+      }
+      if (!bytes) throw new PictureError("no-clipboard-picture");
+      return addPictureBytes(bytes, { name: pastedPictureName(), sizeLimit: false });
+    },
+    // Cheap and synchronous: only flavour names are read, not the data.
+    clipboardHasOnlyPicture() {
+      try {
+        const clipboard = Services.clipboard;
+        const has = (flavor) => clipboard.hasDataMatchingFlavors([flavor], clipboard.kGlobalClipboard);
+        return !has("text/plain") &&
+          ["image/png", "image/jpeg", "image/gif", "image/webp", "application/x-moz-nativeimage"].some(has);
+      } catch {
+        return false;
+      }
+    },
+    async fromPaste(bytes) {
+      return addPictureBytes(bytes, { name: pastedPictureName(), sizeLimit: false });
+    },
+    async remove(record) {
+      await removePicture({ record, ...pictureFiles() });
+      await rescanCustomCatalog();
+      return { message: `Removed “${record.name}”.` };
+    },
+  };
+
   const buildPickerView = (
     openingOptions,
     openingAnchor,
@@ -1516,7 +1958,12 @@ export function initializeZenIcons(browserWindow) {
       tabIcons,
       saveDefaults: state => writePickerDefaults(Services.prefs, defaultKind, state),
       refreshFolder,
+      pictures,
     });
+    if (pendingPictureOutcome) {
+      view.showPictureOutcome(pendingPictureOutcome);
+      pendingPictureOutcome = null;
+    }
   };
 
   const onPopupShowing = (event) => {

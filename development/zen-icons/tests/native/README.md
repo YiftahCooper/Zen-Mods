@@ -64,3 +64,11 @@ or absence of all possible defects.
 `grid_keys_linux.py` checks the picker's arrow keys, Enter, Tab, Esc and typing with real
 key presses (xdotool) in a disposable Zen on a private Xvfb screen. See its docstring for
 the command. Build the package first (`npm run build:sine`).
+
+## Add Your Own Picture check on Linux (WSL)
+
+`pictures_linux.py` checks adding pictures from a web address (a local test server on
+127.0.0.1), from a file (a stand-in chooser and the real GTK one) and from the clipboard
+(Copy Image, Paste Picture, real Ctrl+V), removing them, a double load and a restart, in a
+disposable Zen on a private Xvfb screen. See its docstring for the command. Build the
+package first (`npm run build:sine`).

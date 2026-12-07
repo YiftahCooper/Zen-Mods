@@ -3,11 +3,12 @@
 In Zen you can give a tab, a folder or a Space its own small icon, so you can spot it at a
 glance. Zen's own icon picker offers a short list of plain icons. Zen Icons replaces that
 picker with a bigger one: about 3,700 emoji and icons in categories, a search box, and your
-own pictures if you add them.
+own pictures: from a file, a web address or the clipboard.
 
 ![The Zen Icons picker opened from a tab: a search box and Filter button at the top, Reset Icon and the Default tile below, then the Accessibility and Activities categories](screenshots/picker-overview.png)
 
-Everything stays on your computer. No account or online service is needed.
+Everything stays on your computer. No account or online service is needed. The only time the
+mod goes online is when you add a picture from a web address: it downloads it once.
 
 ## Background: icons in Zen
 
@@ -122,6 +123,42 @@ Emoji and your own pictures keep their own colours. Neither mod needs the other.
 
 ## Your own pictures
 
+Your own pictures work like any other icon. Zen Icons keeps a copy of each one in the
+`zen-icon-packs` folder of your Zen profile, so they work offline and after a restart.
+
+### Add a picture in the picker
+
+Click **Add Your Own Picture**, the picture-with-a-plus button beside the search box. Then:
+
+- **From a File…** opens your computer's file chooser. The chooser closes the picker for a
+  moment; the picker comes back once you have chosen a file.
+- **Paste Picture** adds a picture you copied, for example with **Copy Image** on a web
+  page. **Ctrl+V** (Cmd+V on a Mac) in the picker does the same.
+- **Web address:** paste the address of a picture and click **Download** (or press Enter).
+  The picture is downloaded once and kept; the address is never used again. The website
+  sees that one request, sent without your cookies.
+
+The picture appears under **Added Pictures**, highlighted: click it or press Enter to use it.
+
+![The picker with Add Your Own Picture open: From a File…, Paste Picture, a Web address field with Download, the limits, the message Added “Red Apple”, and the new apple highlighted under Added Pictures](screenshots/add-picture.png)
+
+- **Types:** PNG, JPG, WebP, AVIF or ICO (not SVG or GIF). The type is checked from the
+  picture itself, not from its name.
+- **Size:** up to 5 MB for a file or a download, and at most 8192 pixels on a side.
+- **Sharpness:** pictures wider or taller than 512 pixels are shrunk to 512 pixels when added.
+  That is plenty for an icon, keeps it sharp and saves space. Smaller pictures are kept exactly
+  as they are. Below 32 pixels a picture may look blurry; the picker tells you.
+- **Names:** from the file name, the web address, or for a pasted picture the date and time
+  (`Pasted 2026-12-07 14.03.22`). Search finds pictures by these names.
+
+**Remove a picture you added:** right-click it in the picker, or move to it with Tab and press
+Delete, then choose **Remove**. A tab, folder or Space that uses it shows a plain icon
+instead. Pictures in your own packs (below) are removed in the folder instead.
+
+### Packs of pictures
+
+For many pictures at once, or to sort them into categories, put them in the folder yourself:
+
 1. In the picker, choose **Filter → Open Custom Icons Folder**. This opens the
    `zen-icon-packs` folder in your Zen profile.
 2. Make a folder inside it for your pictures (a *pack*), for example `My Icons`. Pictures
@@ -174,7 +211,7 @@ already chosen.
 
 ## Tips, limits and compatibility
 
-- Version 0.3.0, tested on Zen 1.25.1b (December 2026), on its own and with Better Zen
+- Version 0.4.0, tested on Zen 1.25.1b (December 2026), on its own and with Better Zen
   Folders.
 - The mod changes Zen's existing picker and relies on Zen's internal code, so a Zen update
   can break it. If the mod cannot find the picker, Zen keeps its own.
@@ -197,6 +234,9 @@ already chosen.
   (`zen-icon-packs/<pack>/…`), not loose in `zen-icon-packs`; that they are PNG, JPG, WebP,
   AVIF or ICO; and that **Custom Icons** is ticked in Filter. Then close and reopen the
   picker.
+- **Adding from a web address fails.** Some websites refuse downloads without cookies or
+  from outside their pages. Copy the picture on the website and use **Paste Picture**, or save
+  it and use **From a File…**.
 - **A tab or Space shows a plain picture instead of my image.** The image was renamed,
   moved or deleted. Put it back, or choose it again.
 - Only if you used an unpublished test build from before 0.3.0-rc.4: read

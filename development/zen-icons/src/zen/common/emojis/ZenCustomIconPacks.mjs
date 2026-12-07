@@ -9,6 +9,10 @@ import {isCategoryArtworkFile, resolveCategoryArtwork} from './ZenCategoryArtwor
 export const CUSTOM_ICON_DIRECTORY_NAME = "zen-icon-packs";
 export const MAX_CUSTOM_ICON_BYTES = 5 * 1024 * 1024;
 export const MAX_CUSTOM_MANIFEST_BYTES = 1024 * 1024;
+// Pictures added from the picker (upload, web address, paste) are saved in this
+// pack. Its loose pictures form their own category instead of "Other".
+export const ADDED_PICTURES_PACK = "Added Pictures";
+const ADDED_PICTURES_CATEGORY = { icon: "🖼️", aliases: ["my pictures", "uploads", "pasted"] };
 export const SUPPORTED_CUSTOM_ICON_EXTENSIONS = new Set([
   ".png",
   ".jpg",
@@ -68,7 +72,7 @@ export function parseCustomIconManifest(text) {
   }
 }
 
-function customIconId(pack, relativeWithinPack) {
+export function customIconId(pack, relativeWithinPack) {
   const encodedPack = encodeURIComponent(pack);
   const encodedPath = relativeWithinPack
     .split("/")
@@ -125,6 +129,11 @@ export function buildCustomIconCatalog({ files, manifests = new Map(), categoryI
     const categories = [
       ...new Set([...inferredCategories, ...stringList(metadata.categories)]),
     ];
+    if (!categories.length && pack === ADDED_PICTURES_PACK) {
+      categories.push(ADDED_PICTURES_PACK);
+      if (!Object.hasOwn(categoryMetadata, ADDED_PICTURES_PACK))
+        categoryMetadata[ADDED_PICTURES_PACK] = { ...ADDED_PICTURES_CATEGORY, aliases: [...ADDED_PICTURES_CATEGORY.aliases] };
+    }
 
     try {
       records.push(

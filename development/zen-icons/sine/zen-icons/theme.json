@@ -5,11 +5,11 @@
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/zen-icons",
   "author": "Yiftah Cooper",
   "ai": "yes",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "preferences": "preferences.json",
   "chromeManifest": "chrome.manifest",
   "createdAt": "2026-08-23",
-  "updatedAt": "2026-12-07T13:45:33Z",
+  "updatedAt": "2026-12-07T20:00:56Z",
   "style": {
     "chrome": "chrome.css"
   },
