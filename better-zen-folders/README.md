@@ -17,8 +17,8 @@ Better Zen Folders adds the things Zen's folders are missing:
 On the left, the folder **Work** is open. On the right, it's collapsed: only its two
 Sticky tabs, **Weekly plan** and **Design specs**, stay in view, with the **Docs**
 subfolder that leads to one of them. The short line under a tab's icon marks it as
-Sticky. The coloured lines down the side show which folder each tab is in (red for
-Work, blue for Docs, green for Home).
+Sticky. Each folder's icon and the coloured line down its side show its colour (red
+for Work, blue for Docs, green for Home).
 
 ![Two views of the same sidebar side by side. Left: the Work folder open, with its tabs and the Docs subfolder. Right: Work collapsed, still showing Weekly plan, Docs and Design specs, each Sticky tab with a short coloured line under its icon.](screenshots/sticky-and-colours.png)
 
@@ -80,8 +80,8 @@ Right-click a folder to see the mod's commands next to Zen's own:
 
 - **Folder Colour…** opens eight colour circles. Click one to use it. **Custom
   Colour…** lets you pick any colour; **Reset to Default** goes back to the Space's
-  colour. The colour shows on the folder's guide line and on the Sticky lines of
-  its tabs.
+  colour. The colour shows on the folder's icon, its guide line and the Sticky lines
+  of its tabs.
 - **Sticky Folder** (see above).
 - **New Tab in Folder** (see above).
 - **Move to Folder** moves the whole folder, with everything in it, into another

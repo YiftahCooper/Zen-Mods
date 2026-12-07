@@ -24,13 +24,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'development' / 'tools'))
 from zenshot import Screen, _png  # noqa: E402
-import shutil, types, zenprobe  # noqa: E402
+import shutil, zenprobe  # noqa: E402
 
-# zenprobe.install_mods copies each manifest file without creating its folder, and this
-# mod's script lives in scripts/. Give zenprobe a copy() that creates the folder first.
-zenprobe.shutil = types.SimpleNamespace(
-    copytree=shutil.copytree,
-    copy=lambda src, dst: (Path(dst).parent.mkdir(parents=True, exist_ok=True), shutil.copy(src, dst))[1])
 
 MOD = REPO / 'better-zen-folders'
 OUT = MOD / 'screenshots'
