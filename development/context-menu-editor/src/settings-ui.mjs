@@ -515,7 +515,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       optionControl(panel,'iconSize','Icon Size','Artwork size in pixels.','number',[12,24]);
       optionControl(panel,'iconAlignment','Icon Alignment','Position within the icon column.','select',[['left','Left'],['center','Center'],['right','Right']]);
       optionControl(panel,'iconGap','Icon Spacing','Gap between icon and text, in pixels.','number',[0,16]);
-      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Spacing and style'));
+      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Spacing and Style'));
       more.addEventListener('toggle',positionPopover);
       optionControl(more,'rowSpacing','Row Spacing','Extra vertical space, in pixels.','number',[0,8]);
       optionControl(more,'rounded','Rounded Corners','Round menu item corners.');

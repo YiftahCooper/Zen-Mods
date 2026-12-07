@@ -119,7 +119,7 @@ The icon the row will show has a coloured frame in the Built-in grid. Untick
 icon the mod suggests for that row and ticks **Show this icon** again. Click
 **Save icon** to keep your choice, or **Cancel** to leave the row as it was.
 
-![The icon window for the Organise submenu, open on the Built-in tab: a grid of icons to pick from, with the chosen folder icon shown in the preview at the top.](screenshots/icon-picker.png)
+![The icon window for the Organise submenu, open on the Built-in tab: the preview, Show this icon and the Automatic button on one line, a search for "folder", and the chosen Folder icon framed in the grid.](screenshots/icon-picker.png)
 
 *Choosing an icon for the Organise submenu from the Built-in icons.*
 
@@ -129,9 +129,9 @@ icon the mod suggests for that row and ticks **Show this icon** again. Click
 
 Click **Appearance** in the editor. These apply to all menus.
 
-![The Appearance panel open beside the editor, with Spacing and style expanded, showing every setting from the tables below at its default value.](screenshots/appearance.png)
+![The Appearance panel open beside the editor, with Spacing and Style expanded, showing every setting from the tables below at its default value.](screenshots/appearance.png)
 
-*The Appearance panel with Spacing and style open, all at their defaults.*
+*The Appearance panel with Spacing and Style open, all at their defaults.*
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ Click **Appearance** in the editor. These apply to all menus.
 | Icon Alignment | Left, Center or Right within the icon space. | Center |
 | Icon Spacing | Gap between icon and text, 0 to 16 pixels. | 8 |
 
-Under **Spacing and style**:
+Under **Spacing and Style**:
 
 | Setting | What it does | Default |
 | --- | --- | --- |

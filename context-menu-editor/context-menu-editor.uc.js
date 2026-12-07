@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.10 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.11 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -3274,7 +3274,7 @@
         optionControl(panel, "iconAlignment", "Icon Alignment", "Position within the icon column.", "select", [["left", "Left"], ["center", "Center"], ["right", "Right"]]);
         optionControl(panel, "iconGap", "Icon Spacing", "Gap between icon and text, in pixels.", "number", [0, 16]);
         const more = node("details", null, { class: "cme-appearance-more" });
-        more.append(node("summary", "Spacing and style"));
+        more.append(node("summary", "Spacing and Style"));
         more.addEventListener("toggle", positionPopover);
         optionControl(more, "rowSpacing", "Row Spacing", "Extra vertical space, in pixels.", "number", [0, 8]);
         optionControl(more, "rounded", "Rounded Corners", "Round menu item corners.");
@@ -3860,7 +3860,7 @@
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
   var BACKUP_FILE = "context-menu-editor-settings-backup.json";
-  var VERSION = true ? "0.2.10" : "dev";
+  var VERSION = true ? "0.2.11" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {
