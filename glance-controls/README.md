@@ -55,4 +55,4 @@ Without this mod, Zen puts these buttons on the side away from your tab sidebar.
 
 Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods). [Mozilla Public License 2.0](LICENSE). [All mods](../README.md).
 
-For developers: source layout, tests and screenshot capture are in [Developing Glance Controls](development/README.md).
+For developers: source layout, tests and screenshot capture are in [Developing Glance Controls](../development/glance-controls/README.md).

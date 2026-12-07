@@ -9,8 +9,10 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const modRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const depsDir = process.env.GLANCE_UNIT_DEPS || join(modRoot, '.backup-scratch', 'unit-deps');
+// This file is development/glance-controls/tests/; the mod is glance-controls/ at the root.
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const modRoot = join(repoRoot, 'glance-controls');
+const depsDir = process.env.GLANCE_UNIT_DEPS || join(repoRoot, '.backup-scratch', 'glance-controls', 'unit-deps');
 let JSDOM;
 try {
   ({ JSDOM } = createRequire(join(depsDir, 'package.json'))('jsdom'));

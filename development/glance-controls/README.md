@@ -1,6 +1,6 @@
 # Developing Glance Controls
 
-The files in the parent folder are the complete mod; there is no build step or package manager. This folder contains the native-browser tests and screenshot capture code. Development does not require the original author's machine or browser profile.
+The files in [`glance-controls/`](../../glance-controls/) are the complete mod; there is no build step or package manager. This folder (`development/glance-controls/`) holds the native-browser tests and screenshot capture code. It used to live inside the mod folder, but Sine copies a mod's whole folder into every user's profile, so it moved here in December 2026. Development does not require the original author's machine or browser profile.
 
 ## Where changes go
 
@@ -21,8 +21,8 @@ The percentage positions the centre of the visible stack along the Glance panel,
 `tests/observers.test.mjs` runs both scripts in jsdom with stubbed `Services.prefs`, `ResizeObserver` and unload hook. It needs Node 20+ and no browser. It checks that unrelated tab-panel mutations trigger no document-wide search and that each new Glance container is arranged exactly once. It proves nothing about native geometry or Sine. Install jsdom once into ignored scratch, then run from the collection checkout:
 
 ```powershell
-npm install --prefix glance-controls/.backup-scratch/unit-deps --no-audit --no-fund --ignore-scripts jsdom@26.1.0
-node --test "glance-controls/development/tests/*.test.mjs"
+npm install --prefix .backup-scratch/glance-controls/unit-deps --no-audit --no-fund --ignore-scripts jsdom@26.1.0
+node --test "development/glance-controls/tests/*.test.mjs"
 ```
 
 Set `GLANCE_UNIT_DEPS` to use a different folder containing `node_modules/jsdom`.
@@ -38,22 +38,22 @@ From the collection checkout, set these paths to your own clean installation, th
 ```powershell
 $sineChrome = 'D:\ZenTestProfile\chrome'
 $zen = 'C:\Program Files\Zen Browser\zen.exe'
-./glance-controls/development/tests/run.ps1 -SineChromePath $sineChrome -ZenPath $zen
-./glance-controls/development/tests/run.ps1 -SineChromePath $sineChrome -ZenPath $zen -TestModule ButtonOrderTest.sys.mjs
+./development/glance-controls/tests/run.ps1 -SineChromePath $sineChrome -ZenPath $zen
+./development/glance-controls/tests/run.ps1 -SineChromePath $sineChrome -ZenPath $zen -TestModule ButtonOrderTest.sys.mjs
 ```
 
 - `GlancePositionTest.sys.mjs` exercises geometry, scaling, visibility, ordering, and copying. It substitutes the clipboard service so the test does not overwrite the system clipboard. Add `-HotInstall` to exercise initial activation.
 - `ButtonOrderTest.sys.mjs` operates Sine's real Configure dialog, including checkboxes, arrows, keyboard interaction, and reopening the settings.
 - `GlanceInUse.sys.mjs` (Windows) opens a neutral local example page in native Glance and captures `left-centred.png` and `right-compact.png`. Select it with `-TestModule GlanceInUse.sys.mjs`. Review images before replacing the published screenshots.
 
-Each run creates a fresh profile under `glance-controls/.backup-scratch/`, disables automatic updates in that profile, and exits only the process it launched. Results and images are inside the run directory. Retain a useful result or accepted image, then delete the disposable run. Scratch is ignored by Git; that does not guarantee exclusion by a backup service.
+Each run creates a fresh profile under `.backup-scratch/glance-controls/`, disables automatic updates in that profile, and exits only the process it launched. Results and images are inside the run directory. Retain a useful result or accepted image, then delete the disposable run. Scratch is ignored by Git; that does not guarantee exclusion by a backup service.
 
 ## Linux native check (WSL)
 
 `tests/native_follow_sidebar.py` checks Button Side and Follow the Sidebar in a disposable headless Zen on Linux, using `development/tools/zenprobe.py` (set up with `development/tools/setup-linux-zen.sh`). It tries both sidebar sides with the setting on and off. Run it from the collection checkout:
 
 ```sh
-python3 -I glance-controls/development/tests/native_follow_sidebar.py
+python3 -I development/glance-controls/tests/native_follow_sidebar.py
 ```
 
 On 2026-12-07 it passed 9 of 9 cases on Zen 1.25b with the pinned Sine fixture. It measures where the buttons sit; it does not prove how they look.
@@ -67,7 +67,7 @@ On Linux/WSL, `tests/screenshots_linux.py <folder>` captures all three README im
 For `-LegacyPackageRoot`, obtain the seven mod files from the [standalone v0.4.0 commit](https://github.com/YiftahCooper/zen-glance-button-position/tree/852ca128eea67a933a2732a52009b171e3e80f45): `theme.json`, `chrome.css`, `preferences.json`, `copy-url.uc.js`, `button-order.uc.js`, `LICENSE`, and `README.md`. Save them in a scratch folder and pass that folder explicitly.
 
 ```powershell
-./glance-controls/development/tests/run-migration.ps1 -SineChromePath $sineChrome -ZenPath $zen -LegacyPackageRoot './.backup-scratch/legacy-glance'
+./development/glance-controls/tests/run-migration.ps1 -SineChromePath $sineChrome -ZenPath $zen -LegacyPackageRoot './.backup-scratch/legacy-glance'
 ```
 
 The checks cover fresh installation, the inert root catalogue, migration without duplicate IDs, preference preservation, update source, and script paths. `-RuntimeTest` selects a runtime module. `-Live` installs the currently published package over the network, so it does **not** verify unpublished edits. `-Live -Bridge` also checks updating the legacy installation through its published compatibility metadata.
