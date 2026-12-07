@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.9 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.10 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -497,8 +497,14 @@
     function write(value, expected, remember = true) {
       guard(expected);
       if (value === expected) return;
-      prefs.setStringPref(SETTINGS_PREF, value);
-      if (remember) lastUndo = { before: expected, after: value };
+      const previous = lastUndo;
+      lastUndo = remember ? { before: expected, after: value } : null;
+      try {
+        prefs.setStringPref(SETTINGS_PREF, value);
+      } catch (problem) {
+        lastUndo = previous;
+        throw problem;
+      }
     }
     return {
       read,
@@ -515,16 +521,16 @@
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
-      // One step only. Returns whether anything was undone, so the editor can say so.
+      // One step only, and only while the saved value is still the one that step
+      // wrote: after a save in another window there is nothing safe to undo here.
       canUndo() {
-        return Boolean(lastUndo) && !disposed;
+        return Boolean(lastUndo) && !disposed && raw() === lastUndo.after;
       },
       undo() {
         if (!lastUndo) return false;
         const previous = lastUndo;
         guard(previous.after);
         write(previous.before, previous.after, false);
-        lastUndo = null;
         return true;
       },
       resetInvalid(expectedRaw) {
@@ -3800,7 +3806,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.9" : "dev";
+  var VERSION = true ? "0.2.10" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {

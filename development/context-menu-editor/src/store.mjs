@@ -33,8 +33,11 @@ export function createStore(prefs,{onError=()=>{}}={}) {
   function write(value,expected,remember=true) {
     guard(expected);
     if(value===expected)return;
-    prefs.setStringPref(SETTINGS_PREF,value);
-    if(remember)lastUndo={before:expected,after:value};
+    // Record the undo step before writing: the pref observer tells every editor
+    // during the write, and each one reads canUndo() then. Roll back on failure.
+    const previous=lastUndo;
+    lastUndo=remember?{before:expected,after:value}:null;
+    try{prefs.setStringPref(SETTINGS_PREF,value);}catch(problem){lastUndo=previous;throw problem;}
   }
   return {
     read,
@@ -46,14 +49,14 @@ export function createStore(prefs,{onError=()=>{}}={}) {
       return parseState(encoded);
     },
     subscribe(listener){if(disposed)return()=>{};listeners.add(listener);return()=>listeners.delete(listener);},
-    // One step only. Returns whether anything was undone, so the editor can say so.
-    canUndo(){return Boolean(lastUndo)&&!disposed;},
+    // One step only, and only while the saved value is still the one that step
+    // wrote: after a save in another window there is nothing safe to undo here.
+    canUndo(){return Boolean(lastUndo)&&!disposed&&raw()===lastUndo.after;},
     undo(){
       if(!lastUndo)return false;
       const previous=lastUndo;
       guard(previous.after);
       write(previous.before,previous.after,false);
-      lastUndo=null;
       return true;
     },
     resetInvalid(expectedRaw){
