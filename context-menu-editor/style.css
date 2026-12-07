@@ -15,92 +15,129 @@
 .cme-settings *, .cme-settings *::before, .cme-settings *::after { box-sizing: border-box; }
 .cme-settings [hidden] { display: none !important; }
 .cme-settings input, .cme-settings select, .cme-settings button { font: inherit; color: inherit; max-width: 100%; min-width: 0; margin: 0; }
-.cme-settings button, .cme-settings select, .cme-settings input:not([type="checkbox"]) {
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: Canvas; border-radius: 6px; padding: 5px 8px; min-height: 30px;
+/* Controls follow Zen's own settings pages (the in-content button and field tokens,
+   with plain fallbacks), so the editor matches Sine's Close button beside it. */
+.cme-settings button {
+  border: var(--button-border, 1px solid transparent); border-radius: var(--button-border-radius, 6px);
+  background-color: var(--button-background-color, color-mix(in srgb, currentColor 10%, transparent));
+  padding: 4px 12px; min-height: 30px; cursor: pointer; white-space: normal;
 }
-.cme-settings button { cursor: pointer; white-space: normal; }
-.cme-settings button:hover:not(:disabled) { background: color-mix(in srgb, Highlight 12%, Canvas); }
+.cme-settings button:hover:not(:disabled) { background-color: var(--button-background-color-hover, color-mix(in srgb, currentColor 15%, transparent)); }
+.cme-settings button:hover:active:not(:disabled) { background-color: var(--button-background-color-active, color-mix(in srgb, currentColor 20%, transparent)); }
 .cme-settings button:disabled { opacity: .45; cursor: default; }
-.cme-settings input[type="checkbox"] { width: 17px; height: 17px; flex: 0 0 17px; accent-color: Highlight; }
-.cme-settings :focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
-.cme-toolbar { display: flex; align-items: center; gap: 5px; margin-bottom: 9px; }
+.cme-settings select, .cme-settings input:not([type="checkbox"]) {
+  border: 1px solid var(--input-border-color, color-mix(in srgb, currentColor 25%, transparent)); border-radius: var(--border-radius-small, 4px);
+  background-color: var(--background-color-box, Canvas); padding: 4px 8px; min-height: 30px;
+}
+/* Only the colour: the shorthand also removed the select's drop-down arrow. */
+.cme-settings select { padding-inline-end: 28px; }
+.cme-settings input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 16px; accent-color: var(--color-accent-primary, AccentColor); }
+.cme-settings :focus-visible { outline: var(--focus-outline, 2px solid Highlight); outline-offset: 1px; }
+/* Sine's settings page makes every button semi-bold with an ID selector; list
+   rows, icon cells and action lists read as plain text, like a menu. */
+.cme-settings :is(.cme-row-main, .cme-gallery-items, .cme-popover) button:not(.cme-popover-footer button, .cme-icon-tabs button) { font-weight: normal !important; }
+/* Icon-only buttons: Zen's own artwork instead of text glyphs. The text stays for
+   tests and is hidden; screen readers use each button's aria-label. */
+.cme-settings :is([data-cme-toolbar="find"], [data-cme-toolbar="options"], [data-action="more"], [data-action="expand"], .cme-close, [aria-label="Previous match"], [aria-label="Next match"]) {
+  font-size: 0 !important; min-width: 30px; padding: 0;
+  background-image: var(--cme-glyph); background-repeat: no-repeat; background-position: center; background-size: 16px;
+  -moz-context-properties: fill, fill-opacity; fill: currentColor; fill-opacity: .85;
+}
+.cme-settings [data-cme-toolbar="find"] { --cme-glyph: url("chrome://global/skin/icons/search-glass.svg"); }
+.cme-settings :is([data-cme-toolbar="options"], [data-action="more"]) { --cme-glyph: url("chrome://global/skin/icons/more.svg"); }
+.cme-settings [data-action="expand"] { --cme-glyph: url("chrome://global/skin/icons/arrow-right-12.svg"); background-size: 12px; }
+.cme-settings [data-action="expand"]:dir(rtl) { transform: scaleX(-1); }
+.cme-settings [data-action="expand"][aria-expanded="true"] { --cme-glyph: url("chrome://global/skin/icons/arrow-down-12.svg"); transform: none; }
+.cme-settings .cme-close { --cme-glyph: url("chrome://global/skin/icons/close.svg"); }
+.cme-settings [aria-label="Previous match"] { --cme-glyph: url("chrome://global/skin/icons/arrow-up.svg"); }
+.cme-settings [aria-label="Next match"] { --cme-glyph: url("chrome://global/skin/icons/arrow-down.svg"); }
+.cme-toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; }
 .cme-toolbar [data-cme-menu] { flex: 1 1 140px; }
-.cme-toolbar [data-cme-toolbar="find"], .cme-toolbar [data-cme-toolbar="options"] { min-width: 31px; font-size: 19px; line-height: 18px; }
-.cme-toolbar button[aria-expanded="true"] { background: color-mix(in srgb, Highlight 16%, Canvas); }
-.cme-help { margin: 4px 0 8px; color: color-mix(in srgb, currentColor 74%, transparent); font-size: 12px; }
-.cme-find { display: flex; gap: 5px; align-items: center; margin-bottom: 8px; }
+.cme-toolbar [data-cme-toolbar="find"], .cme-toolbar [data-cme-toolbar="options"] { flex: 0 0 32px; width: 32px; }
+.cme-toolbar button[aria-expanded="true"] { background-color: var(--button-background-color-active, color-mix(in srgb, currentColor 20%, transparent)); }
+.cme-help { margin: 4px 0 8px; color: color-mix(in srgb, currentColor 70%, transparent); font-size: 12px; }
+.cme-find { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; }
 .cme-find input { flex: 1 1 130px; }
-.cme-find [data-cme-find-count] { white-space: nowrap; font-size: 12px; }
-.cme-tree { max-height: min(490px, 56vh); min-height: 76px; overflow: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 9px; background: color-mix(in srgb, Canvas 96%, currentColor); }
-.cme-row { position: relative; padding-inline-start: min(calc(var(--cme-depth, 0) * 16px), 80px); margin: 0; }
-.cme-row-main { display: flex; align-items: center; flex-wrap: nowrap; gap: 3px; min-width: 0; min-height: 38px; border-radius: 5px; }
-.cme-row-main:hover, .cme-row-main:focus-within { background: color-mix(in srgb, Highlight 9%, transparent); }
-.cme-row-main button { background: transparent; border-color: transparent; padding: 2px 3px; font-weight: 400; }
+.cme-find button { flex: 0 0 30px; background-color: transparent; }
+.cme-find [data-cme-find-count] { white-space: nowrap; font-size: 12px; min-width: 4.5em; text-align: end; color: color-mix(in srgb, currentColor 70%, transparent); }
+.cme-tree { max-height: min(490px, 56vh); min-height: 76px; overflow: auto; overscroll-behavior: contain; padding: 4px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: var(--border-radius-medium, 8px); background: color-mix(in srgb, currentColor 3%, transparent); }
+.cme-row { position: relative; padding-inline-start: min(calc(var(--cme-depth, 0) * 18px), 90px); margin: 0; }
+.cme-row-main { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; min-width: 0; min-height: 36px; border-radius: var(--border-radius-small, 4px); padding-inline-end: 2px; }
+.cme-row-main:hover, .cme-row-main:focus-within { background: color-mix(in srgb, currentColor 6%, transparent); }
+.cme-row-main button { background-color: transparent; padding: 2px 4px; min-height: 28px; }
+.cme-row-main button:is(.cme-name, [data-action="drag"]):hover:not(:disabled) { background-color: transparent; }
 .cme-name { flex: 1 1 100px; width: 100px; text-align: start; }
-button.cme-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-input.cme-name { background: Canvas; padding: 3px 6px !important; }
-.cme-row [data-action="drag"] { flex: 0 0 24px; width: 24px; cursor: grab; touch-action: none; opacity: .38; }
-.cme-row-main:hover [data-action="drag"], .cme-row-main:focus-within [data-action="drag"] { opacity: 1; }
-.cme-row [data-action="expand"], .cme-expand-placeholder { flex: 0 0 24px; width: 24px; text-align: center; }
-.cme-row [data-action="more"] { flex: 0 0 28px; width: 28px; font-size: 20px; line-height: 20px; }
-.cme-icon-button, .cme-separator-preview { width: 28px; height: 30px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; }
-.cme-icon-button img { width: 17px; height: 17px; object-fit: contain; }
+button.cme-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
+.cme-row [data-action="drag"] { flex: 0 0 22px; width: 22px; padding: 0; cursor: grab; touch-action: none; opacity: .35; font-size: 15px; }
+.cme-row [data-action="drag"]:disabled { opacity: .12; cursor: default; }
+.cme-row-main:hover [data-action="drag"]:not(:disabled), .cme-row-main:focus-within [data-action="drag"]:not(:disabled) { opacity: .8; }
+.cme-row [data-action="expand"], .cme-expand-placeholder { flex: 0 0 26px; width: 26px; min-width: 26px; }
+.cme-row [data-action="more"] { flex: 0 0 30px; width: 30px; opacity: .6; }
+.cme-row-main:hover [data-action="more"], .cme-row-main:focus-within [data-action="more"], .cme-row [data-action="more"][aria-expanded="true"] { opacity: 1; }
+.cme-icon-button, .cme-separator-preview { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; }
+.cme-icon-button img { width: 16px; height: 16px; object-fit: contain; }
 .cme-icon-muted { opacity: .38; }
 .cme-item-hidden .cme-name { opacity: .5; }
 .cme-badges { display: flex; min-width: 0; max-width: 28%; }
-.cme-source { font-size: 11px; color: color-mix(in srgb, currentColor 65%, transparent); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 3px; }
-.cme-kind-separator .cme-name { color: color-mix(in srgb, currentColor 62%, transparent); font-size: 11px; display: flex; align-items: center; gap: 6px; }
-.cme-kind-separator button.cme-name::after { content: ''; height: 1px; background: color-mix(in srgb, currentColor 28%, transparent); flex: 1; }
-.cme-kind-separator .cme-row-main { min-height: 30px; }
+.cme-source { font-size: 11px; color: color-mix(in srgb, currentColor 65%, transparent); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, currentColor 7%, transparent); }
+.cme-kind-separator .cme-name { color: color-mix(in srgb, currentColor 60%, transparent); font-size: 11px; display: flex; align-items: center; gap: 8px; }
+.cme-kind-separator button.cme-name::after { content: ''; height: 1px; background: color-mix(in srgb, currentColor 25%, transparent); flex: 1; }
+.cme-kind-separator .cme-row-main { min-height: 28px; }
 .cme-separator-preview { font-size: 12px; opacity: .5; }
-.cme-drop-before, .cme-drop-after { position: absolute; inset-inline: min(calc(var(--cme-depth, 0) * 16px), 80px) 0; height: 7px; z-index: 2; pointer-events: none; border-radius: 3px; }
+.cme-drop-before, .cme-drop-after { position: absolute; inset-inline: min(calc(var(--cme-depth, 0) * 18px), 90px) 0; height: 7px; z-index: 2; pointer-events: none; border-radius: 3px; }
 .cme-drop-before { top: -3px; }.cme-drop-after { bottom: -3px; }
 .cme-dragging .cme-drop-before, .cme-dragging .cme-drop-after { pointer-events: auto; }
 .cme-drop-inside { display: none; }
 .cme-dragging .cme-drop-inside:not([hidden]) { display: block; margin: 2px 6px 2px 28px; padding: 4px 8px; font-size: 12px; border: 1px dashed currentColor; border-radius: 4px; }
-.cme-drop-before.cme-drop-active, .cme-drop-after.cme-drop-active { background: Highlight; }
-.cme-drop-inside.cme-drop-active { background: color-mix(in srgb, Highlight 20%, Canvas); outline: 2px solid Highlight; }
-.cme-match .cme-name { background: color-mix(in srgb, Mark 28%, Canvas); }
-.cme-current-match .cme-name { outline: 2px solid Highlight; outline-offset: -1px; }
-.cme-footer { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+.cme-drop-before.cme-drop-active, .cme-drop-after.cme-drop-active { background: var(--color-accent-primary, Highlight); }
+.cme-drop-inside.cme-drop-active { background: color-mix(in srgb, var(--color-accent-primary, Highlight) 15%, transparent); outline: 2px solid var(--color-accent-primary, Highlight); }
+.cme-match .cme-name { background: color-mix(in srgb, Mark 35%, transparent) !important; }
+.cme-current-match .cme-name { outline: 2px solid var(--color-accent-primary, Highlight); outline-offset: -2px; }
+.cme-footer { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .cme-footer .cme-help { margin: 0; }
-.cme-status { font-size: 12px; margin: 6px 0 0; overflow-wrap: anywhere; }
+.cme-status { font-size: 12px; margin: 6px 0 0; overflow-wrap: anywhere; color: color-mix(in srgb, currentColor 75%, transparent); }
 .cme-status:empty { display: none; }
-.cme-error { background: color-mix(in srgb, Mark 25%, Canvas); padding: 9px; border: 1px solid Mark; }
+.cme-error { background: color-mix(in srgb, Mark 25%, Canvas); padding: 9px; border: 1px solid Mark; border-radius: 6px; }
 .cme-settings .cme-popover {
-  position: fixed; inset: auto; margin: 0; padding: 10px; color: CanvasText; background: Canvas; border: 1px solid color-mix(in srgb, CanvasText 22%, Canvas); border-radius: 10px; box-shadow: 0 8px 28px #0004; overflow: auto; overscroll-behavior: contain; z-index: 20;
+  position: fixed; inset: auto; margin: 0; padding: 12px; color: CanvasText; background: Canvas; border: 1px solid color-mix(in srgb, CanvasText 16%, Canvas); border-radius: var(--border-radius-medium, 8px); box-shadow: 0 8px 28px #0003; overflow: auto; overscroll-behavior: contain; z-index: 20;
 }
-.cme-popover-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
-.cme-popover h3 { font: inherit; font-weight: 650; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.cme-popover .cme-close { width: 28px; flex: 0 0 28px; padding: 2px; border-color: transparent; }
-.cme-popover > button { display: block; width: 100%; text-align: start; border-color: transparent; margin: 2px 0; }
+.cme-popover-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.cme-popover h3 { font: inherit; font-weight: 600; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cme-popover .cme-close { width: 28px; flex: 0 0 28px; min-height: 28px; background-color: transparent; }
+/* Action lists line up with the panel text; the hover shade reaches past it. */
+.cme-popover > button { display: block; width: calc(100% + 16px); text-align: start; background-color: transparent; margin: 1px -8px; padding: 5px 8px; }
 .cme-popover > select { width: 100%; margin: 5px 0; }
 .cme-popover code { display: block; overflow-wrap: anywhere; font-size: 12px; }
 .cme-setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(40px, 114px); gap: 2px 10px; align-items: center; margin: 11px 0; }
 .cme-setting .cme-help { grid-column: 1 / -1; margin: 0; }
 .cme-setting input[type="checkbox"] { justify-self: end; }
+.cme-setting:has(> input[type="checkbox"]) { grid-template-columns: minmax(0, 1fr) auto; }
 .cme-appearance-more { border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); padding-top: 9px; }
-.cme-appearance-more summary { cursor: pointer; }
-.cme-icon-preview-bar { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
-.cme-icon-preview-bar label { flex: 1 1 180px; }
+.cme-appearance-more summary { cursor: pointer; font-weight: 600; }
+.cme-icon-preview-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+/* Preview and "Show this icon" on one line, the two reset buttons together below. */
+.cme-icon-preview-bar label { flex: 1 1 calc(100% - 52px); }
 .cme-icon-editor label { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin: 7px 0; }
-.cme-icon-preview { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 6px; overflow: hidden; }
-.cme-icon-preview img { width: 32px; height: 32px; object-fit: contain; }
-.cme-icon-tabs { display: flex; gap: 4px; margin: 9px 0; }
-.cme-icon-tabs button { flex: 1; }
-.cme-icon-tabs button[aria-selected="true"] { background: color-mix(in srgb, Highlight 17%, Canvas); border-color: Highlight; }
-.cme-gallery { display: flex; flex-wrap: wrap; gap: 5px; }
-.cme-gallery input { flex: 1 1 140px; }.cme-gallery select { flex: 0 1 115px; }
-.cme-gallery-items { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); max-height: 200px; overflow: auto; gap: 4px; padding: 2px; }
+.cme-icon-preview { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: var(--border-radius-small, 4px); overflow: hidden; }
+.cme-icon-preview img { width: 28px; height: 28px; object-fit: contain; }
+.cme-icon-tabs { display: flex; gap: 2px; margin: 9px 0; padding: 2px; border-radius: var(--button-border-radius, 6px); background: color-mix(in srgb, currentColor 7%, transparent); }
+.cme-icon-tabs button { flex: 1; background-color: transparent; min-height: 28px; }
+.cme-icon-tabs button[aria-selected="true"], .cme-icon-tabs button[aria-selected="true"]:hover { background-color: var(--background-color-box, Canvas) !important; box-shadow: 0 1px 2px #0002; }
+.cme-gallery { display: flex; flex-wrap: wrap; gap: 6px; }
+.cme-gallery input { flex: 1 1 140px; }.cme-gallery select { flex: 0 1 125px; }
+.cme-gallery-items { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); max-height: 216px; overflow: auto; gap: 2px; padding: 2px; }
 /* Icon names wrap only between words. A cell fits the longest name word
    ("Accessibility"); a wider word ends in an ellipsis and the tooltip has the full name. */
-.cme-gallery-items button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 3px; font-size: 11px; overflow-wrap: normal; }
-.cme-gallery-items button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.cme-gallery-items img { width: 22px; height: 22px; object-fit: contain; }
+.cme-gallery-items button { display: flex; flex-direction: column; align-items: center; justify-content: start; gap: 4px; padding: 8px 3px 6px; font-size: 11px; line-height: 1.25; overflow-wrap: normal; background-color: transparent; }
+.cme-gallery-items button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+.cme-gallery-items img { width: 20px; height: 20px; object-fit: contain; }
 .cme-icon-editor [data-icon-url], .cme-icon-editor [data-icon-text], .cme-icon-editor input[type="file"] { width: 100%; }
-.cme-paste-target { margin: 8px 0; padding: 12px; border: 1px dashed currentColor; border-radius: 6px; font-size: 12px; }
-.cme-popover-footer { display: flex; gap: 6px; justify-content: end; padding-top: 8px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
-.cme-popover-footer [data-icon-action="save"] { background: Highlight; color: HighlightText; }
+.cme-paste-target { margin: 8px 0; padding: 12px; border: 1px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius: 6px; font-size: 12px; }
+.cme-popover-footer { display: flex; gap: 6px; justify-content: end; padding-top: 10px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.cme-popover-footer [data-icon-action="save"], .cme-popover-footer [data-icon-action="save"]:hover:not(:disabled) {
+  background-color: var(--button-background-color-primary, AccentColor); color: var(--button-text-color-primary, AccentColorText);
+}
 .cme-icon-button img, .cme-icon-preview img, .cme-gallery-items img,
 :is([data-cme-root], [data-cme-decorated]) .cme-decoration img {
   -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity;

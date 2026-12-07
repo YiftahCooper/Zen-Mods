@@ -544,6 +544,8 @@
 
   // project:src/icon-catalog.mjs
   var DEFAULT_ICON_BASE = "chrome://sine/content/context-menu-editor/";
+  var NAME_FIXES = [[/\bAi\b/u, "AI"], [/\bXr\b/u, "XR"], [/\bMidi\b/u, "MIDI"], [/^Ext link$/u, "External link"], [/^Unloadtab$/u, "Unload tab"], [/^Geo\b/u, "Location"]];
+  var displayName = (label) => NAME_FIXES.reduce((text, [pattern, value]) => text.replace(pattern, value), String(label));
   function createIconCatalog(baseURL = DEFAULT_ICON_BASE) {
     const base = String(baseURL).replace(/\/?$/u, "/");
     const localFluent = new Map(catalog_default.packs.find((pack) => pack.id === "fluent").icons.map((icon) => [icon.id, base + icon.path]));
@@ -552,7 +554,7 @@
       return Object.freeze({
         pack: pack.id,
         id: icon.id,
-        label: icon.label,
+        label: displayName(icon.label),
         src: icon.browserPath || base + icon.path,
         ...icon.browserPath ? { fallbackSrc: localFluent.get(icon.id) || localFluent.get("info") } : {},
         tags: Object.freeze([...icon.tags])
@@ -2434,7 +2436,7 @@
     }
     function labelFor(key) {
       const record = records()[key], descriptor = descriptors().find((item) => item.key === key);
-      const raw = descriptor?.label, label = raw === key ? raw.replace(/^context[-_]?(?:viewsource[-_])?/i, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ") : raw;
+      const raw = descriptor?.label, label = raw === key ? raw.replace(/^context[-_]?(?:viewsource[-_])?/i, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").replace(/[_-]+/g, " ") : raw;
       return record?.name || (label ? label[0].toLocaleUpperCase() + label.slice(1) : "") || (record?.kind === "separator" ? "Separator" : record?.kind === "submenu" ? "Submenu" : "Unavailable command");
     }
     function parentOf(key) {

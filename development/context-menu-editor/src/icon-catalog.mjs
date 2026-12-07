@@ -2,6 +2,10 @@ import data from '../assets/catalog.json' with {type:'json'};
 
 export const DEFAULT_ICON_BASE = 'chrome://sine/content/context-menu-editor/';
 
+// Names in the icon window come from file names; tidy the few that read badly.
+const NAME_FIXES = [[/\bAi\b/u,'AI'],[/\bXr\b/u,'XR'],[/\bMidi\b/u,'MIDI'],[/^Ext link$/u,'External link'],[/^Unloadtab$/u,'Unload tab'],[/^Geo\b/u,'Location']];
+export const displayName = label => NAME_FIXES.reduce((text,[pattern,value])=>text.replace(pattern,value),String(label));
+
 /** Catalog entries are immutable presentation data; the imported JSON owns IDs. */
 export function createIconCatalog(baseURL = DEFAULT_ICON_BASE) {
   const base = String(baseURL).replace(/\/?$/u, '/');
@@ -11,7 +15,7 @@ export function createIconCatalog(baseURL = DEFAULT_ICON_BASE) {
     // Firefox ships under content/sharing rather than skin.
     if(icon.browserPath && !/^chrome:\/\/browser\/(?:skin|content\/sharing)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.svg$/u.test(icon.browserPath))throw new Error('Invalid built-in browser icon reference.');
     return Object.freeze({
-      pack:pack.id, id:icon.id, label:icon.label, src:icon.browserPath || base + icon.path,
+      pack:pack.id, id:icon.id, label:displayName(icon.label), src:icon.browserPath || base + icon.path,
       ...(icon.browserPath ? {fallbackSrc:localFluent.get(icon.id) || localFluent.get('info')} : {}),
       tags:Object.freeze([...icon.tags]),
     });

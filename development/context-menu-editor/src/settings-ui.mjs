@@ -47,7 +47,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function records() { return view?.roots[currentRoot]?.records || {}; }
   function labelFor(key) {
     const record = records()[key], descriptor = descriptors().find(item => item.key === key);
-    const raw=descriptor?.label,label=raw===key?raw.replace(/^context[-_]?(?:viewsource[-_])?/i,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' '):raw;
+    const raw=descriptor?.label,label=raw===key?raw.replace(/^context[-_]?(?:viewsource[-_])?/i,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/[_-]+/g,' '):raw;
     return record?.name || (label?label[0].toLocaleUpperCase()+label.slice(1):'') || (record?.kind === 'separator' ? 'Separator' : record?.kind === 'submenu' ? 'Submenu' : 'Unavailable command');
   }
   function parentOf(key) {

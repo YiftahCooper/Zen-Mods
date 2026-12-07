@@ -23,8 +23,25 @@ import time
 import threading
 import uuid
 
-ZEN = Path(r"C:\Program Files\Zen Browser\zen.exe")
 PACKAGE = Path(__file__).resolve().parents[1]
+
+
+def _linux_defaults():
+    """On Linux/WSL, reuse the collection's shared Zen build and Sine checkout (zenprobe)."""
+    try:
+        sys.path.insert(0, str(PACKAGE.parent / 'tools'))
+        import zenprobe
+        return zenprobe.ZEN, zenprobe.SINE
+    except Exception:
+        return Path('zen'), None
+    finally:
+        sys.path.pop(0)
+
+
+# CME_ZEN / CME_SINE_SOURCE override; on Windows the installed Zen and pinned scratch Sine.
+_LINUX = _linux_defaults() if os.name != 'nt' else (None, None)
+ZEN = Path(os.environ.get('CME_ZEN') or (r"C:\Program Files\Zen Browser\zen.exe" if os.name == 'nt' else _LINUX[0]))
+DEFAULT_SINE = Path(os.environ['CME_SINE_SOURCE']) if os.environ.get('CME_SINE_SOURCE') else _LINUX[1]
 # The published runtime folder that build.mjs produces from this development folder.
 RUNTIME = PACKAGE.parents[1] / 'context-menu-editor'
 # Disposable instances use only this small, fixed Marionette port range.
@@ -306,7 +323,7 @@ def main():
     # paths and explicit existence checks; no destructive operation uses them.
     source = Path(os.path.abspath(args.source))
     scratch = PACKAGE / '.backup-scratch' / 'native'
-    sine_source = Path(os.path.abspath(args.sine_source or scratch / 'upstream' / ('Sine-' + SINE_COMMIT)))
+    sine_source = Path(os.path.abspath(args.sine_source or DEFAULT_SINE or scratch / 'upstream' / ('Sine-' + SINE_COMMIT)))
     script = args.script.read_text(encoding='utf-8')
     for name in ('context-menu-editor.uc.js', 'theme.json', 'preferences.json', 'style.css'):
         if not (source / name).is_file():
