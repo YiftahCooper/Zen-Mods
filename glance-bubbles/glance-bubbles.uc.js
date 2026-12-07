@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.12
+// Glance Bubbles 0.1.13
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -504,12 +504,15 @@
     icon.setAttribute('alt', '');
     // Sized in CSS pixels (no viewBox), so the ring keeps the same gap and thickness
     // around a bubble of any size; pathLength makes the arc a share of the circle.
+    // Two strokes on the same path: a wide edge underneath, the arc's core on top.
     const ring = el('svg', 'glance-bubble-ring', SVG);
-    const circle = el('circle', '', SVG);
-    circle.setAttribute('cx', '50%');
-    circle.setAttribute('cy', '50%');
-    circle.setAttribute('pathLength', '100');
-    ring.append(circle);
+    for (const part of ['glance-bubble-arc-edge', 'glance-bubble-arc']) {
+      const circle = el('circle', part, SVG);
+      circle.setAttribute('cx', '50%');
+      circle.setAttribute('cy', '50%');
+      circle.setAttribute('pathLength', '100');
+      ring.append(circle);
+    }
     const close = el('div', 'glance-bubble-close no-squircles');
     // Not a nested button for screen readers: Delete and the right-click menu do the same.
     close.setAttribute('aria-hidden', 'true');
@@ -904,7 +907,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.12', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.13', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

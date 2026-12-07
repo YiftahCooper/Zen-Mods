@@ -4,7 +4,7 @@ Glance Bubbles lets you put a Glance aside without closing it. One click shrinks
 Glance into a small round bubble at the edge of your tab, and the page keeps loading
 there while you go on reading. Click the bubble when you're ready and the page comes back
 as a Glance, just as you left it. Handy for links you want to read in a moment, or pages
-that take a while to load. **Version 0.1.12.**
+that take a while to load. **Version 0.1.13.**
 
 ![A tab with two bubbles on the left edge of the page, next to the tab sidebar: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
 
@@ -42,8 +42,10 @@ move or hide this button.)
 (In Zen that click closes the Glance; a setting brings that back.)
 
 **Read the bubble.** It shows the page's icon; point at it to see the page's title. While
-the page loads, an arc in your theme's accent colour spins around it. When loading
-finishes, the bubble pulses twice.
+the page loads, an arc spins around it. The arc has an edge in the bubble's own colour, so
+it shows on light and dark pages alike: in light Zen it is your theme's accent colour with
+a light edge, in dark Zen a light line with a dark edge. When loading finishes, the bubble
+pulses twice.
 
 **Bring the page back.** Click the bubble and the page opens again as a Glance over the
 same tab. A tab shows one Glance at a time: if another Glance is already open there, the

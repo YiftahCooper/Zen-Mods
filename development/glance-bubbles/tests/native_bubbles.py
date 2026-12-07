@@ -49,6 +49,26 @@ srv.daemon_threads = True
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{srv.server_address[1]}'
 
+
+def parse_colour(css):
+    """'rgb(1, 2, 3)' or 'color(srgb r g b)' -> (r, g, b), 0-255."""
+    import re
+    m = re.match(r'color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)', css)
+    if m:
+        return tuple(float(x) * 255 for x in m.groups())
+    return tuple(float(x) for x in re.findall(r'[\d.]+', css)[:3])
+
+
+def lum(c):
+    ch = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (ch(x / 255) for x in c)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    a, b = lum(a), lum(b)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
 # Helpers available to every check as `T`.
 LIB = r'''
 const G = gZenGlanceManager, SP = Services.scriptSecurityManager.getSystemPrincipal();
@@ -184,6 +204,28 @@ def run_checks(z):
           r['css']['layer'] == 'absolute' and r['css']['inContent'] and r['css']['underUI'] and r['css']['tab'] == 'none'
           and r['css']['round'] == '50%', r['css'])
     check('the bubble shows a loading ring while the page loads', r['loading'], r)
+
+    # The loading arc shows on any page (Round 3): a core line on a wider edge in the
+    # bubble's own colour. Core and edge contrast with each other in light and dark Zen,
+    # and in dark Zen the core is the light one.
+    r = js('''const P = Services.prefs, had = P.prefHasUserValue('zen.view.window.scheme'), old = P.getIntPref('zen.view.window.scheme', 2);
+        const out = {};
+        for (const [name, v] of [['light', 1], ['dark', 0]]) {
+          P.setIntPref('zen.view.window.scheme', v); await sleep(500);
+          const b = T.bubbles()[0], ring = b.querySelector('.glance-bubble-ring');
+          const [edge, arc] = ['.glance-bubble-arc-edge', '.glance-bubble-arc'].map(q => getComputedStyle(ring.querySelector(q)));
+          out[name] = {fill: getComputedStyle(b).backgroundColor, edge: edge.stroke, arc: arc.stroke,
+                       widths: [parseFloat(edge.strokeWidth), parseFloat(arc.strokeWidth)], dash: [edge.strokeDasharray, arc.strokeDasharray]};
+        }
+        if (had) P.setIntPref('zen.view.window.scheme', old); else P.clearUserPref('zen.view.window.scheme');
+        await sleep(300); return out;''')
+    arc_ok = {}
+    for name, v in r.items():
+        core, edge = parse_colour(v['arc']), parse_colour(v['edge'])
+        arc_ok[name] = (contrast(core, edge) >= 3 and v['edge'] == v['fill'] and v['widths'][0] >= v['widths'][1] + 3
+                        and v['dash'][0] == v['dash'][1] and (name == 'light' or lum(core) > lum(edge)))
+    check('the loading arc is two-tone (core on an edge in the bubble\'s colour), contrasting in light and dark Zen',
+          all(arc_ok.values()) and set(arc_ok) == {'light', 'dark'}, {'ok': arc_ok, **r})
 
     # The × sits half outside the circle. Reaching that corner must count as hovering the
     # bubble, and the × must be there at once (no fade-in), ready to click.

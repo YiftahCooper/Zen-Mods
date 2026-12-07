@@ -95,12 +95,23 @@
     opacity: 0;
   }
   .glance-bubble-ring > circle {
-    r: calc(50% - 2px);   /* 4px outside the bubble's edge */
+    r: calc(50% + var(--glance-bubble-arc-offset, -1px));
     fill: none;
-    stroke: var(--zen-primary-color, AccentColor);
-    stroke-width: 2.5;
     stroke-linecap: round;
     stroke-dasharray: 30 100;
+  }
+  /* The arc shows on any page, light, dark or in between: a core line edged on both sides
+     in the bubble's own colour. In dark Zen the core is light and the edge dark, so the
+     arc shows light on a dark page and dark on a light page; in light Zen the core is the
+     accent colour and the edge light. The bubbles themselves stay as they are. */
+  .glance-bubble-ring > .glance-bubble-arc-edge {
+    stroke: var(--zen-dialog-background, Field);
+    stroke-width: var(--glance-bubble-arc-edge-width, 5.5px);
+  }
+  .glance-bubble-ring > .glance-bubble-arc {
+    stroke: light-dark(var(--zen-primary-color, AccentColor),
+                       color-mix(in srgb, var(--zen-primary-color, AccentColor) 30%, white));
+    stroke-width: var(--glance-bubble-arc-width, 2px);
   }
   .glance-bubble[loading] > .glance-bubble-ring {
     opacity: 1;
