@@ -1,56 +1,41 @@
 """Capture the screenshots used in zen-icons/README.md.
 
-Runs a disposable Zen with only Zen Icons on a private, invisible Xvfb screen (see
-development/tools/zenshot.py), builds a small neutral sidebar from a local test
-server, and saves cropped PNGs to zen-icons/screenshots/.
+Runs a disposable Zen on a private, invisible Xvfb screen at double resolution (see
+development/tools/zenshot.py), builds a small neutral sidebar from a local test server,
+and saves cropped PNGs to zen-icons/screenshots/. The folder-colour shot runs a second
+disposable Zen with Better Zen Folders as well. Only one Zen runs at a time.
 
 Run (WSL, from anywhere; python3 without -I, because numpy is in the user site):
 
-    ZENPROBE_ZEN=<path to Linux zen> ZENSHOT_XVFB=<unpacked Xvfb root> \
-        python3 development/zen-icons/scripts/readme_screenshots.py [shot ...]
+    ZENSHOT_DISPLAY=127.0.0.1:92 python3 development/zen-icons/scripts/readme_screenshots.py [shot ...]
 
-With no shot names it captures all of them (when naming shots, put setup first).
---full also saves an uncropped screen per shot to .backup-scratch/zen-icons-shots/
-for checking crops. ZENSHOT_DISPLAY picks the private screen (default 127.0.0.1:98).
-Never touches any other profile.
+With no shot names it captures all of them. --full also saves an uncropped screen per
+shot to .backup-scratch/zen-icons-shots/ for checking crops. ZENSHOT_DISPLAY picks the
+private screen (default 127.0.0.1:98). Never touches any other profile.
 
-Colour emoji come from whatever colour emoji font fontconfig finds for the WSL user
-(fc-list | grep -i emoji). The custom-icon pack is drawn by this script (simple
-shapes, no third-party artwork) into the disposable profile's zen-icon-packs folder.
+Colour emoji and Segoe UI come from the fonts zenshot finds (see zenshot.py). The
+custom-icon pack is drawn by this script (simple shapes, no third-party artwork) into
+the disposable profile's zen-icon-packs folder.
 """
-import base64, http.server, json, os, shutil, socketserver, sys, threading
+import base64, http.server, json, os, socketserver, sys, threading
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / 'development' / 'tools'))
 from zenshot import Screen, _png  # noqa: E402
-import zenprobe  # noqa: E402
 
 MOD = REPO / 'zen-icons'
+BZF = REPO / 'better-zen-folders'
 OUT = MOD / 'screenshots'
 SCRATCH = REPO / '.backup-scratch' / 'zen-icons-shots'
-
-# zenprobe.install_mods stages only the files named in theme.json. Zen Icons also needs
-# runtime.sys.mjs, modules/, lucide/, display-lucide/, its emoji data and chrome.manifest,
-# all of which Sine copies when it installs the folder. Stage the whole folder.
-_install = zenprobe.install_mods
-
-
-def _install_whole(target, mods):
-    _install(target, mods)
-    for folder in mods:
-        mod_id = json.loads((Path(folder) / 'theme.json').read_text())['id']
-        shutil.copytree(folder, target / mod_id, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns('screenshots', '*.md'))
-
-
-zenprobe.install_mods = _install_whole
 
 PAGES = {
     'reading': ('Reading list', '#5f95eb'), 'notes': ('Project notes', '#51c67c'),
     'plan': ('Weekly plan', '#e3bd41'), 'recipes': ('Recipes', '#e46da9'),
     'travel': ('Travel ideas', '#3ebcd2'), 'music': ('Music', '#9b79ea'),
     'news': ('Morning news', '#e76565'), 'budget': ('Budget sheet', '#ef8f4b'),
+    'garden': ('Garden journal', '#6fbf5a'), 'photos': ('Photo album', '#d98b4a'),
+    'mail': ('Inbox', '#4a7fd9'),
 }
 
 
@@ -165,6 +150,8 @@ PREFS = {
     # Xvfb has no window manager, so opening the Filter panel (a second top-level popup)
     # makes GTK roll up both popups. Keep popups open; the script closes them itself.
     'ui.popup.disable_autohide': True,
+    # Better Zen Folders asks about Folder URL Pins on first use; not part of these shots.
+    'better-zen-folders.folder-url-pins-enabled': False,
 }
 
 LIB = r'''
@@ -229,6 +216,21 @@ const T = window.__ziShots = {
   },
   setBox(input, checked) { if (input.checked !== checked) { input.checked = checked;
     input.dispatchEvent(new Event('change', {bubbles: true})); } },
+  async pick(query, provider, name = '') {
+    await T.search(query);
+    const b = [...T.root().querySelectorAll(`.zen-icons-result[data-provider="${provider}"]`)]
+      .find(b => b.title.toLowerCase().startsWith(name));
+    b?.click(); await sleep(500); return b?.title;
+  },
+  // Better Zen Folders: Folder Colour... in the folder's menu, then the n-th swatch.
+  async colour(folder, n) {
+    const popup = await T.openContext(folder.querySelector('.tab-group-label'), 'zenFolderActions');
+    popup.activateItem(document.getElementById('better-zen-folders-folder-colour')); await sleep(800);
+    const panel = document.getElementById('better-zen-folders-colour-panel');
+    [...panel.querySelectorAll('button')].filter(b => / folder colour$/.test(b.getAttribute('aria-label') || ''))[n]?.click();
+    await sleep(500); panel.hidePopup(); await sleep(300);
+    return folder.getAttribute('data-better-zen-folders-color');
+  },
 };
 return true;
 '''
@@ -249,23 +251,27 @@ def pad(r, p=8):
 
 SETUP = r'''
   document.querySelectorAll('zen-sidebar-notification').forEach(n => n.remove());
-  gNavToolbox.style.width = '320px';
+  gNavToolbox.style.width = '300px';
   const tabs = {};
-  for (const slug of ['reading', 'notes', 'plan', 'recipes', 'travel', 'music', 'news', 'budget'])
-    tabs[slug] = await T.tab(slug);
-  const folder = gZenFolders.createFolder([tabs.recipes, tabs.travel], {label: 'Home', renameFolder: false});
-  await sleep(400);
-  for (const t of [...gBrowser.tabs]) if (!Object.values(tabs).includes(t) && !t.pinned && !t.closing) gBrowser.removeTab(t);
-  gBrowser.selectedTab = tabs.reading;
-  T.tabs = tabs; T.folder = folder;
-  await sleep(1000);
+  for (const slug of arguments[0]) tabs[slug] = await T.tab(slug);
+  // Close other tabs, but never Zen's own empty tab: closing it makes Zen hang on quit.
+  for (const t of [...gBrowser.tabs]) if (!Object.values(tabs).includes(t) && !t.pinned && !t.closing
+      && !t.hasAttribute('zen-empty-tab')) gBrowser.removeTab(t);
+  T.tabs = tabs;
+  await sleep(600);
   return {ready: !!window.gZenEmojiPicker, enhanced: T.picker()?.getAttribute('zen-icons-enhanced'),
-          folder: folder.isConnected, tabs: gBrowser.tabs.length};
+          tabs: gBrowser.tabs.length};
 '''
 
 
-def setup(s, js, full):
-    print(js(SETUP), flush=True)
+def setup(js):
+    print(js(SETUP, ['reading', 'notes', 'plan', 'recipes', 'travel', 'music', 'news', 'budget']), flush=True)
+    print(js('''T.folder = gZenFolders.createFolder([T.tabs.recipes, T.tabs.travel], {label: 'Home', renameFolder: false});
+      await sleep(400); gBrowser.selectedTab = T.tabs.reading; await sleep(800); return T.folder.isConnected;'''), flush=True)
+
+
+def picker_crop(r):
+    return (r['x'] - 4, r['y'] - 8, r['w'] + 8, r['h'] + 16)
 
 
 def picker_overview(s, js, full):
@@ -276,32 +282,35 @@ def picker_overview(s, js, full):
               groups: [...T.root().querySelectorAll('.zen-icons-group-header')].slice(0, 6).map(h => h.textContent)};''')
     print(r, flush=True)
     if r['state'] == 'open':
-        grab(s, 'picker-overview', (r['rect']['x'] - 4, r['rect']['y'] - 8, r['rect']['w'] + 8, r['rect']['h'] + 16), full)
+        grab(s, 'picker-overview', picker_crop(r['rect']), full)
 
 
 def picker_search(s, js, full):
     r = js('''
       if (T.picker().state !== 'open') await T.viaMenu(T.tabs.reading, 'tabContextMenu', 'context_zen-edit-tab-icon');
       await T.search('camera');
+      T.root().querySelector('.zen-icons-search').blur();
       const providers = new Set([...T.root().querySelectorAll('.zen-icons-result[data-provider]')].map(b => b.dataset.provider));
       return {state: T.picker().state, providers: [...providers],
               groups: [...T.root().querySelectorAll('.zen-icons-group-header')].map(h => h.textContent),
               rect: T.pickerArea()};''')
     print(r, flush=True)
     if r['state'] == 'open':
-        grab(s, 'picker-search', (r['rect']['x'] - 4, r['rect']['y'] - 8, r['rect']['w'] + 8, r['rect']['h'] + 16), full)
+        grab(s, 'picker-search', picker_crop(r['rect']), full)
     js('await T.closeMenus(); return true;')
 
 
 def picker_filter(s, js, full):
-    """The Filter panel scrolls, so show its top and its bottom side by side."""
+    '''The Filter panel scrolls, so show its top and its bottom side by side.'''
     r = js('''
       await T.closeMenus();
       gZenFolders.changeFolderUserIcon(T.folder); await T.settle();
       await T.openFilter();
+      document.activeElement?.blur();
       const toggle = [...T.filter().querySelectorAll('.zen-icons-category-toggle')]
         .find(i => i.dataset.categoryToggle === 'Animals') ?? T.filter().querySelector('.zen-icons-category-toggle');
       T.setBox(toggle, false); await sleep(600);
+      document.activeElement?.blur();
       return {state: T.filter().state, hidden: toggle.dataset.categoryToggle,
               save: T.filter().querySelector('.zen-icons-save-defaults')?.textContent,
               outline: !!T.filter().querySelector('.zen-icons-folder-shape'),
@@ -321,12 +330,12 @@ def picker_filter(s, js, full):
       return {scrolled: !!scroller, rect: T.screenRect(T.filter())};''')
     print(r2, flush=True)
     s.grab(bottom, crop=pad(r2['rect'], 2))
-    side_by_side(top, bottom, OUT / 'picker-filter.png')
+    side_by_side(top, bottom, OUT / 'picker-filter.png', gap=16 * s.scale)
     js('await T.closeMenus(); return true;')
 
 
 def load_png(path):
-    """Read back a PNG written by zenshot (8-bit RGB, filter type 0 on every row)."""
+    '''Read back a PNG written by zenshot (8-bit RGB, filter type 0 on every row).'''
     import numpy as np, struct, zlib
     data = Path(path).read_bytes()
     w, h = struct.unpack('>II', data[16:24])
@@ -360,66 +369,105 @@ def custom_icons(s, js, full, profile):
         T.setBox(input, input.dataset.provider === 'custom');
       await sleep(300);
       T.filter().hidePopup(); await sleep(400); await T.settle();
+      T.root().querySelector('.zen-icons-filter-button').blur();
       return {state: T.picker().state, custom: T.root().querySelectorAll('.zen-icons-result[data-provider="custom"]').length,
               groups: [...T.root().querySelectorAll('.zen-icons-group-header')].map(h => h.textContent),
               rect: T.pickerArea()};''')
     print(r, flush=True)
     if r['state'] == 'open' and r['custom']:
-        grab(s, 'custom-icons', (r['rect']['x'] - 4, r['rect']['y'] - 8, r['rect']['w'] + 8, r['rect']['h'] + 16), full)
+        grab(s, 'custom-icons', picker_crop(r['rect']), full)
     js('await T.closeMenus(); return true;')
 
 
 def sidebar_result(s, js, full):
-    """Pick a Lucide icon for a tab, an emoji for a folder (outline off) and a custom image for the Space."""
+    '''A Lucide icon, a Zen icon and an emoji on tabs, an emoji folder without its outline, and
+    one of your own images on the Space.'''
     r = js('''
       await T.closeMenus();
-      const pick = async (query, provider, name = '') => {
-        await T.search(query);
-        const b = [...T.root().querySelectorAll(`.zen-icons-result[data-provider="${provider}"]`)]
-          .find(b => b.title.toLowerCase().startsWith(name));
-        b?.click(); await sleep(500); return b?.title;
+      const tabPick = async (tab, query, provider, name) => {
+        await T.viaMenu(tab, 'tabContextMenu', 'context_zen-edit-tab-icon');
+        const t = await T.pick(query, provider, name); await T.closeMenus(); return t;
       };
-      await T.viaMenu(T.tabs.reading, 'tabContextMenu', 'context_zen-edit-tab-icon');
-      const tab = await pick('book open', 'lucide'); await T.closeMenus();
+      const picked = [await tabPick(T.tabs.reading, 'book open', 'lucide', 'book open'),
+                      await tabPick(T.tabs.plan, 'rocket', 'zen', ''),
+                      await tabPick(T.tabs.music, 'musical note', 'emoji', 'musical note')];
       gZenFolders.changeFolderUserIcon(T.folder); await T.settle();
-      const folder = await pick('house', 'emoji', 'house');
+      picked.push(await T.pick('house', 'emoji', 'house'));
       await T.openFilter();
       T.setBox(T.filter().querySelector('.zen-icons-folder-shape input'), false); await sleep(400);
       await T.closeMenus();
       gZenWorkspaces.changeWorkspaceIcon(); await T.settle();
-      const space = await pick('sun', 'custom'); await T.closeMenus(); await sleep(800);
-      const box = gNavToolbox;
-      return {tab, folder, space, rect: T.screenRect(box),
+      picked.push(await T.pick('sun', 'custom')); await T.closeMenus(); await sleep(800);
+      return {picked, rect: T.screenRect(gNavToolbox),
               indicator: T.screenRect(document.querySelector('.zen-current-workspace-indicator')),
               last: T.screenRect(T.tabs.reading)};''')
     print(r, flush=True)
-    top = r['indicator']['y']
+    top = r['indicator']['y'] + 2
     bottom = r['last']['y'] + r['last']['h'] + 6
     grab(s, 'sidebar-result', (0, top, r['rect']['w'], bottom - top), full)
 
 
-SHOTS = ['setup', 'picker-overview', 'picker-search', 'picker-filter', 'custom-icons', 'sidebar-result']
+def folder_colours(s, js, full):
+    '''With Better Zen Folders: a coloured folder with its outline, without it, and with an emoji.'''
+    print(js(SETUP, ['garden', 'photos', 'mail', 'reading']), flush=True)
+    r = js('''
+      const make = async (tab, label) => {
+        const f = gZenFolders.createFolder([tab], {label, renameFolder: false}); await sleep(400); return f; };
+      const set = async (folder, query, provider, name, outline) => {
+        gZenFolders.changeFolderUserIcon(folder); await T.settle();
+        const t = await T.pick(query, provider, name);
+        if (!outline) { await T.openFilter();
+          T.setBox(T.filter().querySelector('.zen-icons-folder-shape input'), false); await sleep(300); }
+        await T.closeMenus(); return t;
+      };
+      const a = await make(T.tabs.garden, 'Garden');
+      const b = await make(T.tabs.photos, 'Photos');
+      const c = await make(T.tabs.mail, 'Letters');
+      const picked = [await set(a, 'leaf', 'lucide', 'leaf', true), await set(b, 'camera', 'lucide', 'camera', false),
+                      await set(c, 'love letter', 'emoji', 'love letter', true)];
+      const colours = [await T.colour(a, 3), await T.colour(b, 5), await T.colour(c, 6)];
+      gBrowser.selectedTab = T.tabs.reading; await sleep(800);
+      const box = T.union(...[a, b, c].map(f => T.rect(f)));
+      return {picked, colours, box, width: T.screenRect(gNavToolbox).w};''')
+    print(r, flush=True)
+    b = r['box']
+    grab(s, 'folder-colours', (0, b['y'] - 6, r['width'], b['h'] + 12), full)
+
+
+SHOTS = ['picker-overview', 'picker-search', 'picker-filter', 'custom-icons', 'sidebar-result', 'folder-colours']
+
+
+def session(display, mods, run):
+    srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Handler)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        with Screen(size=(1280, 800), scale=2, display=display) as s, s.zen('zen-icons-shots', mods=mods, prefs=PREFS) as z:
+            z.ready()
+            z.m.sock.settimeout(600)
+            z.m.command('WebDriver:SetTimeouts', {'script': 500000})
+            js = lambda body, *a: z.m.chrome(WRAP % body, *a)
+            z.m.chrome(LIB)
+            s.fit(z)
+            js('T.base = arguments[0]; await sleep(800); return true;', base)
+            run(s, js, z)
+    finally:
+        srv.shutdown()
 
 
 def main():
     names = [a for a in sys.argv[1:] if not a.startswith('--')] or SHOTS
     full = '--full' in sys.argv
-    srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Handler)
-    srv.daemon_threads = True
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    base = f'http://127.0.0.1:{srv.server_address[1]}'
     OUT.mkdir(exist_ok=True)
     SCRATCH.mkdir(parents=True, exist_ok=True)
     display = os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:98')
-    with Screen(display=display) as s, s.zen('zen-icons-shots', mods=[MOD], prefs=PREFS) as z:
-        z.ready()
-        js = lambda body, *a: z.m.chrome(WRAP % body, *a)
-        z.m.chrome(LIB)
-        js('T.base = arguments[0]; window.moveTo(0, 0); window.resizeTo(1280, 800); await sleep(800); return true;', base)
-        for name in names:
-            if name == 'setup':
-                setup(s, js, full)
-            elif name == 'picker-overview':
+    icons_only = [n for n in names if n != 'folder-colours']
+
+    def run_icons(s, js, z):
+        setup(js)
+        for name in icons_only:
+            if name == 'picker-overview':
                 picker_overview(s, js, full)
             elif name == 'picker-search':
                 picker_search(s, js, full)
@@ -428,8 +476,14 @@ def main():
             elif name == 'custom-icons':
                 custom_icons(s, js, full, z.profile)
             elif name == 'sidebar-result':
+                if not (z.profile / 'zen-icon-packs' / 'My Icons').exists():
+                    make_pack(z.profile / 'zen-icon-packs')
                 sidebar_result(s, js, full)
-    srv.shutdown()
+
+    if icons_only:
+        session(display, [MOD], run_icons)
+    if 'folder-colours' in names:
+        session(display, [MOD, BZF], lambda s, js, z: folder_colours(s, js, full))
 
 
 if __name__ == '__main__':

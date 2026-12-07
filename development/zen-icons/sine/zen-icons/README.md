@@ -1,161 +1,198 @@
 # Zen Icons
 
-Zen Icons gives Zen's icon picker far more icons, and makes them easy to find.
-It works for tabs, folders and Spaces.
+In Zen you can give a tab, a folder or a Space its own small icon, so you can spot it at a
+glance. Zen's own icon picker offers a short list of plain icons. Zen Icons replaces that
+picker with a bigger one: about 3,700 emoji and icons in categories, a search box, and your
+own pictures if you add them.
 
-- One picker with four sources: emoji, Zen's own icons, about 1,700
-  [Lucide](https://lucide.dev) icons, and your own images.
-- A search box that finds icons by name and by related words (tags).
-- Icons sorted into categories. You can fold, hide or jump to a category.
-- Separate starting choices for the tab, folder and Space pickers.
-- Emoji for folders too. Zen on its own offers only plain icons there.
-- An optional double-click on an icon in the sidebar to change it.
+![The Zen Icons picker opened from a tab: a search box and Filter button at the top, Reset Icon and the Default tile below, then the Accessibility and Activities categories](screenshots/picker-overview.png)
 
 Everything stays on your computer. No account or online service is needed.
 
-![The Zen Icons picker opened from a tab: a search box and Filter button at the top, Reset Icon and the Default tile below, then categories of emoji and icons](screenshots/picker-overview.png)
+## Background: icons in Zen
 
-**Before you install:** Zen Icons has had less testing than the other mods in
-this collection. It was last fully tested on Zen 1.24.1b. Back up your Zen
-profile first.
+- **Tabs** normally show the website's own small picture (its *favicon*). An icon you
+  choose replaces it, which helps for pinned tabs and for sites that all look alike.
+- **Folders** group tabs in the sidebar. Zen draws a folder outline with a small icon
+  inside it.
+- **Spaces** are separate sets of tabs, for example Work and Home. You switch between them
+  with the icons at the bottom of the sidebar, and each Space's icon also shows beside its
+  name at the top.
+
+In all three cases you change the icon by right-clicking and choosing **Change Icon…**.
+With Zen Icons installed, that opens this picker.
 
 ## Install
 
-Install it with [Sine](https://github.com/CosmoCreeper/Sine) from this folder
-address:
+Install it in [Sine](https://github.com/CosmoCreeper/Sine) from this URL:
 
 ```text
 https://github.com/YiftahCooper/Zen-Mods/tree/main/zen-icons
 ```
 
-Zen Icons needs Sine's **Enable installing JS from unofficial sources** setting
-turned on. Install this folder, not the whole repository.
-[Better Zen Folders](../better-zen-folders/) is optional; neither mod installs
-the other.
+The mod needs Sine's **Enable installing JS from unofficial sources** setting turned on.
+Its settings are in Zen's settings window under **More settings → Sine Mods**, on the Zen
+Icons card.
 
-Sine updates Zen Icons like any other mod. Your own images are kept, because
-they are stored outside the mod's folder. (Only if you used an unpublished
-test build from before version 0.3.0-rc.4: read
-[Upgrading an Older Local Test Build](CUSTOM-ICONS.md#upgrading-an-older-local-test-build)
-before updating.)
-
-## Open the picker
+## Choose an icon
 
 Right-click one of these and choose **Change Icon…**:
 
-- a tab;
+- a tab (pinned tabs and Essentials too);
 - a folder;
-- a Space: its name at the top of the sidebar, or its icon in the Space
-  switcher.
+- a Space: its name at the top of the sidebar, or its icon at the bottom.
 
-The enhanced picker opens where Zen's usual picker would, as wide as the
-sidebar.
+The picker opens beside the sidebar, as wide as the sidebar. Click an icon to use it. The
+picker stays open, so you can try a few; click outside it or press Esc to close it.
 
-## Use the picker
+### Search
 
-- **Search:** type in the box at the top. It matches icon names, tags and
-  category names, and for your own images their file and folder names. Any
-  word you type can match; icons that match more words come first.
-- **Categories:** icons are grouped under headings that show how many icons
-  each has. Click a heading to fold or unfold it.
-- **Filter:** the button beside the search box opens these options:
-  - **Providers:** tick the sources to show: Emojis, Zen Icons, Lucide and
-    Custom Icons. Custom Icons is listed once you have added images.
-  - **Categories: Show / Go To:** the tick box shows or hides a category.
-    Click a category's name to jump to it.
-  - **Show Folder Outline** (folders only): untick it to show just the icon,
-    larger, without the folder shape.
-  - **Open Custom Icons Folder:** see [Add your own images](#add-your-own-images).
-  - **Save as Defaults for Tabs** (or Folders, or Spaces): Filter changes last
-    only until the picker closes. Save them to use them every time you open
-    this kind of picker. The other two kinds keep their own defaults.
-- **Default:** the tile at the top, always shown, even while you search.
-  - For a tab, **Default Tab Icon** gives it Zen's plain square, the one shown
-    on pages without an icon. It stays until you change it.
-  - For a folder, **Default Folder Icon** removes the icon and turns the folder
-    outline back on.
-  - For a Space, **Default Space Icon** (a small grey dot) removes its icon.
-- **Reset Icon** (tabs only): removes your choice and brings back the website's
-  own icon, if Zen still has it on your computer. It never reloads the page. If
-  Zen has no saved icon, the tab shows the plain square until the site sends
-  its icon again.
+Type in the box at the top. Search finds icons by name and by related words: `camera`
+finds cameras, video cameras and photo icons. Icons named exactly what you typed come
+first. You can also paste an emoji to find it.
 
-![The picker after typing "camera": matching icons and emoji, grouped under Development, Media, Objects and People](screenshots/picker-search.png)
+![The picker after typing "camera": camera emoji first, then camera and video icons, each group under its category](screenshots/picker-search.png)
 
-![The Filter panel of a folder's picker, its top and bottom side by side: Providers, Show Folder Outline, category tick boxes with Animals unticked, Open Custom Icons Folder and Save as Defaults for Folders](screenshots/picker-filter.png)
+The built-in icons have English names, so search in English. (Your own pictures can have
+names in any language.) If nothing matches, the picker says so.
 
-If you also use Better Zen Folders, a coloured folder shows its colour on Zen
-and Lucide icons too. With the outline on, the outline takes the colour and the
-icon turns black so it stays clear; with the outline off, the icon itself takes
-the colour. Emoji and your own images keep their own colours.
+### Categories
 
-![The sidebar after choosing icons: the Space shows one of your own images (a sun), the Home folder an emoji with no outline, and the Reading list tab a Lucide book icon](screenshots/sidebar-result.png)
+Icons are grouped under headings such as **Animals** or **Weather**, with the number of
+icons in each. Click a heading to fold or unfold it.
 
-## Add your own images
+### Filter
 
-1. In the picker, open **Filter → Open Custom Icons Folder**. This opens the
-   `zen-icon-packs` folder inside your Zen profile.
-2. Make a folder inside it for your set of images (a "pack"), for example
-   `My Icons`. Images placed loose in `zen-icon-packs` itself are ignored.
-3. Optional: folders inside the pack become categories. For example,
-   `My Icons/Sports/football.png` appears under **Sports**. Images directly in
-   the pack appear under **Other**.
-4. Close and reopen the picker. Your images appear as **Custom Icons**.
+The button beside the search box opens **Filter**:
 
-Supported files: PNG, JPG/JPEG, WebP, AVIF and ICO, up to 5 MiB each. Your own
-SVG and GIF files are not loaded; the built-in Zen and Lucide icons are SVGs
-and work as normal. Images keep their shape and colours; wide or tall
-images are shrunk to fit, not stretched or cropped.
+- **Providers:** where icons come from. Tick the ones to show: **Emojis**, **Zen Icons**
+  (Zen's own set), **Lucide** (about 1,700 simple line icons from
+  [lucide.dev](https://lucide.dev)) and **Custom Icons** (your own pictures; listed once
+  you have added some).
+- **Categories: Show / Go To:** untick a category to hide it. Click a category's name to
+  jump to it.
+- **Show Folder Outline** (folder picker only): see [Folders](#folders).
+- **Open Custom Icons Folder:** see [Your own pictures](#your-own-pictures).
+- **Save as Defaults for Tabs** (or Folders, or Spaces): Filter changes last only until the
+  picker closes. Save them to get the same choice every time you open this kind of picker.
+  The tab, folder and Space pickers each keep their own defaults.
 
-File and folder names become searchable. `AmericanFootball-NFL.jpg` shows as
-**American Football NFL**. For friendlier names, extra tags or category icons,
-see the [custom icons guide](CUSTOM-ICONS.md).
+![The Filter panel of a folder's picker, its top and bottom side by side: Providers, Show Folder Outline, categories with Animals unticked, Open Custom Icons Folder and Save as Defaults for Folders](screenshots/picker-filter.png)
 
-![The picker with only Custom Icons ticked in Filter: a pack of your own images in its Sports and Weather categories](screenshots/custom-icons.png)
+## Remove an icon
 
-Your images folder belongs to your Zen profile, outside the mod. Updating or
-removing Zen Icons does not delete it. Include it in your backups. If you
-rename or move an image you are using, choose it again in the picker.
+- **Reset Icon** (tabs only) removes your icon and brings back the website's own picture.
+  It does not reload the page. If Zen has no saved copy of the site's picture, the tab shows
+  a plain square until the site sends it again.
+- **Default**, the tile near the top of the picker, is always there, even while you search:
+  - for a tab, it shows Zen's plain square (the one shown on pages without a picture) and
+    keeps it, even when the site has its own picture;
+  - for a folder, it removes the icon and turns the folder outline back on;
+  - for a Space, it removes the icon (Zen then shows a small grey dot).
+
+## What it looks like
+
+![The sidebar after choosing icons: the Space has one of your own pictures (a sun), the Home folder a house emoji without its outline, and tabs a music note emoji, a rocket from Zen's set and a book from Lucide](screenshots/sidebar-result.png)
+
+## Folders
+
+Folders get emoji too; Zen on its own offers only plain icons there.
+
+Untick **Show Folder Outline** in Filter to show just the icon, larger, without the folder
+shape, like the Home folder above. The choice is kept for that folder.
+
+If you also use [Better Zen Folders](../better-zen-folders/) and give a folder a colour,
+Zen's icons and Lucide icons take that colour too:
+
+- with the outline, the outline is coloured and the icon is drawn in black, so it stays
+  clear;
+- without the outline, the icon itself is coloured.
+
+Emoji and your own pictures keep their own colours. Neither mod needs the other.
+
+![Three coloured folders with Better Zen Folders: Garden (green outline, black leaf), Photos (no outline, blue camera) and Letters (purple outline, love-letter emoji in its own colours)](screenshots/folder-colours.png)
+
+## Your own pictures
+
+1. In the picker, choose **Filter → Open Custom Icons Folder**. This opens the
+   `zen-icon-packs` folder in your Zen profile.
+2. Make a folder inside it for your pictures (a *pack*), for example `My Icons`. Pictures
+   placed directly in `zen-icon-packs` are ignored.
+3. Optional: folders inside the pack become categories. `My Icons/Sports/football.png`
+   appears under **Sports**. Pictures directly in the pack appear under **Other**.
+4. Close and open the picker again. Your pictures appear under **Custom Icons**.
+
+Use PNG, JPG, WebP, AVIF or ICO files up to 5 MB each (not SVG or GIF). Pictures keep
+their shape and colours; wide or tall ones are shrunk to fit. File names become the names
+you search for: `AmericanFootball-NFL.jpg` is found as **American Football NFL**.
+
+![The picker with only Custom Icons ticked in Filter: a pack of your own pictures in its Sports and Weather categories](screenshots/custom-icons.png)
+
+Your pictures belong to your Zen profile, not to the mod: updating or removing Zen Icons
+does not delete them. Include them in your backups. If you rename or move a picture you
+use, choose it again.
+
+For names, extra search words, category icons and sharing packs, see the
+[custom icons guide](CUSTOM-ICONS.md).
 
 ## Settings
 
 ### Icon Behaviour
 
-- **Double-Click an Icon to Open the Picker** (off by default): double-click a
-  tab's icon, a folder's icon or a Space's icon to change it. A single click
-  still works as usual. One exception: when a pinned tab has left its pinned
-  page, Zen shows a reset button in place of its icon. With this setting on, a
-  single click on that button waits half a second before resetting, so that a
-  double-click can open the picker instead.
-- **Use Space Colour for Default Tab Icons** (on by default): tabs without a
-  website icon show a plain square in the Space's colour, as Zen normally does.
-  Turn it off to make that square neutral grey. Website icons and icons you
-  have chosen are not affected.
+- **Double-Click an Icon to Open the Picker** (off): double-click a tab's icon, a folder's
+  icon or a Space's icon to change it. A single click still works as usual. One exception:
+  a pinned tab that has left its pinned page shows a reset button in place of its icon.
+  With this setting on, a single click on that button waits half a second before resetting,
+  so a double-click can open the picker instead.
+- **Use Space Colour for Default Tab Icons** (on): tabs without a picture show Zen's normal
+  faint square, tinted by the Space's theme. Turn it off for a neutral grey square instead.
+  Website pictures and icons you chose are not affected.
 
 ### Picker Defaults
 
-**Tabs: Picker Defaults**, **Folders: Picker Defaults** and **Spaces: Picker
-Defaults** each have their own copy of these settings:
+**Tabs: Picker Defaults**, **Folders: Picker Defaults** and **Spaces: Picker Defaults**
+each have their own copy of these:
 
-- **Show Emojis by Default** (on)
-- **Show Zen Icons by Default** (on)
-- **Show Lucide by Default** (on)
-- **Show Custom Icons by Default** (on)
-- **Hidden Categories** (empty): category names to hide, separated by commas,
-  for example `Animals, Flags`. Capital letters don't matter. Hidden categories
-  are also left out of search results. The easy way to fill this in is to
-  choose categories in Filter and click Save as Defaults.
+- **Show Emojis by Default**, **Show Zen Icons by Default**, **Show Lucide by Default**,
+  **Show Custom Icons by Default** (all on): which providers are ticked when the picker
+  opens.
+- **Hidden Categories** (empty): categories to hide, separated by commas, for example
+  `Animals, Flags`. Capital letters don't matter. Hidden categories are left out of search
+  results too. The easy way to fill this in is to untick categories in Filter and click
+  **Save as Defaults**.
 
-These settings change what the picker shows when it opens, not icons you have
+These settings change what the picker shows the next time it opens, not icons you have
 already chosen.
 
-## Turning the mod off or removing it
+## Tips, limits and compatibility
 
-Zen keeps your icon choices. But on tabs and Spaces, Lucide icons, your own
-images and the Default Tab Icon square need Zen Icons to display. While the mod
-is off or removed, those tabs and Spaces lose those icons until you turn it back
-on or choose other icons. Emoji and Zen's own icons do not depend on the mod.
-Your images folder is never deleted.
+- Tested on Zen 1.25.1b (December 2026), on its own and with Better Zen Folders. This is
+  version 0.3.0-rc.9, a release candidate: back up your Zen profile before installing it.
+- The mod changes Zen's existing picker and relies on Zen's internal code, so a Zen update
+  can break it. If the mod cannot find the picker, Zen keeps its own.
+- With a collapsed sidebar (icons only), the picker is still wide enough to use.
+- Little Zen windows have no sidebar, so there is nothing to change there.
+- **Turning the mod off or removing it:** Zen keeps your choices, and emoji and Zen's own
+  icons keep showing. Lucide icons, your own pictures and the Default tab square need the
+  mod; on tabs and Spaces they can disappear while it is off, until you turn it back on or
+  choose other icons. Your pictures folder is never deleted.
+
+## Troubleshooting
+
+- **The picker looks like Zen's small one.** The mod is not running. In Sine Mods, check
+  that Zen Icons is installed and turned on, and that **Enable installing JS from
+  unofficial sources** is on.
+- **The Mods page in Zen's new settings window is blank.** That is a known Sine problem
+  with Zen 1.25. Use **More settings → Sine Mods** instead.
+- **My pictures don't appear.** Check that they are inside a pack folder
+  (`zen-icon-packs/<pack>/…`), not loose in `zen-icon-packs`; that they are PNG, JPG, WebP,
+  AVIF or ICO; and that **Custom Icons** is ticked in Filter. Then close and reopen the
+  picker.
+- **A tab or Space shows a plain picture instead of my image.** The image was renamed,
+  moved or deleted. Put it back, or choose it again.
+- Only if you used an unpublished test build from before 0.3.0-rc.4: read
+  [Upgrading an Older Local Test Build](CUSTOM-ICONS.md#upgrading-an-older-local-test-build)
+  before updating.
 
 ## Credits
 

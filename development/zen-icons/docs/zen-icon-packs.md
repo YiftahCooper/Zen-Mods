@@ -126,7 +126,8 @@ A category appears only when at least one image is in it; an entry in
   built-in categories (a custom **Animals** joins the built-in **Animals**).
 - A category called `Default` is shown as **Default (Custom)**, so it is not
   confused with the picker's Default tile.
-- Categories are listed alphabetically. Inside a search, the best matches come
+- Categories are listed alphabetically. During a search, the category holding
+  the closest match comes first, and inside each category the best matches come
   first.
 
 ### Category icons
