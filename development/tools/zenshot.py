@@ -123,6 +123,11 @@ class Screen:
         os.environ.pop('WAYLAND_DISPLAY', None)
         if self.scale != 1:
             kw['prefs'] = {'layout.css.devPixelsPerPx': str(float(self.scale)), **(kw.get('prefs') or {})}
+        if FONTS.exists():
+            # Web pages draw in a sandboxed content process that can't read the font folder
+            # otherwise, so staged pages would fall back to another font.
+            kw['prefs'] = {'security.sandbox.content.read_path_whitelist': str(FONTS.parent) + '/',
+                           **(kw.get('prefs') or {})}
         try:
             return zenprobe.Zen(name, headless=False, **kw)
         finally:
