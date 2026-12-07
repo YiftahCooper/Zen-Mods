@@ -28,7 +28,7 @@ test('B2: only the innermost frame outside the editor and Sine helpers names the
  // A mod that wraps a browser function: the browser's own creation stays the browser's.
  script(w,'chrome://sine/content/beta/wrap.uc.js',`nativeMake('native-under-mod');sineHelper('mod-through-helper');const own=document.createXULElement('menuitem');own.id='mod-direct';document.querySelector('menupopup').append(own);`);
  const resolve=id=>tracker.resolve(w.document.getElementById(id));
- assert.equal(resolve('native-under-mod').kind,'unknown');
+ assert.equal(resolve('native-under-mod').kind,'browser');
  assert.equal(resolve('mod-through-helper').id,'beta');
  assert.equal(resolve('mod-direct').id,'beta');
 });

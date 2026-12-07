@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.7 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.8 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -1058,6 +1058,11 @@
     if (nativeShare && !counts.has(nativeShareKey)) {
       identities.set(nativeShare, nativeShareKey);
       sources.set(nativeShare, { kind: "browser", name: "Zen Browser", via: "browser" });
+    }
+    for (const node of all) {
+      if (node.localName !== "menuseparator" || sources.get(node)?.kind !== "unknown") continue;
+      const sides = [node.previousElementSibling, node.nextElementSibling].filter((side) => sources.has(side) && side.localName !== "menuseparator");
+      if (sides.length && sides.every((side) => sources.get(side)?.kind === "browser")) sources.set(node, { kind: "browser", name: "Zen Browser", via: "browser" });
     }
     function identity(node) {
       if (identities.has(node)) return identities.get(node);
@@ -3462,6 +3467,7 @@
   var BUILT_IN_ROOTS = ["contentAreaContextMenu", "tabContextMenu", "placesContext", "zenFolderActions", "zenWorkspaceMoreActions", "toolbar-context-menu"];
   var OWN_PREFIX = "chrome://sine/content/context-menu-editor/";
   var MOD_FRAME = /^chrome:\/\/sine\/content\/([\w.-]+)\//;
+  var BROWSER_FRAME = /^(?:chrome:\/\/(?:browser|global)\/|resource:\/\/(?:\/|gre\/)|moz-src:)/;
   var TRANSPARENT_PREFIXES = ["chrome://userscripts/content/", "self-hosted"];
   var HOOK = "__contextMenuEditorCreationHook";
   var OWN_FILE = (() => {
@@ -3562,7 +3568,7 @@
       const own = urls.indexOf(OWN_FILE);
       for (const url of own >= 0 ? urls.slice(own) : urls) {
         if (url === OWN_FILE || url.startsWith(OWN_PREFIX) || TRANSPARENT_PREFIXES.some((prefix) => url.startsWith(prefix))) continue;
-        uri = MOD_FRAME.test(url) ? url : null;
+        uri = MOD_FRAME.test(url) || BROWSER_FRAME.test(url) ? url : null;
         break;
       }
       creation.set(node, uri);
@@ -3607,12 +3613,17 @@
     function resolve(node) {
       if (disposed || !node) return UNKNOWN;
       uncatalogued = false;
-      const direct = handlerSource(node) || identify(creationURI(node), "creation");
+      const handler = handlerSource(node);
+      if (handler) return handler;
+      const created = creationURI(node), direct = identify(created, "creation");
       if (direct) return direct;
       const artwork = identify(node.getAttribute("image"), "artwork");
       if (uncatalogued && Date.now() - lastRefresh > 2e3) void refresh();
-      if (nativeIds.has(node.id)) return BROWSER;
+      if (nativeIds.has(node.id) || browserMade(node, created)) return BROWSER;
       return artwork ? { ...artwork, kind: "artwork" } : UNKNOWN;
+    }
+    function browserMade(node, created) {
+      return typeof created === "string" && BROWSER_FRAME.test(created) || Boolean(node.hasAttribute?.("data-l10n-id") || node.hasAttribute?.("data-lazy-l10n-id"));
     }
     setMods(initialMods);
     const ready = refresh() || Promise.resolve();
@@ -3777,7 +3788,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.7" : "dev";
+  var VERSION = true ? "0.2.8" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {

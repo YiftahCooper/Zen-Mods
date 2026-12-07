@@ -15,7 +15,7 @@ test('the ID-less native Share submenu is inventoried, editable and decorated ac
  const tracker=createSourceTracker(dom.window,{builtInIds:new Set(['context_pinTab','context_undoCloseTab'])});
  let controller;
  try{
-  assert.equal(tracker.resolve(menu).kind,'unknown','source tracker alone has no static browser ID for this dynamic node');
+  assert.equal(tracker.resolve(menu).kind,'browser','this dynamic node has no static browser ID, but the browser localizes it');
   const scan=discoverRoot(root,{resolveSource:tracker.resolve}),item=scan.items.find(item=>scan.nodes.get(item.key)===menu);
   assert.ok(item,'the browser-created Share submenu must be included without inventing a DOM ID');
   assert.equal(item.nativeId,null);assert.equal(item.kind,'native-menu');assert.equal(item.locked,false);assert.equal(item.boundary,null);
@@ -107,6 +107,20 @@ test('generic inventory keeps native boundaries and excludes unstable or duplica
  assert.deepEqual(items.map(x=>x.key),['new-mod','native','nested']);
  assert.equal(items.find(x=>x.key==='nested').boundary,'native');
  assert.equal(nodes.get('new-mod').id,'new-mod'); dom.window.close();
+});
+test('a separator Zen adds between its own rows is the browser\'s; one beside a mod or unknown row is not',()=>{
+ // Zen 1.25b: context_zen-pinned-tab-separator and zen-toolbar-context-set-profile-separator.
+ const dom=makeDOM('<menupopup id="toolbar-context-menu"><menu id="zen-set-profile" data-l10n-id="zen-workspaces-panel-context-default-profile"><menupopup></menupopup></menu><menuseparator id="zen-separator"></menuseparator><menuitem id="native-reload"></menuitem><menuseparator id="last-separator"></menuseparator><menuitem id="mod-row" label="Mod action"></menuitem><menuseparator id="between-unknown"></menuseparator><menuitem id="early-row" label="Early action"></menuitem><menuseparator id="end-separator"></menuseparator></menupopup>');
+ const tracker=createSourceTracker(dom.window,{builtInIds:new Set(['native-reload'])});
+ const mod={kind:'mod',id:'other-mod',name:'Other Mod',via:'creation'};
+ try{
+  const resolveSource=node=>node.id==='mod-row'?mod:tracker.resolve(node);
+  const items=discoverRoot(dom.window.document.getElementById('toolbar-context-menu'),{resolveSource}).items,kind=key=>items.find(item=>item.key===key).source.kind;
+  assert.equal(kind('zen-separator'),'browser');
+  assert.equal(kind('last-separator'),'unknown','a separator before a mod row may be the mod\'s');
+  assert.equal(kind('between-unknown'),'unknown');assert.equal(kind('end-separator'),'unknown');
+  assert.equal(tracker.resolve(dom.window.document.getElementById('zen-separator')).kind,'unknown','the inference needs the scanned neighbours');
+ }finally{tracker.destroy();dom.window.close();}
 });
 test('anonymous separator rows have no persistent identity even between stable neighbors',()=>{
  const dom=makeDOM('<menupopup id="tabContextMenu"><menuitem id="a"></menuitem><menuseparator></menuseparator><menuitem id="b"></menuitem><menuseparator id="native-separator"></menuseparator></menupopup>');const root=dom.window.document.getElementById('tabContextMenu'),sep=root.children[1];assert.deepEqual(discoverRoot(root).items.map(i=>i.key),['a','b','native-separator']);const extra=dom.window.document.createElement('menuitem');extra.id='new';root.insertBefore(extra,sep);assert.equal(discoverRoot(root).items.some(i=>i.kind==='separator'&&!i.nativeId),false);assert.equal(sep.parentElement,root);dom.window.close();

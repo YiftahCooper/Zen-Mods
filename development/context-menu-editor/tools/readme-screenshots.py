@@ -10,7 +10,8 @@ copy them into development/context-menu-editor/screenshots/ and run `npm run bui
 Needs development/tools/zenshot.py and its Xvfb. Uses the built runtime folder
 context-menu-editor/ and a fresh disposable profile; tab pages come from a local server
 with neutral titles. Edits are made through the real editor UI (clicks and key events
-dispatched to its controls), not by writing the saved settings.
+dispatched to its controls), not by writing the saved settings. The private screen is
+127.0.0.1:99 unless ZENSHOT_DISPLAY names another (for example when that one is in use).
 """
 import configparser, http.server, os, shutil, socketserver, sys, threading, time
 from pathlib import Path
@@ -79,7 +80,7 @@ def main(out):
              # Mark this Zen build as seen so no "Update Complete" card covers the sidebar.
              'zen.updates.last-build-id': app['App']['BuildID'], 'zen.updates.last-version': app['App']['Version']}
     try:
-        with Screen(display='127.0.0.1:99') as s, s.zen('cme-shots', mods=[MOD], prefs=prefs) as z:
+        with Screen(display=os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:99')) as s, s.zen('cme-shots', mods=[MOD], prefs=prefs) as z:
             # zenprobe stages only a mod's scripts, styles and manifests; the FluentUI pack is
             # loaded from the mod folder when a menu or the gallery first draws, so add it now.
             shutil.copytree(MOD / 'assets', z.profile / 'chrome' / 'sine-mods' / MOD.name / 'assets', dirs_exist_ok=True)

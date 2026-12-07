@@ -6,6 +6,8 @@ const BROWSER=Object.freeze({kind:'browser',name:'Zen Browser',via:'browser'});
 const BUILT_IN_ROOTS=['contentAreaContextMenu','tabContextMenu','placesContext','zenFolderActions','zenWorkspaceMoreActions','toolbar-context-menu'];
 const OWN_PREFIX='chrome://sine/content/context-menu-editor/';
 const MOD_FRAME=/^chrome:\/\/sine\/content\/([\w.-]+)\//;
+// The browser's own code: Zen and Firefox chrome, app and toolkit modules.
+const BROWSER_FRAME=/^(?:chrome:\/\/(?:browser|global)\/|resource:\/\/(?:\/|gre\/)|moz-src:)/;
 // Sine's own helpers create elements on behalf of the mod that called them.
 const TRANSPARENT_PREFIXES=['chrome://userscripts/content/','self-hosted'];
 // One creation hook per document survives this editor's unload when another
@@ -102,9 +104,10 @@ export function createSourceTracker(window,{initialMods={},loadMods,listenerInfo
   // call frames only; caller text, menu labels and selections are not retained.
   creation.set(node,new window.Error());
  }
- /** The creating script, only when it is the innermost frame outside this
-  * editor (and Sine's helpers). Native code that merely runs below a mod frame,
-  * for example a wrapped browser function, is not that mod's creation. */
+ /** The creating script (a mod's or the browser's), only when it is the
+  * innermost frame outside this editor (and Sine's helpers). Native code that
+  * merely runs below a mod frame, for example a wrapped browser function, is
+  * not that mod's creation. */
  function creationURI(node){
   const value=creation.get(node);
   if(!value||typeof value!=='object')return value;
@@ -116,7 +119,7 @@ export function createSourceTracker(window,{initialMods={},loadMods,listenerInfo
   const own=urls.indexOf(OWN_FILE);
   for(const url of own>=0?urls.slice(own):urls){
    if(url===OWN_FILE||url.startsWith(OWN_PREFIX)||TRANSPARENT_PREFIXES.some(prefix=>url.startsWith(prefix)))continue;
-   uri=MOD_FRAME.test(url)?url:null;
+   uri=MOD_FRAME.test(url)||BROWSER_FRAME.test(url)?url:null;
    break;
   }
   // Afterwards keep only the source URI (or null).
@@ -156,13 +159,23 @@ export function createSourceTracker(window,{initialMods={},loadMods,listenerInfo
  function resolve(node){
   if(disposed||!node)return UNKNOWN;
   uncatalogued=false;
-  const direct=handlerSource(node)||identify(creationURI(node),'creation');
+  const handler=handlerSource(node);
+  if(handler)return handler;
+  const created=creationURI(node),direct=identify(created,'creation');
   if(direct)return direct;
   const artwork=identify(node.getAttribute('image'),'artwork');
   if(uncatalogued&&Date.now()-lastRefresh>2000)void refresh();
   // A theme can replace a native icon without creating the command itself.
-  if(nativeIds.has(node.id))return BROWSER;
+  if(nativeIds.has(node.id)||browserMade(node,created))return BROWSER;
   return artwork?{...artwork,kind:'artwork'}:UNKNOWN;
+ }
+ /** Zen adds many rows from its own scripts, not browser.xhtml, and most of them
+  * before any mod loads, so no creation record exists (0.2.8). A row is the
+  * browser's when browser code created it, or when it has a Fluent ID: that text
+  * comes from the browser's own localization files, while mods set labels. */
+ function browserMade(node,created){
+  return (typeof created==='string'&&BROWSER_FRAME.test(created))||
+   Boolean(node.hasAttribute?.('data-l10n-id')||node.hasAttribute?.('data-lazy-l10n-id'));
  }
  setMods(initialMods);
  const ready=refresh()||Promise.resolve();

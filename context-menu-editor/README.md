@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus without writing any CSS. You can reorder rows,
 hide the ones you never use, rename them, group them into your own submenus,
-add separators and give any row a different icon. **Version 0.2.7.**
+add separators and give any row a different icon. **Version 0.2.8.**
 
 ![The editor in Sine's settings showing the Tab menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -174,7 +174,8 @@ already inside your Zen; if Zen ever drops one, a FluentUI icon is used
 instead.
 
 **Where a row came from.** The small grey tag on a row names the mod that
-added it. **Source unknown** means the editor couldn't tell. **Icon: Mod name**
+added it; Zen's own rows have no tag. **Source unknown** means the editor
+couldn't tell. **Icon: Mod name**
 means that mod only supplied the icon. **⋯ → Item details…** shows the row's
 ID. The editor can only keep your changes for a mod row whose ID or name stays
 the same; if a mod renames a row that has no ID, it shows up as a new row.
@@ -211,6 +212,9 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.8:** Rows Zen adds itself, such as Add to Essentials and Change
+  Label…, no longer show "Source unknown". Icon names in the icon window no
+  longer break in the middle of a word.
 - **0.2.7:** Fixes an empty settings window. After reloading Zen's settings
   page, the mod's settings sometimes showed only "Choose a menu to edit."
 - **0.2.6:** Menus no longer jump or fall back to Zen's full menu when other
