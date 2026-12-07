@@ -3,11 +3,12 @@
 In Zen you can give a tab, a folder or a Space its own small icon, so you can spot it at a
 glance. Zen's own icon picker offers a short list of plain icons. Zen Icons replaces that
 picker with a bigger one: about 3,700 emoji and icons in categories, a search box, and your
-own pictures if you add them.
+own pictures: from a file, a web address or the clipboard.
 
 ![The Zen Icons picker opened from a tab: a search box and Filter button at the top, Reset Icon and the Default tile below, then the Accessibility and Activities categories](screenshots/picker-overview.png)
 
-Everything stays on your computer. No account or online service is needed.
+Everything stays on your computer. No account or online service is needed. The only time the
+mod goes online is when you add a picture from a web address: it downloads it once.
 
 ## Background: icons in Zen
 
@@ -112,8 +113,9 @@ If you also use [Better Zen Folders](../better-zen-folders/) and give a folder a
 Zen's icons and Lucide icons take that colour too:
 
 - with the outline, the folder is filled with the colour and the icon is drawn in black,
-  so it stays clear. The folder's edge is black in light mode and light in dark mode, as
-  on Zen's own folders, so even a near-black folder shows on a dark sidebar;
+  or in white on a dark colour such as near-black, navy or dark red, so it stays clear. The
+  folder's edge is black in light mode and light in dark mode, as on Zen's own folders, so
+  even a near-black folder shows on a dark sidebar;
 - without the outline, the icon itself is coloured.
 
 Emoji and your own pictures keep their own colours. Neither mod needs the other.
@@ -121,6 +123,54 @@ Emoji and your own pictures keep their own colours. Neither mod needs the other.
 ![Three coloured folders with Better Zen Folders: Garden (green outline, black leaf), Photos (no outline, blue camera) and Letters (purple outline, love-letter emoji in its own colours)](screenshots/folder-colours.png)
 
 ## Your own pictures
+
+Your own pictures work like any other icon. Zen Icons keeps a copy of each one in the
+`zen-icon-packs` folder of your Zen profile, so they work offline and after a restart.
+
+### Add a picture in the picker
+
+Click **Add Your Own Picture**, the picture-with-a-plus button beside the search box. Then:
+
+- **From a File…** opens your computer's file chooser. The chooser closes the picker for a
+  moment; the picker comes back once you have chosen a file.
+- **Paste Picture** adds a picture you copied, for example with **Copy Image** on a web
+  page. **Ctrl+V** (Cmd+V on a Mac) in the picker does the same; if there is also text on
+  the clipboard, Ctrl+V in the search box or the address field pastes the text.
+- **Web address:** paste the address of a picture and click **Download** (or press Enter).
+  The picture is downloaded once, saved on your computer and used from that copy; the
+  address isn't used again. The download sends no cookies or logins. Only public websites
+  work: addresses on your computer or local network (such as a router) are refused, also
+  when a website redirects there. With a proxy, web addresses can't be used, because Zen
+  Icons can't see where the picture comes from.
+
+The picture appears under **Added Pictures**, highlighted: click it or press Enter to use it.
+
+![The picker with Add Your Own Picture open: From a File…, Paste Picture, a Web address field with Download, the limits, the message Added “Red Apple”, and the new apple highlighted under Added Pictures](screenshots/add-picture.png)
+
+- **Types:** PNG, JPG, WebP, AVIF or ICO (not SVG or GIF). The type is checked from the
+  picture itself, not from its name.
+- **Size:** up to 5 MB for a file or a download, 32 MB for a copied picture (the system
+  makes a bigger copy than the original file), and at most 16 megapixels (for example
+  4096 × 4096) and 8192 pixels on a side.
+- **Sharpness:** every picture is redrawn and saved as a PNG. Pictures wider or taller than
+  512 pixels are shrunk to 512 pixels: plenty for an icon, sharp, and small on disk. Smaller
+  pictures keep their size. Below 32 pixels a picture may look blurry; the picker tells you.
+  Animation and hidden details (such as where a photo was taken) are not kept.
+- **Names:** from the file name, the web address, or for a pasted picture the date and time
+  (`Pasted 2026-12-07 14.03.22`). Search finds pictures by these names. The file itself gets
+  a short tag, for example `Red Apple (k3j9x2a8).png`, so the name of a removed picture is
+  never used again and a tab that used it never shows a different picture by mistake.
+
+**Remove a picture you added:** right-click it in the picker, or move to it with Tab and press
+Delete, then choose **Remove**. A tab, folder or Space that uses it shows a plain icon
+instead. Only pictures added in the picker can be removed there (Zen Icons keeps a list of
+them in your profile). Pictures in your own packs (below), or put into the Added Pictures
+folder by hand, are removed in the folder instead. A picture whose file was changed after
+it was added is not removed from the picker either.
+
+### Packs of pictures
+
+For many pictures at once, or to sort them into categories, put them in the folder yourself:
 
 1. In the picker, choose **Filter → Open Custom Icons Folder**. This opens the
    `zen-icon-packs` folder in your Zen profile.
@@ -174,7 +224,7 @@ already chosen.
 
 ## Tips, limits and compatibility
 
-- Version 0.3.0, tested on Zen 1.25.1b (December 2026), on its own and with Better Zen
+- Version 0.4.0, tested on Zen 1.25.1b (December 2026), on its own and with Better Zen
   Folders.
 - The mod changes Zen's existing picker and relies on Zen's internal code, so a Zen update
   can break it. If the mod cannot find the picker, Zen keeps its own.
@@ -197,6 +247,15 @@ already chosen.
   (`zen-icon-packs/<pack>/…`), not loose in `zen-icon-packs`; that they are PNG, JPG, WebP,
   AVIF or ICO; and that **Custom Icons** is ticked in Filter. Then close and reopen the
   picker.
+- **Adding from a web address fails.** Some websites refuse downloads without cookies or
+  from outside their pages. Copy the picture on the website and use **Paste Picture**, or save
+  it and use **From a File…**. Addresses on your computer or local network are always
+  refused, and so is every address when Zen uses a proxy; save such a picture and use
+  **From a File…**.
+- **Pictures I added can't be removed in the picker any more.** Zen Icons's list of added
+  pictures (`zen-icons-added-pictures.json` in your Zen profile) was damaged. Zen Icons kept
+  it as `zen-icons-added-pictures.json.damaged-<date>` and started a new list. The pictures
+  still show under their names; remove the older ones from the Added Pictures folder.
 - **A tab or Space shows a plain picture instead of my image.** The image was renamed,
   moved or deleted. Put it back, or choose it again.
 - Only if you used an unpublished test build from before 0.3.0-rc.4: read

@@ -64,3 +64,22 @@ or absence of all possible defects.
 `grid_keys_linux.py` checks the picker's arrow keys, Enter, Tab, Esc and typing with real
 key presses (xdotool) in a disposable Zen on a private Xvfb screen. See its docstring for
 the command. Build the package first (`npm run build:sine`).
+
+## Add Your Own Picture check on Linux (WSL)
+
+`pictures_linux.py` checks adding pictures from a web address (a local test server on
+127.0.0.1), from a file (a stand-in chooser and the real GTK one) and from the clipboard
+(Copy Image, Paste Picture, real Ctrl+V), the address rules (local addresses and redirects
+there, file: and data: redirects, passwords in addresses, HTTP logins), a real AVIF and a
+three-size icon file, the size and pixel limits, removing pictures, one task at a time
+(closing and reopening the picker during a download, a second load during a download),
+a double load and a restart, in a disposable Zen on a private Xvfb screen. See its
+docstring for the command. Build the package first (`npm run build:sine`).
+
+The mod refuses downloads from this computer, so the test sets
+`ZEN_ICONS_TEST_DOWNLOAD_ORIGIN` to its server's exact origin before starting Zen. The mod
+reads that only from the environment (never from a setting), and allows only that origin.
+The test also calls the network part directly, without that allowance, to check that a
+response from 127.0.0.1, or through a proxy, is refused when it starts. Set
+`ZEN_ICONS_TEST_PUBLIC_URL` to a small public picture (needs the internet) to also
+download it with every check on.

@@ -9,6 +9,10 @@ import {isCategoryArtworkFile, resolveCategoryArtwork} from './ZenCategoryArtwor
 export const CUSTOM_ICON_DIRECTORY_NAME = "zen-icon-packs";
 export const MAX_CUSTOM_ICON_BYTES = 5 * 1024 * 1024;
 export const MAX_CUSTOM_MANIFEST_BYTES = 1024 * 1024;
+// Pictures added from the picker (upload, web address, paste) are saved in this
+// pack. Its loose pictures form their own category instead of "Other".
+export const ADDED_PICTURES_PACK = "Added Pictures";
+const ADDED_PICTURES_CATEGORY = { icon: "🖼️", aliases: ["my pictures", "uploads", "pasted"] };
 export const SUPPORTED_CUSTOM_ICON_EXTENSIONS = new Set([
   ".png",
   ".jpg",
@@ -68,7 +72,7 @@ export function parseCustomIconManifest(text) {
   }
 }
 
-function customIconId(pack, relativeWithinPack) {
+export function customIconId(pack, relativeWithinPack) {
   const encodedPack = encodeURIComponent(pack);
   const encodedPath = relativeWithinPack
     .split("/")
@@ -77,7 +81,9 @@ function customIconId(pack, relativeWithinPack) {
   return `custom:${encodedPack}:${encodedPath}`;
 }
 
-export function buildCustomIconCatalog({ files, manifests = new Map(), categoryImageSources = new Map() }) {
+// addedPictureLabels: names of pictures added in the picker ("Added Pictures"
+// pack), by file name; their file names carry a unique tag the user never sees.
+export function buildCustomIconCatalog({ files, manifests = new Map(), categoryImageSources = new Map(), addedPictureLabels = new Map() }) {
   const records = [];
   const skipped = [];
   const categoryMetadata = {};
@@ -121,10 +127,23 @@ export function buildCustomIconCatalog({ files, manifests = new Map(), categoryI
       !Array.isArray(manifest[relativeWithinPack])
         ? manifest[relativeWithinPack]
         : {};
-    const inferredName = humanizeFilename(filename) || filename;
+    // A picture added in the picker: its recorded name, or, if the record is
+    // missing, its file name without the tag ("Heart (hrt2star).png" → "Heart").
+    const label = pack === ADDED_PICTURES_PACK
+      ? addedPictureLabels.get(relativeWithinPack) ??
+        (segments.length === 2 ? /^(.+) \([a-km-z2-9]{8}\)\.png$/.exec(filename)?.[1] : null)
+      : null;
+    const inferredName = typeof label === "string" && label.trim()
+      ? label.trim()
+      : humanizeFilename(filename) || filename;
     const categories = [
       ...new Set([...inferredCategories, ...stringList(metadata.categories)]),
     ];
+    if (!categories.length && pack === ADDED_PICTURES_PACK) {
+      categories.push(ADDED_PICTURES_PACK);
+      if (!Object.hasOwn(categoryMetadata, ADDED_PICTURES_PACK))
+        categoryMetadata[ADDED_PICTURES_PACK] = { ...ADDED_PICTURES_CATEGORY, aliases: [...ADDED_PICTURES_CATEGORY.aliases] };
+    }
 
     try {
       records.push(
@@ -206,6 +225,7 @@ export async function scanCustomIconPacks({
     file.initWithPath(filePath);
     return file.exists() && file.isSymlink();
   },
+  addedPictureLabels = new Map(),
 } = {}) {
   const basePath =
     rootDirectory ?? pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME);
@@ -307,7 +327,7 @@ export async function scanCustomIconPacks({
 
   const artwork=await resolveCategoryArtwork({files,manifests,basePath,ioUtils,pathUtils,isSymlinkFor});
   warnings.push(...artwork.warnings);
-  const catalog = buildCustomIconCatalog({ files, manifests, categoryImageSources:artwork.images });
+  const catalog = buildCustomIconCatalog({ files, manifests, categoryImageSources:artwork.images, addedPictureLabels });
   return {
     basePath,
     warnings,

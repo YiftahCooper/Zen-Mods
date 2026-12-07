@@ -256,3 +256,126 @@ The first release that is not a release candidate.
   black in light mode, and in dark mode exactly Zen 1.25.1b's own dark folder
   stroke (`zen-folders.css`). Better Zen Folders uses the same value. The icon
   inside a folder with its outline stays black.
+
+## 0.4.0 (December 2026, round 3)
+
+Add Your Own Picture: the owner chose all three ways (upload, web address
+downloaded once, paste). The rules are in `src/zen-icons-sine/picture-import.mjs`,
+the network side in `src/zen-icons-sine/picture-network.mjs`, the picker part in
+`createPickerView` (`pictures` option) and the service in `initializeZenIcons`
+(`pictures`). A Codex review of the first version led to the changes marked
+"(review)".
+
+- A toolbar button (`aria-expanded`) opens a section under the search box:
+  **From a File…**, **Paste Picture**, a web-address field with **Download**, a
+  limits note and a `role="status"` line.
+- One task at a time per window, kept in the service, not the picker (review):
+  closing and reopening the picker can't start a second one; a picker opened
+  meanwhile shows the task as busy, then its outcome. Each task has an
+  `AbortController`; `dispose()` (mod unloaded, or a second copy taking over,
+  Sine #790) aborts it: the download channel is cancelled, and saving and
+  reopening the picker check the signal first.
+- Every picture goes through one path: the type is sniffed from the first bytes
+  (PNG, JPEG, WebP, AVIF via the `ftyp` major and compatible brands read on
+  four-byte boundaries (review), ICO with at least one image; GIF and SVG get
+  their own messages). It is loaded as an image; the size from the header must be
+  at most 8192 px a side and 16 megapixels (64 MB decoded) (review); then
+  `img.decode()` must succeed and the frame is drawn to a canvas and always
+  saved as a new PNG of at most 512 px (halving steps, then the final size)
+  (review). This drops animation and metadata. Not a sandboxed decoder: Gecko's
+  own decoders run in the parent process, as for any favicon.
+- Byte limits (review): 5 MB for files (`IOUtils.read` with `maxBytes` = limit
+  + 1, after a `stat` check) and downloads (`Content-Length`, then the running
+  total; the request is cancelled at once, though Necko may already have read
+  ahead: the test saw 8 to 9 MB arrive at the server before the hang-up); 32 MB
+  for clipboard pictures (the system's copy is usually an uncompressed PNG),
+  checked from the blob's size before it is read.
+- Saving (review): the file name is `<name> (<8-letter tag>).png`, with a random
+  tag never used before (not on disk, not in the ledger, not among removed
+  names), so a removed picture's name is never reused. The label is cut so the
+  name fits in 255 bytes of UTF-8, composed and decomposed (macOS) (re-check).
+  The bytes go to a short temporary name independent of the label
+  (`.adding-<tag>.tmp`, which the scanner ignores), then `IOUtils.move` with
+  `noOverwrite`; a cancel (mod unloaded) is checked again just before the move;
+  on any failure the temporary file is removed. The ledger
+  `<profile>/zen-icons-added-pictures.json` records each file's name, size and
+  SHA-256 (written with `tmpPath`); if it can't be written the picture is
+  removed again. The catalogue shows the ledger's name instead of the file name
+  (`addedPictureLabels` in `ZenCustomIconPacks.mjs`); without a ledger entry,
+  a tag-shaped name is shown without its tag.
+- The ledger is validated as a whole (`validLedger`: version 1, every entry with
+  a label, an integer size and a 64-hex SHA-256, removed names without slashes)
+  (re-check). A damaged one owns nothing. Before the next add or removal it is
+  moved aside to `zen-icons-added-pictures.json.damaged-<time>` and replaced by a
+  safe minimum: every tag-shaped file name in the folder is reserved (in
+  `removed`), none is owned, so no earlier picture becomes removable by guess.
+  A ledger that exists but can't be read or parsed counts as damaged. If even
+  its existence can't be checked, or it can't be moved aside, adding and
+  removing stop with a plain message ("ledger-unreadable").
+- Removal (review, re-check): only files in the ledger, directly in **Added
+  Pictures**, are offered. At confirmation the ledger is read again; the file is
+  renamed to `.removing-<tag>.tmp` in the same folder (one atomic move), and
+  that moved file must have the recorded size and SHA-256 ("changed"
+  otherwise). Then the ledger is written and the moved file deleted. If the
+  check or the ledger write fails, the file is moved back. So a file written at
+  the old name during the check is never deleted, and a failed ledger write
+  never leaves the picture gone. Saves and removals queue one after another.
+- Files: `nsIFilePicker`. The chooser takes focus and closes the picker (checked
+  with the real GTK chooser; setting `noautohide` after the popup opened has no
+  effect, since popups read it when they open). The runtime remembers the anchor
+  and options and opens the picker again with the outcome; Zen's tab, folder and
+  Space callers deliver choices through `onSelect`, which still works.
+- Web address (review): one Necko channel per hop, `LOAD_ANONYMOUS`,
+  `SEC_COOKIES_OMIT`, no referrer, cache bypassed, notification callbacks that
+  refuse every interface (no login prompts), `redirectionLimit = 0` so a 3xx comes
+  back with its `Location`. Before each hop the address must be http or https
+  without a user name or password, not `localhost`/`*.localhost`, and every
+  address Firefox's resolver returns must be public (not loopback, private,
+  shared, link-local, unique-local, multicast or reserved; IPv4-mapped and NAT64
+  addresses are judged by their IPv4 part). "Public" means outside every range
+  IANA's special-purpose registries list as not globally reachable; for IPv6,
+  only global unicast `2000::/3`, without `2001::/23`, `2001:db8::/32`,
+  `2002::/16` (6to4) and `3fff::/20` (re-check). The lookup gets the download's
+  signal and is cancelled on the time limit or a cancel; the wait for it ends
+  then too (re-check). When the response starts (`onStartRequest`), before any
+  of it is read or used, the address actually connected to is checked
+  (`checkConnectedPeer`): it must be public; if a proxy other than Gecko's
+  `direct` was used, or no address is reported, the response is refused as
+  "unverified" (re-check). At most 5 redirects; 20 s in all. The name comes from
+  the final address. For tests only, `ZEN_ICONS_TEST_DOWNLOAD_ORIGIN` in the
+  environment allows one exact origin.
+- Limits of the address rules (re-check). They are defence in depth, not a
+  guarantee: any web page can already make the browser load a picture from a
+  local address, and these requests carry no cookies or logins. The lookup and
+  the connection are separate, so a name that changes between them (DNS
+  rebinding) can still make the request reach a local address; the second
+  check then refuses the response, but the request itself was already sent.
+  The connection is not pinned to the checked address: Gecko has no simple
+  per-request way to do that. Users behind a proxy can't add pictures by web
+  address at all.
+- Clipboard: `navigator.clipboard.read()` for the button. Ctrl+V with only a
+  picture on the clipboard (Copy Image) fires no paste event in a text box, so
+  the key itself is handled when `Services.clipboard` has an image flavour and
+  no `text/plain`. With text as well, a paste in a text field pastes the text
+  (review); outside a field the picture is taken when the text is empty or an
+  address (`pasteWantsPicture`). The review suggested image-only Ctrl+V only
+  outside fields; it stays in the search box too, because the search box has
+  the focus whenever the picker opens and there is no text to lose.
+- Names (review): Windows device names are caught before the first dot and with
+  superscript digits (`NUL.backup`, `COM¹`).
+- Pictures directly in **Added Pictures** form a category of that name
+  (`ZenCustomIconPacks.mjs`).
+- Tests: `tests/icons/picture-import.test.mjs`,
+  `tests/icons/picture-picker-runtime.test.mjs`, and in a disposable Zen
+  `tests/native/pictures_linux.py` (69 checks; see its docstring).
+  Screenshots: `scripts/picture_shots.py`.
+- Not tested: Windows and macOS file choosers (the reopen is designed for the
+  picker closing; if it stays open there, the outcome shows in place), a screen
+  reader, private windows, DNS over HTTPS, two windows adding pictures
+  at the same moment (saves and removals from all windows share one queue in
+  the module, and the ledger is read again before every write).
+
+Folders (option E, round 3): with the outline on, the inner icon is black, or
+white when black would have less than 3:1 contrast with the folder colour
+(near-black, navy, dark red). The Better Zen Folders presets and other mid
+colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
