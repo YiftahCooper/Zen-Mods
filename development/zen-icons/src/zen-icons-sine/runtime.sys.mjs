@@ -135,10 +135,12 @@ function updatePickerWidth(document, panel, anchor) {
   const sidebar =
     anchor?.closest?.("#navigator-toolbox") ??
     document.getElementById("navigator-toolbox");
+  // A hidden or missing sidebar measures 0 px: the picker then gets the
+  // minimum width, so a width from an earlier, wider opening is not kept.
   const sidebarWidth = Math.round(sidebar?.getBoundingClientRect().width ?? 0);
   const windowWidth = document.defaultView?.innerWidth || Infinity;
   const width = Math.min(Math.max(sidebarWidth, MIN_PICKER_WIDTH), windowWidth - 16);
-  if (sidebarWidth > 0 && width > 0) {
+  if (width > 0) {
     panel.style.setProperty("--zen-icons-picker-width", `${width}px`);
     panel.setAttribute("width", String(width));
   }
@@ -1489,6 +1491,16 @@ export function initializeZenIcons(browserWindow) {
     openGeneration += 1;
     if (interval) {
       browserWindow.clearInterval(interval);
+    }
+    // A picker this copy is showing is closed, so Zen settles its open call.
+    // Otherwise a newer copy (Sine #790) would take over an open popup whose
+    // content was just removed, and it would stay blank until reopened.
+    if (view && panel && ["open", "showing"].includes(panel.state)) {
+      try {
+        panel.hidePopup();
+      } catch (error) {
+        console.error(`${PREFIX} unable to close the picker`, error);
+      }
     }
     view?.destroy();
     folderObserver?.disconnect();

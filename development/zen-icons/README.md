@@ -209,3 +209,16 @@ Checked in a disposable Zen 1.25.1b (see the polish report for the full list).
   folder-colour shot also stages Better Zen Folders). Note for harnesses: closing
   Zen's own empty start tab (`zen-empty-tab`) makes Zen 1.25.1b hang on quit and
   lose the session, with or without mods; the script leaves it open.
+
+## Release Candidate 0.3.0-rc.10 (review fixes)
+
+- A second load while the picker was open left it blank (the old copy removed
+  its view but the popup stayed open). `dispose` now closes a picker it is
+  showing, so Zen settles its open call and the next opening builds the new view.
+- Emoji queries are recognised before text tokenisation: keycaps (`1️⃣`), flags,
+  ZWJ sequences and skin tones (ignored) find the emoji. A query with no emoji
+  part (a lone variation selector or joiner) finds nothing instead of everything.
+- A sidebar that measures 0 px now gets the minimum width, capped by the window,
+  instead of keeping a width from an earlier opening.
+- Search reads at most 200 characters and 16 distinct words, so a long paste
+  cannot stall the window.

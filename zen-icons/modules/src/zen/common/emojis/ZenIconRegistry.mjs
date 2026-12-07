@@ -171,21 +171,50 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
   return { score, matchedTerms };
 }
 
-// Emoji variation selectors (text/emoji style) do not change which emoji it is.
-const bareEmoji = (value) => String(value).replace(/[\uFE0E\uFE0F]/g, "");
+// Variation selectors (text/emoji style) and skin tones do not change which
+// emoji it is; the catalogue lists each emoji once, without a skin tone.
+const bareEmoji = (value) =>
+  String(value).replace(/[\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, "");
+
+// A pasted emoji is searched as a symbol, before text tokenization: a keycap
+// such as 1\uFE0F\u20E3 would otherwise be read as the digit "1". The query
+// must contain a real emoji part (pictograph, keycap mark or flag letter) and
+// nothing but emoji parts and spaces, so plain digits stay a text search.
+const EMOJI_PART = /[\p{Extended_Pictographic}\u20E3\p{Regional_Indicator}]/u;
+const ONLY_EMOJI = /^[\p{Extended_Pictographic}\p{Emoji_Component}\p{Emoji_Modifier}\u20E3\uFE0E\uFE0F\u200D\s]+$/u;
+const isEmojiQuery = (value) => EMOJI_PART.test(value) && ONLY_EMOJI.test(value);
+
+// Long pastes: only this much of the query is searched, and each distinct
+// word once, so the picker stays responsive.
+const MAX_QUERY_LENGTH = 200;
+const MAX_QUERY_TERMS = 16;
 
 // A query with no letters or digits, such as a pasted emoji, finds the emoji
-// that contain it, exact matches first, instead of showing every icon.
+// that contain it, exact matches first, instead of showing every icon. Several
+// emoji separated by spaces find any of them. A part with no emoji in it (a
+// lone variation selector, joiner or punctuation) finds nothing.
 function searchBySymbol(records, symbol, providers) {
-  const wanted = bareEmoji(symbol);
+  const wanted = [
+    ...new Set(
+      symbol
+        .split(/\s+/)
+        .map(bareEmoji)
+        .filter((part) => EMOJI_PART.test(part)),
+    ),
+  ];
+  if (!wanted.length) return [];
   return records
-    .filter(
-      (record) =>
-        providers.has(record.provider) &&
-        record.kind === "emoji" &&
-        bareEmoji(record.source).includes(wanted),
-    )
-    .map((record, index) => ({ record, index, exact: bareEmoji(record.source) === wanted }))
+    .filter((record) => providers.has(record.provider) && record.kind === "emoji")
+    .map((record, index) => {
+      const source = bareEmoji(record.source);
+      return {
+        record,
+        index,
+        exact: wanted.includes(source),
+        match: wanted.some((part) => source.includes(part)),
+      };
+    })
+    .filter((result) => result.match)
     .sort((a, b) => b.exact - a.exact || a.record.order - b.record.order || a.index - b.index)
     .map((result) => result.record);
 }
@@ -195,9 +224,15 @@ export function searchIconRecords(
   query,
   { providers = new Set(ICON_PROVIDERS) } = {},
 ) {
-  const normalizedQuery = normalizeSearchText(query);
-  const queryTerms = tokenizeSearchText(normalizedQuery);
-  const symbol = String(query ?? "").trim();
+  const symbol = String(query ?? "").slice(0, MAX_QUERY_LENGTH).trim();
+  if (symbol && isEmojiQuery(symbol)) {
+    return searchBySymbol(records, symbol, providers);
+  }
+  const normalizedQuery = normalizeSearchText(symbol);
+  const queryTerms = [...new Set(tokenizeSearchText(normalizedQuery))].slice(
+    0,
+    MAX_QUERY_TERMS,
+  );
   if (!queryTerms.length && symbol) {
     return searchBySymbol(records, symbol, providers);
   }
