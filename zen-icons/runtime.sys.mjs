@@ -14,7 +14,7 @@ import { readPickerDefaults, writePickerDefaults } from "./modules/src/zen-icons
 import { categoryDisplayName } from "./modules/src/zen/common/emojis/ZenIconCategories.mjs";
 import {connectIconSettings} from './modules/src/zen-icons-sine/settings.mjs';
 import {connectIconGestures} from './modules/src/zen-icons-sine/icon-gestures.mjs';
-import { folderSelectionValueForRecord } from "./modules/src/zen-icons-sine/folder-icon-source.mjs";
+import { folderLucideSourceForStoredValue, folderSelectionValueForRecord } from "./modules/src/zen-icons-sine/folder-icon-source.mjs";
 import { findFolderForAnchor } from "./modules/src/zen-icons-sine/folder-anchor.mjs";
 import { writeFolderIcon } from "./modules/src/zen-icons-sine/folder-icon-writer.mjs";
 import {customStoragePaths,ensureCustomStorage,CUSTOM_CONTENT_PREFIX,LEGACY_CUSTOM_CONTENT_PREFIX,canonicalCustomSource,customSourceParts} from './modules/src/zen-icons-sine/custom-storage.mjs';
@@ -963,13 +963,16 @@ export function initializeZenIcons(browserWindow) {
   });
   const refreshFolder = (folder) => {
     if (stopped || !folder) return;
-    if(customStoragePrepared){
-      const source=folderIconHref(folder);
-      if (!checkedFolderHrefs.has(folder) || checkedFolderHrefs.get(folder) !== source) {
-        const next=canonicalSource(source);
-        if(next && next!==source)updateFolderIcon(browserWindow.document,folder,next);
-        checkedFolderHrefs.set(folder, folderIconHref(folder));
-      }
+    const source=folderIconHref(folder);
+    if (!checkedFolderHrefs.has(folder) || checkedFolderHrefs.get(folder) !== source) {
+      // Lucide choices saved as file:// URLs (before 0.3.0-rc.8) painted
+      // nothing; point them at the packaged chrome:// asset. updateFolderIcon
+      // fires TabGroupUpdate, so Zen saves the new href.
+      const next=folderLucideSourceForStoredValue(source)
+        ?? (customStoragePrepared ? canonicalSource(source) : null);
+      if(next && next!==source)updateFolderIcon(browserWindow.document,folder,next);
+      // Custom sources are re-checked until custom storage is ready.
+      if(customStoragePrepared)checkedFolderHrefs.set(folder, folderIconHref(folder));
     }
     if (!folderStates.has(folder))
       folderStates.set(folder, { before: readPaint(folder) });

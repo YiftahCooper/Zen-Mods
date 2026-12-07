@@ -149,6 +149,16 @@ test("own canonicalising folder href write does not queue another folder refresh
   } finally { f.dispose(); }
 });
 
+test("startup moves a Lucide folder icon saved as file:// to its chrome:// address", async () => {
+  const f = await fixture();
+  f.folder.append(f.innerImage);
+  f.innerImage.setAttribute("href", "file:///C:/Profile/chrome/sine-mods/zen-icons-local/lucide/briefcase.svg");
+  await tick(); await tick();
+  try {
+    assert.equal(f.innerImage.getAttribute("href"), "chrome://sine/content/zen-icons-local/lucide/briefcase.svg");
+  } finally { f.dispose(); }
+});
+
 test("bursts of folder records coalesce into one frame that refreshes each folder once", async () => {
   const f = await fixture();
   await tick(); await tick();
