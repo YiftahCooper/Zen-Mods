@@ -13,7 +13,7 @@ root are generated from these.
   and tests (`npm test`, plus native probes in `tests/native/`).
 - [Better Pins](better-pins/README.md): preserved candidate source and fixtures; not
   currently published as a mod.
-- [Sports sidebar investigation](sports-sidebar/README.md): diagnosis, later native
+- [Tall-folder sidebar investigation](tall-folder-sidebar/README.md): diagnosis, later native
   verification and links to the independently published SuperPins repair.
 
 - [Glance Controls](glance-controls/README.md): unit tests (jsdom), native checks and the

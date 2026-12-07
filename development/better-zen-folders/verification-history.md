@@ -11,7 +11,7 @@
 ## 2026-10-25: folder-plus tabs start inside their folder, 0.3.26
 
 The recording shows a newly chosen page briefly below the regular-area separator
-before moving into Sports. The retained 0.3.25 package reproduces that sequence in
+before moving into the tall folder. The retained 0.3.25 package reproduces that sequence in
 fresh Zen 1.23.4b / Gecko 158.0.1: TabOpen reports no group, and the first two
 sampled animation frames place the selected tab in the regular area. The folder
 transaction previously waited for delayed ZenURLBarClosed confirmation to group it.
@@ -416,7 +416,7 @@ while its confirmed stock-updater custom-artwork deletion fault is repaired.
 Still open: possible persistent folder-colour darkening and the earlier native
 rename/Enter crash/intermittent loader-attachment anomaly. Collective native
 focus fading is deliberately excluded from the colour bug, as instructed. The
-separate Sports layout issue remains outside this change; no general
+separate tall-folder layout issue remains outside this change; no general
 shared-scrolling feature was added. Earlier 0.3.18 unloaded-drag statements below
 are historical and superseded by the reproduced repair in this section.
 
@@ -479,7 +479,7 @@ gate in BZF, installed Icons, or native drag-source admission. No trusted failin
 gesture proves which boundary is responsible; no speculative gesture fix was
 added. Possible persistent colour darkening and the earlier native rename/Enter
 crash/loader anomaly also remain open. Native collective focus fading and the
-separate Sports layout issue remain outside this repair.
+separate tall-folder layout issue remain outside this repair.
 
 ## 2026-10-15: authorised closed shared-test update
 
@@ -1233,7 +1233,7 @@ and local BZF enablement/update flags; see `artifacts/round3-review/staging-afte
 
 This is not a live Zen acceptance claim. No user browser was launched, controlled
 or closed; no everyday-profile state or global native preference was changed.
-The Sports scrolling investigation remains separate, with no safeguard or
+The tall-folder scrolling investigation remains separate, with no safeguard or
 shared-scrolling feature introduced here.
 
 ## 2026-09-21: roomier checkbox worksheet (document-only revision)
@@ -1316,7 +1316,7 @@ Enter after the folder New Tab dialogue opens. All earlier artifacts remain.
 
 No Zen window has been launched, attached to or controlled. Native Windows
 appearance, runtime activation and user acceptance are still required. The
-custom-colour Cancel darkening diagnosis and the deferred external-mod Sports
+custom-colour Cancel darkening diagnosis and the deferred external-mod tall-folder
 issue are not resolved by this candidate's local tests.
 
 ## 2026-09-21: 0.3.3 Round 3 feedback corrections
@@ -1360,7 +1360,7 @@ and `preservation-check.json`; the historical `round2` release token is not the
 manual checklist round. Activation is **not-launched**. No desktop/Computer Use,
 Zen launch/attachment/control, everyday-profile write, commit or publication
 occurred. Native/visual acceptance, custom-colour Cancel diagnosis and the
-deferred Sports/external-mod work are not resolved by these local gates.
+deferred tall-folder/external-mod work are not resolved by these local gates.
 
 ## 2026-09-21: approved 0.3.2 clickable gutter addendum
 
@@ -1421,12 +1421,12 @@ failure in the user's running window has not been observed or proven; the
 targeting gap is reproduced in an isolated fixture. Full investigation and
 remaining boundaries: `docs/reports/2026-09-21-sticky-menu-repair.md`.
 
-## 2026-09-21: 0.3.1 — remove the Sports scrolling workaround
+## 2026-09-21: 0.3.1 — remove the tall-folder scrolling workaround
 
 At the user's agreement, removed only the overflow shared-scroll rule from
 production CSS. No safeguard toggle or general shared-scrolling feature was
 added. The runtime and preferences are byte-identical to 0.3.0, preserving the
-Sticky/dog-ear/chevron/drag candidate for manual Round 3. Sports repair is deferred
+Sticky/dog-ear/chevron/drag candidate for manual Round 3. tall-folder repair is deferred
 to a separate task about the implicated external mods after finalisation.
 
 The new native/external scroll-ownership regression failed with the old rule:
@@ -1434,7 +1434,7 @@ ordinary section height changed from 0 to 1636 px in the SuperPins fixture.
 It passed after removal across 24 mode/size/load-order combinations and collapse.
 The old remedy now exists only as an explicitly historical test fixture; its
 reachability/tradeoff evidence and the original report/artifacts remain retained.
-Current production does **not** claim to fix the Sports incident.
+Current production does **not** claim to fix the tall-folder incident.
 
 Fresh verification: **402/402 JavaScript tests, no failures or skips**, **13/13
 Python package tests**, runtime syntax, and `git diff --check` passed. These
@@ -1485,7 +1485,7 @@ within its inspected scope; it is not a live-browser acceptance claim. Controlle
 SHA-256 at final review/source gates:
 `7CF7B529FBE63CBF042BD1F72D85CEE7C1BB0A73A42CBB6F13AED8A0BEED1958`.
 
-Sports: a zero-height ordinary-tab section was reproduced with the installed
+tall-folder: a zero-height ordinary-tab section was reproduced with the installed
 SuperPins and sticky New Tab layout mechanisms. The new scoped overflow fallback
 passed 18 affected size/mode/load-order combinations. Its shared-outer-scroll
 tradeoff is documented. This is a proven CSS mechanism and high-confidence

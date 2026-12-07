@@ -200,7 +200,7 @@ all match `#51c67c`; the lower icon and adjacent background darken together,
 consistent with the picker shadow. The added popup clearance targets that
 overlap; it is not a claim that every darkening report has been resolved.
 Saved colours, palette values and native window-focus effects are unchanged.
-The Sports-folder scrolling conflict remains deferred to the other mods; this
+The Tall-folder scrolling conflict remains deferred to the other mods; this
 candidate contains no scrolling safeguard or shared-scrolling feature.
 The guarded disposable-profile installer also refreshes BZF's registry metadata:
 Sine needs `preferences` in `mods.json`, not just in `theme.json`, to show settings.
@@ -525,18 +525,18 @@ replacing its destination or detaching the target during dispatch.
 Hovering the chooser preserves an already drag-opened path without starting a
 new folder-expansion timer. Ordinary folder-header hover keeps its own delay.
 
-### Deferred Sports scrolling issue
+### Deferred tall-folder scrolling issue
 
-The Sports investigation found a reproducible zero-height ordinary-tab viewport
+The tall-folder investigation found a reproducible zero-height ordinary-tab viewport
 when external split-scrolling rules meet tall pinned-folder content. At the
 user's request, 0.3.1 removes the workaround previously included in 0.3.0.
 Better Zen Folders does not change the ordinary section's scrolling layout or
 provide a shared-scrolling setting. The external issue can therefore still
 occur until the responsible rules are verified and fixed in a separate task.
 The diagnosis, measurements and historical workaround tests remain available;
-they do not imply that the current candidate fixes Sports.
+they do not imply that the current candidate fixes the tall-folder issue.
 
-See `docs/reports/2026-09-20-sports-folder-investigation.md` for the proven CSS
+See `docs/reports/2026-09-20-tall-folder-investigation.md` for the proven CSS
 mechanism and the limits of attribution to the real-profile recording, and
 `docs/reports/2026-09-20-colour-cancel-investigation.md` for the unresolved
 native-picker/paint evidence boundary. No real-profile fix is claimed without

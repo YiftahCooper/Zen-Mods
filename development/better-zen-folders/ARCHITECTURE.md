@@ -60,7 +60,7 @@ must release ownership without overwriting another mod's subsequent changes.
 - Do not modify Sine as an implementation prerequisite. Internal native identifiers
   and unrelated uses of pinning remain compatible; native commands cannot be renamed
   in a way that misrepresents what they actually do.
-- The Sports scrolling issue is a separate external-mod investigation. A general
+- The tall-folder scrolling issue is a separate external-mod investigation. A general
   shared-scrolling override is deliberately absent from Better Zen Folders.
 
 ## Persisted state and recovery

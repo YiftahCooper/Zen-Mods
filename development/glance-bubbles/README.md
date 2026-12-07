@@ -2,10 +2,9 @@
 
 Status on 2026-12-07: version 0.1.9 ([`glance-bubbles/`](../../glance-bubbles/)) is on
 `main`; 0.1.10 and 0.1.11 (split view fix, settings preview alignment, refused hide; see
-"Polish pass") wait on a branch for the owner. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
-fixed (see "Owner feedback"); he then asked for a final review and release without
-trying the last fixes himself (0.1.4), and updated his everyday copy to it. 0.1.5 adds
-his next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that
+"Polish pass") wait on a branch for the owner. Trying 0.1.0-0.1.2 turned up three problems, all
+fixed (see "Owner feedback"); 0.1.4 was released after a final review. 0.1.5 adds
+the next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that
 (see "Owner requests on 0.1.5"). Two independent reviews and 47 native checks (see "Tests") back it.
 
 ## The idea
@@ -33,8 +32,7 @@ previews that collapse into a bubble).
   bubbles go with it; come back and they're there.
 - **After a restart, minimised pages come back as bubbles on their tab.** (A normal Glance
   comes back as an ordinary tab; see below.)
-- The owner rarely uses more than one Zen window: multi-window must not break, but is low
-  priority.
+- Multiple windows must not break, but are low priority.
 - Glance Bubbles is its own mod. Glance Controls can learn to position the Minimise button
   later, as a separate change.
 
@@ -258,8 +256,7 @@ window (both mods load, no errors).
 
 ## Owner requests on 0.1.4 (2026-12-04), in 0.1.5
 
-- **"A slider that users drag right and left that changes the size of bubbles, with a
-  preview in the mod settings."** Sine's preference types are only checkbox, dropdown,
+- **A size slider with a preview in the mod settings.** Sine's preference types are only checkbox, dropdown,
   text box and separator (`src/core/preferences.sys.mjs`), so the mod adds a second
   script, `glance-bubbles-settings.uc.js`, loaded into `about:preferences` (Sine loads a
   mod's `.uc.js` into any chrome document whose address matches its `include`). In
@@ -272,23 +269,20 @@ window (both mods load, no errors).
   choice (small 36, medium 44, large 56) is carried over once and then cleared. When the
   size grows, bubbles that now overlap move to the nearest free spot just above or
   below, once per tab and size.
-- **"The × to close has a small delay between showing up and the mouse hovering over
-  it."** Read as: the × appears a moment after the pointer arrives. Two causes, both
+- **The × appeared a moment late on hover.** The × appeared a moment after the pointer arrives. Two causes, both
   fixed: the × faded in over 100 ms, and it pokes out of the circle's corner, where the
   pointer wasn't yet "on" the bubble (hit-testing follows the round shape), so it only
   appeared once the pointer moved into the circle. It now appears at once (it still fades
   out), and an invisible `::before` over that corner belongs to the bubble. A tap on the
   corner while the × is hidden still restores rather than closes.
-- **"Make the bubble slightly clearer with an outline; if both pages are dark mode the
-  bubble is hard to make out."** A 2 px ring in the text colour at 55 %, with a 1.5 px
+- **An outline, so a bubble is visible when both pages are dark.** A 2 px ring in the text colour at 55 %, with a 1.5 px
   hairline in the bubble's own colour around it, so one of the two contrasts with any
   page. The bubble is now `box-sizing: border-box`, so it is exactly the chosen size, and
   the loading ring is drawn in CSS pixels at a fixed 4 px outside the edge for any size.
 
 ## Owner requests on 0.1.5 (2026-12-04), in 0.1.6
 
-- **"It's kind of a square fadeaway into the circular bubble; make it more like it's
-  fading into a circle."** Three changes to the Minimise animation:
+- **Minimise should fade into a circle, not a square.** Three changes to the Minimise animation:
   - The page's `.browserStack` gets an animated `clip-path: inset(... round ...)` that
     goes from the Glance's rounded rectangle to a centred circle (reached at 70% of the
     way), so it arrives as a circle exactly the bubble's size. The clip is on the page,
@@ -302,14 +296,13 @@ window (both mods load, no errors).
     65-100%) are unchanged, so the earlier "gap in time" fix holds.
 
   The clip is the one animated property that may not run on the compositor.
-- **"An option in settings to disable animations, in case of performance problems on
-  weaker PCs."** Checkbox `glance.bubbles.animations` (on by default). Off: no Minimise
+- **A setting to turn animations off, for weaker PCs.** Checkbox `glance.bubbles.animations` (on by default). Off: no Minimise
   animation (the Glance becomes its bubble at once), and the layer gets `no-motion`, which
   chrome.css treats like the system's "reduce motion" (no spin, pulse, × fade or hover
   transition; the loading ring shows still).
 
-- **"If you click off the side of the Glance onto the main tab, that closes the Glance.
-  Make the default minimise it to a bubble, with a setting to switch this off."** (0.1.7)
+- **A click beside the Glance should minimise it, not close it, with a setting to
+  switch this off.** (0.1.7)
   Zen closes on a `click` on `#tabbrowser-tabpanels` whose target is the Glance overlay
   and whose `originalTarget` isn't the page (`onOverlayClick`, bubble phase). The mod
   listens on the same element in the capture phase with the same test, stops Zen's

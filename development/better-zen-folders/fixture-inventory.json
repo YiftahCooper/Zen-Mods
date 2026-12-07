@@ -253,8 +253,8 @@
     },
     {
       "path": "tests/folder-rename.test.mjs",
-      "bytes": 16101,
-      "sha256": "b07865908be2db910894057656687c68c5ad3cceaa2e135678691b1c78e8d66f"
+      "bytes": 16103,
+      "sha256": "6c7805b1c9907b483f80928931679dddbf650b574ab4c84d74d573eb1540b43a"
     },
     {
       "path": "tests/folder-space-colour.test.mjs",
@@ -417,9 +417,9 @@
       "sha256": "a8ffaa3b942ca0c0f9e4c885faf7c8d6e319a8d797c44237e6fca33e4c5d4a66"
     },
     {
-      "path": "tests/sports-layout.test.mjs",
-      "bytes": 17205,
-      "sha256": "6caf96eff65f099ed7a6283504f1fe9f1144d499fef3887fbf1154a1cde89040"
+      "path": "tests/tall-folder-layout.test.mjs",
+      "bytes": 17238,
+      "sha256": "6ea8de20f70e0231be4c8635f350457bcb5e3e577f47bb07ed693e7c00acecf7"
     },
     {
       "path": "tests/staging.test.mjs",

@@ -6,7 +6,7 @@ description: Use when writing, reviewing, refactoring, profiling or testing Zen 
 # Zen / Sine mod development
 
 The performance rules come from the November 2026 audit of these mods
-(`development/perf-audit-2026-11/`). The owner's everyday Zen holds about 300 tabs,
+(`development/perf-audit-2026-11/`). Everyday profiles can hold hundreds of tabs,
 so any work that scales with the number of tabs runs hundreds of times per event.
 
 Rules marked **(checked 2026-12-03)** were re-tested on Zen 1.25b (Firefox 161) in a
@@ -51,8 +51,8 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
    scroll and resize listeners `{passive:true}`.
 8. **Cache prefs.** Read them once, then update the cache from a pref observer.
 9. **Call `SessionStore.setCustomTabValue` only when the value changed.** Each call marks
-   the window dirty and schedules a full session save (the session file is about 15 MB in
-   the everyday profile). Calls are batched into the next save, at most one per save
+   the window dirty and schedules a full session save (the session file can be many megabytes
+   in a heavy profile). Calls are batched into the next save, at most one per save
    interval (about 15 s while active), so the cost is an extra save, not one per call
    **(checked 2026-12-03 in SessionStore/SessionSaver source)**. Values set this way
    survive a restart **(checked 2026-12-03)**.

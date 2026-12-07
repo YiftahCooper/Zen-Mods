@@ -9,7 +9,7 @@ const productionCss=await readFile(new URL('../chrome.css',import.meta.url),'utf
 
 // Historical 0.3.0 workaround, retained only as diagnostic evidence. The user
 // deferred fixing the external scrolling mods; 0.3.1 must not ship this override.
-// These characterization checks do NOT prove current production fixes Sports.
+// These characterization checks do NOT prove current production fixes the tall-folder issue.
 const historicalSafeguardCss=`
 @media (-moz-pref("zen.tabs.vertical")) {
   #tabbrowser-arrowscrollbox > zen-workspace[active="true"] >
@@ -33,7 +33,7 @@ const historicalSafeguardCss=`
  * Adaptations: XUL defaults -> HTML; arrowscrollbox -> x-arrowscrollbox to allow
  * an HTML shadow root. 40px rows and viewport heights are synthetic inputs.
  * Native JS/APZ/painting is not executed. Full historical evidence remains in
- * artifacts/sports-investigation; this suite neither reads nor writes it.
+ * artifacts/tall-folder-investigation; this suite neither reads nor writes it.
  */
 const nativeCss=`
 zen-workspace {flex-direction:column;position:absolute;height:100%;overflow:hidden;width:100%}
@@ -101,9 +101,9 @@ async function makePage(browser,{pins=false,sticky=false,children=35,height=700,
     <div id="tabbrowser-arrowscrollbox" flex="1"><zen-workspace active="${active}">
       <vbox class="zen-current-workspace-indicator">Home</vbox>
       <x-arrowscrollbox orient="vertical" class="workspace-arrowscrollbox" ${overflow?'overflowing':''}>
-        <vbox class="zen-workspace-pinned-tabs-section"><zen-folder id="sports">
-          <div class="tab-group-label-container">Sports</div><div class="tab-group-container">
-          ${Array.from({length:children},(_,i)=>`<div class="tabbrowser-tab">Sports child ${i+1}</div>`).join('')}</div>
+        <vbox class="zen-workspace-pinned-tabs-section"><zen-folder id="tall-folder">
+          <div class="tab-group-label-container">Reading list</div><div class="tab-group-container">
+          ${Array.from({length:children},(_,i)=>`<div class="tabbrowser-tab">Child ${i+1}</div>`).join('')}</div>
         </zen-folder><zen-folder collapsed><div class="tab-group-label-container">Zen</div></zen-folder></vbox>
         <vbox class="zen-workspace-normal-tabs-section"><hbox id="tabbrowser-arrowscrollbox-periphery">
           <toolbarbutton id="tabs-newtab-button" class="toolbarbutton-1">+</toolbarbutton></hbox>
@@ -131,7 +131,7 @@ async function measure(page,{collapsed=false,end=false}={}) {
   return page.evaluate(({collapsed,end})=>{
     const scroll=document.querySelector('x-arrowscrollbox').shadowRoot.querySelector('.scrollbox');
     const normal=document.querySelector('.zen-workspace-normal-tabs-section');
-    document.querySelector('#sports').toggleAttribute('collapsed',collapsed);
+    document.querySelector('#tall-folder').toggleAttribute('collapsed',collapsed);
     scroll.scrollTop=end?1e7:0;normal.scrollTop=end?1e7:0;
     const visible=e=>{
       const r=e.getBoundingClientRect(),nr=normal.getBoundingClientRect(),sr=scroll.getBoundingClientRect();
@@ -213,7 +213,7 @@ test('historical safeguard exposes its persistent shared-scroll tradeoff under a
         if(overflowing===host.hasAttribute('overflowing'))return;
         requestAnimationFrame(()=>{host.toggleAttribute('overflowing',overflowing);window.overflowTransitions.push(overflowing)});
       });
-      observer.observe(slot);observer.observe(scroll);window.sportsObserver=observer;
+      observer.observe(slot);observer.observe(scroll);window.tallFolderObserver=observer;
     });
     const settle=async()=>page.evaluate(async()=>{for(let i=0;i<8;i++)await new Promise(requestAnimationFrame);return {overflow:document.querySelector('x-arrowscrollbox').hasAttribute('overflowing'),transitions:[...window.overflowTransitions]}});
     const small=await settle();

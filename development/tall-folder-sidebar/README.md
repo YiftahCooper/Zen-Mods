@@ -1,4 +1,4 @@
-# Sports sidebar investigation: recovery summary
+# Tall-folder sidebar investigation: recovery summary
 
 This is a technical summary of a separate sidebar-scrolling investigation, not a
 Better Zen Folders feature or a saved user profile. No personal recordings, tab

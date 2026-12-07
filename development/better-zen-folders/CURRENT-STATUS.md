@@ -221,11 +221,11 @@ redesign and folders in either zone. Its feasibility experiments are not shipped
 folder-mod features. Keep folder-specific pin/navigation/close/recovery fixes here.
 Do not delay the folder release for the larger redesign or silently introduce it.
 
-**Sports sidebar scrolling** concerns external split-scrolling rules. Expanding a
+**Tall-folder sidebar scrolling** concerns external split-scrolling rules. Expanding a
 tall folder made ordinary tabs inaccessible; collapse restored them. The supported
 CSS mechanism can drive the regular-tab viewport to zero height while content
 remains present. Early attribution was inferential; later separate native and
 temporary everyday-window evidence superseded that limitation. See the
-[Sports investigation recovery summary](../sports-sidebar/README.md) and its
+[tall-folder investigation recovery summary](../tall-folder-sidebar/README.md) and its
 public SuperPins repair links. This is not a fixed Better Zen Folders bug, and
 shared scrolling must not be added here as its workaround.

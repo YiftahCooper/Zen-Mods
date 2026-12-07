@@ -351,14 +351,14 @@ test("browser rename adapter limits activation to the painted folder text", () =
   const row = { parentElement: folder };
   const label = {
     parentElement: row,
-    textContent: "Sports",
+    textContent: "Archive",
     getBoundingClientRect: () => ({ left: 100, right: 300, top: 20, bottom: 50 }),
   };
   folder.labelElement = label;
   const canvas = {
     getContext: () => ({
       font: "",
-      measureText: value => ({ width: value === "Sports" ? 54 : 0 }),
+      measureText: value => ({ width: value === "Archive" ? 54 : 0 }),
     }),
   };
   const adapters = createBrowserFolderDoubleClickRenameAdapters({

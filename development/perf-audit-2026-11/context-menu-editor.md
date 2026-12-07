@@ -64,7 +64,7 @@ the 2 s owner-settle `setTimeout` (`controller.mjs:19-24`). It is armed only aft
   collect native menu IDs (`entry.mjs:58-65`, `sources.mjs:7-20`). Done per window, every startup. **Med (one-off).**
 - `loadMods()` runs twice per window: once in the source tracker (`sources.mjs:104`) and once for owner settings
   (`owner-settings.mjs:74`). Owner settings also fetches every installed mod's `preferences.json`
-  (`owner-settings.mjs:50-52`; 41 mods installed, 25 enabled).
+  (`owner-settings.mjs:50-52`; dozens of mods in a typical setup).
 - Cascading refreshes: initial `sync()` (`controller.mjs:397`), then `controller.refresh()` (`entry.mjs:80`), then
   `setBrowserIds → onChange → refresh` (`sources.mjs:105`), then the first `loadMods` diff `→ onChange → refresh`
   (`sources.mjs:46-47`). That is about **3–4 full sync+reconcile passes per window at startup**, each with
