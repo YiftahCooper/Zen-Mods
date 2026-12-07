@@ -24,13 +24,17 @@ export function createIconCatalog(baseURL = DEFAULT_ICON_BASE) {
   return Object.freeze({
     entries,
     find(pack, id) { return byChoice.get(`${pack}:${id}`) || null; },
-    mapped(pack, nativeId, l10nId) {
+    /** Exact choices: by row ID, then localization ID, then (for an ID-less row
+     * of one of the collection's mods) by that mod's ID and the row's label. */
+    mapped(pack, nativeId, l10nId, modId, label) {
       const mapping = data.mappings[pack];
       if (!mapping) return null;
+      const rows = typeof modId === 'string' && mapping.byModLabel && Object.hasOwn(mapping.byModLabel, modId) ? mapping.byModLabel[modId] : null;
       const id = typeof nativeId === 'string' && Object.hasOwn(mapping.byId, nativeId)
         ? mapping.byId[nativeId]
         : typeof l10nId === 'string' && Object.hasOwn(mapping.byL10n, l10nId)
-          ? mapping.byL10n[l10nId] : null;
+          ? mapping.byL10n[l10nId]
+          : !nativeId && rows && typeof label === 'string' && Object.hasOwn(rows, label) ? rows[label] : null;
       return id ? byChoice.get(`${pack}:${id}`) || null : null;
     },
   });

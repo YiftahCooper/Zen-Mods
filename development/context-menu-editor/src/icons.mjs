@@ -14,7 +14,7 @@ const FAMILIES = [
   ['translations', /\b(?:translate|translation|translations)\b/u],
   ['spell-check', /\b(?:define|definition|dictionary|spell)\b/u],
   ['search-glass', /\b(?:search|find)\b/u], ['print', /\bprint\b/u],
-  ['bookmark', /\bbookmark\b/u], ['share', /\bshare\b/u], ['open', /\bopen\b/u],
+  ['bookmark-hollow', /\bbookmark\b/u], ['share', /\bshare\b/u], ['open', /\bopen\b/u],
   ['settings', /\b(?:settings|configure|preferences)\b/u], ['edit', /\b(?:edit|rename)\b/u],
   ['close', /\bclose\b/u], ['hide', /\bhide\b/u], ['reload', /\b(?:reload|refresh)\b/u],
   ['pin', /\bpin\b/u], ['unpin', /\bunpin\b/u], ['help', /\bhelp\b/u],
@@ -97,7 +97,7 @@ export function createIconService(window, {baseURL = DEFAULT_ICON_BASE, fetch:fe
       try { return {type:'text',text:textIcon(icon.text,window).text,source:'custom'}; } catch { /* Invalid saved choices fall back safely. */ }
     }
     const pack = options.iconPack === 'zen' ? 'zen' : 'fluent';
-    const exact = catalog.mapped(pack,descriptor.nativeId,descriptor.l10nId);
+    const exact = catalog.mapped(pack,descriptor.nativeId,descriptor.l10nId,descriptor.source?.kind === 'mod' ? descriptor.source.id : null,descriptor.label);
     if (exact) return asset(exact,'builtin');
     if (typeof descriptor.iconURL === 'string' && descriptor.iconURL.length <= LOCAL_LIMIT && IMAGE_SCHEMES.test(descriptor.iconURL)) {
       return {type:'image',src:descriptor.iconURL,monochrome:options.monochromeExtensions === true,source:'owner'};

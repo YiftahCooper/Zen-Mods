@@ -26,6 +26,44 @@ FLUENT_GLYPHS = {
     "highlight": {"label":"Highlight", "file":"assets/Highlight/SVG/ic_fluent_highlight_20_regular.svg",
                   "originalSha256":"32a83b8b6ecfc870fd1b633dfaa0a997128f7d3fe168affec723045a29f71d0d",
                   "sha256":"f5131100958ffe9ce8dff44f0222c425cd1639b8050813091b14d6dee0c67a60"},
+    # 0.2.11: icon audit (b20). Outline glyphs for rows that had a filled badge, a
+    # placeholder, a wrong meaning or the same icon as a neighbour.
+    "dismiss-square-multiple": {"label":"Close multiple", "file":"assets/Dismiss Square Multiple/SVG/ic_fluent_dismiss_square_multiple_20_regular.svg",
+                               "originalSha256":"98319dcb07acb8755f3fb383f1be13acb6d4f5c63f479f05ea5c4a45414b9fcf",
+                               "sha256":"a43777d7fcb5e415104993ac4e781c5675bae0143d05696e1ce359777769ee16"},
+    "dismiss-square": {"label":"Close one", "file":"assets/Dismiss Square/SVG/ic_fluent_dismiss_square_20_regular.svg",
+                      "originalSha256":"a10d7236f10c914ef5f3a5f9892061fefe443a5ee7dbc6d69cd2b32cadf55b50",
+                      "sha256":"d299390b8bf2a1e869be5c01254a3e26688b2f432087023d343edfd50a1987b7"},
+    "link-edit": {"label":"Edit link", "file":"assets/Link Edit/SVG/ic_fluent_link_edit_20_regular.svg",
+                 "originalSha256":"ae34728b8b4ac92f14cf665546cafc0ae8e311c43f17a33ae6c1c33e27a8bf91",
+                 "sha256":"a26732b876e22ce7d189d21998f437399faeab023ac6b7e92ccc57aa436ef0a6"},
+    "arrow-reset": {"label":"Reset", "file":"assets/Arrow Reset/SVG/ic_fluent_arrow_reset_20_regular.svg",
+                   "originalSha256":"8f7ee75b0194f186e8de8de57272c0237f10fae1c9dcd0d579ec241848324296",
+                   "sha256":"0e891c61b6b220d4cc377998eb01b4455ac79d3e328e8333fd6edd848d496864"},
+    "window-new": {"label":"New window", "file":"assets/Window New/SVG/ic_fluent_window_new_20_regular.svg",
+                  "originalSha256":"5fcced8c614f8d4567fc23c04e249b381d0dfcfe0dd88ec6a8446eb28d16e6b3",
+                  "sha256":"fdd41480d347fe5eb991cbd7e831c7cd01716bd1437e1c105cfa33f8ce119c0a"},
+    "phone": {"label":"Phone", "file":"assets/Phone/SVG/ic_fluent_phone_20_regular.svg",
+             "originalSha256":"f8986c14a1f92b5d3f63defe21d0f6467c8f41896ca6d4f569ea2f52a0bc30de",
+             "sha256":"d3e7950b009bd855b8d41de89b74eb5149addb6803bc4907d3348d6643234db2"},
+    "scan-text": {"label":"Text from image", "file":"assets/Scan Text/SVG/ic_fluent_scan_text_20_regular.svg",
+                 "originalSha256":"1f404973deb35a021f7636b65ae74f1b9b8a16bedc5a0a9a220c23e11fdfe672",
+                 "sha256":"72c9ef6f2430e54145bdd5f9b9376d3a0a803581d01289bbeeb6cdb93bd1b86d"},
+    "line-horizontal-1": {"label":"Separator line", "file":"assets/Line Horizontal 1/SVG/ic_fluent_line_horizontal_1_20_regular.svg",
+                         "originalSha256":"a2efe091b8f47a4eac4dd3fedc8c43a7c964c60d0feb0bbfe8762f1fd6331bc7",
+                         "sha256":"21dbff2e06df86e0a6b34e5f3b3b7a3512a4fb94da3450fd0291f4d0ddd255c1"},
+    "rss": {"label":"Feed", "file":"assets/RSS/SVG/ic_fluent_rss_20_regular.svg",
+           "originalSha256":"36271764bccc1b2672cfaf4a3fa081fc89cccf336e7acf472e169f9d12266b5b",
+           "sha256":"33d6ec1cd6ab03a522fc36838b7e1a7a526f089ee1ba87b44a0f3170039a5ae0"},
+    "book-open": {"label":"Open book", "file":"assets/Book Open/SVG/ic_fluent_book_open_20_regular.svg",
+                 "originalSha256":"902200bc2ca473ed6a3087029fb36638feeca826531e1f92a1d0da2a4a11cb96",
+                 "sha256":"b8ca3638cf4b5f377019cbc4c1ad15ad2a27755517cfcc26d8b2781113d5ea05"},
+    "panel-top-contract": {"label":"Close above", "file":"assets/Panel Top Contract/SVG/ic_fluent_panel_top_contract_20_regular.svg",
+                          "originalSha256":"978aeeea49221a54faf36e351730e47d83e4a0f171bc93242dab7a7e40642da3",
+                          "sha256":"1ef56b48a423dfc04f37e23a7961a9cac971a14dce7324899bb00d59af96959d"},
+    "panel-bottom-contract": {"label":"Close below", "file":"assets/Panel Bottom Contract/SVG/ic_fluent_panel_bottom_contract_20_regular.svg",
+                             "originalSha256":"a988b45bbb2225aa36b7c909b7e87dc4a522d12c5313d97c14033dc5b53ed8a0",
+                             "sha256":"4e6d1e7a8c2bcee9e742e8a074010569453b8026d8fbad2a6e71cf3e89807d95"},
 }
 # Zen ships no unload, AI, sort, comment or highlight glyph under these names;
 # these are the closest artwork it does ship (moon for a sleeping tab, sparkles
@@ -51,7 +89,8 @@ LOCAL_BY_L10N = {
     "downloads-cmd-pause":"media-pause", "downloads-cmd-resume":"media-play", "downloads-cmd-unblock":"checkmark",
     "downloads-cmd-use-system-default":"open", "downloads-cmd-show-menuitem-2":{"fluent":"folder-open","zen":"folder"},
     "downloads-cmd-go-to-download-page":"ext-link", "downloads-cmd-remove-from-history":"forget",
-    "downloads-cmd-clear-list":"close-all", "downloads-cmd-clear-downloads":"close-all",
+    "downloads-cmd-clear-list":{"fluent":"dismiss-square-multiple","zen":"close-all"},
+    "downloads-cmd-clear-downloads":{"fluent":"dismiss-square-multiple","zen":"close-all"},
     "zen-site-data-manage-addons":"extension",
     # Zen Library rows (paired with their data-action) and the library button's download stack.
     "library-history-menu-open":"ext-link", "library-history-menu-forget":"edit-delete", "places-forget-domain-data":"forget",
@@ -90,7 +129,7 @@ LOCAL_BY_ID = {
     "placesContext_sortBy:name":both("sort"), "placesContext_new:folder":{"fluent":"folder-add","zen":"folder"},
     "placesContext_showAllBookmarks":both("library"),
     # Folder and Space menus.
-    "context_zenLiveFolderOptions":both("settings"), "better-zen-folders-sticky-folder":both("pin"),
+    "context_zenLiveFolderOptions":both("settings"),
     "context_zenManageWorkspaces":both("manage"),
     # Toolbar menu.
     "toolbar-context-manage-extension":both("extension"), "toolbar-context-report-extension":both("report"),
@@ -120,6 +159,51 @@ LOCAL_BY_ID = {
     "saved-tab-group-context-menu_delete":both("edit-delete"),
     # Zen ships no hide (crossed-eye) glyph; that row stays bare in the Zen pack.
     "context_HidePictureInPictureToggle":{"fluent":"hide"},
+    # 0.2.11 icon audit (b20): one outline style, the right meaning, and no
+    # repeated icon among neighbouring rows where a distinct glyph exists.
+    # Tab menu: the dark badge goes; the close rows get distinct glyphs.
+    "context_closeTabOptions":{"fluent":"dismiss-square-multiple"},
+    "context_closeDuplicateTabs":{"fluent":"dismiss-square"},
+    "context_closeTabsToTheStart":{"fluent":"panel-top-contract"},
+    "context_closeTabsToTheEnd":{"fluent":"panel-bottom-contract"},
+    "context_closeOtherTabs":both("close"),
+    # The row says Mute Tab (Unmute Tab only while muted): show the action.
+    "context_toggleMuteTab":both("media-mute"), "context_toggleMuteSelectedTabs":both("media-mute"),
+    # Edit Pinned URL had Add to Essentials' heart; Reset Pinned Tab repeated Reload Tab.
+    "context_zen-edit-pinned-page":{"fluent":"link-edit","zen":"link"},
+    "context_zen-reset-pinned-tab":{"fluent":"arrow-reset"},
+    "context_openTabInWindow":{"fluent":"window-new","zen":"window"}, "context_openTabInMiniWindow":both("popup"),
+    # Page menu.
+    "context-copyaudiourl":both("link"), "context-pdfjs-copy":both("edit-copy"),
+    "context-copyemail":both("mail"), "context-copyphone":{"fluent":"phone"},
+    "context-imagetext":{"fluent":"scan-text"}, "context-video-saveimage":both("camera"),
+    "context-openframeintab":both("tab"), "context-openframe":both("window"),
+    "context-bookmarkframe":both("bookmark-hollow"), "context-openlinkinsplitview":both("split"),
+    # Bookmarks menu: each Open row names where it opens, instead of one shared glyph.
+    "placesContext_open:newtab":both("tab"), "placesContext_open:newcontainertab":both("container-tab"),
+    "placesContext_openContainer:tabs":both("tab"), "placesContext_openLinks:tabs":both("tab"),
+    "placesContext_open:newwindow":both("window"), "placesContext_open:newprivatewindow":both("private-window"),
+    "placesContext_new:bookmark":both("bookmark-hollow"), "placesContext_new:separator":{"fluent":"line-horizontal-1"},
+    # Toolbar menu: Live Folder is a feed folder, not a second New Folder.
+    "zen-panel-ui-live-folder-create":{"fluent":"rss"},
+    # The owner's mods. Their own artwork is drawn for menus without this editor;
+    # here the rows take the pack's outline glyph so the menu has one style.
+    # Better Zen Folders: Sticky Tab/Folder draw their own sticky mark, so they
+    # get no second icon (the 0.2.2 pin mapping doubled it).
+    "better-zen-folders-folder-colour":{"fluent":"color","zen":"customize"},
+    "better-zen-folders-move-folder":{"fluent":"folder-open","zen":"folder"},
+    "better-zen-folders-new-tab-menu":{"fluent":"new-tab","zen":"plus"},
+    "better-zen-folders-url-pin-menu":both("link"), "better-zen-folders-pin-url":both("pin"),
+    "better-zen-folders-reset-url":{"fluent":"arrow-reset","zen":"reload"},
+    "better-zen-folders-edit-url":both("edit"), "better-zen-folders-update-url":both("reload"),
+    # Define Word's open book, in the pack's outline style.
+    "define-word-menu":{"fluent":"book-open"},
+}
+# Rows another of the owner's mods adds without an ID, by mod ID and exact label.
+# The editor already identifies such rows by their label (B2), so a renamed row
+# simply falls back to the usual rules.
+MOD_LABELS = {
+    "glance-bubbles":{"Open as Glance":both("ext-link"), "Open as tab":both("tab"), "Close page":both("close")},
 }
 
 def local_icons(pack_id, existing):
@@ -243,7 +327,8 @@ def build(archive):
             by_id.update(local_mapping(LOCAL_BY_ID, pack_id))
             by_l10n.update(local_mapping(LOCAL_BY_L10N, pack_id))
             output["packs"].append(pack)
-            output["mappings"][pack_id]={"byId":by_id,"byL10n":by_l10n}
+            by_mod_label={mod:local_mapping(rows, pack_id) for mod, rows in MOD_LABELS.items()}
+            output["mappings"][pack_id]={"byId":by_id,"byL10n":by_l10n,"byModLabel":by_mod_label}
     output["localAdditions"]={"fluentGlyphs":sorted(FLUENT_GLYPHS),"zenReferences":sorted(ZEN_REFERENCES)}
     output["transformation"]="Fluent SVG context-fill/context-stroke replaced by #667b91; contextual opacity replaced by 1. Zen artwork referenced from the installed browser, not copied."
     (ROOT/"assets"/"catalog.json").write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n",encoding="utf-8",newline="\n")

@@ -402,18 +402,36 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const local = draft;
     editor.append(node('p',record.iconOwner?'This icon follows its mod. Save here to change it again.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.',{class:'cme-help'}));
     const preview = node('div',null,{class:'cme-icon-preview','aria-label':'Icon preview'});
-    const draw = () => { preview.replaceChildren();const value=local.value;
+    // The gallery marks the icon this row would show: the chosen built-in icon, or
+    // the suggested one while Automatic is selected (b19, 0.2.11).
+    const chosenAsset = () => {
+      if (local.value?.kind === 'asset') return `${local.value.pack}:${local.value.id}`;
+      if (local.value) return null;
+      try {
+        const resolved = icons.resolve(descriptors().find(item=>item.key===key) || {}, {...record,icon:undefined,iconOwner:false,showIcon:true}, {...view.options,showIcons:true});
+        const entry = resolved?.type === 'image' ? icons.catalog().find(item=>item.src===resolved.src && item.pack===(view.options.iconPack==='zen'?'zen':'fluent')) : null;
+        return entry ? `${entry.pack}:${entry.id}` : null;
+      } catch { return null; }
+    };
+    const markGallery = () => { const chosen=chosenAsset();
+      for (const tile of editor.querySelectorAll('[data-icon-asset]')) {
+        const on = `${tile.dataset.iconPack}:${tile.dataset.iconAsset}` === chosen;
+        tile.classList.toggle('cme-chosen', on);tile.setAttribute('aria-pressed', String(on));
+      }
+    };
+    const draw = () => { markGallery();preview.replaceChildren();const value=local.value;
       if (value?.kind === 'text') appendFittedSymbol(window,preview,value.text,32);
       else if (value?.kind === 'image') preview.append(iconImage(value.data));
       else if (value?.kind === 'asset') {const asset=icons.catalog().find(item=>item.pack===value.pack&&item.id===value.id);if(asset)preview.append(iconImage(asset.src,asset.fallbackSrc));}
       else decorateIcon(preview,descriptors().find(item=>item.key===key),{...record,icon:undefined});
     };
     const draftButton = (text,action,callback) => button(text,callback,{'data-icon-action':action,'aria-label':`${text} icon for ${label}`});
-    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.value=undefined;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
-    const reset=draftButton('Reset icon','reset',()=>{local.controller?.abort();local.pending=false;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
-    automatic.title='Use the suggested icon; keep visibility.';reset.title='Use the suggested icon and show it.';
+    // One button (b18, 0.2.11): the suggested icon, shown. It replaces Automatic
+    // (suggested icon, visibility kept) and Reset icon (the same, and shown).
+    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
+    automatic.title='Use the icon the editor suggests for this row, and show it.';
     const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;});
-    const showLabel=node('label','Show this icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic,reset);editor.append(previewBar);
+    const showLabel=node('label','Show this icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic);editor.append(previewBar);
     const tabs=node('div',null,{role:'tablist','aria-label':'Icon source',class:'cme-icon-tabs'}),panels={};
     const selectTab=id=>{for(const [name,panel] of Object.entries(panels)){panel.hidden=name!==id;const tab=tabs.querySelector(`[data-icon-tab="${name}"]`);tab.setAttribute('aria-selected',String(name===id));tab.tabIndex=name===id?0:-1;}positionPopover();};
     for(const [id,title] of [['built-in','Built-in'],['image','Image'],['symbol','Symbol']]){
@@ -426,8 +444,9 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const packFilter=node('select',null,{'aria-label':'Built-in icon pack'});packFilter.append(node('option','All packs',{value:''}),node('option','FluentUI',{value:'fluent'}),node('option','ZenUI',{value:'zen'}));
     const renderGallery=()=>{galleryItems.replaceChildren();const search=gallerySearch.value.toLocaleLowerCase();
       for(const asset of icons.catalog().filter(asset=>(!packFilter.value||asset.pack===packFilter.value)&&`${asset.label} ${(asset.tags||[]).join(' ')}`.toLocaleLowerCase().includes(search))) {
-        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save icon.');},{'data-icon-asset':asset.id,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
+        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save icon.');},{'data-icon-asset':asset.id,'data-icon-pack':asset.pack,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
       }
+      markGallery();
     };gallerySearch.addEventListener('input',renderGallery);packFilter.addEventListener('change',renderGallery);gallery.append(gallerySearch,packFilter,galleryItems);panels['built-in'].append(gallery);renderGallery();
     async function importValue(method,value) {
       if(destroyed || draft!==local)return;

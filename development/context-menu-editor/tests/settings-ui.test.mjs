@@ -156,8 +156,22 @@ test('icon tabs reveal one method at a time and resetting artwork does not chang
   assert.equal(panel('built-in').hidden,false);assert.equal(panel('image').hidden,true);assert.equal(panel('symbol').hidden,true);
   f.el.querySelector('[data-icon-tab="symbol"]').click();assert.equal(panel('symbol').hidden,false);assert.equal(panel('built-in').hidden,true);
   const text=f.el.querySelector('[data-icon-text]');text.value='★';fire(f,text,'input');f.el.querySelector('[data-icon-action="save"]').click();
-  action(f,'copy','icon').click();f.el.querySelector('[data-icon-action="reset"]').click();f.el.querySelector('[data-icon-action="save"]').click();
+  action(f,'copy','icon').click();f.el.querySelector('[data-icon-action="automatic"]').click();f.el.querySelector('[data-icon-action="save"]').click();
   assert.equal(f.state.roots.content.records.copy.name,'My copy');assert.equal(f.state.roots.content.records.copy.icon,undefined);f.ui.destroy();
+});
+test('0.2.11: one Automatic button picks the suggested icon and shows it; the gallery marks the chosen icon',()=>{
+  const f=fixture({realIcons:true});action(f,'copy','icon').click();
+  assert.equal(f.el.querySelector('[data-icon-action="reset"]'),null,'Reset icon merged into Automatic');
+  const chosen=()=>[...f.el.querySelectorAll('[data-icon-asset][aria-pressed="true"]')].map(tile=>`${tile.dataset.iconPack}:${tile.dataset.iconAsset}`);
+  assert.equal(chosen().length,1,'the suggested icon is marked while Automatic is selected');
+  const tiles=[...f.el.querySelectorAll('[data-icon-asset]')],other=tiles.find(tile=>!tile.classList.contains('cme-chosen'));
+  other.click();assert.deepEqual(chosen(),[`${other.dataset.iconPack}:${other.dataset.iconAsset}`]);assert.ok(other.classList.contains('cme-chosen'));
+  f.el.querySelector('[data-icon-show]').checked=false;fire(f,f.el.querySelector('[data-icon-show]'),'change');
+  f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.state.roots.content.records.copy.showIcon,false);
+  action(f,'copy','icon').click();assert.deepEqual(chosen(),[`${other.dataset.iconPack}:${other.dataset.iconAsset}`],'a saved icon is marked when the editor opens again');
+  f.el.querySelector('[data-icon-action="automatic"]').click();assert.equal(f.el.querySelector('[data-icon-show]').checked,true);
+  f.el.querySelector('[data-icon-action="save"]').click();
+  assert.equal(f.state.roots.content.records.copy.icon,undefined);assert.equal(f.state.roots.content.records.copy.showIcon,true);f.ui.destroy();
 });
 test('commands and foreign submenus show source names and find can match a source without hiding rows',()=>{
  const f=fixture();
@@ -264,7 +278,7 @@ test('a valid symbol or icon choice clears prior draft validation feedback witho
  try{
   const invalid=()=>{input.value='123456789';fire(f,input,'input');assert.match(f.el.querySelector('[data-cme-status]').textContent,/1.8/);};
   invalid();input.value='🌟';fire(f,input,'input');assert.doesNotMatch(f.el.querySelector('[data-cme-status]').textContent,/1.8/);
-  for(const selector of ['[data-icon-action="automatic"]','[data-icon-action="reset"]','[data-icon-asset="copy"]']){invalid();f.el.querySelector(selector).click();assert.doesNotMatch(f.el.querySelector('[data-cme-status]').textContent,/1.8/);}
+  for(const selector of ['[data-icon-action="automatic"]','[data-icon-asset="copy"]']){invalid();f.el.querySelector(selector).click();assert.doesNotMatch(f.el.querySelector('[data-cme-status]').textContent,/1.8/);}
   assert.equal(f.saves,0,'correcting a draft still requires Save icon');
  }finally{f.ui.destroy();f.dom.window.close();}
 });

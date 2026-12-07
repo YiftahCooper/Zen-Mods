@@ -9,12 +9,14 @@ test('Fluent bytes and browser-provided Zen references retain complete mapped ar
   const data=JSON.parse(text);
   assert.equal(data.revision,'71750239d6fd114800989d91f2567cd4c47635e9');
   assert.deepEqual(data.packs.map(pack=>pack.id),['fluent','zen']);
-  // CMI's 138/147 icons plus the local additions (3 Fluent glyphs, 7 Zen references).
-  assert.deepEqual(data.localAdditions,{fluentGlyphs:['comment','highlight','qr-code'],
+  // CMI's 138/147 icons plus the local additions (15 Fluent glyphs, 7 Zen references).
+  assert.deepEqual(data.localAdditions,{fluentGlyphs:['arrow-reset','book-open','comment','dismiss-square','dismiss-square-multiple',
+    'highlight','line-horizontal-1','link-edit','panel-bottom-contract','panel-top-contract','phone','qr-code','rss','scan-text','window-new'],
     zenReferences:['AI-chat','AI-summarize','comment','highlight','qr-code','sort','unloadTab']});
-  assert.deepEqual(data.packs.map(pack=>pack.icons.length),[141,154]);
-  // 560 through 0.2.2, plus 0.2.3's ID mappings for unmanaged menus (24 Fluent, 23 Zen: no Zen hide glyph).
-  assert.equal(Object.values(data.mappings).reduce((count,mapping)=>count+Object.keys(mapping.byId).length,0),607);
+  assert.deepEqual(data.packs.map(pack=>pack.icons.length),[153,154]);
+  // 560 through 0.2.2, 0.2.3's ID mappings for unmanaged menus (24 Fluent, 23 Zen: no Zen hide glyph),
+  // then 0.2.11's icon audit (29 Fluent, 23 Zen; Sticky Folder's doubled pin removed from both).
+  assert.equal(Object.values(data.mappings).reduce((count,mapping)=>count+Object.keys(mapping.byId).length,0),659);
   const browserManifest=JSON.parse(await readFile(new URL('../assets/zen-browser-icons.json',import.meta.url),'utf8'));
   assert.deepEqual(await readdir(new URL('../assets/packs/',import.meta.url)),['fluent'],'No copied Zen artwork is packaged.');
   for(const pack of data.packs){

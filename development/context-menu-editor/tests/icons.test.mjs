@@ -34,7 +34,7 @@ function asset(result,id,pack='fluent') {
 
 test('gallery exposes bundled Fluent and browser-provided Zen sources with search tags',()=>{
   const p=platform(), icons=createIconService(p.window,{baseURL:'https://preview.invalid/mod/'}), catalog=icons.catalog();
-  assert.equal(catalog.length,295);assert.deepEqual([...new Set(catalog.map(i=>i.pack))],['fluent','zen']);
+  assert.equal(catalog.length,307);assert.deepEqual([...new Set(catalog.map(i=>i.pack))],['fluent','zen']);
   const copy=catalog.find(i=>i.pack==='fluent'&&i.id==='edit-copy');
   assert.equal(copy.src,'https://preview.invalid/mod/assets/packs/fluent/edit-copy.svg');assert.ok(copy.tags.includes('copy'));
   const zenCopy=catalog.find(i=>i.pack==='zen'&&i.id==='edit-copy');
@@ -250,4 +250,34 @@ test('toolbar, page, bookmark, folder and space rows that had only a placeholder
  assert.equal(unload.src,'chrome://browser/skin/zen-icons/selectable/moon.svg');
  assert.equal(unload.fallbackSrc,'https://preview.invalid/mod/assets/packs/fluent/unloadTab.svg');
  p.dom.window.close();
+});
+
+test('0.2.11 icon audit: outline glyphs, right meanings, distinct neighbours',()=>{
+  const p=platform(), icons=createIconService(p.window,{baseURL:'https://preview.invalid/mod/'});
+  const id=(descriptor,pack='fluent')=>icons.resolve({kind:'command',...descriptor},{}, {iconPack:pack})?.src.match(/([^/]+)\.svg$/)?.[1];
+  // Close rows: no dark badge, and no two close rows in one menu share a glyph.
+  assert.equal(id({nativeId:'context_closeTabOptions',kind:'native-menu'}),'dismiss-square-multiple');
+  const closeRows=['context_closeTab','context_closeDuplicateTabs','context_closeTabOptions'].map(nativeId=>id({nativeId}));
+  assert.equal(new Set(closeRows).size,3,closeRows.join());
+  const submenu=['context_closeTabsToTheStart','context_closeTabsToTheEnd','context_closeOtherTabs'].map(nativeId=>id({nativeId}));
+  assert.equal(new Set(submenu).size,3,submenu.join());
+  assert.equal(id({nativeId:'context_toggleMuteTab'}),'media-mute');
+  assert.equal(id({nativeId:'context_zen-edit-pinned-page',kind:'native-menu'}),'link-edit');
+  assert.notEqual(id({nativeId:'context_zen-reset-pinned-tab'}),id({nativeId:'context_reloadTab'}));
+  // Bookmarks: every Open row names where it opens.
+  const opens=['placesContext_open:newtab','placesContext_open:newcontainertab','placesContext_open:newwindow','placesContext_open:newprivatewindow'].map(nativeId=>id({nativeId}));
+  assert.deepEqual(opens,['tab','container-tab','window','private-window']);
+  assert.equal(id({nativeId:'placesContext_new:separator'}),'line-horizontal-1');
+  // The filled star never appears by default; semantic bookmark rows use the outline.
+  assert.equal(id({nativeId:'mod-bookmark-thing',label:'Bookmark this'}),'bookmark-hollow');
+  // The owner's mods: outline glyphs instead of their own filled artwork, no doubled sticky icon.
+  const owned='chrome://browser/skin/zen-icons/selectable/palette.svg';
+  assert.equal(id({nativeId:'better-zen-folders-folder-colour',iconURL:owned}),'color');
+  assert.equal(icons.resolve({kind:'command',nativeId:'better-zen-folders-sticky-folder'},{},{iconPack:'fluent'})?.source,'fallback');
+  assert.equal(id({nativeId:'define-word-menu',iconURL:'chrome://sine/content/define-word/assets/define-word.svg'}),'book-open');
+  // Glance Bubbles' ID-less rows, by mod and exact label; other mods or labels fall back.
+  const bubble=label=>id({nativeId:null,label,source:{kind:'mod',id:'glance-bubbles',name:'Glance Bubbles'}});
+  assert.deepEqual(['Open as Glance','Open as tab','Close page'].map(bubble),['ext-link','tab','close']);
+  assert.equal(id({nativeId:null,label:'Open as tab',source:{kind:'mod',id:'another-mod'}}),'open');
+  assert.equal(id({nativeId:null,label:'Open as tab',source:{kind:'mod',id:'glance-bubbles'}},'zen'),'tab');
 });
