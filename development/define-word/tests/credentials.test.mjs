@@ -30,7 +30,7 @@ test('0.3.9: a key saved for the removed Lexicala dictionary is deleted without 
   let loggedIn=false,prompts=0;
   const manager={get isLoggedIn(){return loggedIn;},findLogins:(origin,form,realm)=>entries.filter(e=>e.origin===origin&&e.httpRealm===realm),addLoginAsync:async e=>entries.push(e),removeLogin:e=>entries.splice(entries.indexOf(e),1)};
   const credentials=createCredentials(manager,fields=>fields,async()=>{prompts++;});
-  assert.equal(await credentials.forgetRetired(),0);assert.equal(entries.length,2,'locked storage: nothing is removed');assert.equal(prompts,0);
+  assert.equal(await credentials.forgetRetired(),null,'locked storage: try again later');assert.equal(entries.length,2,'locked storage: nothing is removed');assert.equal(prompts,0);
   loggedIn=true;
   await assert.rejects(credentials.get('lexicala-he'),/credential-unavailable/);await assert.rejects(credentials.set('lexicala-he','fixture'),/credential-unavailable/);
   assert.equal(await credentials.forgetRetired(),1);assert.deepEqual(entries.map(e=>e.httpRealm),['define-word:mw-collegiate']);

@@ -1753,10 +1753,12 @@
       },
       // Deletes keys saved for retired dictionaries (Lexicala, removed in 0.3.9).
       // Only while storage is already unlocked: it never shows a password prompt.
+      // Returns how many keys it deleted, or null when it could not look (the
+      // saved passwords are locked or the store failed), so callers try again.
       async forgetRetired() {
         try {
           await manager.initializationPromise;
-          if (!manager.isLoggedIn) return 0;
+          if (!manager.isLoggedIn) return null;
           let removed = 0;
           for (const provider of retired) for (const login of await search2(provider)) {
             await removeLogin(login);
@@ -1764,7 +1766,7 @@
           }
           return removed;
         } catch {
-          return 0;
+          return null;
         }
       }
     };
@@ -1775,11 +1777,14 @@
   var CREDENTIAL_TOPIC = "define-word-credentials-changed";
   var SHORTCUT_PREF = `${PREF}shortcut`;
   var OBSERVED_PREFS = [SHORTCUT_PREF, `${PREF}show-icon`, `${PREF}text-size`];
+  var UNLOCK_TOPIC = "passwordmgr-crypto-login";
   var controller;
   var shortcut;
   var settingsBridge;
   var observer;
   var credentialObserver;
+  var retiredObserver;
+  var retiredIdle;
   var disposed = false;
   var owner = { version: VERSION, unload() {
     if (disposed) return;
@@ -1788,6 +1793,7 @@
     window.removeEventListener("unload", owner.unload);
     if (observer) for (const name of OBSERVED_PREFS) Services.prefs.removeObserver(name, observer);
     if (credentialObserver) Services.obs.removeObserver(credentialObserver, CREDENTIAL_TOPIC);
+    stopRetiredCleanup();
     shortcut?.destroy();
     controller?.destroy();
     settingsBridge?.destroy();
@@ -1796,6 +1802,25 @@
   window.__defineWord = owner;
   window.addEventListener("unload", owner.unload, { once: true });
   window.addUnloadListener?.(owner.unload);
+  function stopRetiredCleanup() {
+    if (retiredIdle !== void 0) window.cancelIdleCallback?.(retiredIdle);
+    retiredIdle = void 0;
+    if (retiredObserver) Services.obs.removeObserver(retiredObserver, UNLOCK_TOPIC);
+    retiredObserver = null;
+  }
+  function cleanRetiredKeys(credentials) {
+    retiredObserver = { observe() {
+      void credentials.forgetRetired().then((removed) => {
+        if (removed !== null && !disposed) stopRetiredCleanup();
+      });
+    } };
+    Services.obs.addObserver(retiredObserver, UNLOCK_TOPIC);
+    const run = () => {
+      retiredIdle = void 0;
+      retiredObserver?.observe();
+    };
+    retiredIdle = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 1e4 }) : (run(), void 0);
+  }
   function start() {
     if (disposed || controller || settingsBridge) return;
     let selection;
@@ -1810,7 +1835,9 @@
         return login;
       }, async () => {
         await Cc["@mozilla.org/security/internalkeytoken;1"].createInstance(Ci.nsIPKCS11Token).login();
+        retiredObserver?.observe();
       });
+      cleanRetiredKeys(credentials);
       if (/^about:(preferences|settings)(?:[?#]|$)/.test(window.location.href)) {
         settingsBridge = createSineSettingsBridge(window, {
           prefs: Services.prefs,

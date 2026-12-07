@@ -92,8 +92,10 @@ your email. Paste each key into its field in the settings, then choose that
 dictionary. The free keys are for non-commercial use only.
 
 **Lexicala** was removed in version 0.3.9. If it was your Hebrew dictionary,
-the Academy's dictionary is used instead, and a Lexicala key you saved is
-deleted the next time you open the settings.
+the Academy's dictionary is used instead. A Lexicala key you saved is deleted
+soon after the browser starts. If your saved passwords are locked with a
+Primary Password, it is deleted after you next unlock them; the mod never asks
+for that password just for this.
 
 Dictionaries that need a key are asked only when you look up a word, never
 while you type, so typing doesn't use up your quota.

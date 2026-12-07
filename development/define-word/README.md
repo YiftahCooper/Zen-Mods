@@ -23,26 +23,31 @@ release notes, dictionary-adapter details and test records.
   provider, its Configure field, sign-up button and note, its RapidAPI request path and
   its `lexicala.com` link host are gone. A Hebrew default set to `lexicala-he` is cleared
   at startup, so the Academy (the default) is used; other settings are untouched. A key
-  saved for Lexicala is deleted the next time Configure loads keys with credential
-  storage unlocked (`forgetRetired` in `credentials.sys.mjs`); it never prompts for the
-  Primary Password, and nothing can read or set that key any more.
+  saved for Lexicala is deleted (`forgetRetired` in `credentials.sys.mjs`, exact origin
+  and realm only) once the browser is idle after startup, if Firefox's saved passwords
+  are unlocked. If they are locked, each window waits for Firefox's
+  `passwordmgr-crypto-login` notification or for the mod's own unlock prompt in a
+  lookup, then tries again and stops waiting; Configure also tries whenever it loads
+  keys. It never prompts for the Primary Password by itself; an unlock that sends no
+  notification is caught at the next startup. Merriam-Webster keys are kept, and nothing
+  can read or set the Lexicala key any more.
 - **Wiktionary identifies the mod** (Wikimedia's User-Agent policy): every English and
   Hebrew Wiktionary request carries
   `Api-User-Agent: DefineWord/<version> (https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word)`.
   The contact is the mod's GitHub page, never an email address.
-- **Milog works again.** Its 403 came from Milog's own server (nginx, behind Cloudflare),
-  not from a Cloudflare challenge: pages Cloudflare had cached answered 200, pages that
-  reached the server answered 403. On 7 December 2026, from a disposable Zen 1.25.1b, a
-  request with Zen's Firefox User-Agent and the mod's usual headers got 403 for an
-  uncached word, while the same request naming the mod in `User-Agent` got 200 (a plain
-  curl request also got 200). So the server turns away requests that claim to be a
-  browser without a page visit's other headers, and serves clients that say what they
-  are. The mod now sends `User-Agent: DefineWord/<version> (…)` to Milog only. It does
-  not imitate a browser or solve any challenge, and it sends no cookies. Milog's
-  robots.txt disallows only `/Research/`. This depends on Milog keeping that policy; if
-  it starts refusing identified clients, the popup again says the dictionary refused the
-  request. Milog's terms (copying and reorganising content need written permission) are
-  unchanged and still stated in the user README.
+- **Milog answered again in one trial.** Observed on 7 December 2026, from a disposable
+  Zen 1.25.1b, with a few requests: for an uncached word, a request with Zen's Firefox
+  User-Agent and the mod's usual headers got HTTP 403 from the site's own server (nginx
+  behind Cloudflare, not a Cloudflare challenge page), while the same request naming the
+  mod in `User-Agent` got 200 (a plain curl request also got 200). That shows only that
+  the result depended on that header in that trial. It says nothing about why, and it
+  can change at any time. The mod now sends `User-Agent: DefineWord/<version> (…)` to
+  Milog only, so it says honestly what it is. It does not imitate a browser, solve any
+  challenge, send cookies, or retry with another identity after a refusal; a refusal
+  shows as "the dictionary refused the request". An HTTP 200 and the site's robots.txt
+  are not permission to reuse definitions: Milog's terms restrict copying and
+  reorganising its content without written permission, and separately restrict
+  crawling. The user README states this, and this local adapter claims no approval.
 - Configure: setting labels in Title Case (Popup Base Text Size, Keyboard Shortcut,
   Current Shortcut, Dictionary API Keys, each key field, and the Sine settings).
   Buttons and help text keep sentence case.
@@ -78,7 +83,7 @@ restored, with real key presses), the menu-icon and text-size settings, and the
 missing-key message for Merriam-Webster. Milog answered HTTP 403 to every request from the
 mod. English Wiktionary answered HTTP 429 (retry after 10 s) after about fifteen quick
 lookups from one machine. Merriam-Webster and Lexicala were not tested with real keys.
-(0.3.9: Milog answers again; see above. Lexicala is removed.)
+(0.3.9: Milog answered again in one trial; see above. Lexicala is removed.)
 
 Look up selected English and Hebrew words in a compact popup. Select a word, right-click **Define**, or press **Ctrl+Alt+D**. Edit the search field and press Enter to look up another word; the language is detected automatically. Change dictionaries with the top-right selector. Hebrew definitions use right-to-left text.
 

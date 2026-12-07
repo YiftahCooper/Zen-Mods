@@ -26,10 +26,12 @@ export function createCredentials(manager,createLogin,unlock){
     async remove(provider){try{for(const login of await find(provider))await removeLogin(login);}catch{throw new Error('credential-unavailable');}},
     // Deletes keys saved for retired dictionaries (Lexicala, removed in 0.3.9).
     // Only while storage is already unlocked: it never shows a password prompt.
+    // Returns how many keys it deleted, or null when it could not look (the
+    // saved passwords are locked or the store failed), so callers try again.
     async forgetRetired(){
-      try{await manager.initializationPromise;if(!manager.isLoggedIn)return 0;
+      try{await manager.initializationPromise;if(!manager.isLoggedIn)return null;
         let removed=0;for(const provider of retired)for(const login of await search(provider)){await removeLogin(login);removed++;}return removed;}
-      catch{return 0;}
+      catch{return null;}
     },
   };
 }

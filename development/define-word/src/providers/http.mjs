@@ -12,10 +12,10 @@ async function request(url,{fetch,signal,key},format) {
     if(format==='html'&&target.hostname!=='milog.co.il')throw failure('unavailable');
     // Wikimedia's API etiquette asks for Api-User-Agent (b23).
     if(target.hostname.endsWith('.wiktionary.org'))headers['Api-User-Agent']=CLIENT_AGENT;
-    // Milog's server refuses a request that carries Zen's browser User-Agent
-    // but not a page visit's other headers (HTTP 403, from its own server, not
-    // Cloudflare), and serves clients that say what they are. So the mod says
-    // it is Define Word instead of looking like a browser (a4a, 0.3.9).
+    // The mod names itself to Milog rather than sending the browser's
+    // User-Agent (a4a, 0.3.9). In one observed trial an uncached word got
+    // HTTP 403 with Zen's User-Agent and 200 with this one; that is not a
+    // stated policy and may change. No retry with another identity.
     if(target.hostname==='milog.co.il')headers['User-Agent']=CLIENT_AGENT;
     const init={signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers};
     // Merriam-Webster requires its key in the URL query. Keep keyed responses
