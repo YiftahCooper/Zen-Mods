@@ -3,9 +3,9 @@
   "name": "Context Menu Editor",
   "description": "Arrange right-click menus, create submenus and choose icons.",
   "author": "YiftahCooper",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "createdAt": "2026-10-13",
-  "updatedAt": "2026-12-07T06:22:00.000Z",
+  "updatedAt": "2026-12-07T08:53:00.000Z",
   "supportsUnload": true,
   "preferences": "preferences.json",
   "style": {
