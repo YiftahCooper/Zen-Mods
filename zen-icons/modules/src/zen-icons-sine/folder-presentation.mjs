@@ -9,7 +9,12 @@ const FOLDER_SHAPE_FILL_PROPERTIES = Object.freeze([
   "--zen-folder-front-bgcolor",
 ]);
 const FOLDER_SHAPE_STROKE_PROPERTY = "--zen-folder-stroke";
-const COLOURED_FOLDER_STROKE = "#000000";
+// A coloured folder keeps a black outline in light mode. In dark mode it uses
+// Zen's own dark folder stroke (zen-folders.css, Zen 1.25.1b), so the outline,
+// and a near-black folder, stay visible on the dark sidebar. Better Zen
+// Folders uses the same value for folders it colours by itself.
+export const COLOURED_FOLDER_STROKE =
+  "light-dark(#000000, color-mix(in srgb, var(--zen-colors-primary) 15%, #ebebeb))";
 const SIX_DIGIT_HEX = /^#[0-9a-f]{6}$/;
 
 export function normalizeProjectedFolderColor(value) {

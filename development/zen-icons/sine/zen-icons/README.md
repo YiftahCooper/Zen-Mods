@@ -47,6 +47,10 @@ it stays usable next to a collapsed sidebar, and never wider than the window. Cl
 icon to use it. The
 picker stays open, so you can try a few; click outside it or press Esc to close it.
 
+You can also use the keyboard. From the search box, press **Down** to reach the icons;
+the **arrow keys** then move from icon to icon and **Enter** chooses the one you are on.
+Start typing to search again. **Tab** and **Esc** work as usual.
+
 ### Search
 
 Type in the box at the top. Search finds icons by name and by related words: `camera`
@@ -106,8 +110,9 @@ shape, like the Home folder above. The choice is kept for that folder.
 If you also use [Better Zen Folders](../better-zen-folders/) and give a folder a colour,
 Zen's icons and Lucide icons take that colour too:
 
-- with the outline, the outline is coloured and the icon is drawn in black, so it stays
-  clear;
+- with the outline, the folder is filled with the colour and the icon is drawn in black,
+  so it stays clear. The folder's edge is black in light mode and light in dark mode, as
+  on Zen's own folders, so even a near-black folder shows on a dark sidebar;
 - without the outline, the icon itself is coloured.
 
 Emoji and your own pictures keep their own colours. Neither mod needs the other.
@@ -168,8 +173,8 @@ already chosen.
 
 ## Tips, limits and compatibility
 
-- Tested on Zen 1.25.1b (December 2026), on its own and with Better Zen Folders. This is
-  version 0.3.0-rc.10, a release candidate: back up your Zen profile before installing it.
+- Version 0.3.0, tested on Zen 1.25.1b (December 2026), on its own and with Better Zen
+  Folders.
 - The mod changes Zen's existing picker and relies on Zen's internal code, so a Zen update
   can break it. If the mod cannot find the picker, Zen keeps its own.
 - With a collapsed sidebar (icons only), the picker is still wide enough to use.

@@ -14,6 +14,7 @@ import { readPickerDefaults, writePickerDefaults } from "./modules/src/zen-icons
 import { categoryDisplayName } from "./modules/src/zen/common/emojis/ZenIconCategories.mjs";
 import {connectIconSettings} from './modules/src/zen-icons-sine/settings.mjs';
 import {connectIconGestures} from './modules/src/zen-icons-sine/icon-gestures.mjs';
+import { GRID_KEYS, gridKeyAction } from "./modules/src/zen-icons-sine/grid-keyboard.mjs";
 import { folderLucideSourceForStoredValue, folderSelectionValueForRecord } from "./modules/src/zen-icons-sine/folder-icon-source.mjs";
 import { findFolderForAnchor } from "./modules/src/zen-icons-sine/folder-anchor.mjs";
 import { writeFolderIcon } from "./modules/src/zen-icons-sine/folder-icon-writer.mjs";
@@ -832,6 +833,74 @@ function createPickerView({
     // Clamped so a backwards clock change cannot postpone the render.
     else searchTimer = document.defaultView.setTimeout(applySearch, Math.min(wait, SEARCH_DEBOUNCE_MS));
   });
+  // Arrow keys move through the icons and Enter chooses one. Only plain keys
+  // aimed at the search box or an icon are handled; everything else (Tab, Esc,
+  // typing, shortcuts with modifier keys) keeps its usual meaning.
+  let gridColumns = 0;
+  root.addEventListener("keydown", (event) => {
+    if (
+      destroyed ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
+    const target = event.target;
+    const onIcon =
+      target !== search && target?.classList?.contains("zen-icons-result");
+    if (target !== search && !onIcon) return;
+    // Typing a letter while an icon has focus goes on with the search.
+    if (onIcon && !event.shiftKey && event.key.length === 1 && event.key !== " ") {
+      search.focus({ preventScroll: true });
+      return;
+    }
+    if (event.shiftKey || !GRID_KEYS.has(event.key)) return;
+    const sections = [
+      [defaultButton],
+      ...[...groupsContainer.querySelectorAll(".zen-icons-grid:not([hidden])")].map(
+        (grid) => [...grid.children],
+      ),
+    ];
+    let position = "search";
+    if (onIcon) {
+      const section = sections.findIndex((items) => items.includes(target));
+      if (section < 0) return;
+      position = { section, index: sections[section].indexOf(target) };
+      // Every category grid has the same width and spacing, so one reading per
+      // opening is enough. (The Default row is laid out differently: skip it.)
+      const grid = target.parentNode?.classList?.contains("zen-icons-grid")
+        ? target.parentNode
+        : groupsContainer.querySelector(".zen-icons-grid:not([hidden])");
+      if (!gridColumns && grid) {
+        const tracks = document.defaultView
+          .getComputedStyle(grid)
+          .gridTemplateColumns.split(/\s+/)
+          .filter(Boolean).length;
+        gridColumns = Math.max(1, tracks);
+      }
+    }
+    const action = gridKeyAction({
+      key: event.key,
+      position,
+      sizes: sections.map((items) => items.length),
+      columns: gridColumns,
+      rtl: root.matches(":dir(rtl)"),
+    });
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action.type === "choose") {
+      target.click();
+    } else if (action.type === "search") {
+      search.focus({ preventScroll: true });
+    } else if (action.type === "focus") {
+      const next = sections[action.section][action.index];
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: "nearest" });
+    }
+  });
   filterButton.addEventListener("click", () => {
     if (filterPanel.state === "open" || filterPanel.state === "showing") {
       filterPanel.hidePopup();
@@ -866,10 +935,11 @@ function createPickerView({
         deferGridRendering(entries, generation);
       }
     },
+    // Every picker, folders included, opens with the search box focused, so
+    // typing searches at once and Down reaches the icons. (Zen's own folder
+    // picker, which asks for icons only, has no search box to focus.)
     focus() {
-      if (!getOptions()?.onlySvgIcons) {
-        search.focus({ preventScroll: true });
-      }
+      search.focus({ preventScroll: true });
     },
     destroy() {
       destroyed = true;
