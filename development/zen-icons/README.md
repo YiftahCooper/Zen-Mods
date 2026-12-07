@@ -171,7 +171,13 @@ favicon, and no network icon repository or account is required.
   custom image (15 px) and close to a Space emoji (16 px). Emoji values are
   recognised by their SVG `<text>`, so earlier choices change too.
 - The custom-pack guide was rewritten and checked against the code.
-- Found, not fixed: Lucide icons chosen for folders are stored as `file://`
-  URLs, and Gecko gives `context-stroke` only to `chrome://` and `resource://`
-  images, so they paint nothing (seen in a disposable Zen 1.25b; the same file
-  through its `chrome://sine/...` URL paints).
+
+## Release Candidate 0.3.0-rc.8
+
+- Lucide icons on folders show again. They were saved as `file://` URLs, and
+  Gecko gives `context-stroke` only to `chrome://` and `resource://` images, so
+  they painted nothing. Folders now keep the packaged
+  `chrome://sine/content/zen-icons-local/lucide/` URL, and a folder saved with
+  the old `file://` URL is moved to it on its next refresh (startup included),
+  which Zen then saves. Checked in a disposable Zen 1.25b with and without the
+  outline and with a Better Zen Folders colour; emoji folders are unchanged.

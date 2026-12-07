@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { folderSelectionValueForRecord } from "../../src/zen-icons-sine/folder-icon-source.mjs";
+import { folderLucideSourceForStoredValue, folderSelectionValueForRecord } from "../../src/zen-icons-sine/folder-icon-source.mjs";
 
 const environment = {
   profileDir: "/profile",
@@ -9,7 +9,7 @@ const environment = {
   toFileURL: (filePath) => `file://${filePath}`,
 };
 
-test("converts Sine Lucide sources to a folder-renderable local file URL", () => {
+test("keeps Sine Lucide sources on chrome:// so the folder icon gets the theme colour", () => {
   assert.equal(
     folderSelectionValueForRecord(
       {
@@ -20,8 +20,33 @@ test("converts Sine Lucide sources to a folder-renderable local file URL", () =>
       },
       environment,
     ),
-    "file:///profile/chrome/sine-mods/zen-icons-local/lucide/briefcase.svg",
+    "chrome://sine/content/zen-icons-local/lucide/briefcase.svg",
   );
+});
+
+test("maps Lucide folder icons saved as file:// URLs back to chrome://", () => {
+  assert.equal(
+    folderLucideSourceForStoredValue("file:///home/user/.zen/abc.default/chrome/sine-mods/zen-icons-local/lucide/briefcase.svg"),
+    "chrome://sine/content/zen-icons-local/lucide/briefcase.svg",
+  );
+  assert.equal(
+    folderLucideSourceForStoredValue("file:///C:/Users/Some%20One/AppData/Roaming/zen/Profiles/abc/chrome/sine-mods/zen-icons-local/lucide/book-open.svg"),
+    "chrome://sine/content/zen-icons-local/lucide/book-open.svg",
+  );
+});
+
+test("leaves every other folder icon value alone", () => {
+  for (const value of [
+    "", null, undefined,
+    "chrome://sine/content/zen-icons-local/lucide/briefcase.svg",
+    "file:///profile/zen-icon-packs/Pack/icon.png",
+    "file:///profile/chrome/sine-mods/zen-icons-local/lucide/../../evil.svg",
+    "file:///profile/chrome/sine-mods/zen-icons-local/custom/Pack/icon.png",
+    "chrome://browser/skin/zen-icons/selectable/folder.svg",
+    "data:image/svg+xml,<svg/>",
+  ]) {
+    assert.equal(folderLucideSourceForStoredValue(value), null, String(value));
+  }
 });
 
 test("migrates legacy custom sources to the persistent root without the SVG fragment", () => {

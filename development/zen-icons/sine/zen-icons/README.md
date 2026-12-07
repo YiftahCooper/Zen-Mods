@@ -84,9 +84,10 @@ sidebar.
 
 ![The Filter panel of a folder's picker, its top and bottom side by side: Providers, Show Folder Outline, category tick boxes with Animals unticked, Open Custom Icons Folder and Save as Defaults for Folders](screenshots/picker-filter.png)
 
-If you also use Better Zen Folders, a folder's colour also tints the Zen and
-Lucide icons inside that folder. Emoji and your own images keep their own
-colours.
+If you also use Better Zen Folders, a coloured folder shows its colour on Zen
+and Lucide icons too. With the outline on, the outline takes the colour and the
+icon turns black so it stays clear; with the outline off, the icon itself takes
+the colour. Emoji and your own images keep their own colours.
 
 ![The sidebar after choosing icons: the Space shows one of your own images (a sun), the Home folder an emoji with no outline, and the Reading list tab a Lucide book icon](screenshots/sidebar-result.png)
 
