@@ -177,11 +177,12 @@ Essentials aren't affected.
 - **Close a folder tab:** Ctrl+W or a middle-click closes it like an ordinary tab.
   **Reopen Closed Tab** puts it back in its folder.
 - **Delete a folder:** middle-click its name. Zen asks first (**Delete Folder** or
-  **Cancel**); you can turn the question off, or turn middle-click deleting off,
-  in the settings. **Reopen Closed Tab** (Ctrl+Shift+T) brings a deleted folder
-  back in one step, in the same place with its colour, icon, tabs and Sticky
-  choices. It can't bring back a folder that had subfolders: the question warns
-  you when that's the case.
+  **Cancel**; Enter and Escape both cancel). You can turn the question off, or
+  turn middle-click deleting off, in the settings. **Reopen Closed Tab**
+  (Ctrl+Shift+T) brings a deleted folder back in one step, in the same place
+  with its colour, icon, tabs and Sticky choices. It can't bring back an empty
+  folder, new tabs that never had a page, or a folder that had subfolders as it
+  was. The question tells you when that's the case.
 - **Empty folders** are deleted when their last tab closes or moves out.
 - **Moving tabs into a folder** (with **Move to Folder**, or by dropping them on a
   folder's name) puts them at the bottom of the folder by default (see **Place
@@ -239,7 +240,7 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 | Folder Title Click Delay (ms) | 300 | Shown while double-click renaming is on. A single click on a folder's name waits this long for a second click before it opens or closes the folder. Longer makes double-clicking easier; shorter makes single clicks feel quicker. |
 | Escape While Renaming a Tab or Folder | Save Name | What Escape does while you rename: **Save Name** or **Cancel Changes**. Clicking elsewhere always saves. |
 | Middle-Click a Folder to Delete It | On | A middle-click on a folder's name deletes the folder and its tabs. |
-| Ask Before Deleting a Folder | On | Shown while middle-click deleting is on. A middle-click first asks **Delete Folder** or **Cancel**. Off deletes at once. Zen's own **Delete Folder** menu command never asks. |
+| Ask Before Deleting a Folder | On | Shown while middle-click deleting is on. A middle-click first asks **Delete Folder** or **Cancel** (Enter cancels). Off deletes at once. Zen's own **Delete Folder** menu command never asks. |
 | Delete Regular Folders When They Become Empty | On | Deletes a folder when its last tab closes or moves out. Live folders aren't affected. |
 | Show Unload Button on Folder Rows | Off | Shows Zen's minus button when you point at a folder where Zen offers it: a closed folder that still shows a tab you're using. It unloads the folder's tabs to free memory; it doesn't close or reset them. Zen's **Unload All Tabs** command works either way. |
 

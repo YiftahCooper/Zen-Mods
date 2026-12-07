@@ -238,7 +238,7 @@ The Sine settings use these defaults:
 | Folder Title Click Delay (ms) | 300 | Type a whole number of milliseconds to wait for a second click. 0 means no waiting. Only title text waits; icons and blank row space remain immediate. Available when double-click rename is enabled. |
 | Escape While Renaming a Tab or Folder | Save Name | **Save Name** commits on Escape; **Cancel Changes** restores the old name. Clicking away saves. Uses Zen's native rename editor. |
 | Middle-Click a Folder to Delete It | Enabled | Lets a middle-click on a direct regular-folder header use Zen's native whole-folder deletion path. |
-| Ask Before Deleting a Folder | Enabled | A middle-click on a folder header first asks **Delete Folder** / **Cancel** (window-modal). Off deletes at once. Zen's context-menu **Delete Folder** never asks. Shown while middle-click deletion is enabled. |
+| Ask Before Deleting a Folder | Enabled | A middle-click on a folder header first asks **Delete Folder** / **Cancel** (Zen's in-window dialog box; Cancel is the default button). Off deletes at once. Zen's context-menu **Delete Folder** never asks. Shown while middle-click deletion is enabled. |
 | Delete Regular Folders When They Become Empty | Enabled | Removes an ordinary folder after its final real tab is gone. |
 | Show Unload Button on Folder Rows | Disabled | Shows Zen's native minus on eligible hovered ordinary folders. Hiding it does not remove **Unload All Tabs** from the context menu or affect the New Tab button, chevron or live-provider actions. |
 | **Dragging** | — | — |
@@ -645,8 +645,14 @@ remains available.
 With the middle-click setting enabled, a direct ordinary-folder header calls
 Zen's native `folder.delete()` path; Zen's own context-menu **Delete Folder**
 uses the same native path. Since 0.3.32 the middle-click first asks
-(**Ask Before Deleting a Folder**, on by default; one question at a time, and
-nothing is deleted if the folder disappeared or the mod unloaded meanwhile).
+(**Ask Before Deleting a Folder**, on by default). The question is an
+`asyncConfirmEx` with `MODAL_TYPE_INTERNAL_WINDOW` (Zen's `gDialogBox`, falling
+back to a window prompt) and `BUTTON_POS_1_DEFAULT`, so Enter and Escape both
+cancel. Only one question is open at a time. Before asking and again after the
+answer the manager checks that it is still loaded, the folder is still
+connected and middle-click deletion is still on. `destroy()` aborts the
+question's signal, which closes the dialog (or drops it from `gDialogBox`'s
+queue) by matching its title and text.
 Native group deletion creates a single closed-group history record for the
 folder's real tabs, rather than separately closing every child.
 
@@ -656,18 +662,30 @@ keys (0.3.32, December 2026):
 - **A folder without subfolders** (top-level or a subfolder) comes back in one
   step, identical to before: same place, id, name, colour, icon, collapsed
   state, tab order, addresses and Sticky choices.
-- **A folder that has subfolders does not come back.** Firefox records each
-  closed tab with its *direct* group (`closedInTabGroupId`) and sets the
-  window's `lastClosedTabGroupId` from the last tab collected, which is in the
-  innermost subfolder. Only the outer folder is a closed group, so
-  `SessionWindowUI.undoCloseTab` throws `Tab group not found in source` and
-  nothing happens. Restoring the outer group by hand
-  (`SessionStore.undoCloseTabGroup`) rebuilds the outer folder, but
-  `#createTabsForSavedOrClosedTabGroup` passes only that group's data, so the
-  subfolders' tabs come back loose and the subfolders are lost. The question
-  dialog says so for folders with subfolders. A fix would need the mod to
-  redirect the shortcut to the outer closed group and rebuild subfolders from
-  each tab's restore record; not attempted yet.
+- **Tabs SessionStore doesn't keep are not restored.** `#shouldSaveTabState`
+  drops a tab whose only history entry is `about:blank`, `about:newtab`,
+  `about:home` or `about:privatebrowsing`, and Zen's `zen-empty-tab`
+  placeholder. An empty folder, or one holding only such new tabs, leaves a
+  closed group with no tabs (or none at all), and Ctrl+Shift+T does not bring
+  the folder back. With a mix, the folder comes back with only its kept tabs.
+  The question uses `SessionStore.shouldSaveTabsToGroup([tab])` to word each
+  case.
+- **A folder that has subfolders can't be restored as it was.** Firefox records
+  each closed tab with its *direct* group (`closedInTabGroupId`); only the
+  outer folder becomes a closed group, and the window's `lastClosedTabGroupId`
+  comes from the last tab saved, in sidebar order. What happens depends on
+  where that tab is:
+  - The last tab is inside a subfolder: `SessionWindowUI.undoCloseTab` throws
+    `Tab group not found in source` and nothing happens.
+  - A tab of the outer folder comes after the subfolders: Ctrl+Shift+T reopens
+    the outer folder with its own tabs; the subfolders are lost and their tabs
+    come back loose (checked natively, December 2026).
+  Restoring the outer group by hand (`SessionStore.undoCloseTabGroup`) has the
+  second result, because `#createTabsForSavedOrClosedTabGroup` passes only
+  that group's data. The question says Ctrl+Shift+T "can't bring it back as it
+  was". A fix would need the mod to redirect the shortcut to the outer closed
+  group and rebuild subfolders from each tab's restore record; not attempted
+  yet.
 
 For individual folder tabs, the visible X and middle-click use native removal.
 The native Close Tab command (`Ctrl+W`) also closes a folder tab instead of
