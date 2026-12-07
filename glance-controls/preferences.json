@@ -3,9 +3,10 @@
     "type": "dropdown",
     "property": "glance.position.side",
     "label": "Button Side",
-    "defaultValue": "left",
+    "defaultValue": "follow",
     "placeholder": false,
     "options": [
+      { "label": "Follow the Sidebar", "value": "follow" },
       { "label": "Left", "value": "left" },
       { "label": "Right", "value": "right" }
     ]
@@ -13,8 +14,9 @@
   {
     "type": "checkbox",
     "property": "glance.position.follow-sidebar",
-    "label": "Follow the Sidebar (Same Side as Your Tabs; Overrides Button Side)",
-    "defaultValue": false
+    "label": "Follow the Sidebar (Setting From Version 0.4.7; Overrides Button Side)",
+    "defaultValue": false,
+    "conditions": [{ "if": { "property": "glance.position.follow-sidebar", "value": true } }]
   },
   {
     "type": "string",
@@ -57,6 +59,12 @@
     "type": "checkbox",
     "property": "glance.position.show.copy",
     "label": "Copy URL",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "property": "glance.position.show.minimise",
+    "label": "Minimise (Glance Bubbles)",
     "defaultValue": true
   }
 ]

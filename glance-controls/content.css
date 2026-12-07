@@ -1,0 +1,10 @@
+/* Glance Controls 0.5.0: Sine's settings page. */
+
+/* 0.4.7's Follow the Sidebar checkbox is listed under Button Side only while it is ticked,
+   so someone who ticked it can untick it and use Button Side, even without JavaScript.
+   Sine marks a ticked row with [checked]. */
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings") {
+  #glance-position-follow-sidebar:not([checked]) {
+    display: none !important;
+  }
+}

@@ -1,7 +1,8 @@
-// Browser-free unit tests for the two #tabbrowser-tabpanels MutationObservers
-// in button-order.uc.js and copy-url.uc.js. Both scripts run unchanged inside
-// a jsdom window with small stubs for Services.prefs, ResizeObserver and the
-// Sine unload hook. See ../README.md, "Run unit tests".
+// Browser-free unit tests for button-order.uc.js and copy-url.uc.js: the two
+// #tabbrowser-tabpanels MutationObservers, loading twice, the settings list, the 0.4.7
+// Follow the Sidebar carry-over, Glance Bubbles' Minimise button and the large-button fit
+// arithmetic. Both scripts run unchanged inside a jsdom window with small stubs for
+// Services.prefs, ResizeObserver and the Sine unload hook. See ../README.md, "Run unit tests".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,11 +36,35 @@ const flush = async () => { for (let i = 0; i < 3; i++) await new Promise(r => s
 
 function keyOf(button) {
   if (button.classList.contains('glance-position-copy-url')) return 'copy';
+  if (button.classList.contains('glance-bubbles-minimise')) return 'minimise';
   return button.getAttribute('command').replace('cmd_zenGlance', '').toLowerCase();
 }
 const orderOf = container => [...container.children].map(keyOf);
 
-function setup({ order = SAVED, openGlance = false } = {}) {
+// Services.prefs for jsdom: string and boolean preferences, with observers.
+function fakePrefs(initial, counts = { prefReads: 0 }) {
+  const prefs = new Map(Object.entries(initial));
+  const prefObservers = [];
+  const notify = key => { for (const [name, observer] of [...prefObservers]) if (key.startsWith(name)) observer.observe(null, 'nsPref:changed', key); };
+  const api = {
+    PREF_INVALID: 0, PREF_STRING: 32, PREF_INT: 64, PREF_BOOL: 128,
+    getPrefType(key) { return !prefs.has(key) ? 0 : typeof prefs.get(key) === 'boolean' ? 128 : 32; },
+    prefHasUserValue(key) { return prefs.has(key); },
+    clearUserPref(key) { prefs.delete(key); notify(key); },
+    getStringPref(key, fallback) { counts.prefReads++; return prefs.has(key) ? prefs.get(key) : fallback; },
+    getBoolPref(key, fallback) { if (prefs.has(key)) return prefs.get(key); if (fallback === undefined) throw new Error('no pref'); return fallback; },
+    setStringPref(key, value) { prefs.set(key, value); notify(key); },
+    setBoolPref(key, value) { prefs.set(key, value); notify(key); },
+    addObserver(key, observer) { prefObservers.push([key, observer]); },
+    removeObserver(key, observer) {
+      const i = prefObservers.findIndex(([name, o]) => name === key && o === observer);
+      if (i >= 0) prefObservers.splice(i, 1);
+    }
+  };
+  return { api, prefs, prefObservers, counts };
+}
+
+function setup({ order = SAVED, openGlance = false, prefs: extra = {} } = {}) {
   const glance = openGlance ? `<div class="${CONTAINER}" id="open">${nativeButtons}</div>` : '';
   const dom = new JSDOM(`<!doctype html><body>
     <template id="zen-glance-sidebar-template"><div class="${CONTAINER}">${nativeButtons}</div></template>
@@ -49,23 +74,8 @@ function setup({ order = SAVED, openGlance = false } = {}) {
   const { window } = dom;
   const { document } = window;
 
-  const prefs = new Map([[PREF, order.join(',')]]);
-  const prefObservers = [];
-  const counts = { prefReads: 0 };
-  window.Services = {
-    prefs: {
-      getStringPref(key, fallback) { counts.prefReads++; return prefs.has(key) ? prefs.get(key) : fallback; },
-      setStringPref(key, value) {
-        prefs.set(key, value);
-        for (const [name, observer] of [...prefObservers]) if (name === key) observer.observe(null, 'nsPref:changed', key);
-      },
-      addObserver(key, observer) { prefObservers.push([key, observer]); },
-      removeObserver(key, observer) {
-        const i = prefObservers.findIndex(([name, o]) => name === key && o === observer);
-        if (i >= 0) prefObservers.splice(i, 1);
-      }
-    }
-  };
+  const { api, prefs, prefObservers, counts } = fakePrefs({ [PREF]: order.join(','), ...extra });
+  window.Services = { prefs: api };
   window.gBrowser = {};
   const copies = [];
   window.Cc = { '@mozilla.org/widget/clipboardhelper;1': { getService: () => ({ copyString: url => copies.push(url) }) } };
@@ -75,11 +85,16 @@ function setup({ order = SAVED, openGlance = false } = {}) {
   let loading = null;
   window.addUnloadListener = fn => unloaders.set(loading, fn);
   const measured = new Set();
+  const resizeCallbacks = [];
   window.ResizeObserver = class {
+    constructor(callback) { resizeCallbacks.push(callback); }
     observe(target) { measured.add(target); }
     unobserve(target) { measured.delete(target); }
     disconnect() { measured.clear(); }
   };
+  const frames = [];
+  window.requestAnimationFrame = fn => frames.push(fn);
+  window.cancelAnimationFrame = () => {};
   document.createXULElement = tag => document.createElement(tag);
 
   // Record every search rooted at the document, <html>, <body> or the tab
@@ -108,7 +123,12 @@ function setup({ order = SAVED, openGlance = false } = {}) {
   const templateContainer = document.getElementById('zen-glance-sidebar-template')
     .content.querySelector(`.${CONTAINER}`);
   return {
-    window, document, tabpanels, templateContainer, measured, wideQueries, counts, copies, prefObservers, load,
+    window, document, tabpanels, templateContainer, measured, wideQueries, counts, copies, prefObservers, load, prefs,
+    // Report a size change to the last loaded copy's ResizeObserver, then run the frame.
+    resize(target, height = 100) {
+      resizeCallbacks.at(-1)([{ target, borderBoxSize: [{ blockSize: height }] }]);
+      while (frames.length) frames.shift()();
+    },
     panel: document.getElementById('panel'),
     setPref: value => window.Services.prefs.setStringPref(PREF, value.join(',')),
     unload: () => { for (const fn of unloaders.values()) fn(); unloaders.clear(); },
@@ -283,18 +303,23 @@ test('loading both scripts twice leaves one copy; the last unload callback remov
   assert.equal(late.arrangeCount, 0);
 });
 
-test('settings page: a second load replaces the order list, and unload restores the checkboxes', async () => {
-  const dom = new JSDOM(`<!doctype html><body><div id="dialog"><div id="glance-button-controls"></div>
-    ${DEFAULT.map(key => `<label id="glance-position-show-${key}"><input type="checkbox"> ${key}</label>`).join('')}
+const ALL = [...DEFAULT, 'minimise'];
+// Sine's settings page: its list of mods, with one card per installed mod, and this mod's
+// dialog with the five button checkboxes.
+function settingsPage(mods = ['glance-button-position', 'glance-bubbles'], prefs = {}) {
+  const dom = new JSDOM(`<!doctype html><body><div id="sineModsList">
+    ${mods.map(id => `<div class="sineItem" mod-id="${id}"></div>`).join('')}</div>
+    <div id="dialog"><div id="glance-button-controls"></div>
+    ${ALL.map(key => `<label id="glance-position-show-${key}"><input type="checkbox"> ${key}</label>`).join('')}
     </div></body>`, { runScripts: 'outside-only' });
   const { window } = dom;
-  const observers = [];
-  window.Services = { prefs: {
-    getStringPref: (key, fallback) => fallback,
-    setStringPref() {},
-    addObserver: (key, o) => observers.push(o),
-    removeObserver: (key, o) => observers.splice(observers.indexOf(o), 1)
-  } };
+  const fake = fakePrefs(prefs);
+  window.Services = { prefs: fake.api };
+  return { window, ...fake };
+}
+
+test('settings page: a second load replaces the order list, and unload restores the checkboxes', async () => {
+  const { window, prefObservers: observers } = settingsPage();
   let last;
   window.addUnloadListener = fn => { last = fn; };
   const code = source('button-order.uc.js');
@@ -303,7 +328,7 @@ test('settings page: a second load replaces the order list, and unload restores 
   await flush();
   const doc = window.document;
   assert.equal(doc.querySelectorAll('#glance-button-order-list').length, 1);
-  assert.equal(doc.querySelectorAll('#glance-button-order-list button').length, 8, 'two arrows per button, none orphaned');
+  assert.equal(doc.querySelectorAll('#glance-button-order-list button').length, 10, 'two arrows per button, none orphaned');
   assert.equal(observers.length, 1);
   last();
   last();   // cleanup is safe to run again
@@ -311,5 +336,128 @@ test('settings page: a second load replaces the order list, and unload restores 
   assert.equal(doc.querySelectorAll('#glance-button-order-list, button').length, 0);
   assert.equal(observers.length, 0);
   assert.deepEqual([...doc.getElementById('dialog').children].map(e => e.id),
-    ['glance-button-controls', ...DEFAULT.map(key => `glance-position-show-${key}`)]);
+    ['glance-button-controls', ...ALL.map(key => `glance-position-show-${key}`)]);
+});
+
+test('settings page: the Minimise row shows only with Glance Bubbles installed, and the arrows skip it', async () => {
+  const { window, prefs } = settingsPage(['glance-button-position'], { [PREF]: 'close,expand,split,copy,minimise' });
+  window.eval(source('button-order.uc.js'));
+  await flush();
+  const doc = window.document;
+  const row = key => doc.querySelector(`#glance-button-order-list [data-button="${key}"]`);
+  assert.equal(row('minimise').hidden, true);
+  assert.equal(window.getComputedStyle(row('minimise')).display, 'none');
+  assert.equal(row('copy').querySelector('[data-direction="1"]').disabled, true, 'Copy URL is the last row shown');
+  row('copy').querySelector('[data-direction="-1"]').click();
+  assert.equal(prefs.get(PREF), 'close,expand,copy,split,minimise');
+  // Glance Bubbles installed meanwhile: Sine rebuilds its list, and the row appears.
+  const card = doc.createElement('div');
+  card.className = 'sineItem';
+  card.setAttribute('mod-id', 'glance-bubbles');
+  doc.getElementById('sineModsList').append(card);
+  await flush();
+  assert.equal(row('minimise').hidden, false);
+  assert.equal(window.getComputedStyle(row('minimise')).display, 'flex');
+  assert.equal(row('split').querySelector('[data-direction="1"]').disabled, false);
+  row('minimise').querySelector('[data-direction="-1"]').click();
+  assert.equal(prefs.get(PREF), 'close,expand,copy,minimise,split');
+});
+
+test("0.4.7's Follow the Sidebar checkbox becomes Button Side's Follow the Sidebar, once", async () => {
+  const on = settingsPage(undefined, { 'glance.position.side': 'right', 'glance.position.follow-sidebar': true });
+  on.window.eval(source('button-order.uc.js'));
+  assert.equal(on.prefs.get('glance.position.side'), 'follow');
+  assert.equal(on.prefs.has('glance.position.follow-sidebar'), false);
+  const off = settingsPage(undefined, { 'glance.position.side': 'right', 'glance.position.follow-sidebar': false });
+  off.window.eval(source('button-order.uc.js'));
+  assert.equal(off.prefs.get('glance.position.side'), 'right', 'a chosen side stays');
+  assert.equal(off.prefs.has('glance.position.follow-sidebar'), false);
+  const none = settingsPage(undefined, { 'glance.position.side': 'left' });
+  none.window.eval(source('button-order.uc.js'));
+  assert.equal(none.prefs.get('glance.position.side'), 'left', 'a side saved by Sine or by you stays');
+});
+
+test('Button Side: an unticked 0.4.7 checkbox without a side means Left; an empty or unknown side becomes Follow', async () => {
+  const run = prefs => { const page = settingsPage(undefined, prefs); page.window.eval(source('button-order.uc.js')); return page.prefs; };
+  let prefs = run({ 'glance.position.follow-sidebar': false });
+  assert.equal(prefs.get('glance.position.side'), 'left', "0.4.7 showed Left; keep it");
+  assert.equal(prefs.has('glance.position.follow-sidebar'), false);
+  prefs = run({ 'glance.position.side': 'sideways', 'glance.position.follow-sidebar': false });
+  assert.equal(prefs.get('glance.position.side'), 'left');
+  assert.equal(run({ 'glance.position.side': '' }).get('glance.position.side'), 'follow');
+  assert.equal(run({ 'glance.position.side': 'sideways' }).get('glance.position.side'), 'follow');
+  assert.equal(run({}).has('glance.position.side'), false, 'a new install is left to Sine, which saves Follow');
+  assert.equal(run({ 'glance.position.side': 'right' }).get('glance.position.side'), 'right');
+});
+
+test("Glance Bubbles' Minimise button takes its place in the saved order, in either load order", async () => {
+  const order = ['minimise', 'close', 'expand', 'split', 'copy'];
+  // Glance Bubbles loaded after this mod: its button joins the template and each new Glance.
+  const env = setup({ order });
+  await flush();
+  const minimise = () => {
+    const b = env.document.createElement('toolbarbutton');
+    b.className = 'glance-bubbles-minimise';
+    return b;
+  };
+  env.templateContainer.append(minimise());
+  const clone = env.cloneGlance();
+  env.panel.append(clone);
+  await flush();
+  assert.deepEqual(orderOf(clone), order);
+  // Glance Bubbles reloaded with a Glance open: its new button is put back in place.
+  clone.querySelector('.glance-bubbles-minimise').remove();
+  clone.append(minimise());
+  await flush();
+  assert.deepEqual(orderOf(clone), order);
+  // Unloading this mod leaves Minimise at the bottom, where Glance Bubbles puts it alone.
+  env.unload();
+  await flush();
+  assert.deepEqual(orderOf(clone), ['close', 'expand', 'split', 'minimise']);
+  // Glance Bubbles absent: the other buttons keep the saved order.
+  const alone = setup({ order, openGlance: true });
+  await flush();
+  assert.deepEqual(orderOf(alone.document.getElementById('open')), order.filter(key => key !== 'minimise'));
+});
+
+test('large buttons: the column moves in over the Glance when wider than the room beside it, and shrinks when taller', async () => {
+  const env = setup({ openGlance: true });
+  await flush();
+  const group = env.document.getElementById('open');
+  const panel = group.parentElement, area = panel.parentElement;
+  const css = {};
+  env.window.getComputedStyle = () => ({ getPropertyValue: name => css[name] ?? '' });
+  const size = (el, w, h) => {
+    Object.defineProperty(el, 'offsetWidth', { configurable: true, value: w });
+    Object.defineProperty(el, 'offsetHeight', { configurable: true, value: h });
+  };
+  Object.defineProperty(area, 'clientWidth', { configurable: true, value: 700 });
+  size(panel, 560, 780);                      // 70 px free on each side
+  // Size 1: a 56 px wide column fits beside the Glance.
+  Object.assign(css, { '--glance-button-scale': '1', '--glance-wanted-scale': '1' });
+  size(group, 56, 300);
+  env.resize(group);
+  assert.equal(group.style.getPropertyValue('--glance-inset'), '');
+  assert.equal(group.style.getPropertyValue('--glance-fit-scale'), '');
+  // Size 3: 168 px wide, 98 px more than the room; 900 px tall, more than the 750 px available.
+  Object.assign(css, { '--glance-button-scale': '3', '--glance-wanted-scale': '3' });
+  size(group, 168, 900);
+  env.resize(group);
+  assert.equal(group.style.getPropertyValue('--glance-fit-scale'), '2.50');
+  assert.equal(group.style.getPropertyValue('--glance-inset'), '70px', 'width at 2.5 is 140 px: 70 px in');
+  // At the fitted size the measurements agree, so nothing is written again.
+  Object.assign(css, { '--glance-button-scale': '2.5' });
+  size(group, 140, 750);
+  env.resize(group);
+  assert.equal(group.style.getPropertyValue('--glance-fit-scale'), '2.50');
+  assert.equal(group.style.getPropertyValue('--glance-inset'), '70px');
+  // A wider window: room for everything again.
+  Object.defineProperty(area, 'clientWidth', { configurable: true, value: 2000 });
+  size(panel, 1600, 1000);
+  env.resize(panel);
+  assert.equal(group.style.getPropertyValue('--glance-inset'), '');
+  assert.equal(group.style.getPropertyValue('--glance-fit-scale'), '');
+  env.unload();
+  await flush();
+  assert.equal(group.getAttribute('style') ?? '', '');
 });

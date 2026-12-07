@@ -23,7 +23,7 @@ New-Item -ItemType Directory -Path "$package\Zen-Mods\glance-controls" -Force | 
 foreach($name in 'theme.json','catalogue.css','catalogue-preferences.json') {
  Copy-Item -LiteralPath "$collection\$name" -Destination "$package\Zen-Mods\$name"
 }
-foreach($name in 'theme.json','chrome.css','preferences.json','copy-url.uc.js','button-order.uc.js','LICENSE','README.md') {
+foreach($name in 'theme.json','chrome.css','content.css','preferences.json','copy-url.uc.js','button-order.uc.js','LICENSE','README.md') {
  Copy-Item -LiteralPath "$collection\glance-controls\$name" -Destination "$package\Zen-Mods\glance-controls\$name"
 }
 Compress-Archive -LiteralPath "$package\Zen-Mods" -DestinationPath "$profile\candidate.zip"

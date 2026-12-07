@@ -1,4 +1,4 @@
-// Glance Controls 0.4.7: applies the button order, and adds the up/down arrows to its settings.
+// Glance Controls 0.5.0: applies the button order, and adds the up/down arrows to its settings.
 (() => {
   // Sine can load a script twice in one window and keeps only the last unload callback
   // (Sine #790). Remove an older copy first, so exactly one copy runs per window.
@@ -16,14 +16,36 @@
     window.addUnloadListener?.(destroy);
   }
 
-  const keys = ['close', 'expand', 'split', 'copy'];
-  const labels = { close: 'Close', expand: 'Expand', split: 'Split', copy: 'Copy URL' };
+  // Button Side is "follow", "left" or "right". 0.4.7 had a separate Follow the Sidebar
+  // checkbox; since 0.5.0 it is a choice of Button Side. Carry it over once: ticked means
+  // Follow; unticked with no valid side means Left, as 0.4.7 showed it. A side that is
+  // empty or unknown (edited by hand) becomes Follow, the default, so Sine's menu can show
+  // it. A missing side is left to Sine, which saves Follow when it first shows the settings;
+  // chrome.css already treats it as Follow. Without JavaScript chrome.css honours the old
+  // checkbox, and Sine shows it under Button Side while it is ticked.
+  try {
+    const P = Services.prefs, OLD = 'glance.position.follow-sidebar', SIDE = 'glance.position.side';
+    const valid = ['follow', 'left', 'right'];
+    const side = P.getPrefType(SIDE) === P.PREF_STRING ? P.getStringPref(SIDE) : null;
+    if (P.getPrefType(OLD) === P.PREF_BOOL && P.prefHasUserValue(OLD)) {
+      if (P.getBoolPref(OLD)) P.setStringPref(SIDE, 'follow');
+      else if (!valid.includes(side)) P.setStringPref(SIDE, 'left');
+      P.clearUserPref(OLD);
+    } else if (side !== null && !valid.includes(side)) {
+      P.setStringPref(SIDE, 'follow');
+    }
+  } catch (e) { console.error('[Glance Controls]', e); }
+
+  // minimise is Glance Bubbles' button; it is simply missing when that mod is not loaded.
+  const keys = ['close', 'expand', 'split', 'copy', 'minimise'];
+  const labels = { close: 'Close', expand: 'Expand', split: 'Split', copy: 'Copy URL', minimise: 'Minimise' };
   const selectors = {
     // Zen 1.25 renamed Expand's command to cmd_zenExpand; the classes have stayed the same.
     close: '.zen-glance-sidebar-close, [command="cmd_zenGlanceClose"]',
     expand: '.zen-glance-sidebar-open, [command="cmd_zenGlanceExpand"], [command="cmd_zenExpand"]',
     split: '.zen-glance-sidebar-split, [command="cmd_zenGlanceSplit"]',
-    copy: '.glance-position-copy-url'
+    copy: '.glance-position-copy-url',
+    minimise: '.glance-bubbles-minimise'
   };
   const preference = 'glance.position.order';
   const readOrder = () => [...new Set([
@@ -49,8 +71,8 @@
       // Drop the records caused by our own moves.
       domObserver.takeRecords();
     }
-    // Copy URL is added to the template after it was arranged (script load
-    // order), so each Glance clone must be arranged when it is inserted.
+    // Copy URL and Glance Bubbles' Minimise may be added to the template after it was
+    // arranged (script load order), so each Glance clone must be arranged when it is inserted.
     // Only containers added in this batch, or containers that gained a child,
     // are arranged; text and unrelated chrome churn costs no query.
     function onMutations(records) {
@@ -89,14 +111,30 @@
   // Enhance only our own preference IDs. Reuse Sine's checkbox elements and
   // their existing handlers; no dependency on its dialog classes or methods.
   let mounted;
+  // Glance Bubbles' Minimise row shows only when that mod is installed. If Sine's list of
+  // mods can't be read, show it rather than hide it.
+  function bubblesMissing() {
+    const list = document.getElementById('sineModsList');
+    return !!list?.querySelector('.sineItem') && !list.querySelector('.sineItem[mod-id="glance-bubbles"]');
+  }
+  // The order without the rows that are not shown, so the arrows never swap with them.
+  const shownOrder = () => readOrder().filter(key => !mounted.rows.get(key).hidden);
   function refreshRows() {
     if (!mounted?.list.isConnected) return;
-    const order = readOrder();
-    order.forEach((key, i) => {
+    const minimise = mounted.rows.get('minimise'), hideMinimise = bubblesMissing();
+    if (minimise.hidden !== hideMinimise) {
+      minimise.hidden = hideMinimise;
+      minimise.style.display = hideMinimise ? 'none' : 'flex';
+    }
+    readOrder().forEach((key, i) => {
       const row = mounted.rows.get(key);
       if (mounted.list.children[i] !== row) mounted.list.insertBefore(row, mounted.list.children[i] || null);
+    });
+    const shown = shownOrder();
+    shown.forEach((key, i) => {
+      const row = mounted.rows.get(key);
       row.querySelector('[data-direction="-1"]').disabled = i === 0;
-      row.querySelector('[data-direction="1"]').disabled = i === order.length - 1;
+      row.querySelector('[data-direction="1"]').disabled = i === shown.length - 1;
     });
   }
 
@@ -131,9 +169,10 @@
         button.title = `Move ${labels[key]} ${action}`;
         button.style.cssText = 'min-width:32px;margin:0;padding:4px 8px;';
         button.addEventListener('click', () => {
-          const order = readOrder();
-          const index = order.indexOf(key), next = index + direction;
-          if (next < 0 || next >= order.length) return;
+          const order = readOrder(), shown = shownOrder();
+          const other = shown[shown.indexOf(key) + direction];
+          if (!other) return;
+          const index = order.indexOf(key), next = order.indexOf(other);
           [order[index], order[next]] = [order[next], order[index]];
           Services.prefs.setStringPref(preference, order.join(','));
           // Keep keyboard focus on the moved row, including at either end.
@@ -148,7 +187,12 @@
     mounted = { marker, list, controls, rows };
     refreshRows();
   }
-  const domObserver = new MutationObserver(mount);
+  // Sine builds its list of mods (and this dialog) bit by bit: mount once the rows exist,
+  // and show or hide Minimise once Glance Bubbles' card is there or not.
+  const domObserver = new MutationObserver(() => {
+    if (!mounted?.list.isConnected) mount();
+    else if (mounted.rows.get('minimise').hidden !== bubblesMissing()) refreshRows();
+  });
   domObserver.observe(document.documentElement, { childList: true, subtree: true });
   const preferenceObserver = { observe: refreshRows };
   Services.prefs.addObserver(preference, preferenceObserver);

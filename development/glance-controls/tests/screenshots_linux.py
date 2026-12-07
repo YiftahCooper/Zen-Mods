@@ -6,10 +6,15 @@ The default output folder is glance-controls/screenshots/. Writes, at double res
 - left-centred.png: the buttons on the left, centred at 50%, normal size.
 - right-compact.png: on the right at 70%, size 0.8, Copy URL first, Split hidden.
 - follow-sidebar.png: Follow the Sidebar with the tab sidebar on the right.
-- settings.png: the mod's settings in Sine, with the order arrows.
+- large-narrow.png: size 2.5 in a 900 px wide window: the column moves in over the
+  Glance's edge instead of reaching over the tab sidebar.
+- settings.png: the mod's settings in Sine, with the order arrows, as a new install shows
+  them (Button Side: Follow the Sidebar), with Glance Bubbles installed so its Minimise row
+  shows.
 Needs development/tools/zenshot.py and its Xvfb. ZENSHOT_DISPLAY picks the private
-screen (default 127.0.0.1:93). Only Glance Controls is installed, so the pictures show
-what a new user gets. Never touches any other profile.
+screen (default 127.0.0.1:93). Glance Bubbles is installed too, for the settings picture;
+its Minimise button is hidden in the Glance pictures, which show Glance Controls alone.
+Never touches any other profile.
 """
 import http.server, os, socketserver, sys, threading, time
 from pathlib import Path
@@ -23,7 +28,7 @@ FONT = "'Segoe UI', system-ui, sans-serif"
 # or right), so no line is cut off by the crop.
 READING = (f'<!doctype html><meta charset="utf-8"><title>Reading in Glance</title><link rel="icon" href="/icon/book.svg">'
            f'<style>html{{background:#f6f5f1;color:#24312d;font:17px/1.6 {FONT}}}body{{width:330px;margin:56px 44px}}'
-           '.right body{margin-left:auto;margin-top:84px}'
+           '.right body{margin-left:auto;margin-top:84px}.inset body{margin-left:150px}'
            f'h1{{font:600 34px/1.2 {FONT};margin:12px 0 22px}}small{{font-size:12px;letter-spacing:.12em;color:#66736d}}'
            'hr{border:0;border-top:1px solid #d8ddd7;margin:26px 0}</style>'
            '<small>FIELD NOTES</small><h1>Reading in Glance</h1><p>Open a link, take a quick look, and return to the page you were reading.</p>'
@@ -57,7 +62,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path.startswith('/icon/'):
             body, kind = favicon(self.path[6:].removesuffix('.svg')), 'image/svg+xml'
         elif self.path.startswith('/reading'):
-            side = 'right' if 'side=right' in self.path else 'left'
+            side = 'right' if 'side=right' in self.path else 'left inset' if 'inset' in self.path else 'left'
             body, kind = READING.replace('<title>', f'<html class="{side}"><title>', 1).encode(), 'text/html; charset=utf-8'
         else:
             key = self.path.strip('/')
@@ -80,9 +85,11 @@ WRAP = 'const args = arguments; return (async (arguments) => { const sleep = ms 
 W, H = 1100, 660   # window size in CSS pixels: small enough that the whole Glance fits a README
 
 CASES = [
-    dict(name='left-centred', side='left', percent='50', scale='1', order='close,expand,split,copy', split=True, follow=False, right=False),
-    dict(name='right-compact', side='right', percent='70', scale='0.8', order='copy,close,expand,split', split=False, follow=False, right=False),
-    dict(name='follow-sidebar', side='left', percent='50', scale='1', order='close,expand,split,copy', split=True, follow=True, right=True),
+    dict(name='left-centred', side='left', percent='50', scale='1', order='close,expand,split,copy', split=True, right=False),
+    dict(name='right-compact', side='right', percent='70', scale='0.8', order='copy,close,expand,split', split=False, right=False),
+    dict(name='follow-sidebar', side='follow', percent='50', scale='1', order='close,expand,split,copy', split=True, right=True),
+    dict(name='large-narrow', side='left', percent='50', scale='2.5', order='close,expand,split,copy', split=True, right=False,
+         width=900),
 ]
 
 
@@ -93,7 +100,9 @@ def main(out):
     prefs = {'zen.view.window.scheme': 1}
     if FONTS.exists():
         prefs['security.sandbox.content.read_path_whitelist'] = str(FONTS.parent) + '/'
-    with Screen(size=(1280, 800), scale=2, display=display) as s, s.zen('gc-shots', mods=[REPO / 'glance-controls'], prefs=prefs) as z:
+    prefs['glance.position.show.minimise'] = False   # Glance Bubbles' button, shown only in the settings picture
+    mods = [REPO / 'glance-controls', REPO / 'glance-bubbles']
+    with Screen(size=(1280, 800), scale=2, display=display) as s, s.zen('gc-shots', mods=mods, prefs=prefs) as z:
         z.ready()
         time.sleep(2)
         js = lambda body, *a: z.m.chrome(WRAP % body, *a)
@@ -110,10 +119,10 @@ def main(out):
 
         for c in CASES:
             box = js('''const c = arguments[0], G = gZenGlanceManager;
+                window.resizeTo(c.width || arguments[2], arguments[3]); await sleep(600);
                 Services.prefs.setBoolPref("zen.tabs.vertical.right-side", c.right);
                 for (const k of ["side", "percent", "scale", "order"]) Services.prefs.setStringPref("glance.position." + k, c[k]);
                 Services.prefs.setBoolPref("glance.position.show.split", c.split);
-                Services.prefs.setBoolPref("glance.position.follow-sidebar", c.follow);
                 await SineAPI.manager.rebuildMods(false, false); await sleep(800);
                 await G.openGlance({url: arguments[1], triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
                                     clientX: 500, clientY: 300, width: 100, height: 30});
@@ -122,15 +131,20 @@ def main(out):
                 const p = g.parentElement.getBoundingClientRect(), b = g.getBoundingClientRect();
                 const url = document.getElementById("urlbar")?.getBoundingClientRect();
                 return {p: [p.left, p.top, p.right, p.bottom], b: [b.left, b.top, b.right, b.bottom], url: url ? url.bottom : 0};''',
-                     c, BASE + '/reading?side=' + ('right' if c['follow'] or c['side'] == 'right' else 'left'))
+                     c, BASE + '/reading?side=' + ('right' if c['side'] in ('right', 'follow') else 'left')
+                     + ('&inset' if c.get('width') else ''), W, H)
             pointer(W / 2, H - 4)   # off the buttons, so none shows hover shading
             time.sleep(0.4)
             p, b = box['p'], box['b']
             top, bottom = p[1] - 8, min(H, p[3] + 8)
-            if c['follow']:
+            if c['side'] == 'follow':
                 # The Glance's right part, its buttons and the tab sidebar they follow
                 # (below the address field, which shows the test server's address).
                 left, right, top = p[2] - 380, W, box['url'] + 6
+            elif c.get('width'):
+                # The tab sidebar (below the address field), the large buttons over the
+                # Glance's edge, and the Glance's left part with whole lines of its text.
+                left, right, top = 0, p[0] + 520, box['url'] + 6
             elif b[0] < p[0]:      # buttons on the left: the dimmed page, the buttons, the Glance's left part
                 left, right = b[0] - 40, p[0] + 420
             else:                  # buttons on the right
@@ -140,10 +154,9 @@ def main(out):
             js('await gZenGlanceManager.closeGlance({onTabClose: true}); await sleep(800); return 1;')
 
         # Sine's settings for this mod, with the order arrows.
+        # A new install's values: Sine writes each default when it draws the settings.
         r = js('''const P = Services.prefs; P.setBoolPref("zen.tabs.vertical.right-side", false);
-            P.setStringPref("glance.position.side", "left"); P.setStringPref("glance.position.percent", "50");
-            P.setStringPref("glance.position.scale", "1"); P.setStringPref("glance.position.order", "close,expand,split,copy");
-            P.setBoolPref("glance.position.show.split", true); P.setBoolPref("glance.position.follow-sidebar", false);
+            for (const k of ["side", "percent", "scale", "order", "show.split", "show.minimise"]) P.clearUserPref("glance.position." + k);
             window.resizeTo(1280, 800); await sleep(800);
             const tab = gBrowser.addTrustedTab("about:preferences"); gBrowser.selectedTab = tab;
             const until = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(50); } return false; };

@@ -238,16 +238,19 @@ def run_checks(z):
     r = js('''const before = Services.prefs.getStringPref('glance.bubbles.position', '');
         const [b, other] = T.bubbles(); const [x0] = T.center(b); const o0 = T.center(other);
         const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
-        await T.drag(b, panel.left + 60 - x0, 120); await sleep(150);
+        // Dragged to the other half of the page from where it started, 60 px short of that edge.
+        const toRight = x0 < panel.left + panel.width / 2;
+        await T.drag(b, (toRight ? panel.right - 60 : panel.left + 60) - x0, 120); await sleep(150);
         const after = Services.prefs.getStringPref('glance.bubbles.position', '');
-        const [x1] = T.center(b); const o1 = T.center(other);
-        return {before, after, moved: x1 < x0 - 100, snapped: Math.round(b.getBoundingClientRect().left - panel.left),
+        const [x1] = T.center(b); const o1 = T.center(other); const br = b.getBoundingClientRect();
+        return {before, after, toRight, moved: Math.abs(x1 - x0) > 100, snapped: Math.round(toRight ? panel.right - br.right : br.left - panel.left),
                 otherStayed: Math.abs(o1[0] - o0[0]) + Math.abs(o1[1] - o0[1]) < 1,
                 saved: SessionStore.getCustomTabValue(b._page, 'glance-bubbles-position'),
                 count: T.bubbles().length, stillHidden: window.__p.hidden};''')
+    side = '1,' if r['toRight'] else '0,'
     check('dragging moves only that bubble, snaps it to a side and saves its position (no restore)',
-          r['after'] and r['after'] != r['before'] and r['after'].startswith('0,') and r['moved'] and r['snapped'] == 12
-          and r['otherStayed'] and (r['saved'] or '').startswith('0,') and r['count'] == 2 and r['stillHidden'], r)
+          r['after'] and r['after'] != r['before'] and r['after'].startswith(side) and r['moved'] and r['snapped'] == 12
+          and r['otherStayed'] and (r['saved'] or '').startswith(side) and r['count'] == 2 and r['stillHidden'], r)
 
     # Click restores as a normal Glance.
     r = js('''const b = T.bubbles().find(x => x._page === window.__p); await T.click(b);
@@ -506,7 +509,8 @@ def run_checks(z):
     # the mod off gives the number box back.
     r = js('''const P = Services.prefs; const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;
         const item = () => tab.linkedBrowser.contentWindow?.document?.querySelector('.sineItem[mod-id="glance-bubbles"]');
-        const open = async () => { await until(() => item()?.querySelector('.sineItemConfigureButton'), 10000);
+        // Wait for Sine to draw the size row too: a click before that finds nothing to turn into a slider.
+        const open = async () => { await until(() => item()?.querySelector('.sineItemConfigureButton') && item().querySelector('#glance-bubbles-bubble-size'), 10000);
           item().querySelector('.sineItemConfigureButton').click(); await sleep(300); };
         await until(() => item(), 10000); const w = tab.linkedBrowser.contentWindow; w.gotoPref('paneSineMods'); await open();
         const d = w.document; const row = d.getElementById('glance-bubbles-bubble-size');
@@ -526,7 +530,7 @@ def run_checks(z):
         d.querySelector('dialog[open]')?.close(); gBrowser.removeTab(tab); P.setIntPref('glance.bubbles.bubble-size', 44); await sleep(200);
         return out;''')
     check("the mod's settings show a size slider with a preview that sets the size",
-          r['slider'] and r['start'] == '44' and not r['boxShown'] and r['label'] == 'Bubble size' and r.get('pref') == 60
+          r['slider'] and r['start'] == '44' and not r['boxShown'] and r['label'] == 'Bubble Size' and r.get('pref') == 60
           and r.get('box') == '60' and r.get('samples') == [60, 60], r)
     check('turning the mod off removes the slider; turning it on brings it back',
           r.get('offScript') is False and r.get('offStyle') is False and r.get('onSlider'), r)
@@ -580,6 +584,97 @@ def run_checks(z):
           r['done'] is False and r['bubbles'] == 0 and not r['hidden'] and r['connected'] and not r['glance'] and not r['mark']
           and r['selected'] and r['next'] and r['shown'], r)
 
+    # New bubbles never start on the Glance's buttons: with Zen's buttons on the right of the
+    # Glance (tab sidebar on the left), a bubble that would start at the right edge starts at
+    # the left edge; with the buttons on the left (sidebar on the right), it starts at the
+    # right edge as before. Bubbles already placed stay put.
+    r = js('''const P = Services.prefs; P.setStringPref('glance.bubbles.position', '1,0.2');
+        const where = p => SessionStore.getCustomTabValue(p, 'glance-bubbles-position');
+        const side = () => { const c = G.browserWrapper.querySelector('.zen-glance-sidebar-container').getBoundingClientRect();
+          const w = G.browserWrapper.getBoundingClientRect(); return c.left > w.left + w.width / 2 ? 'right' : 'left'; };
+        const out = {};
+        const h = await T.home(arguments[0]);
+        const p1 = await T.glance(arguments[1]); out.buttons1 = side(); await T.clickMinimise(); await sleep(200);
+        out.first = where(p1);
+        const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
+        const b1 = T.bubbles().find(b => b._page === p1);
+        out.firstOnLeft = b1.getBoundingClientRect().left - panel.left < panel.width / 2;
+        // The sidebar moves to the right: Zen moves the Glance's buttons to the left.
+        P.setBoolPref('zen.tabs.vertical.right-side', true); await sleep(800);
+        const p2 = await T.glance(arguments[2]); out.buttons2 = side(); await T.clickMinimise(); await sleep(200);
+        out.second = where(p2); out.firstStayed = where(p1) === out.first;
+        P.setBoolPref('zen.tabs.vertical.right-side', false); await sleep(800);
+        // Swap: a bubble clicked while a Glance is open; the open one becomes a bubble, on the left.
+        const p3 = await T.glance(arguments[3]); out.buttons3 = side();
+        await T.click(T.bubbles().find(b => b._page === p2));
+        await until(() => p2.hasAttribute('zen-glance-tab') && !G._animating && !G.animatingOpen); await sleep(300);
+        out.swap = {open: p2.hasAttribute('zen-glance-tab') && gBrowser.selectedTab === p2, p3hidden: p3.hidden, p3: where(p3),
+                    glances: gBrowser.tabs.filter(t => t.hasAttribute('zen-glance-tab') && G.getTabOrGlanceParent(t) === h).length,
+                    bubbles: T.bubbles().map(b => b._page === p1 ? 'p1' : b._page === p3 ? 'p3' : '?').sort().join(',')};
+        G.closeGlance({}); await sleep(500);
+        for (const p of [p1, p3]) await gGlanceBubbles.closePage(p);
+        P.clearUserPref('glance.bubbles.position'); await T.closeAll(); return out;''',
+        BASE + '/side-home', BASE + '/side-1', BASE + '/side-2', BASE + '/side-3')
+    check("a new bubble starts on the left edge when the Glance's buttons are on the right",
+          r['buttons1'] == 'right' and (r['first'] or '').startswith('0,') and r['firstOnLeft'], r)
+    check('with the buttons on the left, a new bubble starts on the right edge; placed bubbles stay',
+          r['buttons2'] == 'left' and (r['second'] or '').startswith('1,') and r['firstStayed'], r)
+    check('clicking a bubble with a Glance open swaps them: one Glance, the other a bubble, placed away from the buttons',
+          r['buttons3'] == 'right' and r['swap']['open'] and r['swap']['p3hidden'] and (r['swap']['p3'] or '').startswith('0,')
+          and r['swap']['glances'] == 1 and r['swap']['bubbles'] == 'p1,p3', r)
+
+    # Where new bubbles start (review of 0.1.12): a free drop just right of the middle starts
+    # the next bubble on the left edge, not mirrored into the middle; a drop on the left half
+    # is kept. The search for a free spot finds a gap off its usual spacing instead of
+    # covering a bubble. A swap puts the minimised Glance in the clicked bubble's place.
+    r = js('''const P = Services.prefs;
+        const where = p => SessionStore.getCustomTabValue(p, 'glance-bubbles-position');
+        const out = {};
+        const h = await T.home(arguments[0]);
+        P.setBoolPref('glance.bubbles.snap', false);
+        P.setStringPref('glance.bubbles.position', '0.51,0.3');
+        const p1 = await T.glance(arguments[1]); await T.clickMinimise(); await sleep(200); out.justRight = where(p1);
+        P.setStringPref('glance.bubbles.position', '0.3,0.6');
+        const p2 = await T.glance(arguments[2]); await T.clickMinimise(); await sleep(200); out.leftHalf = where(p2);
+        P.clearUserPref('glance.bubbles.snap');
+        for (const p of [p1, p2]) await gGlanceBubbles.closePage(p);
+        // Swap in place: the open Glance becomes a bubble where the clicked one was.
+        P.setStringPref('glance.bubbles.position', '0,0.3');
+        const p3 = await T.glance(arguments[3]); await T.clickMinimise(); await sleep(200); out.clicked = where(p3);
+        const p4 = await T.glance(arguments[4]);
+        await T.click(T.bubbles().find(b => b._page === p3));
+        await until(() => p3.hasAttribute('zen-glance-tab') && !G._animating && !G.animatingOpen); await sleep(300);
+        out.swapped = where(p4);
+        G.closeGlance({}); await sleep(500);
+        await gGlanceBubbles.closePage(p4);
+        // 80 px bubbles placed so the only free spot on the left edge is off the usual spacing.
+        const [w0, h0] = [outerWidth, outerHeight];
+        window.resizeTo(1000, 480); await sleep(900);
+        P.setIntPref('glance.bubbles.bubble-size', 80); P.setStringPref('glance.bubbles.position', '0,0.5'); await sleep(200);
+        const area = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect(), top0 = area.top + 12;
+        const tops = () => T.bubbles().map(b => b.getBoundingClientRect().top - top0);
+        const ps = [];
+        for (const n of [5, 6, 7]) { ps.push(await T.glance(arguments[n])); await T.clickMinimise(); await sleep(200); }
+        const [, b, c] = ps.map(p => T.bubbles().find(x => x._page === p));
+        await T.drag(b, 0, 300 - (b.getBoundingClientRect().top - top0)); await sleep(300);
+        await T.drag(c, 0, 20 - (c.getBoundingClientRect().top - top0)); await sleep(300);
+        P.setStringPref('glance.bubbles.position', '0,0.5');
+        ps.push(await T.glance(arguments[8])); await T.clickMinimise(); await sleep(300);
+        const t = tops(), last = T.bubbles().findIndex(x => x._page === ps[3]);
+        out.tops = t.map(Math.round);
+        out.covers = t.some((y, i) => i !== last && Math.abs(y - t[last]) < 79.5);
+        for (const p of ps) await gGlanceBubbles.closePage(p);
+        P.clearUserPref('glance.bubbles.bubble-size'); P.clearUserPref('glance.bubbles.position');
+        window.resizeTo(w0, h0); await sleep(600);
+        await T.closeAll(); return out;''',
+        *[BASE + f'/start-{i}' for i in range(9)])
+    check('a free drop just right of the middle starts the next bubble on the left edge, not in the middle',
+          (r['justRight'] or '').startswith('0,'), r)
+    check('a free drop on the left half is where the next bubble starts', (r['leftHalf'] or '').startswith('0.3,'), r)
+    check('a swap puts the minimised Glance in the clicked bubble\'s place', r['swapped'] == r['clicked'] and r['clicked'], r)
+    check('a new bubble finds a free spot off the usual spacing instead of covering another',
+          len(r['tops']) == 4 and not r['covers'], r)
+
     errors = js('''return Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
         && /glance-bubbles/.test(m.sourceName + ' ' + m.errorMessage)).map(m => m.errorMessage);''')
     check('no errors from the mod in the Browser Console', not errors, errors)
@@ -625,23 +720,34 @@ def restart_check(how):
 
 
 def side_by_side_check():
-    # The owner also runs Glance Controls, which reorders and resizes the same buttons.
-    with Zen('gb-with-controls', mods=[REPO / 'glance-controls', MOD]) as z:
-        z.ready()
-        time.sleep(2)
-        z.m.chrome(LIB)
-        r = z.m.chrome(WRAP % '''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); await sleep(400);
-            const wrap = p.linkedBrowser.closest('.browserContainer'); const box = wrap.querySelector('.zen-glance-sidebar-container');
-            const kids = [...box.children].filter(c => getComputedStyle(c).display !== 'none');
-            const size = c => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
-            const min = box.querySelector('.glance-bubbles-minimise'), close = box.querySelector('.zen-glance-sidebar-close');
-            const out = {order: kids.map(c => c.className.split(' ').find(n => /sidebar-|copy-url|minimise/.test(n))),
-                         same: JSON.stringify(size(min)) === JSON.stringify(size(close)), minSize: size(min), closeSize: size(close),
-                         copy: !!box.querySelector('.glance-position-copy-url'), hit: T.hit(min)};
-            out.minimised = (await T.clickMinimise()) && (await sleep(200), p.hidden && T.bubbles().length === 1);
-            return out;''', BASE + '/gc-home', BASE + '/gc-page')
-        check('next to Glance Controls: Minimise sits below its buttons at the same size and works',
-              r['copy'] and r['order'][-1] == 'glance-bubbles-minimise' and r['same'] and r['hit'] and r['minimised'], r)
+    # The owner also runs Glance Controls, which reorders, resizes and can hide the same
+    # buttons, Minimise included. Both load orders.
+    for mods in ([REPO / 'glance-controls', MOD], [MOD, REPO / 'glance-controls']):
+        first = 'Glance Controls' if mods[0] != MOD else 'Glance Bubbles'
+        with Zen('gb-with-controls', mods=mods) as z:
+            z.ready()
+            time.sleep(2)
+            z.m.chrome(LIB)
+            r = z.m.chrome(WRAP % '''const h = await T.home(arguments[0]); const out = {};
+                const look = async () => { const p = await T.glance(arguments[1]); await sleep(400);
+                  const wrap = p.linkedBrowser.closest('.browserContainer'); const box = wrap.querySelector('.zen-glance-sidebar-container');
+                  const kids = [...box.children].filter(c => getComputedStyle(c).display !== 'none');
+                  const size = c => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+                  const min = box.querySelector('.glance-bubbles-minimise'), close = box.querySelector('.zen-glance-sidebar-close');
+                  const o = {order: kids.map(c => c.className.split(' ').find(n => /sidebar-|copy-url|minimise/.test(n))),
+                             same: JSON.stringify(size(min)) === JSON.stringify(size(close)),
+                             copy: !!box.querySelector('.glance-position-copy-url'), hit: T.hit(min)};
+                  o.minimised = (await T.clickMinimise()) && (await sleep(200), p.hidden && T.bubbles().length === 1);
+                  await gGlanceBubbles.closePage(p); await sleep(200); return o; };
+                out.plain = await look();
+                Services.prefs.setStringPref('glance.position.order', 'minimise,close,expand,split,copy'); await sleep(200);
+                out.moved = await look();
+                Services.prefs.clearUserPref('glance.position.order'); return out;''', BASE + '/gc-home', BASE + '/gc-page')
+            a, b = r['plain'], r['moved']
+            check(f'next to Glance Controls ({first} loads first): Minimise sits below its buttons at the same size and works',
+                  a['copy'] and a['order'][-1] == 'glance-bubbles-minimise' and a['same'] and a['hit'] and a['minimised'], r)
+            check(f'next to Glance Controls ({first} loads first): Minimise moved to the top still works',
+                  b['order'][0] == 'glance-bubbles-minimise' and b['same'] and b['hit'] and b['minimised'], r)
 
 
 def main():

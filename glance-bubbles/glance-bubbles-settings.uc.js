@@ -1,5 +1,5 @@
-// Glance Bubbles 0.1.11: settings page
-// Turns the "Bubble size" number box in Sine's settings for this mod into a slider with
+// Glance Bubbles 0.1.12: settings page
+// Turns the "Bubble Size" number box in Sine's settings for this mod into a slider with
 // a live preview. Without this script (or if Sine changes its settings page) the number
 // box still works on its own.
 (() => {
@@ -67,7 +67,7 @@
     if (!box) return;
     const slider = el('input');
     Object.assign(slider, { type: 'range', min: MIN, max: MAX, step: STEP });
-    slider.setAttribute('aria-label', 'Bubble size');
+    slider.setAttribute('aria-label', 'Bubble Size');
     const out = el('output');
     const wrap = el('div', 'glance-bubbles-size');
     wrap.append(slider, out);
@@ -91,7 +91,7 @@
     });
     const label = row.querySelector('label');
     const oldLabel = label?.textContent;
-    if (label) label.textContent = 'Bubble size';
+    if (label) label.textContent = 'Bubble Size';
     box.style.display = 'none';
     row.append(wrap);
     row.after(preview);

@@ -5,8 +5,9 @@ private, invisible Xvfb screen (see development/tools/zenshot.py), so the right-
 menu shows in the picture. Test pages come from a local server and have their own small
 icons, like real sites. Saves double-resolution PNGs to glance-bubbles/screenshots/:
 
-- bubbles.png: a tab with two bubbles on its right edge; the lower one still loading
-  (blue arc). The tab sidebar shows, without the address field.
+- bubbles.png: a tab with two bubbles on its left edge (new bubbles start there because
+  Zen's Glance buttons are on the right); the lower one still loading (an arc in the
+  accent colour). The tab sidebar shows, without the address field.
 - minimise-button.png: an open Glance (its right part) with its button column;
   Minimise is the bottom button.
 - bubble-close.png: a bubble under the pointer, showing its ×.
@@ -83,9 +84,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         q = parse_qs(url.query)
         ms = int(q.get('ms', ['0'])[0])
         # right: a narrow column at the right, so whole lines show in a crop of the Glance's right part
-        # low: the title sits lower, below the crop that leaves out the address field
+        # low: the title sits lower, below the crop that leaves out the address field, and the
+        # text starts 200 px in, clear of bubbles at the left edge and of their menu
         place = ('width: 24em; margin: 32px 44px 32px auto' if 'right' in q
-                 else 'max-width: 40em; margin: 100px 44px 32px' if 'low' in q else 'max-width: 40em; margin: 32px 44px')
+                 else 'max-width: 36em; margin: 100px 44px 32px 200px' if 'low' in q else 'max-width: 40em; margin: 32px 44px')
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.end_headers()
@@ -173,9 +175,10 @@ def main():
             pn, col = g['panel'], g['col']
             right = col['x'] + col['w'] + 40
             top = max(0, pn['y'] - 8)
-            # The Glance's right part and its buttons, large enough to see on a phone.
+            # The Glance's right part and its buttons, large enough to see on a phone. The
+            # bottom edge falls in the gap after the second paragraph, so no line is cut.
             left = pn['x'] + pn['w'] - 490
-            grab('minimise-button', (left, top, right - left, col['y'] + col['h'] + 120 - top))
+            grab('minimise-button', (left, top, right - left, col['y'] + col['h'] + 100 - top))
 
             # Two bubbles: the Glance above (loaded), then one still loading below it.
             r = js('''await T.minimise();
@@ -190,11 +193,12 @@ def main():
             # The tab sidebar (below the address field, which shows the test server) and the page.
             grab('bubbles', (0, r['urlBottom'] + 6, W, 240))
 
-            # The × under the pointer.
+            # The × under the pointer, with some page on the side away from the edge.
             b0 = r['rects'][0]
             pointer(b0['x'] + b0['w'] / 2, b0['y'] + b0['h'] / 2)
             time.sleep(0.15)   # before the title tooltip covers the bubble below
-            grab('bubble-close', (W - 200, b0['y'] - 60, 200, 170))
+            on_left = b0['x'] < W / 2
+            grab('bubble-close', (b0['x'] - 32 if on_left else b0['x'] + b0['w'] + 32 - 200, b0['y'] - 60, 200, 170))
             pointer(400, H - 60)
             time.sleep(0.3)
 

@@ -2,7 +2,7 @@
   {
     "type": "string",
     "property": "glance.bubbles.bubble-size",
-    "label": "Bubble size (28 to 80 pixels)",
+    "label": "Bubble Size (28 to 80 Pixels)",
     "defaultValue": 44,
     "value": "num",
     "placeholder": "44"
@@ -10,25 +10,25 @@
   {
     "type": "checkbox",
     "property": "glance.bubbles.click-outside",
-    "label": "Click outside a Glance to minimise it instead of closing it",
+    "label": "Click Outside a Glance to Minimise It Instead of Closing It",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.snap",
-    "label": "Snap bubbles to the nearest edge when you drop them",
+    "label": "Snap Bubbles to the Nearest Edge When You Drop Them",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.pulse",
-    "label": "Pulse a bubble when its page finishes loading",
+    "label": "Pulse a Bubble When Its Page Finishes Loading",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.animations",
-    "label": "Animate minimising and bubbles",
+    "label": "Animate Minimising and Bubbles",
     "defaultValue": true
   }
 ]
