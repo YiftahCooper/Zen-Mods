@@ -1,8 +1,12 @@
 """Native checks for Glance Controls in a disposable headless Zen with Sine (Linux/WSL).
 
-Checks Button Side and Follow the Sidebar (left-to-right, and right-to-left with Zen's
-pseudo-bidi locale, normal and compact), the button order, and that both scripts survive
-being loaded twice and unload cleanly through Sine's last unload callback.
+Checks Button Side and its Follow the Sidebar choice (left-to-right, and right-to-left with
+Zen's pseudo-bidi locale, normal and compact), applied at once without a Sine rebuild; the
+default for a new install, an existing install and the 0.4.7 checkbox carried over; the
+button order; large buttons staying inside a narrow or short window; that both scripts
+survive being loaded twice and unload cleanly through Sine's last unload callback; and
+Glance Bubbles' Minimise button moved and hidden, with the two mods in both load orders and
+each loaded twice.
 
 Run from the collection checkout: python3 -I development/glance-controls/tests/native_follow_sidebar.py
 Needs development/tools/setup-linux-zen.sh and a Sine checkout (see development/tools/zenprobe.py).
@@ -28,13 +32,8 @@ if (G._animating || G.animatingOpen || gBrowser.selectedTab.hasAttribute("zen-gl
 Services.prefs.setBoolPref("zen.tabs.vertical.right-side", rightSidebar);
 Services.prefs.setStringPref("glance.position.side", side);
 Services.prefs.setBoolPref("glance.position.follow-sidebar", follow);
-// Sine copies dropdown values onto the page only when it rebuilds (its settings page does this).
-try {
-  const {default: sheets} = ChromeUtils.importESModule("chrome://userscripts/content/services/stylesheets.sys.mjs");
-  await sheets.rebuildMods(false);
-} catch (e) {}
+// No Sine rebuild: since 0.5.0 the side applies as soon as the preference changes.
 await until(() => (document.documentElement.getAttribute("zen-right-side") === "true") === rightSidebar);
-await until(() => document.querySelector(".sine-theme-strings")?.getAttribute("glance-position-side") === side, 3000);
 await G.openGlance({url: "about:blank", clientX: 200, clientY: 200, width: 40, height: 40, triggeringPrincipal: SP});
 await until(() => !G._animating && !G.animatingOpen);
 await sleep(500);
@@ -62,10 +61,6 @@ Services.prefs.setBoolPref("zen.tabs.vertical.right-side", rightSidebar);
 Services.prefs.setStringPref("glance.position.side", side);
 Services.prefs.setBoolPref("glance.position.follow-sidebar", follow);
 gZenCompactModeManager.preference = compact;
-try {
-  const {default: sheets} = ChromeUtils.importESModule("chrome://userscripts/content/services/stylesheets.sys.mjs");
-  await sheets.rebuildMods(false);
-} catch (e) {}
 await until(() => (document.documentElement.getAttribute("zen-right-side") === "true") === rightSidebar);
 await until(() => (document.documentElement.getAttribute("zen-compact-mode") === "true") === compact);
 await sleep(800);
@@ -89,6 +84,10 @@ return out;
 
 RTL_CASES = [
     # (follow, Button Side, sidebar on right?, compact?, expected side: "sidebar" or a side, other prefs)
+    # follow=True is 0.4.7's checkbox; Button Side "follow" is the same since 0.5.0.
+    (False, "follow", False, False, "sidebar", {}),
+    (False, "follow", True, False, "sidebar", {}),
+    (False, "follow", True, True, "sidebar", {}),
     (True, "left", False, False, "sidebar", {}),
     (True, "left", True, False, "sidebar", {}),
     (True, "right", False, True, "sidebar", {}),
@@ -154,7 +153,8 @@ load("button-order.uc.js", w);
 await sleep(300);
 const d = w.document;
 out.settingsTwice = {lists: d.querySelectorAll("#glance-button-order-list").length,
-                     arrows: d.querySelectorAll("#glance-button-order-list button").length};
+                     arrows: d.querySelectorAll("#glance-button-order-list button").length,
+                     minimiseRowHidden: d.querySelector('#glance-button-order-list [data-button="minimise"]')?.hidden};
 await M.triggerUnloadListener(BASE + "button-order.uc.js", w);
 await sleep(200);
 const marker = d.getElementById("glance-button-controls");
@@ -186,7 +186,7 @@ return out;
 
 RELOAD_EXPECT = {
     "loadedTwice": {"copyButtons": 1, "templateCopy": 1, "clickHandlers": 1, "order": "copy,split,expand,close"},
-    "settingsTwice": {"lists": 1, "arrows": 8},
+    "settingsTwice": {"lists": 1, "arrows": 10, "minimiseRowHidden": True},
     "settingsUnloaded": {"lists": 0, "checkboxesBack": True},
     "unloaded": {"copyButtons": 0, "templateCopy": 0, "measured": 0, "clickHandlers": 0, "order": "close,expand,split"},
 }
@@ -209,6 +209,10 @@ return out;
 
 CASES = [
     # (follow, Button Side, sidebar on right?, expected side of the panel)
+    (False, "follow", False, "left"),
+    (False, "follow", True, "right"),
+    (False, "right", True, "right"),
+    (False, "follow", True, "right"),
     (False, "left", False, "left"),
     (False, "right", False, "right"),
     (False, "left", True, "left"),
@@ -219,6 +223,166 @@ CASES = [
     (True, "left", False, "left"),
     (False, "left", False, "left"),  # switching it off again restores Button Side
 ]
+
+
+# Large buttons in a narrow or short window: the column stays inside the content area (never
+# over the sidebar, never past the window's edge) and inside the Glance's height.
+FIT_PROBE = r"""
+const [w, h, scale, side, rightSidebar, compact] = arguments;
+const SP = Services.scriptSecurityManager.getSystemPrincipal();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(30); } return false; };
+const G = gZenGlanceManager, P = Services.prefs;
+P.setBoolPref("zen.tabs.vertical.right-side", rightSidebar);
+P.setStringPref("glance.position.side", side);
+P.setStringPref("glance.position.scale", String(scale));
+P.setStringPref("glance.position.percent", "50");
+gZenCompactModeManager.preference = compact;
+// Size and height reach the page as CSS variables when Sine rebuilds (its settings page does this).
+await SineAPI.manager.rebuildMods(false, false);
+window.resizeTo(w, h); await sleep(900);
+await G.openGlance({url: "about:blank", clientX: 300, clientY: 300, width: 40, height: 40, triggeringPrincipal: SP});
+await until(() => !G._animating && !G.animatingOpen); await sleep(900);
+const c = [...document.querySelectorAll(".zen-glance-sidebar-container")].find(e => e.getBoundingClientRect().width > 0);
+const R = e => { const b = e.getBoundingClientRect(); return {l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width}; };
+const out = {};
+if (c) {
+  const col = R(c), panel = R(c.parentElement), area = R(document.getElementById("tabbrowser-tabpanels"));
+  const btn = [...c.children].find(b => b.getBoundingClientRect().width > 0);
+  out.where = (col.l + col.r) / 2 < (panel.l + panel.r) / 2 ? "left" : "right";
+  out.inside = col.l >= area.l - 0.5 && col.r <= area.r + 0.5;
+  out.inHeight = col.t >= panel.t - 0.5 && col.b <= panel.b + 0.5;
+  out.button = Math.round(btn.getBoundingClientRect().width);
+  out.touchesPanel = out.where === "left" ? Math.abs(col.r - panel.l) < 1 : Math.abs(col.l - panel.r) < 1;
+  out.window = [innerWidth, innerHeight];
+} else out.error = "no visible Glance buttons";
+await G.closeGlance({onTabClose: true}); await sleep(400);
+gZenCompactModeManager.preference = false;
+for (const k of ["scale", "percent"]) P.clearUserPref("glance.position." + k);
+await SineAPI.manager.rebuildMods(false, false);
+P.setBoolPref("zen.tabs.vertical.right-side", false);
+window.resizeTo(1280, 800); await sleep(600);
+return out;
+"""
+
+FIT_CASES = [
+    # (width, height, scale, Button Side, sidebar on right?, compact?) -> expectations
+    (1280, 800, 1, "left", False, False, dict(button=32, touchesPanel=True)),     # normal size: unchanged
+    (900, 800, 3, "left", False, False, dict(button=96)),                         # over the sidebar before
+    (900, 800, 3, "right", False, False, dict(button=96)),                        # past the window's edge before
+    (900, 800, 3, "follow", True, False, dict(button=96)),
+    (900, 800, 2, "right", True, False, dict(button=64)),
+    (900, 800, 3, "left", False, True, dict(button=96)),
+    (900, 520, 3, "left", False, False, dict(smaller=True)),                      # too tall: smaller buttons
+]
+
+# Sine writes each setting's default when it draws the mod's settings: a new install gets
+# Follow the Sidebar; an install that already has a side saved keeps it.
+DEFAULT_PROBE = r"""
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(50); } return false; };
+const P = Services.prefs, SP = Services.scriptSecurityManager.getSystemPrincipal(), G = gZenGlanceManager;
+const out = {before: P.prefHasUserValue("glance.position.side") ? P.getStringPref("glance.position.side") : null,
+             followBefore: P.prefHasUserValue("glance.position.follow-sidebar")};
+const tab = gBrowser.addTrustedTab("about:preferences"); gBrowser.selectedTab = tab;
+const item = () => tab.linkedBrowser.contentWindow?.document?.querySelector('.sineItem[mod-id="glance-button-position"]');
+await until(() => item()); await sleep(800);
+out.after = P.prefHasUserValue("glance.position.side") ? P.getStringPref("glance.position.side") : null;
+out.follow = P.prefHasUserValue("glance.position.follow-sidebar");
+const menu = item().querySelector('#glance-position-side menulist');
+out.shown = menu?.getAttribute("label");
+gBrowser.removeTab(tab); await sleep(300);
+P.setBoolPref("zen.tabs.vertical.right-side", true); await sleep(600);
+await G.openGlance({url: "about:blank", clientX: 300, clientY: 300, width: 40, height: 40, triggeringPrincipal: SP});
+await until(() => !G._animating && !G.animatingOpen); await sleep(600);
+const c = [...document.querySelectorAll(".zen-glance-sidebar-container")].find(e => e.getBoundingClientRect().width > 0);
+const col = c.getBoundingClientRect(), panel = c.parentElement.getBoundingClientRect();
+out.where = col.right <= panel.left + 1 ? "left" : col.left >= panel.right - 1 ? "right" : "inside";
+await G.closeGlance({onTabClose: true}); await sleep(400);
+return out;
+"""
+
+DEFAULT_CASES = [
+    # (name, prefs in the profile before the mod starts, expected)
+    ("new install", {}, dict(before=None, after="follow", shown="Follow the Sidebar", where="right")),
+    ("existing install, side saved as Left", {"glance.position.side": "left"},
+     dict(before="left", after="left", shown="Left", where="left")),
+    ("0.4.7 with Follow the Sidebar ticked", {"glance.position.side": "left", "glance.position.follow-sidebar": True},
+     dict(before="follow", followBefore=False, after="follow", follow=False, where="right")),
+    ("0.4.7 with Follow the Sidebar unticked", {"glance.position.side": "right", "glance.position.follow-sidebar": False},
+     dict(before="right", followBefore=False, after="right", where="right")),
+]
+
+# Glance Controls with Glance Bubbles: Minimise moved and hidden like the other buttons; each
+# mod loaded twice; Glance Controls unloaded. Run once per load order.
+TOGETHER_PROBE = r"""
+const SP = Services.scriptSecurityManager.getSystemPrincipal();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(30); } return false; };
+const G = gZenGlanceManager, P = Services.prefs, M = SineAPI.manager;
+const GC = "chrome://sine/content/glance-button-position/", GB = "chrome://sine/content/glance-bubbles/";
+const load = url => Services.scriptloader.loadSubScriptWithOptions(url, {target: window, ignoreCache: true});
+const name = b => b.classList.contains("glance-position-copy-url") ? "copy" : b.classList.contains("glance-bubbles-minimise") ? "minimise"
+  : b.classList.contains("zen-glance-sidebar-close") ? "close" : b.classList.contains("zen-glance-sidebar-open") ? "expand"
+  : b.classList.contains("zen-glance-sidebar-split") ? "split" : "other";
+const home = gBrowser.addTab("about:blank", {triggeringPrincipal: SP}); gBrowser.selectedTab = home; await sleep(500);
+async function look(minimise = false) {
+  await G.openGlance({url: "about:blank", clientX: 300, clientY: 300, width: 40, height: 40, triggeringPrincipal: SP});
+  await until(() => !G._animating && !G.animatingOpen); await sleep(500);
+  const page = gBrowser.selectedTab;
+  const c = [...document.querySelectorAll(".zen-glance-sidebar-container")].find(e => e.getBoundingClientRect().width > 0);
+  const shown = [...c.children].filter(b => b.getBoundingClientRect().width > 0);
+  const size = b => Math.round(b.getBoundingClientRect().width);
+  const m = c.querySelector(".glance-bubbles-minimise");
+  const out = {order: shown.map(name).join(","), minimiseButtons: c.querySelectorAll(".glance-bubbles-minimise").length,
+               copyButtons: c.querySelectorAll(".glance-position-copy-url").length,
+               sameSize: !m || !shown.includes(m) || size(m) === size(c.querySelector(".zen-glance-sidebar-close"))};
+  if (minimise) {
+    m.doCommand(); await sleep(0); await until(() => !gGlanceBubbles.busy); await sleep(300);
+    out.minimised = page.hidden && gGlanceBubbles.pages.some(([p]) => p === page);
+    await gGlanceBubbles.closePage(page); await sleep(300);
+  } else { await G.closeGlance({onTabClose: true}); await sleep(400); }
+  return out;
+}
+const out = {};
+P.setStringPref("glance.position.order", "close,expand,split,copy");
+out.default = await look();
+P.setStringPref("glance.position.order", "minimise,close,expand,split,copy");
+out.moved = await look(true);
+P.setBoolPref("glance.position.show.minimise", false);
+out.hidden = await look();
+P.setBoolPref("glance.position.show.minimise", true);
+load(GB + "glance-bubbles.uc.js"); await sleep(400);
+out.bubblesTwice = await look(true);
+for (const f of ["button-order.uc.js", "copy-url.uc.js"]) load(GC + f);
+await sleep(400);
+out.controlsTwice = await look(true);
+for (const f of ["button-order.uc.js", "copy-url.uc.js"]) await M.triggerUnloadListener(GC + f, window);
+await sleep(300);
+out.controlsOff = await look(true);
+// Settings: the Minimise row shows, with Glance Bubbles installed.
+const tab = gBrowser.addTrustedTab("about:preferences"); gBrowser.selectedTab = tab;
+const item = () => tab.linkedBrowser.contentWindow?.document?.querySelector('.sineItem[mod-id="glance-button-position"]');
+await until(() => item()); await until(() => tab.linkedBrowser.contentWindow.document.getElementById("glance-button-order-list"));
+const row = tab.linkedBrowser.contentWindow.document.querySelector('#glance-button-order-list [data-button="minimise"]');
+out.settingsRow = !!row && !row.hidden && row.textContent.includes("Minimise (Glance Bubbles)");
+gBrowser.removeTab(tab); gBrowser.removeTab(home); await sleep(300);
+const errors = Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
+  && /glance-button-position|glance-bubbles/.test(m.sourceName + " " + m.errorMessage)).map(m => m.errorMessage);
+out.errors = errors;
+return out;
+"""
+
+TOGETHER_EXPECT = {
+    "default": {"order": "close,expand,split,copy,minimise", "minimiseButtons": 1, "copyButtons": 1, "sameSize": True},
+    "moved": {"order": "minimise,close,expand,split,copy", "minimiseButtons": 1, "copyButtons": 1, "sameSize": True, "minimised": True},
+    "hidden": {"order": "close,expand,split,copy", "minimiseButtons": 1, "copyButtons": 1, "sameSize": True},
+    "bubblesTwice": {"order": "minimise,close,expand,split,copy", "minimiseButtons": 1, "copyButtons": 1, "sameSize": True, "minimised": True},
+    "controlsTwice": {"order": "minimise,close,expand,split,copy", "minimiseButtons": 1, "copyButtons": 1, "sameSize": True, "minimised": True},
+    "controlsOff": {"order": "close,expand,split,minimise", "minimiseButtons": 1, "copyButtons": 0, "sameSize": True, "minimised": True},
+    "settingsRow": True,
+    "errors": [],
+}
 
 
 def main():
@@ -261,6 +425,45 @@ def main():
             bar = "right" if right else "left"
             print(("PASS" if ok else "FAIL"), f"rtl follow={follow} side={side} sidebar-pref={bar} compact={compact}{' (top toolbar only)' if extra else ''} -> want {want}"
                   + (f" ({expect})" if want == "sidebar" else ""), "" if ok else got, flush=True)
+    wrap = "const args = arguments; return (async (arguments) => { %s })(args);"
+    # Large buttons in narrow and short windows.
+    with Zen("glance-fit", mods=[mod]) as z:
+        z.ready()
+        for w, h, scale, side, right, compact, want in FIT_CASES:
+            got = z.m.chrome(wrap % FIT_PROBE, w, h, scale, side, right, compact)
+            ok = isinstance(got, dict) and got.get("inside") and got.get("inHeight")
+            if "button" in want:
+                ok = ok and got.get("button") == want["button"]
+            if "smaller" in want:
+                ok = ok and 32 < got.get("button", 0) < 96
+            if "touchesPanel" in want:
+                ok = ok and got.get("touchesPanel") is True
+            fails += not ok
+            total[0] += 1
+            print(("PASS" if ok else "FAIL"), f"fit {w}x{h} size {scale} side={side} sidebar={'right' if right else 'left'}"
+                  f"{' compact' if compact else ''}", "" if ok else got, flush=True)
+    # The default side: new install, existing install, and 0.4.7's checkbox carried over.
+    for label, prefs, want in DEFAULT_CASES:
+        with Zen("glance-default", mods=[mod], prefs=prefs) as z:
+            z.ready()
+            got = z.m.chrome(wrap % DEFAULT_PROBE)
+            ok = isinstance(got, dict) and all(got.get(k) == v for k, v in want.items())
+            fails += not ok
+            total[0] += 1
+            print(("PASS" if ok else "FAIL"), f"default side: {label}", "" if ok else got, flush=True)
+    # With Glance Bubbles, in both load orders.
+    bubbles = REPO / "glance-bubbles"
+    for mods in ([mod, bubbles], [bubbles, mod]):
+        with Zen("glance-with-bubbles", mods=mods) as z:
+            z.ready()
+            got = z.m.chrome(wrap % TOGETHER_PROBE)
+            first = "Glance Controls" if mods[0] == mod else "Glance Bubbles"
+            for key, want in TOGETHER_EXPECT.items():
+                ok = isinstance(got, dict) and got.get(key) == want
+                fails += not ok
+                total[0] += 1
+                print(("PASS" if ok else "FAIL"), f"with Glance Bubbles ({first} loads first): {key}",
+                      "" if ok else got.get(key) if isinstance(got, dict) else got, flush=True)
     print(f"{total[0] - fails}/{total[0]} passed")
     return 1 if fails else 0
 

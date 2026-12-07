@@ -1,4 +1,4 @@
-/* Glance Controls 0.4.7 */
+/* Glance Controls 0.5.0 */
 
 /* Invalid or empty input falls back to the top; decimals are supported. */
 @property --glance-position-percent {
@@ -13,10 +13,26 @@
   initial-value: 1;
 }
 
+/* Registered so copy-url.uc.js can read them back as plain numbers. */
+@property --glance-wanted-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --glance-button-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 @-moz-document url-prefix("chrome://browser/content/browser.xhtml") {
   .zen-glance-sidebar-container {
     --glance-position-fraction: calc(clamp(0, var(--glance-position-percent), 100) / 100);
-    --glance-button-scale: clamp(0.25, var(--glance-position-scale), 3);
+    --glance-wanted-scale: clamp(0.25, var(--glance-position-scale), 3);
+    /* copy-url.uc.js lowers --glance-fit-scale when the column would be taller than the
+       Glance (large buttons in a short window). */
+    --glance-button-scale: min(var(--glance-wanted-scale), var(--glance-fit-scale, 3));
     left: auto !important;
     right: 100% !important;
     flex-direction: column !important;
@@ -24,6 +40,12 @@
     padding: calc(12px * var(--glance-button-scale)) !important;
     gap: calc(12px * var(--glance-button-scale)) !important;
     max-width: none !important;
+    /* When the column is wider than the space beside the Glance (large buttons in a
+       narrow window), copy-url.uc.js sets --glance-inset and the column moves that far in
+       over the Glance's edge, so it never reaches over the sidebar or past the window's
+       edge. Only the margin on the side the column is anchored to has any effect. */
+    margin-left: calc(-1 * var(--glance-inset, 0px)) !important;
+    margin-right: calc(-1 * var(--glance-inset, 0px)) !important;
     /* CSS-only fallback when Sine's JavaScript support is switched off. */
     top: calc(15px + (100% - 30px) * var(--glance-position-fraction)) !important;
     translate: 0 calc(-100% * var(--glance-position-fraction)) !important;
@@ -38,6 +60,7 @@
     translate: 0 -50% !important;
   }
 
+  /* Every button in the column, Glance Bubbles' Minimise included. */
   .zen-glance-sidebar-container > toolbarbutton {
     width: calc(var(--size-item-large) * var(--glance-button-scale)) !important;
     height: calc(var(--size-item-large) * var(--glance-button-scale)) !important;
@@ -67,17 +90,25 @@
   @media (-moz-pref("glance.position.show.copy", false)) {
     .zen-glance-sidebar-container > .glance-position-copy-url { display: none !important; }
   }
-
-  :root:has(.sine-theme-strings[glance-position-side="right"])
-    .zen-glance-sidebar-container {
-    left: 100% !important;
-    right: auto !important;
+  /* Glance Bubbles' Minimise button, when that mod is installed. */
+  @media (-moz-pref("glance.position.show.minimise", false)) {
+    .zen-glance-sidebar-container > .glance-bubbles-minimise { display: none !important; }
   }
 
-  /* Follow the Sidebar: put the buttons on the same side as the tab sidebar.
-     Zen sets :root[zen-right-side] when the sidebar is on the right. The doubled
-     class outranks the Button Side rule above, so this setting wins. */
-  @media (-moz-pref("glance.position.follow-sidebar")) {
+  /* Button Side: Left is the base rule above. The preference is read directly, so a
+     change applies at once. */
+  @media (-moz-pref("glance.position.side", "right")) {
+    .zen-glance-sidebar-container {
+      left: 100% !important;
+      right: auto !important;
+    }
+  }
+
+  /* Button Side "Follow the Sidebar": the buttons go on the same side as the tab sidebar.
+     Zen sets :root[zen-right-side] when the sidebar is on the right. The doubled class
+     outranks the rules above. glance.position.follow-sidebar is the checkbox of 0.4.7;
+     button-order.uc.js turns it into this choice, and it is honoured until then. */
+  @media (-moz-pref("glance.position.side", "follow")) or (-moz-pref("glance.position.follow-sidebar")) {
     :root:not([zen-right-side="true"]) .zen-glance-sidebar-container.zen-glance-sidebar-container {
       left: auto !important;
       right: 100% !important;
@@ -99,7 +130,7 @@
     }
   }
   /* Compact mode that hides only the top toolbar leaves the sidebar in place. */
-  @media (-moz-pref("glance.position.follow-sidebar")) and (not -moz-pref("zen.view.compact.hide-tabbar")) and (not -moz-pref("zen.view.use-single-toolbar")) {
+  @media ((-moz-pref("glance.position.side", "follow")) or (-moz-pref("glance.position.follow-sidebar"))) and (not -moz-pref("zen.view.compact.hide-tabbar")) and (not -moz-pref("zen.view.use-single-toolbar")) {
     :root:dir(rtl)[zen-compact-mode="true"]:not([zen-right-side="true"]) .zen-glance-sidebar-container.zen-glance-sidebar-container {
       left: 100% !important;
       right: auto !important;
