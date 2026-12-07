@@ -152,8 +152,11 @@ supported image types, whatever their extension says. A full path only works on
 computers where that file exists, so use paths inside the pack for packs you
 share.
 
-If several packs decorate the same category, the pack whose name comes last
-alphabetically wins. The aliases from all of them are kept.
+If several packs decorate the same category, the list above still decides
+first: a working **Category Icon** image in any pack beats an `icon` from
+`$categories` in another pack. Only between entries of the same kind (two
+**Category Icon** images, or two `$categories` entries) does the pack whose
+name comes last alphabetically win. The aliases from all of them are kept.
 
 ## Check your pack
 

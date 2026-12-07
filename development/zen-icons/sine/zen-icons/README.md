@@ -42,7 +42,9 @@ Right-click one of these and choose **Change Icon…**:
 - a folder;
 - a Space: its name at the top of the sidebar, or its icon at the bottom.
 
-The picker opens beside the sidebar, as wide as the sidebar. Click an icon to use it. The
+The picker opens beside the sidebar and is usually as wide as it: at least 240 px, so
+it stays usable next to a collapsed sidebar, and never wider than the window. Click an
+icon to use it. The
 picker stays open, so you can try a few; click outside it or press Esc to close it.
 
 ### Search
@@ -167,15 +169,16 @@ already chosen.
 ## Tips, limits and compatibility
 
 - Tested on Zen 1.25.1b (December 2026), on its own and with Better Zen Folders. This is
-  version 0.3.0-rc.9, a release candidate: back up your Zen profile before installing it.
+  version 0.3.0-rc.10, a release candidate: back up your Zen profile before installing it.
 - The mod changes Zen's existing picker and relies on Zen's internal code, so a Zen update
   can break it. If the mod cannot find the picker, Zen keeps its own.
 - With a collapsed sidebar (icons only), the picker is still wide enough to use.
 - Little Zen windows have no sidebar, so there is nothing to change there.
 - **Turning the mod off or removing it:** Zen keeps your choices, and emoji and Zen's own
   icons keep showing. Lucide icons, your own pictures and the Default tab square need the
-  mod; on tabs and Spaces they can disappear while it is off, until you turn it back on or
-  choose other icons. Your pictures folder is never deleted.
+  mod: on tabs, folders and Spaces they can disappear while it is off, until you turn it
+  back on or choose other icons. Your original pictures stay in the `zen-icon-packs`
+  folder of your Zen profile; removing the mod never deletes them.
 
 ## Troubleshooting
 
