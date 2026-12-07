@@ -972,6 +972,8 @@
     for (const button of [record, disable, save]) button.type = "button";
     actions.append(record, disable, save);
     shortcutRow.append(actions);
+    error.dataset.shortcutStatus = "";
+    root.append(error);
     record.addEventListener("click", () => {
       recording = true;
       field.value = "Press a shortcut…";
@@ -1015,7 +1017,7 @@
         error.textContent = problem.message;
       }
     });
-    root.append(el("h3", "Dictionary API keys"), el("p", "Wiktionary and Free Dictionary API need no key. For Merriam-Webster, register below, request Collegiate and Learner’s Dictionary keys, and verify your email. Each dictionary needs its own key. Keys are saved in Firefox credential storage."));
+    root.append(el("h3", "Dictionary API keys"), el("p", "Wiktionary, Free Dictionary API, the Hebrew Academy and Milog need no key. Merriam-Webster and Lexicala need your own key: Merriam-Webster gives a separate key for each of its two dictionaries. Keys are saved in Firefox credential storage."));
     const keyControls = [];
     for (const id of ["mw-collegiate", "mw-learners", "lexicala-he"]) {
       let conceal = function() {
@@ -1130,13 +1132,15 @@
     info.type = "button";
     info.className = "dw-key-help";
     info.addEventListener("click", () => browserWindow().openTrustedLinkIn("https://dictionaryapi.com/register/index", "tab"));
-    root.append(info, error);
     const lexicalaInfo = el("button", "Get a Lexicala API key");
     lexicalaInfo.type = "button";
     lexicalaInfo.className = "dw-key-help";
     lexicalaInfo.addEventListener("click", () => browserWindow().openTrustedLinkIn("https://rapidapi.com/kdictionaries/api/lexicala1", "tab"));
-    root.insertBefore(lexicalaInfo, error);
-    root.insertBefore(el("p", "Lexicala Hebrew is a test integration. Subscribe to Lexicala on RapidAPI, save its X-RapidAPI-Key above, then select it as your Hebrew dictionary. It searches only when you submit a word; typing uses no quota. Check the provider’s current plan limits and display terms."), error);
+    const keyLinks = el("div");
+    keyLinks.className = "dw-actions";
+    keyLinks.append(info, lexicalaInfo);
+    root.append(keyLinks);
+    root.append(el("p", "Lexicala Hebrew is a test integration. Subscribe to Lexicala on RapidAPI, save its X-RapidAPI-Key above, then select it as your Hebrew dictionary. It searches only when you submit a word; typing uses no quota. Check the provider’s current plan limits and display terms."));
     function reset() {
       for (const control of keyControls) void control.refresh();
       recording = false;

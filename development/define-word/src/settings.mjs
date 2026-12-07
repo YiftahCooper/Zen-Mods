@@ -40,6 +40,8 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   const actions=el('div');actions.className='dw-actions';
   const record=el('button','Record shortcut'),disable=el('button','Disable shortcut'),save=el('button','Save shortcut');
   for(const button of [record,disable,save])button.type='button';actions.append(record,disable,save);shortcutRow.append(actions);
+  // Shortcut messages appear right under the shortcut buttons, not at the end of the dialog.
+  error.dataset.shortcutStatus='';root.append(error);
   record.addEventListener('click',()=>{recording=true;field.value='Press a shortcut…';field.focus();});
   field.addEventListener('keydown',event=>{
     if(!recording)return;event.preventDefault();event.stopPropagation();
@@ -49,7 +51,7 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   });
   disable.addEventListener('click',()=>{binding=null;recording=false;field.value='Disabled';});
   save.addEventListener('click',()=>{try{if(recording)throw new Error('Finish recording the shortcut first.');const problem=findConflict(browserWindow(),binding);if(problem)throw new Error(problem);prefs.setStringPref(`${PREF}shortcut`,JSON.stringify(validateBinding(binding)));error.textContent='Shortcut saved.';}catch(problem){error.textContent=problem.message;}});
-  root.append(el('h3','Dictionary API keys'),el('p','Wiktionary and Free Dictionary API need no key. For Merriam-Webster, register below, request Collegiate and Learner’s Dictionary keys, and verify your email. Each dictionary needs its own key. Keys are saved in Firefox credential storage.'));
+  root.append(el('h3','Dictionary API keys'),el('p','Wiktionary, Free Dictionary API, the Hebrew Academy and Milog need no key. Merriam-Webster and Lexicala need your own key: Merriam-Webster gives a separate key for each of its two dictionaries. Keys are saved in Firefox credential storage.'));
   const keyControls=[];
   for(const id of ['mw-collegiate','mw-learners','lexicala-he']){
     const group=el('div');group.className='dw-setting-row';root.append(group);
@@ -83,9 +85,9 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
     }
     keyControls.push({input,refresh,conceal});
   }
-  const info=el('button','Get a Merriam-Webster API key');info.type='button';info.className='dw-key-help';info.addEventListener('click',()=>browserWindow().openTrustedLinkIn('https://dictionaryapi.com/register/index','tab'));root.append(info,error);
-  const lexicalaInfo=el('button','Get a Lexicala API key');lexicalaInfo.type='button';lexicalaInfo.className='dw-key-help';lexicalaInfo.addEventListener('click',()=>browserWindow().openTrustedLinkIn('https://rapidapi.com/kdictionaries/api/lexicala1','tab'));root.insertBefore(lexicalaInfo,error);
-  root.insertBefore(el('p','Lexicala Hebrew is a test integration. Subscribe to Lexicala on RapidAPI, save its X-RapidAPI-Key above, then select it as your Hebrew dictionary. It searches only when you submit a word; typing uses no quota. Check the provider’s current plan limits and display terms.'),error);
+  const info=el('button','Get a Merriam-Webster API key');info.type='button';info.className='dw-key-help';info.addEventListener('click',()=>browserWindow().openTrustedLinkIn('https://dictionaryapi.com/register/index','tab'));
+  const lexicalaInfo=el('button','Get a Lexicala API key');lexicalaInfo.type='button';lexicalaInfo.className='dw-key-help';lexicalaInfo.addEventListener('click',()=>browserWindow().openTrustedLinkIn('https://rapidapi.com/kdictionaries/api/lexicala1','tab'));const keyLinks=el('div');keyLinks.className='dw-actions';keyLinks.append(info,lexicalaInfo);root.append(keyLinks);
+  root.append(el('p','Lexicala Hebrew is a test integration. Subscribe to Lexicala on RapidAPI, save its X-RapidAPI-Key above, then select it as your Hebrew dictionary. It searches only when you submit a word; typing uses no quota. Check the provider’s current plan limits and display terms.'));
   function reset(){for(const control of keyControls)void control.refresh();recording=false;const settings=readSettings(prefs);binding=settings.shortcut;sizeInput.value=String(settings.textSize);sizeInput.setAttribute('aria-invalid','false');sizeStatus.textContent='';field.value=bindingLabel(binding);const conflict=findConflict(browserWindow(),binding);error.textContent=conflict?`Shortcut inactive. ${conflict}`:'';}
   reset();
   return {element:root,reset,destroy(){disposed=true;for(const control of keyControls){control.conceal();control.input.value='';}recording=false;root.remove();}};
