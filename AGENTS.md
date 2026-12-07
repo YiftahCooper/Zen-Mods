@@ -24,8 +24,9 @@ reviewing or testing mod code.
 ## Publishing
 
 - `main` is what Sine installs from. Pushing to `main` ships the change to everyone who
-  installed the mod, the owner's everyday browser included. Work on a branch and merge to
-  `main` only after the owner accepts the change. Installing into the everyday browser is
+  installed the mod, the owner's everyday browser included. Work on a branch, and merge to
+  `main` once the change has passed tests in a disposable Zen and an independent review,
+  unless the owner asked to review it first. Installing into the everyday browser is
   a separate step the owner does or approves.
 - Follow the layout rules in `README.md`: one self-contained folder per mod, each with its
   own `theme.json`, version, `updatedAt`, LICENSE and README, plus a row in the root table.
