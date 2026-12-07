@@ -11,6 +11,18 @@ with ZENPROBE_ZEN.
     with Zen('my-test') as z:
         z.ready()
         print(z.m.chrome('return Services.appinfo.version'))
+
+Things that bite (Zen 1.25.1b, December 2026):
+- Don't close Zen's own empty tab (`zen-empty-tab`, e.g. with gBrowser.removeTab): Zen then
+  hangs at quit on an IOUtils shutdown blocker and the session is never saved.
+- Restart tests: this harness sets `browser.startup.page` to 0, which stops tabs coming back
+  after a restart. Pass prefs={'browser.startup.page': 3} for those tests.
+- Marionette commands can take focus from the window and end an in-progress rename or close a
+  popup. For real mouse and keyboard input on a zenshot screen, use an unpacked xdotool
+  (apt-get download xdotool libxdo3, dpkg -x into .backup-scratch/xdo/root, like Xvfb).
+- Real tab drag-and-drop did not start on Xvfb with xdotool; test drop logic another way.
+- Better Zen Folders asks a first-run question in a dialog over the window; set
+  `better-zen-folders.folder-url-pins-enabled` to False when you only need screenshots.
 """
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path
