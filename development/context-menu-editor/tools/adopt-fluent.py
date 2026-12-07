@@ -3,7 +3,7 @@
 Downloads each 20 px regular SVG listed in import-cmi.py's FLUENT_GLYPHS at the
 pinned revision, checks its original SHA-256, and writes the adopted file to
 assets/packs/fluent/<id>.svg: the same single-colour outline, drawn at 16 px
-and filled with #667b91 like the CMI Fluent files. Run it with --write only to
+and filled with context-fill (the text colour) like the CMI Fluent files. Run it with --write only to
 add or refresh a glyph; tools/import-cmi.py verifies the adopted bytes.
 """
 import argparse, hashlib, re, sys, urllib.parse, urllib.request
@@ -32,7 +32,7 @@ def adopt(original):
         paths.append(node.get("d"))
     body = "".join(f'  <path d="{d}"/>\n' for d in paths)
     return ('<svg width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" '
-            f'fill="#667b91" fill-opacity="1">\n{body}</svg>\n').encode("utf-8")
+            f'fill="context-fill" fill-opacity="1">\n{body}</svg>\n').encode("utf-8")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

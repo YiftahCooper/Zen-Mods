@@ -225,6 +225,117 @@ export function keepOnlyChangedRoots(next, transformed, merged, saved) {
   return validateState(result);
 }
 
+/** Tidy Saved Menus (r2-9, 0.2.12): whether a menu that an older version saved
+ * in full holds anything the user chose. Up to 0.2.10 every save stored every
+ * menu the editor knew, so unedited menus froze and later rows landed at their
+ * bottom. The judgement only advises: Tidy never ticks a menu for the user.
+ *
+ * What it can tell: a field of a row the user set (a name, icon, hidden or
+ * removed row), a submenu or separator of the user's, a menu option, and a
+ * saved order that differs from any order the menu itself showed this session.
+ * What it can't tell: whether a saved order that matches the menu's own order
+ * today was chosen. Moving A above B in a menu that once was B, A saves A, B,
+ * the same as an untouched A, B; if the menu itself is now A, X, B, both look
+ * identical. So `candidate` means "no edit found", never "never edited".
+ *
+ * `root` is the menu exactly as saved: never a view merged with the live menu,
+ * because merging appends new rows and would look like a reorder. `windows`
+ * holds one entry per open browser window: `openings`, every distinct scan of
+ * this menu taken while it was open this session (after its owners built it),
+ * and `current`, its latest scan, maybe taken while closed. `complete` is false
+ * when some window could not be asked. A closed scan may lack rows an owner
+ * builds on opening; it objects only to the order of the rows it has, to a row
+ * of another kind, or to a later row that would move where no opening said so.
+ *
+ * Returns `{verdict, reasons, moves}`:
+ * - `keep`: the saved menu holds a choice. `reasons` names them.
+ * - `unsure`: a window could not be checked or has not opened the menu, a saved
+ *   row is missing, or the openings and windows disagree on what a reset would
+ *   move. The menu is left alone.
+ * - `candidate`: no edit found, every window opened the menu, every scan has the
+ *   saved rows in their own order, and all agree on `moves`: the rows that
+ *   arrived later and would leave the bottom for their own place. */
+export function judgeSavedMenu(root, windows, { complete = true } = {}) {
+  const verdict = (name, reasons, moves = []) => ({ verdict: name, reasons, moves });
+  if (!object(root) || !Array.isArray(root.children) || !object(root.records)) return verdict('unsure', ['unclear']);
+  const reasons = new Set();
+  if (Object.keys(root).some(key => key !== 'children' && key !== 'records')) reasons.add('menu-setting');
+  for (const record of Object.values(root.records)) {
+    if (!object(record)) return verdict('unsure', ['unclear']);
+    if (record.kind === 'submenu') reasons.add('submenu');
+    if (record.kind === 'separator' && record.owned) reasons.add('separator');
+    if ('name' in record && record.kind !== 'submenu') reasons.add('name');
+    if ('icon' in record || record.showIcon === false || record.iconOwner) reasons.add('icon');
+    if (record.hidden) reasons.add('hidden');
+    if (record.removed) reasons.add('removed');
+  }
+  const list = Array.isArray(windows) ? windows.filter(object) : [];
+  const check = (items, open) => {
+    if (!Array.isArray(items)) return { verdict: 'unsure', reason: 'unclear' };
+    let present;
+    try { present = descriptorsByKey(items.filter(item => item && !item.remembered)); }
+    catch { return { verdict: 'unsure', reason: 'unclear' }; }
+    const order = new Map([...present.keys()].map((key, index) => [key, index]));
+    for (const [key, record] of Object.entries(root.records)) {
+      if (record.kind === 'submenu' || record.owned) continue;
+      const item = present.get(key);
+      // A closed scan can lack rows that an owner builds only when its menu
+      // opens, so there only a row of another kind counts.
+      if (item ? item.kind !== record.kind : open) return { verdict: 'unsure', reason: 'missing' };
+    }
+    const nativeOrder = (keys, parentKey) => {
+      let last = -1;
+      for (const key of keys) {
+        // The user's own submenus and separators are already reasons to keep.
+        if (root.records[key]?.kind === 'submenu' || root.records[key]?.owned) continue;
+        const item = present.get(key);
+        if (!item && !open) continue;
+        if (!item || item.parentKey !== parentKey || order.get(key) < last) return false;
+        last = order.get(key);
+      }
+      return true;
+    };
+    const ordered = nativeOrder(root.children, null) && Object.entries(root.records)
+      .every(([key, record]) => !CONTAINERS.has(record.kind) || record.kind === 'submenu' || nativeOrder(record.children, key));
+    if (!ordered) return { verdict: 'keep', reason: 'order' };
+    // A later row moves when a saved row of the same parent follows it in the menu's own order.
+    const moves = [...present.values()].filter(item => !Object.hasOwn(root.records, item.key) &&
+      (item.parentKey === null || Object.hasOwn(root.records, item.parentKey)) &&
+      [...present.values()].some(other => Object.hasOwn(root.records, other.key) && other.parentKey === item.parentKey &&
+        order.get(other.key) > order.get(item.key))).map(item => item.key);
+    return { verdict: 'ok', moves };
+  };
+  const openings = list.flatMap(win => (Array.isArray(win.openings) ? win.openings : []).map(items => check(items, true)));
+  const currents = list.filter(win => win.current !== null && win.current !== undefined).map(win => check(win.current, false));
+  const checks = [...openings, ...currents];
+  // Any order the menu itself showed that differs from the saved one is a reason to keep.
+  if (checks.some(entry => entry.verdict === 'keep')) reasons.add('order');
+  if (reasons.size) return verdict('keep', [...reasons]);
+  if (!complete || !list.length) return verdict('unsure', ['windows']);
+  const unsure = checks.filter(entry => entry.verdict === 'unsure');
+  if (unsure.length) return verdict('unsure', [...new Set(unsure.map(entry => entry.reason))]);
+  if (list.some(win => !Array.isArray(win.openings) || !win.openings.length)) return verdict('unsure', ['not-opened']);
+  if (list.some(win => win.overflow)) return verdict('unsure', ['differs']);
+  // Every opening in every window must predict the same moves, and a closed scan
+  // may predict fewer (rows built on opening) but never another one.
+  const same = (a, b) => a.length === b.length && a.every((key, index) => key === b[index]);
+  const moves = openings[0].moves;
+  if (!openings.every(entry => same(entry.moves, moves))) return verdict('unsure', ['differs']);
+  if (!currents.every(entry => entry.moves.every(key => moves.includes(key)))) return verdict('unsure', ['differs']);
+  return verdict('candidate', ['order-unknown'], moves);
+}
+
+/** The saved state without the menus in `ids`, for Tidy Saved Menus. Nothing
+ * else changes: options and every other menu stay exactly as saved. It must fit
+ * the write limits as it is, so the save can never trim rows from another
+ * menu to make room; otherwise it fails and nothing is saved. */
+export function withoutMenus(state, ids) {
+  const next = validateState(state);
+  for (const id of ids) { keyCheck(id); if (!Object.hasOwn(next.roots, id)) fail('This menu is no longer saved.'); delete next.roots[id]; }
+  try { return validateState(next, WRITE_LIMITS); }
+  catch { fail('Your saved settings are too large to tidy safely. Nothing was changed.'); }
+}
+
 export function parseState(raw) {
   if (raw === null || raw === undefined || raw === '') return createState();
   if (typeof raw !== 'string') fail('Could not read saved settings.');

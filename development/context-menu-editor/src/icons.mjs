@@ -80,7 +80,9 @@ export function createIconService(window, {baseURL = DEFAULT_ICON_BASE, fetch:fe
 
   function asset(entry, source) {
     // pack and id name the exact catalog entry: two entries can share artwork (0.2.11).
-    return entry ? {type:'image',src:entry.src,monochrome:true,source,pack:entry.pack,id:entry.id,...(entry.fallbackSrc ? {fallbackSrc:entry.fallbackSrc} : {})} : null;
+    // Built-in artwork is drawn in its row's text colour (context-fill, 0.2.12), so
+    // it is never greyed: a grey filter would change a tinted text colour.
+    return entry ? {type:'image',src:entry.src,monochrome:false,source,pack:entry.pack,id:entry.id,...(entry.fallbackSrc ? {fallbackSrc:entry.fallbackSrc} : {})} : null;
   }
   function resolve(descriptor = {}, record = {}, options = {}) {
     if(record.iconOwner){

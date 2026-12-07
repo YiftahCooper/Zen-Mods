@@ -27,7 +27,7 @@ Code to a new `qr-code` entry and More Options to `share`. CMI has no QR
 glyph. The FluentUI pack's `assets/packs/fluent/qr-code.svg` is Microsoft's
 [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons/tree/e15fc0de25fab983e3e42bac8798be69a85c23bf)
 `ic_fluent_qr_code_20_regular.svg` at revision
-`e15fc0de25fab983e3e42bac8798be69a85c23bf`, recoloured to `#667b91` like the
+`e15fc0de25fab983e3e42bac8798be69a85c23bf`, filled with `context-fill` like the
 other Fluent files and sized to 16 px. Its MIT notice is in
 `licenses/FluentUI-System-Icons-MIT.txt`; `assets/catalog.json` records its
 source, original and adopted SHA-256 values. The ZenUI pack references the
@@ -64,8 +64,11 @@ to neighbouring rows that shared one (tab, bookmark, Better Zen Folders, Glance
 Bubbles and Define Word rows). Glance Bubbles' rows have no IDs, so they are
 matched by the mod's ID and the row's label (`byModLabel` in `assets/catalog.json`).
 
-Fluent SVG context paint is replaced with `#667b91`, and contextual opacity with
-`1`, so it can render in the HTML gallery and native menu decorations.
+Fluent SVG context paint (`context-fill`, `context-stroke`) is kept, so each icon
+is drawn in its row's text colour; contextual opacity is replaced with `1`. In
+`spell-check.svg`, whose own dark and light style rules picked white or black,
+those fills are replaced with `context-fill` too. Versions up to 0.2.11 replaced
+the context paint with a fixed `#667b91`.
 `assets/catalog.json` records the source archive checksum, original and adopted
 Fluent asset SHA-256 values, mappings and substitutions.
 
