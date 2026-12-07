@@ -502,16 +502,16 @@ zen-folder:not([data-better-zen-folders-color]) {
 
 /* A chosen colour paints the whole folder icon the way Zen Icons does (colour
    fill, black outline in light mode), so it looks the same with or without
-   Zen Icons. In dark mode the outline is light, built like Zen's own dark
-   folder stroke (15% of the colour mixed into #ebebeb), so the folder stays
-   visible on a dark sidebar even with a near-black colour. Zen declares these
+   Zen Icons. In dark mode the outline is light: Zen's own dark folder stroke
+   (zen-folders.css, Zen 1.25.1b), the same value Zen Icons uses, so the
+   folder stays visible on a dark sidebar even with a near-black colour. Zen declares these
    variables on every zen-folder (author sheet), so a normal Sine user-sheet
    declaration loses and needs !important. Stand back when another writer,
    such as Zen Icons, has painted this folder inline. */
 zen-folder[data-better-zen-folders-color]:not([style*="--zen-folder-front-bgcolor"]) {
   --zen-folder-behind-bgcolor: var(--better-zen-folders-custom-color) !important;
   --zen-folder-front-bgcolor: var(--better-zen-folders-custom-color) !important;
-  --zen-folder-stroke: light-dark(#000000, color-mix(in srgb, var(--better-zen-folders-custom-color) 15%, #ebebeb)) !important;
+  --zen-folder-stroke: light-dark(#000000, color-mix(in srgb, var(--zen-colors-primary) 15%, #ebebeb)) !important;
 }
 
 /* Custom native art must match its swatch. The installed native SVG has two

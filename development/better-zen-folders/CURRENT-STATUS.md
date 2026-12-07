@@ -14,8 +14,9 @@ testing. Publication, source checks, native checks and user acceptance are disti
   where right-to-left overflow used to paint over it) and has an ellipsis on
   either side. English names are unchanged.
 - **Light folder outline in dark mode** for folders with a chosen colour:
-  `light-dark(#000000, color-mix(in srgb, <colour> 15%, #ebebeb))`, the same
-  recipe as Zen's own dark folder stroke. Near-black colours stay visible,
+  `light-dark(#000000, color-mix(in srgb, var(--zen-colors-primary) 15%, #ebebeb))`,
+  Zen's own dark folder stroke and the same value Zen Icons 0.3.0 writes, so
+  a coloured folder looks the same with or without Zen Icons. Near-black colours stay visible,
   expanded and collapsed. Light mode is unchanged.
 - **Ask Before Deleting a Folder** (new, on by default,
   `better-zen-folders.middle-click-delete-confirm`): a folder-header
