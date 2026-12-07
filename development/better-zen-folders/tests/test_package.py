@@ -293,7 +293,7 @@ class PackageContractTests(unittest.TestCase):
             self.assertIn(required, script)
         for required in (
             "zen-folder[data-better-zen-folders-color]",
-            "--zen-folder-stroke: var(--better-zen-folders-custom-color)",
+            "--zen-folder-front-bgcolor: var(--better-zen-folders-custom-color) !important",
             ".better-zen-folders-colour-command:focus-visible",
             ".context-zen-move-to-folder-item.better-zen-folders-decorated-folder-item",
             "--better-zen-folders-menu-folder-color",

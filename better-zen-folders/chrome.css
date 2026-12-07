@@ -477,8 +477,15 @@ zen-folder:not([data-better-zen-folders-color]) {
   --zen-folder-behind-bgcolor: var(--better-zen-folders-theme-back) !important;
 }
 
-zen-folder[data-better-zen-folders-color] {
-  --zen-folder-stroke: var(--better-zen-folders-custom-color);
+/* A chosen colour paints the whole folder icon the way Zen Icons does (colour
+   fill, black outline), so it looks the same with or without Zen Icons. Zen
+   declares these variables on every zen-folder (author sheet), so a normal
+   Sine user-sheet declaration loses and needs !important. Stand back when
+   another writer, such as Zen Icons, has painted this folder inline. */
+zen-folder[data-better-zen-folders-color]:not([style*="--zen-folder-front-bgcolor"]) {
+  --zen-folder-behind-bgcolor: var(--better-zen-folders-custom-color) !important;
+  --zen-folder-front-bgcolor: var(--better-zen-folders-custom-color) !important;
+  --zen-folder-stroke: #000000 !important;
 }
 
 /* Custom native art must match its swatch. The installed native SVG has two

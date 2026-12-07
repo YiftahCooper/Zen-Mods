@@ -878,3 +878,26 @@ test("unavailable native picker requires explicit prompt acceptance; Cancel cann
   open(); assert.equal(prompts,1);assert.deepEqual(writes,[]);
   accepted=true;open();assert.deepEqual(writes,["#123456"]);
 });
+
+// Break caught (0.3.28): Sine loads chrome.css as a user sheet, and Zen (1.23+)
+// declares the folder paint variables on every zen-folder in an author sheet, so
+// a normal declaration here never reached the icon. Coloured-folder paint must be
+// !important, cover the whole shape, and leave inline (Zen Icons) paint alone.
+test("chosen folder colour paints the whole native folder icon over Zen's author paint", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const css = (await readFile(new URL("../chrome.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const coloured = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, selector, body]) => [selector.trim(), body])
+    .filter(([selector, body]) => /^zen-folder\[data-better-zen-folders-color\]/.test(selector)
+      && /--zen-folder-(?:stroke|front-bgcolor|behind-bgcolor)\s*:/.test(body));
+  assert.equal(coloured.length, 1);
+  const [selector, body] = coloured[0];
+  assert.match(selector, /:not\(\[style\*="--zen-folder-front-bgcolor"\]\)/);
+  for (const name of ["--zen-folder-behind-bgcolor", "--zen-folder-front-bgcolor"]) {
+    assert.match(body, new RegExp(`${name}:\\s*var\\(--better-zen-folders-custom-color\\)\\s*!important`));
+  }
+  assert.match(body, /--zen-folder-stroke:\s*#000000\s*!important/);
+  for (const declaration of body.split(";").filter(d => /--zen-folder-/.test(d))) {
+    assert.match(declaration, /!important\s*$/, declaration);
+  }
+});
