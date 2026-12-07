@@ -11,6 +11,12 @@
     ]
   },
   {
+    "type": "checkbox",
+    "property": "glance.position.follow-sidebar",
+    "label": "Follow the Sidebar (Same Side as Your Tabs; Overrides Button Side)",
+    "defaultValue": false
+  },
+  {
     "type": "string",
     "property": "glance.position.percent",
     "label": "Vertical Position (%) — 0 Top, 50 Centre, 100 Bottom",

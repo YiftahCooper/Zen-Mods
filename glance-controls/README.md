@@ -1,6 +1,6 @@
 # Glance Controls
 
-Put Zen's Glance buttons where you want them. Choose their side, height, size and order, hide buttons you don't use, and copy the open Glance page's URL with the chain-link button.
+Put Zen's Glance buttons where you want them. Choose their side, height, size and order, hide the ones you don't use, and copy the Glance page's address with an extra Copy URL (chain-link) button.
 
 ## In use
 
@@ -12,7 +12,9 @@ On the right at 70%, with size set to 0.8, Copy URL moved to the top and Split h
 
 ![Glance Controls lower on the right, with smaller buttons and Copy URL first](screenshots/right-compact.png)
 
-Captured in Zen's Glance panel with an example page.
+With **Follow the Sidebar** on and the tab sidebar on the right, the buttons sit on the right, next to your tabs:
+
+![Glance buttons on the right, beside a right-hand tab sidebar](screenshots/follow-sidebar.png)
 
 ## Install
 
@@ -22,29 +24,34 @@ With [Sine](https://github.com/CosmoCreeper/Sine) installed, paste this URL into
 https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls
 ```
 
-Allow JavaScript mods in Sine and restart Zen once after installation. Disable other mods that reposition Glance buttons, including **Left Side Glance Buttons**.
+Allow JavaScript mods in Sine, then restart Zen once. Turn off any other mod that moves the Glance buttons, such as **Left Side Glance Buttons**.
 
-If you're updating from the old **Glance Button Position** repository or folder, switch to the URL above. Your saved settings use the same identifiers and carry over.
+Updating from the old **Glance Button Position** mod? Install from the URL above instead. Your settings carry over.
 
 ## Settings
 
-Open **Glance Controls → Configure** in Sine. Changes apply immediately after the first restart.
+Open **Glance Controls → Configure** in Sine. After the first restart, changes apply straight away.
 
-| Setting | How it works |
+| Setting | What it does |
 | --- | --- |
-| **Button Side** | Left or right, independently of the browser sidebar. |
-| **Vertical Position (%)** | Any number from 0 to 100: 0 is top, 50 is centre, 100 is bottom. Decimals work; enter `37.5`, without `%`. |
-| **Button Size Multiplier** | `1` is normal, `0.7` is 30% smaller, `1.2` is 20% larger. Buttons, icons and spacing scale together. Range: 0.25–3. |
-| **Buttons (Top to Bottom)** | Use ↑ / ↓ to reorder Close, Expand, Split and Copy URL. Untick a checkbox to hide its button. |
+| **Button Side** | Left (the default) or right. |
+| **Follow the Sidebar** | Puts the buttons on the same side as your tab sidebar, and moves them when you move the sidebar. When it's on, Button Side is ignored. Off by default. |
+| **Vertical Position (%)** | Any number from 0 to 100: 0 is the top (the default), 50 the middle, 100 the bottom. Decimals work, such as `37.5`. Don't type `%`. |
+| **Button Size Multiplier** | `1` is normal size, `0.7` is 30% smaller, `1.2` is 20% larger. Allowed range: 0.25 to 3. |
+| **Buttons (Top to Bottom)** | Use ↑ and ↓ to change the order of Close, Expand, Split and Copy URL. Untick a button to hide it. |
 
-The visible buttons stay in one vertical stack centred at your chosen height, with a small margin at the top and bottom. Hidden buttons leave no gaps. Press Tab or click outside a number field to apply it.
+The buttons stay together in one column, centred at the height you chose, and hidden buttons leave no gap. In a number field, press Tab or click elsewhere to apply what you typed.
 
-**Copy URL** copies the page currently open in Glance, including navigation since it opened. The tooltip changes to **Copied** after success. The mod makes no network requests.
+**Copy URL** copies the address of the page shown in Glance, even if you clicked links inside it. Its tooltip changes to **Copied** when it worked. The mod makes no network requests.
 
-Without JavaScript, Copy URL and ordering are unavailable. The native buttons still support side, size, visibility and vertical positioning, but positioning uses the stack's available travel distance.
+Zen itself puts these buttons on the side away from your sidebar. This mod's default is the left side; turn on Follow the Sidebar to keep them beside your tabs.
 
-If settings don't take effect after installation, restart Zen. Very large buttons may not fit a small Glance panel; reduce their size or hide some buttons.
+## If something looks wrong
+
+- **Settings do nothing:** restart Zen.
+- **Buttons don't fit:** very large buttons may not fit a small Glance. Make them smaller or hide some.
+- **Sine's JavaScript is turned off:** side, size, height and hiding still work, but Copy URL and reordering don't, and the height is less exact.
 
 Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods). [MIT license](LICENSE). [All mods](../README.md).
 
-For source layout, native tests and screenshot capture, see [Developing Glance Controls](development/README.md).
+For developers: source layout, tests and screenshot capture are in [Developing Glance Controls](development/README.md).

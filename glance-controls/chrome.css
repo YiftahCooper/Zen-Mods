@@ -72,6 +72,20 @@
     right: auto !important;
   }
 
+  /* Follow the Sidebar: put the buttons on the same side as the tab sidebar.
+     Zen sets :root[zen-right-side] when the sidebar is on the right. The doubled
+     class outranks the Button Side rule above, so this setting wins. */
+  @media (-moz-pref("glance.position.follow-sidebar")) {
+    :root:not([zen-right-side="true"]) .zen-glance-sidebar-container.zen-glance-sidebar-container {
+      left: auto !important;
+      right: 100% !important;
+    }
+    :root[zen-right-side="true"] .zen-glance-sidebar-container.zen-glance-sidebar-container {
+      left: 100% !important;
+      right: auto !important;
+    }
+  }
+
   .glance-position-copy-url {
     list-style-image: url('chrome://browser/skin/zen-icons/link.svg');
   }

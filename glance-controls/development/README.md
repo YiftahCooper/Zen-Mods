@@ -48,6 +48,16 @@ $zen = 'C:\Program Files\Zen Browser\zen.exe'
 
 Each run creates a fresh profile under `glance-controls/.backup-scratch/`, disables automatic updates in that profile, and exits only the process it launched. Results and images are inside the run directory. Retain a useful result or accepted image, then delete the disposable run. Scratch is ignored by Git; that does not guarantee exclusion by a backup service.
 
+## Linux native check (WSL)
+
+`tests/native_follow_sidebar.py` checks Button Side and Follow the Sidebar in a disposable headless Zen on Linux, using `development/tools/zenprobe.py` (set up with `development/tools/setup-linux-zen.sh`). It tries both sidebar sides with the setting on and off. Run it from the collection checkout:
+
+```sh
+python3 -I glance-controls/development/tests/native_follow_sidebar.py
+```
+
+On 2026-12-07 it passed 9 of 9 cases on Zen 1.25b with the pinned Sine fixture. It measures where the buttons sit; it does not prove how they look.
+
 ## Installation and migration tests
 
 `tests/run-migration.ps1` exercises Sine's actual archive extraction and mod registry. By default only the network transport is replaced with local archives. It stages just the catalogue and Glance runtime files, not a whole development checkout.
