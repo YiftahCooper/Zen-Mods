@@ -112,6 +112,26 @@ test('Academy shows every homograph with the same pointed spelling (verb and nou
     academyRow('תּוּת גִּנָּה','תות גנה','פרי',{ktiv_male:'תות גינה'}),
   ]));
   assert.equal(result.headword,'גִּנָּה');
-  assert.deepEqual(result.senses.map(x=>[x.partOfSpeech,x.text]),[['פועל','אומר דברים קשים'],['שם','גַן קטן']]);
+  assert.deepEqual(result.senses.map(x=>[x.partOfSpeech,x.text]),[['פועל','אומר דברים קשים'],['','גַן קטן']]);
   assert.deepEqual(result.matches,[{word:'תּוּת גִּנָּה',language:'he'}]);
+});
+test('Academy groups pointed spellings whose marks arrive in a different Unicode order',async()=>{
+  const provider=providers.get('academy-he');
+  const noun='\u05d2\u05b4\u05bc\u05e0\u05b8\u05bc\u05d4',verb='\u05d2\u05bc\u05b4\u05e0\u05bc\u05b8\u05d4_פועל';
+  assert.notEqual(noun,verb.replace(/_פועל$/u,''));assert.equal(noun.normalize('NFC'),verb.replace(/_פועל$/u,'').normalize('NFC'));
+  const result=await provider.lookup(academyOptions('גינה',[
+    academyRow(noun,'גנה','גַן קטן',{ItemTypeName:'AcItemShem',ktiv_male:'גינה'}),
+    academyRow(verb,'גנה_פועל','אומר דברים קשים',{ItemTypeName:'AcItemPoal',ktiv_male:'גינה'}),
+  ]));
+  assert.deepEqual(result.senses.map(x=>[x.partOfSpeech,x.text]),[['','גַן קטן'],['פועל','אומר דברים קשים']]);
+  assert.deepEqual(result.matches,[]);
+});
+test('Academy keeps distinct senses from two rows with the same keyword and drops only repeats',async()=>{
+  const provider=providers.get('academy-he');
+  const result=await provider.lookup(academyOptions('גינה',[
+    academyRow('גִּנָּה','גנה','גַן קטן',{ItemTypeName:'AcItemShem',ktiv_male:'גינה'}),
+    academyRow('גִּנָּה','גנה','שטח מעובד ליד בית',{ItemTypeName:'AcItemShem',ktiv_male:'גינה'}),
+    academyRow('גִּנָּה','גנה','גַן קטן',{ItemTypeName:'AcItemNote',ktiv_male:'גינה'}),
+  ]));
+  assert.deepEqual(result.senses.map(x=>[x.partOfSpeech,x.text]),[['','גַן קטן'],['','שטח מעובד ליד בית']]);
 });
