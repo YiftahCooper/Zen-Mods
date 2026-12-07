@@ -14,7 +14,7 @@ const {build} = require('esbuild');
 // Hand-edited runtime files, copied unchanged. Directories are copied recursively.
 // The icon catalog is bundled (see below); its JSON sources are not shipped.
 const STATIC_FILES = ['theme.json', 'preferences.json', 'style.css', 'README.md', 'LICENSE', 'THIRD_PARTY.md'];
-const STATIC_DIRECTORIES = ['licenses', 'assets/packs'];
+const STATIC_DIRECTORIES = ['licenses', 'assets/packs', 'screenshots'];
 const BUNDLE = 'context-menu-editor.uc.js';
 
 async function listFiles(base, relative) {

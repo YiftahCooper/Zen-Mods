@@ -75,11 +75,9 @@ def install_mods(target, mods):
         manifest = json.loads((folder / 'theme.json').read_text())
         mod_id = manifest['id']
         dest = target / mod_id
-        files = [*manifest.get('scripts', {}), manifest.get('preferences'),
-                 manifest.get('style', {}).get('chrome'), manifest.get('style', {}).get('content'), 'theme.json']
-        dest.mkdir()
-        for name in filter(None, files):
-            shutil.copy(folder / name, dest / name)
+        # Sine copies the whole mod folder (modules, icons, assets...), so stage all of it.
+        shutil.copytree(folder, dest, ignore=shutil.ignore_patterns(
+            '.git', '.backup-scratch', 'node_modules', 'development', '__pycache__'))
         manifest.update(enabled=True, **{'no-updates': True})
         for script in manifest.get('scripts', {}).values():
             script.setdefault('loadOrder', 10 + order)
@@ -92,8 +90,10 @@ def install_mods(target, mods):
 
 
 class Zen:
-    def __init__(self, name, sine=True, system_env=True, extra_args=(), prefs=None, profile=None, mods=()):
-        """mods: folders of Sine mods (each with theme.json) to install, as Sine would."""
+    def __init__(self, name, sine=True, system_env=True, extra_args=(), prefs=None, profile=None, mods=(),
+                 headless=True):
+        """mods: folders of Sine mods (each with theme.json) to install, as Sine would.
+        headless=False draws on $DISPLAY: use it only with a private virtual screen (see zenshot.py)."""
         fresh = profile is None
         self.profile = Path(profile or HERE / 'zenprobe-profiles' / f'{name}-{time.time_ns()}').resolve()
         if not self.profile.is_relative_to(HERE.resolve()):
@@ -137,7 +137,7 @@ class Zen:
         env.pop('MOZ_REMOTE_ALLOW_SYSTEM_ACCESS', None)
         if system_env:
             env['MOZ_REMOTE_ALLOW_SYSTEM_ACCESS'] = '1'
-        args = [str(ZEN), '-headless', '-no-remote', '-new-instance', '-marionette',
+        args = [str(ZEN), *(['-headless'] if headless else []), '-no-remote', '-new-instance', '-marionette',
                 '--remote-allow-system-access', '-profile', str(self.profile), *extra_args]
         self.log = open(self.profile / 'process.log', 'ab')
         self.p = subprocess.Popen(args, env=env, stdout=self.log, stderr=self.log)

@@ -204,7 +204,11 @@ closed or switched meanwhile, Minimise is called off.
 - Sine's manager is reachable from chrome code as `SineAPI.manager` (`rebuildMods()`,
   `toggleTheme(await SineAPI.utils.getMods(), id)`).
 
-`tools/screenshots.py <folder>` captures the README pictures the same way.
+`tools/screenshots.py <folder>` captures the README pictures the same way (headless;
+`settings.png` still comes from it). `tools/readme_screenshots.py` captures
+`minimise-button.png`, `bubbles.png`, `bubble-close.png` and `right-click-menu.png` straight into
+`glance-bubbles/screenshots/`, on a private Xvfb screen so the right-click menu shows
+(see `development/tools/zenshot.py` and the script's docstring for how to run it).
 
 Not proven by these tests: the look and feel in a real window on Windows, with real
 pages and the owner's theme; essentials, split view and folder-pinned tabs as the

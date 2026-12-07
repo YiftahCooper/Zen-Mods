@@ -28,6 +28,11 @@ reviewing or testing mod code.
 - Follow the layout rules in `README.md`: one self-contained folder per mod, each with its
   own `theme.json`, version, `updatedAt`, LICENSE and README, plus a row in the root table.
   Development tools, tests and notes go under `development/<mod>/`.
+- Mod READMEs are for users: plain, short, correct, with a screenshot of each important visual
+  feature. Don't tell users to restart Zen (usually not needed) or explain what mod settings are
+  or how to reach them; the root README's Installation section covers that once. Saying a
+  feature is "in the mod's settings" is fine. Each mod README keeps its install URL and a
+  one-line note about Sine's unofficial-JS setting.
 - The repository is public. Never commit profile names, personal paths, API keys, session
   files, profiler output or tab URLs.
 

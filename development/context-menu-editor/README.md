@@ -1,360 +1,245 @@
 # Context Menu Editor
 
-Arrange Zen's native right-click menus, create submenus and choose icons through
-an interactive Sine settings editor. **Version 0.2.7.**
+Change Zen's right-click menus without writing any CSS. You can reorder rows,
+hide the ones you never use, rename them, group them into your own submenus,
+add separators and give any row a different icon. **Version 0.2.7.**
 
-Version 0.2.7 fixes an empty settings dialog. After you reloaded Zen's
-settings page, opening Configure for this mod sometimes showed only "Choose a
-menu to edit." The editor's cleanup for the old page stopped with an error, and
-Sine then skipped loading the editor on the reloaded page.
+![The editor in Sine's settings showing the Tab menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
-Version 0.2.6 fixes two problems that 0.2.4 and 0.2.5 left behind:
+*The editor, showing the Tab menu: Reload Tab renamed to Refresh, a new Organise submenu
+with three rows moved into it, and Mute Tab unticked (hidden).*
 
-- The page menu no longer jumps or falls back to Zen's full menu while you
-  open submenus when other mods are installed. Mods such as Open in Container
-  Window and Define Word refresh their own menu rows each time any submenu
-  opens. Nothing actually changes, but the editor rebuilt the whole menu every
-  time and gave up after about two dozen rebuilds. It now ignores rewrites
-  that leave a row as it was.
-- The settings list no longer slides when you tick or untick a row below a
-  collapsed submenu (Save Link As or Copy Link, for example). The list now
-  returns to its scroll position after collapsed submenus are folded away,
-  not before.
+## What it changes
 
-Version 0.2.5 stops the editor's list from jumping when you tick or untick a
-row, rename it or change its icon. Each change redraws the list; it now keeps
-its scroll position, so the row you clicked stays under the mouse.
+**Menus you can edit:**
 
-This mod runs JavaScript, so after Sine updates it, restart Zen. Sine shows "A
-mod utilizing JS has been updated" for this; until the restart, open windows
-keep running the previous version.
+| In the editor | What you right-click in Zen |
+| --- | --- |
+| Page menu | A web page, link, image, selected text or text box on a page |
+| Tab menu | A tab |
+| Bookmarks menu | A bookmark |
+| Folder menu | A Zen folder in the sidebar |
+| Space menu | The current Space's name at the top of the sidebar |
+| Toolbar menu | An empty part of the sidebar or a toolbar |
 
-Version 0.2.4 fixes menus that jumped around and then grew back to Zen's full
-menu a few seconds after opening. Opening a submenu for the first time, such as
-an extension's (Bitwarden, for example), made the editor rebuild the whole menu.
-That moved the open submenus away from their rows, and after about two dozen
-submenu openings the editor gave up and showed Zen's original menu until it
-closed. Opening submenus now leaves the menu as you arranged it.
+Menus that other mods create, and other Zen menus that a mod adds rows to,
+also appear in the editor once you have opened them. One example is Zen Site
+Appearance Toggle's toolbar menu. Rows that other mods add usually show the
+mod's name, so you can tell where they came from.
 
-Version 0.2.3 adds icons to right-click menus the editor does not manage. These
-menus get icons only: they do not appear in the editor, nothing about them is
-saved, and closing the menu or turning the mod off puts them back exactly as
-Zen drew them. The **Show icons** switch and your icon pack and size apply.
+**Icons:** as soon as you install the mod, every row in the menus above gets an
+icon. A few other menus get icons too, but you can't edit them: the menu of the
+address bar and other text boxes in Zen's own interface, the download menus,
+the Zen Library's menus, the extensions menu, the "…" menu in Zen's site panel,
+the tab group list and the Picture-in-Picture button on videos.
 
-- **Address bar and text fields.** Undo, Redo, Cut, Copy, Copy Clean Link,
-  Paste, Paste & Go, Delete, Select All, and the address bar's Remove from
-  History and autofill rows.
-- **Downloads.** The Zen Library's download menu, the download list that opens
-  from the Library button, and Firefox's downloads panel (if you added the
-  downloads button back).
-- **Zen Library history and boosts**, the extensions menu, an extension's
-  address bar button, the "…" menu in Zen's site panel, the tab group list, and
-  the Picture-in-Picture toggle on videos.
-- **Left without an icon on purpose:** check rows (such as Reveal Password or
-  "Always open similar files"), lists of your own things (search engines,
-  extensions, spaces, back/forward history), and rows that already have Zen's
-  own artwork. The Zen icon pack has no "hide" glyph, so Hide from Zen and Hide
-  Picture-in-Picture toggle stay plain there instead of getting a placeholder.
-- In the Bookmarks menu, Forget About This Site now uses the forget glyph
-  instead of the generic delete one.
+![Zen's Tab menu after those edits. Refresh is near the top, the Organise submenu is open showing Pin Tab, Duplicate Tab and Unload Tab, Mute Tab is gone, and every row has an icon.](screenshots/menu-result.png)
 
-Version 0.2.2 fills in missing icons across the menus the editor manages.
-
-- **Toolbar menu and Space menu.** The menu you get by right-clicking the
-  sidebar or a toolbar (New Folder, Live Folder, Tabs on the right, Enable
-  compact mode, Customize Toolbar and the rest) and a space's menu are now
-  built-in editor menus. Every action row there shows an icon. Live Folder's
-  GitHub and RSS rows keep Zen's own logos.
-- **More rows with real icons.** Unload Tab, Unload Space and the other unload
-  rows, Ask an AI chatbot, New Group, Move to Start/End, Bookmark Page, Reveal
-  Password, PDF comment and highlight, bookmark Edit/Delete/Sort/New Folder, and
-  the container menu's Add/Manage rows now get a matching glyph instead of the
-  generic info icon or nothing.
-- **No placeholder beside a check or radio state.** Rows such as playback
-  speeds or a space list keep their native check or dot without a generic
-  info icon next to it. Rows with a real matching glyph still show it.
-
-Version 0.2.1 restores the icons inside the tab menu's **Share** submenu.
-Zen 1.24 (Firefox 159) stopped giving Copy Link and Create QR Code their own
-icons. The editor now shows Copy Link, Create QR Code and More Options with
-icons from your chosen pack, following **Show icons**. These rows are
-decorated only: they cannot be moved or renamed, and nothing else changes.
-
-Version 0.2.0 is a reliability release. Your saved settings load unchanged.
-
-- **Fewer surprise reverts.** Another mod now "owns" a menu choice only through
-  the exact settings named in its own preferences file. Zen or Firefox changing
-  their own settings (for example `zen.workspaces.*`) no longer undoes your
-  edits, and similar-looking setting names are no longer grouped together.
-- **Share keeps its place and icon.** Share now has a fixed icon in both icon
-  packs. If a second Share menu ever appears, your edits follow the one the
-  browser keeps updating.
-- **Source names are more accurate.** A row the browser creates is no longer
-  credited to a mod just because that mod's code was running further up the
-  call. Browser menus are adopted only for rows a mod actually added to them.
-- **Settings stay small.** Rows from mods that are no longer present are only
-  saved once you edit them, and at most 200 remembered rows are kept per menu.
-  A very large older settings value no longer turns customization off; when a
-  save would be too large, unedited remembered rows are dropped first.
-- **Less work per window.** Each window starts with one refresh instead of
-  several, and new windows reuse the menu list the first window read.
-  The package no longer ships two unused JSON files.
-
-Version 0.1.6 reduces background work. The editor no longer rescans the browser
-window after its own menu changes or unrelated interface updates, remembers
-menus already found to need no editing, and reads saved settings once per change.
-Menus, saved settings and source tags behave as before.
-
-Version 0.1.5 tightens the menu's side spacing and removes duplicate empty icon
-slots on mod-added commands. Icon size, alignment and gap controls still apply;
-native checkmarks and radio buttons keep their own status slots.
-
-Version 0.1.4 adds the native Share submenu to the editor and gives it an icon.
-Move to Folder and Better Zen Folders' Move to Space now use clearer icons.
-Native submenus keep their live parent in place while their owner fills in
-anonymous service actions; those actions no longer trigger a parent rebuild.
+*The same Tab menu in Zen after those edits, with the Organise submenu open.*
 
 ## Install
 
-1. Install [Sine](https://github.com/CosmoCreeper/Sine) and open its mod settings
-   in Zen.
-2. Paste this complete folder URL into Sine's GitHub installation field:
+You need [Sine](https://github.com/CosmoCreeper/Sine), the mod manager for Zen
+([how to install a mod](https://github.com/YiftahCooper/Zen-Mods#installation)).
+Paste this URL into Sine's install box and click **Install**:
 
-   ```text
-   https://github.com/YiftahCooper/Zen-Mods/tree/main/context-menu-editor
-   ```
+```text
+https://github.com/YiftahCooper/Zen-Mods/tree/main/context-menu-editor
+```
 
-3. Install the mod and allow its JavaScript when Sine asks. Restart Zen if
-   prompted, then open **Configure** for Context Menu Editor.
+This mod runs JavaScript, so Sine's **Enable installing JS from unofficial
+sources** setting must be on.
 
-After updating from an older editor or disabling the two replaced mods, fully
-exit and reopen Zen once. The older Context-Menu-Icons script does not support
-live unloading, so a browser restart clears any code left from that session.
-If Sine automatic updates are off, use its **Check for Updates** control first
-and verify that Context Menu Editor shows version **0.1.6**. Restarting by itself
-does not download an update.
+**If you use Zen Context Menu or Context-Menu-Icons,** turn them off before
+turning this mod on. This mod does the same jobs, and their styles can clash
+with it. See [Moving from older mods](#moving-from-older-mods).
 
-**Disable Zen Context Menu and Context-Menu-Icons before enabling this editor.**
-It replaces their menu ordering, visibility and icon customization. Their CSS
-can conflict with the editor. You can keep them installed but disabled while
-trying this version, then remove them when satisfied. Supported saved preferences
-are imported once when this editor has no saved configuration. Some separate
-upstream styling and folding behavior is not included.
+## Open the editor
 
-Keep other mods that add commands or submenus enabled. This editor discovers
-their entries and identifies their source when sufficient evidence is available.
-Open the relevant right-click menu once if its owner creates entries lazily.
+The editor is this mod's settings window in Sine. Pick a menu from the list at
+the top.
 
-## Keep your existing preferences
+If a menu is missing from that list, right-click it once in Zen, then come back.
+The same applies to rows another mod adds only when its menu opens.
 
-On its first run, the editor checks for saved settings from Zen Context Menu
-(`uc.hidecontext.*` and supported `uc.fixcontext.*` values) and
-Context-Menu-Icons (`cmi-*`). It imports supported choices only when
-`extension.context-menu-editor.settings` is empty. Existing editor data,
-including data it cannot read, is preserved.
+## Edit a menu
 
-The import covers supported command visibility groups, icon visibility and
-pack, separator visibility and strength, preference for clean links, per-menu
-hiding of disabled commands, extension icon monochrome and basic corner/hover
-choices. Old preferences are left untouched. Commands that appear later receive
-their imported visibility once; re-enabling one here keeps your newer choice.
+Each row in the editor has: a drag handle (⠿), a tick box, the icon, the name,
+an arrow if it has a submenu, and **⋯** for more actions.
 
-These choices become your profile's saved configuration. Zen restarts, Sine
-reloads and mod updates do not reset it or rerun the import over it. Public
-defaults remain Fluent icons, visible separators and visible disabled commands.
-A profile with no old preferences starts with those normal defaults.
+- **Move:** drag a row by its handle. Or use **⋯ → Move up**, **Move down** or
+  **Move to…**.
+- **Hide:** untick the box. The row stays in the editor, greyed out, so you can
+  tick it again later.
+- **Rename:** click the name, type, then press Enter. Escape cancels.
+  **⋯ → Reset name** brings back the original name.
+- **Change the icon:** click the icon. Choose one of three tabs:
+  - **Built-in:** pick from 295 icons in two styles, FluentUI and ZenUI.
+  - **Image:** choose a file, paste an image, or load an `https://` image link.
+  - **Symbol:** type 1 to 8 characters or emoji.
 
-Legacy pixel offsets, toolbar-only styling, stale options with no corresponding
-menu action and arbitrary CSS folding selectors are not imported. The editor's
-size, alignment and spacing controls replace the older pack-specific offsets.
-Use **Appearance → Spacing and style → Show separators** and
-**Menu options → Prefer clean links** to change those imported choices. Clean
-links are preferred only when the clean command and its containing submenus
-are usable; otherwise ordinary Copy Link remains available.
+  Click **Save icon**. **Automatic** goes back to the suggested icon. Untick
+  **Show this icon** to show no icon on that row.
+- **Remove:** **⋯ → Remove** hides the row and takes it out of the editor list
+  too. Get it back with **⋯ (top bar) → Restore removed items…**. Removing a
+  separator or submenu you added deletes it.
+- **Add a submenu or separator:** click a row, then **Add → Add submenu** or
+  **Add separator**. The new item goes just below that row (or at the end of
+  it, if that row is a submenu). Type the submenu's name and press Enter, then
+  drag rows into it. Removing your own submenu puts its rows back where it
+  was. A submenu with nothing visible in it is hidden.
+- **Find a row:** click **⌕** and type part of a name or a mod's name.
+- **Undo:** the **Undo** button at the bottom reverses your last change. It
+  goes back one step only.
 
-## Use the editor
+Every change is saved straight away and shows the next time you open that menu.
+There is no overall Save button.
 
-Open **Configure** for this mod in Sine. Choose **Page menu**, **Tab menu**,
-**Bookmarks menu**, **Folder menu**, **Space menu** or **Toolbar menu**. A discovered mod-owned menu also appears
-in the selector. Open a menu in Zen once if its owner creates entries lazily.
+Each list holds every row the menu can ever show, not only the ones you see
+right now. That is why the Page menu list is long (link rows, image rows,
+text-selection rows and so on), and why the Tab menu list has rows such as
+Play Tab. Zen still shows each row only where it makes sense, so a link row
+moved to the top still appears only when you right-click a link.
 
-The list follows the shape of a menu. Each row has a drag handle, an enable
-checkbox, an icon, a name, a submenu arrow where needed, and **⋯** for actions.
-Foreign items show a small source tag.
+Some rows have limits, and the editor tells you why when you try:
 
-- Drag to reorder. **⋯ → Move up / Move down / Move to** provides alternatives.
-- Clear the checkbox to hide an item and retain its position.
-- Click a name to rename it. Enter saves; Escape or leaving the field cancels.
-  **Reset name** restores the current label supplied by its owner.
-- Click an icon to open **Built-in**, **Image** or **Symbol**. Review the preview
-  and choose **Save icon**. Cancel keeps the previous choice. **Automatic**
-  clears the custom artwork; **Reset icon** also turns that item's icon on.
-- **⋯ → Remove** hides the item from the menu and the normal editor list.
-  **Menu options → Restore removed items** brings it back.
-- **Add → Submenu** creates a named group. Move supported items inside it or
-  back out. Removing a custom submenu returns its children to its position.
-- **Add → Separator** creates a draggable divider. Redundant visible dividers
-  are hidden automatically. Blank spacers are not added.
+- A row can't move to a different menu (for example from the Tab menu to the
+  Page menu).
+- A row inside one of Zen's own submenus must stay inside that submenu.
+- The AI chatbot row stays together with the separator next to it.
 
-The top controls keep occasional settings out of the rows:
+![The icon window for the Organise submenu, open on the Built-in tab: a grid of icons to pick from, with the chosen folder icon shown in the preview at the top.](screenshots/icon-picker.png)
 
-| Control | What it does |
-| --- | --- |
-| Add | Create a submenu or separator at the selected location. |
-| Appearance | Choose the icon pack, size, alignment and gap. Open Spacing and style for row spacing, corners, hover shading, separator visibility and strength, and monochrome extension icons. |
-| Find an item (⌕) | Highlight a name or source mod, expand its parents and jump between matches. Every row stays in the list. |
-| Menu options (⋯) | Enable customization, hide unavailable commands for this menu, prefer clean links in the Page menu, enable Shift bypass, restore removed items, restore order or reset this menu. |
-| Undo | Undo the last completed change. |
+*Choosing an icon for the Organise submenu from the Built-in icons.*
 
-Each completed edit saves immediately. Opening settings does not save or
-normalize the configuration. The dialog is at most 620 CSS pixels wide and
-shrinks to fit the window. Panels open beside the relevant control and stay
-inside the viewport. Escape closes a panel and returns focus to its button.
+## Settings
 
-## Discovery and source names
+Click **Appearance** in the editor. These apply to all menus.
 
-New commands **and submenus** with stable IDs are discovered dynamically,
-including entries added after startup. Children stay beneath their submenu.
-Separate mod-owned native popups can also be discovered, such as Zen Site
-Appearance Toggle's toolbar menu. There is no command-owner allowlist.
+![The Appearance panel open beside the editor, with Spacing and style expanded, showing every setting from the tables below at its default value.](screenshots/appearance.png)
 
-The editor can also retain an ID-less mod command or submenu when its source,
-original label and native ancestry identify it unambiguously. This supports
-Better Pins' recreated menu rows. An original-label or locale change creates a
-new identity for such a row. Duplicate, unknown anonymous and content-generated
-rows remain under their owner's control; selected text and generated bookmark
-names are not saved as identities. Recreated stable-ID nodes reuse their saved
-edits. Temporarily absent mod items retain their position and customization.
+*The Appearance panel with Spacing and style open, all at their defaults.*
 
-Source tags use the installed Sine catalogue and evidence from creation or
-command/popup handler scripts. The browser's own menu markup identifies Zen
-Browser rows. Existing and later-created items can both be attributed.
-**Source unknown** is shown when the evidence is insufficient. **Icon: Mod name**
-identifies an artwork supplier without claiming that it created the command.
-Source paths, live labels and provenance metadata stay in memory.
+| Setting | What it does | Default |
+| --- | --- | --- |
+| Show icons | Show icons beside menu rows. | On |
+| Automatic icon pack | Style of the suggested icons: **FluentUI** or **ZenUI** (Zen's own icons). | FluentUI |
+| Icon size | Icon size in pixels, 12 to 24. | 16 |
+| Icon alignment | Left, Center or Right within the icon space. | Center |
+| Icon spacing | Gap between icon and text, 0 to 16 pixels. | 8 |
 
-Automatic icons use exact command/localization mappings, existing owner
-artwork, a confident action match, or a neutral fallback. The picker has 285
-choices across FluentUI and ZenUI, including spare icons. A future action does
-not need an editor update to appear, but its meaning cannot always be inferred.
-Every suggested icon can be replaced. ZenUI references installed Zen artwork
-with a bundled Fluent fallback; copied ZenUI drawings are not distributed.
+Under **Spacing and style**:
 
-Zen and the owning mod still determine when a command is valid. A link-only
-command stays link-only after moving it. Entries stay in their original menu.
-Children with delegated native handlers stay inside their original submenu;
-the editor explains these movement restrictions. A foreign submenu can be
-renamed, re-iconed and rearranged as a unit. Custom submenus can be created
-inside a native submenu where its handlers permit it.
+| Setting | What it does | Default |
+| --- | --- | --- |
+| Row spacing | Extra space above and below each row, 0 to 8 pixels. | 2 |
+| Rounded corners | Round the corners of each row. | On |
+| Hover shading | Shade the row under the mouse. | On |
+| Show separators | Show the dividing lines between groups. | On |
+| Separator strength | How visible separators are, from 0 (invisible) to 1 (solid). | 0.5 |
+| Monochrome extension icons | Show extension icons in one colour. | Off |
 
-Navigation buttons are independent rows while retaining their original
-eligibility. The AI menu and its dependent separator stay together. Native
-checkmarks and radio status retain their own slots. The editor keeps original
-nodes and handlers, restores owner presentation when a menu closes, and releases
-the overlay if another mod continually rewrites the same presentation.
+Click **⋯** at the top of the editor for **Menu options**:
 
-## Which mod's settings win?
+| Option | What it does | Default |
+| --- | --- | --- |
+| Enable customization | Turn all your changes on or off. Off shows Zen's normal menus. | On |
+| Hide unavailable commands | Hide greyed-out rows. This one is set for each menu separately. | Off |
+| Prefer clean links | In the Page menu, show Copy Clean Link instead of Copy Link when it works. | Off |
+| Shift shows the original menu | Hold Shift while you right-click to see Zen's normal menu. | On |
+| Restore removed items… | Bring back rows you removed from this menu. | |
+| Restore original order | Put this menu's rows back in Zen's order. Your names, icons and hidden rows stay. | |
+| Reset this menu | Undo every change to this menu. | |
 
-Saving here applies the editor's choices. If you then change a relevant setting
-in an owning mod and it changes that menu item, the affected choice returns to
-that mod. Saving here again takes control back. An icon-only change in the owner
-does not discard an unrelated name or arrangement set here. Source-based
-handling applies to individual commands, nested submenus and discovered popups.
+## Moving from older mods
 
-This uses observable Sine preferences and their material menu effects. A mod
-owns only the exact preference names declared in its own `preferences.json`.
-Zen, Firefox and platform namespaces (`zen.*`, `browser.*`, `layout.*`,
-`extensions.*`, `ui.*` and similar) never count as a mod's setting. Setting
-names identify affected fields: name, icon, visibility and order. A setting
-named only after a menu, state or configuration affects none of them. Routine
-dynamic labels or icons without an observed settings change keep editor
-overrides. Preference values are not collected.
+This mod replaces Zen Context Menu (by KiKaraage) and Context-Menu-Icons (by
+Starry-AXQG). The first time it runs with no saved settings of its own, it
+copies over the choices it can understand from them: which commands were
+hidden, icons on or off, the icon pack, separators, Copy Clean Link, hiding
+greyed-out rows and a few style switches. It never changes the old mods'
+settings, and it doesn't copy pixel offsets or custom CSS.
 
-There are limits to inferring intent across independent mods. While a menu is
-closed, a pending owner change waits for its next opening. After that, a
-two-second settling window allows asynchronous effects; later routine updates
-do not indefinitely revoke editor choices. Pending events are held in memory,
-so restarting before an effect appears loses that pending history. Already
-yielded choices persist. A mod that uses no observable preferences, ambiguous
-ownership, an unusually named setting or a much later effect may need an
-explicit reset or edit here. Universal latest-user-intent detection is not
-promised.
+After that, it keeps your settings through restarts and updates. To start
+fresh, use **Reset this menu** on each menu.
 
-## Image handling
+<details>
+<summary>More detail: icons, other mods' settings, images and privacy</summary>
 
-Files and pasted images are limited to 5 MiB. Direct HTTPS imports are limited
-to 256 KiB and eight seconds. Decoded dimensions are limited to 4096 pixels per
-side. SVG input rejects scripts and external references. Accepted artwork is
-normalized to a transparent 32 × 32 PNG with its aspect ratio preserved, then
-stored in settings. It no longer needs its original file or URL. One to eight
-Unicode symbols or joined emoji also resize to fit the icon slot.
+**Suggested icons.** The editor picks an icon for each row from known Zen and
+Firefox commands, from icons the row already has, or from the row's meaning.
+When it can't tell, it uses a plain placeholder. Rows with a tick or a dot
+(such as playback speed) get no placeholder. The ZenUI pack uses the icons
+already inside your Zen; if Zen ever drops one, a FluentUI icon is used
+instead.
 
-Network images load only after **Load image** is requested. HTTPS imports omit
-credentials and referrers and reject redirects. Pack and imported artwork need
-no network request when a menu opens. Existing owner-provided icon URLs remain
-controlled by that owner.
+**Where a row came from.** The small grey tag on a row names the mod that
+added it. **Source unknown** means the editor couldn't tell. **Icon: Mod name**
+means that mod only supplied the icon. **⋯ → Item details…** shows the row's
+ID. The editor can only keep your changes for a mod row whose ID or name stays
+the same; if a mod renames a row that has no ID, it shows up as a new row.
 
-## Verification
+**When another mod changes the same row.** If you later change a setting in
+the mod that owns a row, and that changes the row's name, icon, visibility or
+place, the mod's new choice wins for that part. Editing the row here again
+takes it back. Only settings listed in that mod's own settings file count;
+Zen's and Firefox's own settings never do. If a mod changes its rows in a way
+the editor can't link to a setting, edit or reset the row here.
 
-Version 0.2.3 adds unit tests for every new mapping and skip rule (check rows,
-native artwork, mod rows, the icon switch and pack, close and unload restore),
-and a native check that opens each newly covered menu and counts the rows that
-show a loaded icon with the mod off and on. Some of those menus need an
-extension, a video, a tab group or Zen's site panel to open for real; the check
-opens them by code.
+**Images.** Files and pasted images can be up to 5 MB. Image links must be
+`https://`, up to 256 KB, load within 8 seconds and not redirect. Images can
+be up to 4096 pixels on each side. SVG files with scripts or links to other
+files are refused. Each image is shrunk to a 32 × 32 picture and stored in
+your settings, so the original file or link is no longer needed.
 
-Version 0.2.2 adds unit tests for the new glyph mappings, the toolbar menu and
-check/radio rows, and a native check that every visible action row in the real
-toolbar and space menus shows a loaded icon. A disposable-profile sweep with a
-copy of the user's mods and editor settings compared 0.2.1 and 0.2.2 menu by
-menu.
+**Privacy.** An image link is fetched only when you click **Load image**, with
+no cookies or referrer. The icons this mod adds never load anything from the
+internet when a menu opens.
+Your settings are kept in your Zen profile, in the preference
+`extension.context-menu-editor.settings`. If that value can't be read, the
+editor turns your changes off and offers to reset it; it first keeps a copy in
+`extension.context-menu-editor.settings.recovery`.
 
-Version 0.2.1 adds unit tests for the Share submenu rows and a native check
-that each rebuilt row shows a loaded icon in every geometry case.
+**Turning the mod off** in Sine, or turning off **Enable customization**, puts
+every menu back the way Zen draws it.
 
-Version 0.2.0 was tested with 242 unit tests and the full native suite in
-disposable headless Zen 1.24.1b profiles (Gecko 159). Three native stages that
-failed on 0.1.6 under Zen 1.24 were test-harness problems: a fresh Zen 1.24
-profile starts on a hidden placeholder tab that cannot be right-clicked. The
-harness now opens a real tab first; 0.1.6 and 0.2.0 both pass those stages.
+Developer notes and test records are in
+[DEVELOPMENT.md](https://github.com/YiftahCooper/Zen-Mods/blob/main/development/context-menu-editor/DEVELOPMENT.md).
 
-Version 0.1.3 added regression tests for one-time import, late command discovery,
-per-menu availability, clean-link fallback and retained settings. Its native
-legacy-import test uses two separate headless Zen processes with the same newly
-created disposable profile. It exercises real Sine reloads, later editor edits,
-changed old preferences and exact saved-state readback after restart.
+</details>
 
-Version 0.1.4 adds native Share discovery, movement-icon and popup-lifecycle
-regressions. The submenu geometry probe measures actual screen adjacency and
-requires each parent to remain attached while Share, Folder and Space popups
-open, across display scales and Sine reloads. It never invokes clipboard or
-external sharing commands.
+<details>
+<summary>Version history</summary>
 
-The RC3 baseline also passed a separate headed disposable Zen run with eight
-checks through the real Windows file picker, including trusted file delivery,
-draft/save behavior and transparent 32 × 32 PNG normalization. This picker
-result belongs to RC3; the image-import implementation is unchanged in 0.1.3.
+- **0.2.7:** Fixes an empty settings window. After reloading Zen's settings
+  page, the mod's settings sometimes showed only "Choose a menu to edit."
+- **0.2.6:** Menus no longer jump or fall back to Zen's full menu when other
+  mods (such as Open in Container Window or Define Word) refresh their rows.
+  The editor list no longer slides when you tick a row below a closed submenu.
+- **0.2.5:** The editor list keeps its place when you tick, rename or change
+  an icon.
+- **0.2.4:** Opening a submenu (an extension's, for example) no longer makes
+  the menu jump and then turn back into Zen's full menu.
+- **0.2.3:** Adds icons to menus the editor doesn't manage: text boxes,
+  downloads, Zen Library, extensions, site panel, tab groups and
+  Picture-in-Picture.
+- **0.2.2:** Adds the Toolbar menu and Space menu, and fills in missing icons.
+- **0.2.1:** Restores the icons in the tab menu's Share submenu, which
+  Zen 1.24 dropped.
+- **0.2.0:** Fewer cases where another mod's setting undid your edit; Share
+  keeps its place and icon; better source names; smaller saved settings.
+- **0.1.4–0.1.6:** Adds the Share submenu, tighter spacing and less background
+  work.
 
-Native coverage includes 15 page contexts, actual bookmark/folder commands,
-eight local mods in both load orders, two browser windows, Sine unload/reload,
-a complete Zen process restart, 30 repeated menu openings and 24 layout cases
-across text direction, zoom and display scale. Define Word's automated dictionary
-responses were deterministic fixtures; its selection actor, parser and popup ran.
+</details>
 
-Tests used Zen 1.23.2b / Gecko 157.0.1, build 20261009073723, and Sine revision
-`fb0bd4ca6af888f10648e126947f7d1f82228433`. This is disposable-profile coverage;
-it cannot establish every future mod, theme, locale or everyday configuration.
-Gecko's trusted helper completes drops after pointer-started drags. Raw Windows
-image-clipboard data and physical input remain separate proof limits; native
-text, symbol and PNG-data-URL paste were tested without accessing the Windows
-system clipboard.
+## Credits and licence
 
-## Credits and license
+The editor is new code. Its design was informed by KiKaraage's Zen Context
+Menu. The icons and their command mappings come from Starry-AXQG's
+Context-Menu-Icons (MIT). The QR code, comment and highlight icons come from
+Microsoft's Fluent UI System Icons (MIT). The ZenUI pack shows the icons that
+come with your Zen and doesn't copy them.
 
-The menu controller and settings editor are new code, informed by KiKaraage's
-Zen Context Menu. Icon assets and mappings were adopted from Starry-AXQG's
-Context-Menu-Icons with accompanying notices. ZenUI uses artwork supplied by
-the installed browser with a bundled Fluent fallback.
-
-See [THIRD_PARTY.md](THIRD_PARTY.md), [LICENSE](LICENSE) and [licenses](licenses/)
-for the source and artwork notices.
+See [THIRD_PARTY.md](THIRD_PARTY.md), [LICENSE](LICENSE) and the
+[licenses](licenses/) folder for the full notices.

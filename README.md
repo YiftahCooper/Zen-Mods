@@ -27,14 +27,15 @@ These stay in their existing fork repositories so upstream history and contribut
 
 ## Installation
 
-1. Install Sine, then open **Settings → Sine Mods** in Zen.
-2. Open the mod's README and copy its **folder URL** into Sine's GitHub installation field. For example:
+1. Install [Sine](https://github.com/CosmoCreeper/Sine), then open **Settings → Sine Mods** in Zen.
+2. These mods run JavaScript and come from GitHub rather than Sine's store, so click the gear button beside the install box and turn on **Enable installing JS from unofficial sources**.
+3. Paste the mod's **folder URL** (from its README) into the install box and click **Install**. For example:
 
    ```text
    https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls
    ```
 
-3. Follow that mod's instructions, including any JavaScript permission or restart requirement.
+Each mod's settings open from the gear button on its card in Sine Mods.
 
 The repository root is a catalogue, not an install-all bundle. If you accidentally install **Zen Mods Catalogue**, remove that empty entry and install the individual mod instead.
 

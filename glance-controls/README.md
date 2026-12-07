@@ -1,6 +1,6 @@
 # Glance Controls
 
-Put Zen's Glance buttons where you want them. Choose their side, height, size and order, hide the ones you don't use, and copy the Glance page's address with an extra Copy URL (chain-link) button.
+Put Zen's Glance buttons where you want them. Choose their side, height, size and order, and hide the ones you don't use. An extra **Copy URL** button (a chain link) copies the address of the page in Glance.
 
 ## In use
 
@@ -18,19 +18,21 @@ With **Follow the Sidebar** on and the tab sidebar on the right, the buttons sit
 
 ## Install
 
-With [Sine](https://github.com/CosmoCreeper/Sine) installed, paste this URL into **Settings → Sine Mods → Install from GitHub**:
+You need [Sine](https://github.com/CosmoCreeper/Sine), the mod manager for Zen ([how to install a mod](../README.md#installation)). Paste this URL into Sine's install box and click **Install**:
 
 ```text
 https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls
 ```
 
-Allow JavaScript mods in Sine, then restart Zen once. Turn off any other mod that moves the Glance buttons, such as **Left Side Glance Buttons**.
+This mod runs JavaScript, so Sine's **Enable installing JS from unofficial sources** setting must be on.
 
-Updating from the old **Glance Button Position** mod? Install from the URL above instead. Your settings carry over.
+Turn off any other mod that moves the Glance buttons, such as **Left Side Glance Buttons**.
+
+Used the old **Glance Button Position** mod? Install from the URL above. Your settings carry over.
 
 ## Settings
 
-Open **Glance Controls → Configure** in Sine. After the first restart, changes apply straight away.
+Changes apply straight away.
 
 | Setting | What it does |
 | --- | --- |
@@ -44,13 +46,12 @@ The buttons stay together in one column, centred at the height you chose, and hi
 
 **Copy URL** copies the address of the page shown in Glance, even if you clicked links inside it. Its tooltip changes to **Copied** when it worked. The mod makes no network requests.
 
-Zen itself puts these buttons on the side away from your sidebar. This mod's default is the left side; turn on Follow the Sidebar to keep them beside your tabs.
+Without this mod, Zen puts these buttons on the side away from your tab sidebar. This mod's default is the left side; turn on Follow the Sidebar to keep them beside your tabs.
 
 ## If something looks wrong
 
-- **Settings do nothing:** restart Zen.
 - **Buttons don't fit:** very large buttons may not fit a small Glance. Make them smaller or hide some.
-- **Sine's JavaScript is turned off:** side, size, height and hiding still work, but Copy URL and reordering don't, and the height is less exact.
+- **Enable installing JS from unofficial sources is off:** side, size, height and hiding still work, but Copy URL and reordering don't, and the height is less exact.
 
 Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods). [MIT license](LICENSE). [All mods](../README.md).
 

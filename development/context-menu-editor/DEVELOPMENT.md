@@ -11,7 +11,9 @@ source of truth. `npm run build` produces the published Sine folder
 `context-menu-editor/` at the repository root: it bundles `src/` into
 `context-menu-editor.uc.js` and copies the runtime files (`theme.json`,
 `preferences.json`, `style.css`, `README.md`, `LICENSE`, `THIRD_PARTY.md`,
-`licenses/`, `assets/packs/`). The icon catalog is bundled without its import
+`licenses/`, `assets/packs/`, `screenshots/`). The README screenshots come from
+`tools/readme-screenshots.py` (a disposable Zen on a private Xvfb screen; see its
+docstring). The icon catalog is bundled without its import
 provenance fields; `assets/catalog.json` keeps them here, and
 `assets/zen-browser-icons.json` is an importer input only. Never edit
 `context-menu-editor/` by hand. The build takes the version from `theme.json`

@@ -44,7 +44,7 @@ $zen = 'C:\Program Files\Zen Browser\zen.exe'
 
 - `GlancePositionTest.sys.mjs` exercises geometry, scaling, visibility, ordering, and copying. It substitutes the clipboard service so the test does not overwrite the system clipboard. Add `-HotInstall` to exercise initial activation.
 - `ButtonOrderTest.sys.mjs` operates Sine's real Configure dialog, including checkboxes, arrows, keyboard interaction, and reopening the settings.
-- `GlanceInUse.sys.mjs` opens a neutral local example page in native Glance and captures `left-centred.png` and `right-compact.png`. Select it with `-TestModule GlanceInUse.sys.mjs`. Review images before replacing the published screenshots.
+- `GlanceInUse.sys.mjs` (Windows) opens a neutral local example page in native Glance and captures `left-centred.png` and `right-compact.png`. Select it with `-TestModule GlanceInUse.sys.mjs`. Review images before replacing the published screenshots.
 
 Each run creates a fresh profile under `glance-controls/.backup-scratch/`, disables automatic updates in that profile, and exits only the process it launched. Results and images are inside the run directory. Retain a useful result or accepted image, then delete the disposable run. Scratch is ignored by Git; that does not guarantee exclusion by a backup service.
 
@@ -57,6 +57,8 @@ python3 -I glance-controls/development/tests/native_follow_sidebar.py
 ```
 
 On 2026-12-07 it passed 9 of 9 cases on Zen 1.25b with the pinned Sine fixture. It measures where the buttons sit; it does not prove how they look.
+
+On Linux/WSL, `tests/screenshots_linux.py <folder>` captures all three README images (including `follow-sidebar.png`) from a disposable Zen on a private Xvfb screen, using `development/tools/zenshot.py`. The 2026-12-07 images came from it, on Zen 1.25b.
 
 ## Installation and migration tests
 
