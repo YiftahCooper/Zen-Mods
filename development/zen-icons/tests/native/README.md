@@ -58,3 +58,9 @@ results and the exact package identity belong in the release verification
 record, not every attempt. Headless native tests do not establish subjective
 visual acceptance, screen-reader compatibility, unknown future Zen versions,
 or absence of all possible defects.
+
+## Keyboard check on Linux (WSL)
+
+`grid_keys_linux.py` checks the picker's arrow keys, Enter, Tab, Esc and typing with real
+key presses (xdotool) in a disposable Zen on a private Xvfb screen. See its docstring for
+the command. Build the package first (`npm run build:sine`).

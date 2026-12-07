@@ -222,3 +222,25 @@ Checked in a disposable Zen 1.25.1b (see the polish report for the full list).
   instead of keeping a width from an earlier opening.
 - Search reads at most 200 characters and 16 distinct words, so a long paste
   cannot stall the window.
+
+## 0.3.0 (December 2026, round 2)
+
+The first release that is not a release candidate.
+
+- Keyboard: in the picker, Down from the search box moves to the Default tile;
+  the arrow keys move between icons (Left/Right cross into the next or previous
+  category, Up/Down keep the column, a short last row is not skipped, right-to-left
+  windows swap Left and Right) and Enter chooses the focused icon. Typing a
+  letter on an icon goes back to the search box. Only plain keys aimed at the
+  search box or an icon are handled, so Tab, Esc, Space and shortcuts with
+  modifier keys are unchanged. The logic is `src/zen-icons-sine/grid-keyboard.mjs`
+  (unit tests in `tests/icons/grid-keyboard.test.mjs`); the runtime reads the
+  grid's column count once per opening (`grid-template-columns`) from a category
+  grid, not from the Default row, which has no gap and so one more column.
+- Dark mode: a folder coloured by Better Zen Folders got a black outline in both
+  themes, which vanished on the dark sidebar (with a near-black colour the whole
+  folder vanished). `--zen-folder-stroke` is now
+  `light-dark(#000000, color-mix(in srgb, var(--zen-colors-primary) 15%, #ebebeb))`:
+  black in light mode, and in dark mode exactly Zen 1.25.1b's own dark folder
+  stroke (`zen-folders.css`). Better Zen Folders uses the same value. The icon
+  inside a folder with its outline stays black.

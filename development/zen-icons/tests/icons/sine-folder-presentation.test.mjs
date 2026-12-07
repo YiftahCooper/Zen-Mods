@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   BZF_FOLDER_COLOR_ATTRIBUTE,
   BZF_FOLDER_COLOR_EVENT,
+  COLOURED_FOLDER_STROKE,
   applyFolderIconPresentation,
   connectFolderColorBridge,
   createFolderIconPresentation,
@@ -207,7 +208,7 @@ test("applies and clears presentation state on the real folder boundary", () => 
   assert.equal(properties.get("--zen-icons-inner-icon-color"), "#4f46e5");
   assert.equal(properties.get("--zen-folder-behind-bgcolor"), "#4f46e5");
   assert.equal(properties.get("--zen-folder-front-bgcolor"), "#4f46e5");
-  assert.equal(properties.get("--zen-folder-stroke"), "#000000");
+  assert.equal(properties.get("--zen-folder-stroke"), COLOURED_FOLDER_STROKE);
 
   applyFolderIconPresentation({
     folder,
@@ -221,7 +222,7 @@ test("applies and clears presentation state on the real folder boundary", () => 
   assert.equal(properties.has("--zen-icons-inner-icon-color"), false);
   assert.equal(properties.get("--zen-folder-behind-bgcolor"), "#4f46e5");
   assert.equal(properties.get("--zen-folder-front-bgcolor"), "#4f46e5");
-  assert.equal(properties.get("--zen-folder-stroke"), "#000000");
+  assert.equal(properties.get("--zen-folder-stroke"), COLOURED_FOLDER_STROKE);
 
   attributes.delete(BZF_FOLDER_COLOR_ATTRIBUTE);
   applyFolderIconPresentation({
@@ -250,7 +251,7 @@ test("uses Better Zen Folders' canonical colour variable before its compatibilit
   assert.equal(result.folderShapeColor, "#a1b2c3");
   assert.equal(properties.get("--zen-folder-behind-bgcolor"), "#a1b2c3");
   assert.equal(properties.get("--zen-folder-front-bgcolor"), "#a1b2c3");
-  assert.equal(properties.get("--zen-folder-stroke"), "#000000");
+  assert.equal(properties.get("--zen-folder-stroke"), COLOURED_FOLDER_STROKE);
 });
 
 test("invalid Better Zen Folders colours never reach native shape paint", () => {
@@ -282,7 +283,7 @@ test("unavailable custom icons never receive presentation overrides", () => {
   assert.equal(properties.has("--zen-icons-inner-icon-color"), false);
   assert.equal(properties.get("--zen-folder-behind-bgcolor"), "#4f46e5");
   assert.equal(properties.get("--zen-folder-front-bgcolor"), "#4f46e5");
-  assert.equal(properties.get("--zen-folder-stroke"), "#000000");
+  assert.equal(properties.get("--zen-folder-stroke"), COLOURED_FOLDER_STROKE);
 });
 
 test("colour bridge refreshes one folder and disconnects cleanly", () => {
@@ -415,5 +416,14 @@ test("chrome CSS enlarges outline-free emoji more than other folder icons", asyn
   assert.match(
     css,
     /\[zen-icons-enlarge-inner-icon\]\[zen-icons-emoji-inner-icon\][^{]*>\s*\.tab-group-label-container\s*>\s*\.tab-group-folder-icon[^{]*svg[^{]*\.icon\s*\{[^}]*transform:\s*scale\(1\.5\)\s*!important/s,
+  );
+});
+
+test("a coloured folder's outline is black in light mode and Zen's own stroke in dark mode", () => {
+  // Zen 1.25.1b zen-folders.css: --zen-folder-stroke: light-dark(<light>, <dark>).
+  // The dark half is copied from Zen so the outline matches Zen's own folders.
+  assert.equal(
+    COLOURED_FOLDER_STROKE,
+    "light-dark(#000000, color-mix(in srgb, var(--zen-colors-primary) 15%, #ebebeb))",
   );
 });
