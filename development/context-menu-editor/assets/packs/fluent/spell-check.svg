@@ -7,11 +7,11 @@
   <style>
 
     @media (prefers-color-scheme: dark) {
-      .icon { fill: #ffffff; }
+      .icon { fill: context-fill; }
     }
 
     @media (prefers-color-scheme: light) {
-      .icon { fill: #000000; }
+      .icon { fill: context-fill; }
     }
   </style>
 

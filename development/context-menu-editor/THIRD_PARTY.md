@@ -65,8 +65,10 @@ Bubbles and Define Word rows). Glance Bubbles' rows have no IDs, so they are
 matched by the mod's ID and the row's label (`byModLabel` in `assets/catalog.json`).
 
 Fluent SVG context paint (`context-fill`, `context-stroke`) is kept, so each icon
-is drawn in its row's text colour; contextual opacity is replaced with `1`.
-Versions up to 0.2.11 replaced the context paint with a fixed `#667b91`.
+is drawn in its row's text colour; contextual opacity is replaced with `1`. In
+`spell-check.svg`, whose own dark and light style rules picked white or black,
+those fills are replaced with `context-fill` too. Versions up to 0.2.11 replaced
+the context paint with a fixed `#667b91`.
 `assets/catalog.json` records the source archive checksum, original and adopted
 Fluent asset SHA-256 values, mappings and substitutions.
 

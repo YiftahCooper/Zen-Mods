@@ -539,7 +539,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       panel.append(button('Restore removed items…',()=>openTopPanel('removed'),{'data-cme-restore-removed':''}));
       const order=button('Restore original order',()=>commit(state=>restoreOriginalOrder(state,currentRoot,descriptors()),'Original order restored.'),{'data-cme-restore-order':''});
       const reset=button('Reset this menu',()=>commit(state=>resetRoot(state,currentRoot),'Menu reset.'),{'data-cme-reset-menu':''});order.disabled=reset.disabled=!view.roots[currentRoot];panel.append(order,reset);
-      const tidy=button('Tidy Saved Menus…',()=>openTopPanel('tidy'),{'data-cme-tidy':''});tidy.disabled=Boolean(readError);
+      const tidy=button('Tidy Saved Menus…',()=>{tidyTicks.clear();openTopPanel('tidy');},{'data-cme-tidy':''});tidy.disabled=Boolean(readError);
       panel.append(tidy,node('p','Checks every menu that older versions saved, and lists the ones it can reset before anything changes.',{class:'cme-help'}));
     }else if(kind==='tidy'){
       renderTidy(panel);
@@ -553,69 +553,97 @@ export function createSettingsUI(window, {store, registry, icons}) {
 
   // Tidy Saved Menus (r2-9, 0.2.12). Up to 0.2.10 every save stored every menu,
   // so menus the user never edited froze. This lists each saved menu with the
-  // judgement of judgeSavedMenu, and resets only the menus the user leaves
-  // ticked, after checking again that nothing changed. It never merges the live
-  // menu into the saved one, never goes through commit(), and saves exactly the
-  // old value minus those menus, so Undo restores them.
+  // judgement of judgeSavedMenu and resets only the menus the user ticks. Tidy
+  // never ticks one itself: a saved order that matches the menu's own order may
+  // still be one the user chose. Before saving it checks again that each ticked
+  // menu would do exactly what the list said. It never merges the live menu into
+  // the saved one, never goes through commit(), and saves exactly the old value
+  // minus those menus, so Undo restores them.
   const TIDY_REASONS={order:'a changed order',name:'renamed rows',icon:'chosen icons',hidden:'turned-off rows',
     removed:'removed rows',submenu:'your submenus',separator:'your separators','menu-setting':'a menu option'};
-  const TIDY_UNSURE={'not-opened':'Open this menu once, then come back.',
+  const TIDY_UNSURE={'not-opened':'Open this menu once in every Zen window, then come back.',
+    windows:'A Zen window could not be checked. Wait until every window has finished opening, then try again.',
     missing:'Some of its saved rows are not in the menu now: a mod may be off, or a row shows only in some places. Open the menu where those rows show, then come back.',
+    differs:'It has looked different between openings or between windows, so Tidy can\'t say what a reset would do.',
     unclear:'Its rows could not be told apart reliably.'};
+  // The menus the user ticked, with the effect they saw when they ticked them.
+  const tidyTicks=new Map();
+  const tidyEffect=menu=>`${menu.verdict}|${menu.moves.join('\u0000')}`;
   function tidyPlan() {
     const saved=store.read();
-    // Per browser window: its current scans (which can only object) and each
-    // menu's last scan taken while it was open (needed for a reset).
-    const windows=(registry.getAllScans?.()||[{inventory:registry.getInventory()||[],opened:[]}])
+    const all=registry.getAllScans?.();
+    const complete=Boolean(all&&all.complete===true&&Array.isArray(all.windows));
+    const windows=(Array.isArray(all?.windows)?all.windows:[])
       .map(win=>({inventory:Array.isArray(win?.inventory)?win.inventory:[],opened:Array.isArray(win?.opened)?win.opened:[]}));
     const labels=new Map(ROOTS.map(root=>[root.id,root.label]));
     for(const win of windows)for(const root of win.inventory)if(root?.id&&root.label)labels.set(root.id,root.label);
     const menus=saved.error?[]:Object.entries(saved.state.roots).map(([id,root])=>{
-      const scans=windows.flatMap(win=>[...win.opened.filter(scan=>scan?.id===id).map(scan=>({opened:true,items:scan.items})),
-        ...win.inventory.filter(scan=>scan?.id===id).map(scan=>({opened:false,items:scan.items}))]);
-      const judgement=judgeSavedMenu(root,scans);
-      const names=new Map();for(const scan of scans)for(const item of scan.items||[])if(!names.has(item.key))names.set(item.key,item.label||item.key);
+      const perWindow=windows.map(win=>{
+        const opened=win.opened.find(scan=>scan?.id===id),current=win.inventory.find(scan=>scan?.id===id);
+        return {openings:Array.isArray(opened?.scans)?opened.scans:[],overflow:Boolean(opened?.overflow),current:Array.isArray(current?.items)?current.items:null};
+      });
+      const judgement=judgeSavedMenu(root,perWindow,{complete});
+      const names=new Map();
+      for(const win of perWindow)for(const items of [...win.openings,win.current||[]])for(const item of items)if(item?.key&&!names.has(item.key))names.set(item.key,item.label||item.key);
       return {id,label:labels.get(id)||id,...judgement,moveNames:judgement.moves.map(key=>names.get(key)||key)};
     });
     return {raw:saved.raw,error:saved.error,menus};
   }
+  const tidyMoves=menu=>{
+    const shown=menu.moveNames.slice(0,6),more=menu.moveNames.length-shown.length;
+    return menu.moveNames.length?`These rows leave the bottom for their own place: ${shown.join(', ')}${more>0?`, and ${more} more`:''}.`:'Nothing moves now. Rows added later will appear in their own place.';
+  };
+  const tidyNow=menu=>!menu?'it is no longer saved.':menu.verdict==='candidate'?tidyMoves(menu):
+    menu.verdict==='keep'?`it is now left as it is (${menu.reasons.map(reason=>TIDY_REASONS[reason]||reason).join(', ')}).`:
+    `it is now left as it is: ${menu.reasons.map(reason=>TIDY_UNSURE[reason]||reason).join(' ')}`;
   function renderTidy(panel) {
     const plan=tidyPlan(),add=(...nodes)=>panel.append(...nodes),list=(items,heading,help)=>{
       if(!items.length)return;add(node('h4',heading,{class:'cme-tidy-heading'}));if(help)add(node('p',help,{class:'cme-help'}));
       const group=node('ul',null,{class:'cme-tidy-list'});for(const item of items)group.append(item);add(group);
     };
     if(plan.error){add(node('p','Saved settings could not be read, so nothing can be tidied.',{class:'cme-help'}));focusPopover();return;}
-    const reset=plan.menus.filter(menu=>menu.verdict==='reset'),kept=plan.menus.filter(menu=>menu.verdict==='keep'),unsure=plan.menus.filter(menu=>menu.verdict==='unsure');
+    const offered=plan.menus.filter(menu=>menu.verdict==='candidate'),kept=plan.menus.filter(menu=>menu.verdict==='keep'),unsure=plan.menus.filter(menu=>menu.verdict==='unsure');
     add(node('p','Older versions saved whole menus, even ones you never changed. A saved menu stays as it was: rows that Zen or your mods add later land at its bottom. Resetting a menu you never changed lets it follow Zen again.',{class:'cme-help'}));
     if(!plan.menus.length){add(node('p','No menu is saved, so there is nothing to tidy.',{class:'cme-tidy-empty'}));focusPopover();return;}
+    // A tick survives a redraw only while the menu would still do what it did when ticked.
+    for(const [id,effect] of tidyTicks){const menu=offered.find(entry=>entry.id===id);if(!menu||tidyEffect(menu)!==effect)tidyTicks.delete(id);}
     const boxes=[];
-    list(reset.map(menu=>{
-      const row=node('li'),box=node('input',null,{type:'checkbox','data-cme-tidy-menu':menu.id});box.checked=true;boxes.push(box);
+    list(offered.map(menu=>{
+      const row=node('li'),box=node('input',null,{type:'checkbox','data-cme-tidy-menu':menu.id});
+      box.checked=tidyTicks.get(menu.id)===tidyEffect(menu);boxes.push(box);
+      box.addEventListener('change',()=>{if(box.checked)tidyTicks.set(menu.id,tidyEffect(menu));else tidyTicks.delete(menu.id);});
       const title=node('label',menu.label);title.prepend(box);
-      const shown=menu.moveNames.slice(0,6),more=menu.moveNames.length-shown.length;
-      row.append(title,node('p',menu.moveNames.length?`These rows leave the bottom for their own place: ${shown.join(', ')}${more>0?`, and ${more} more`:''}.`:'Nothing moves now. Rows added later will appear in their own place.',{class:'cme-help'}));
+      row.append(title,node('p',tidyMoves(menu),{class:'cme-help'}));
       return row;
-    }),'Reset: no changes of yours found','Untick a menu to keep it as it is.');
+    }),'Reset only if you never moved their rows','No other changes of yours were found, and each saved order matches the menu\'s own order today. Tidy can\'t tell whether you chose that order, so it ticks nothing. Tick a menu only if you never moved its rows.');
     list(kept.map(menu=>node('li',`${menu.label}: ${menu.reasons.map(reason=>TIDY_REASONS[reason]||reason).join(', ')}.`)),'Left as they are: they have your changes','If you never made a change listed here, choose that menu above and use Menu options, Reset this menu.');
     list(unsure.map(menu=>node('li',`${menu.label}: ${menu.reasons.map(reason=>TIDY_UNSURE[reason]||reason).join(' ')}`)),'Left as they are: not sure');
     const footer=node('div',null,{class:'cme-popover-footer'});
     const confirm=button('',()=>{
-      const chosen=boxes.filter(box=>box.checked).map(box=>box.dataset.cmeTidyMenu);if(!chosen.length)return;
-      // Check again: the saved value must be the one listed, and each chosen
-      // menu must still be judged unchanged against the menus as they are now.
+      const chosen=offered.filter(menu=>tidyTicks.get(menu.id)===tidyEffect(menu));if(!chosen.length)return;
+      // Check again: the saved value must be the one listed, and each ticked menu
+      // must still do exactly what the list said, in every window.
       const now=tidyPlan();
       if(now.raw!==plan.raw||now.error){refresh(true);announce('Settings changed. Open Tidy Saved Menus again.');return;}
-      if(chosen.some(id=>now.menus.find(menu=>menu.id===id)?.verdict!=='reset')){closePopover(false);openTopPanel('tidy');announce('A menu changed while this list was open. Check the list again.');return;}
+      const changed=chosen.filter(menu=>{const current=now.menus.find(entry=>entry.id===menu.id);return !current||tidyEffect(current)!==tidyEffect(menu);});
+      if(changed.length){
+        for(const menu of changed)tidyTicks.delete(menu.id);
+        closePopover(false);openTopPanel('tidy');
+        announce(`Nothing was reset. ${changed.map(menu=>`${menu.label} changed while this list was open: ${tidyNow(now.menus.find(entry=>entry.id===menu.id))}`).join(' ')} Check the list again.`);
+        return;
+      }
       try{
-        store.save(withoutMenus(store.read().state,chosen),plan.raw);
-        refresh(true);announce(`${chosen.length===1?'1 menu':`${chosen.length} menus`} reset. Undo puts ${chosen.length===1?'it':'them'} back.`);
+        const ids=chosen.map(menu=>menu.id);
+        store.save(withoutMenus(store.read().state,ids),plan.raw);
+        for(const id of ids)tidyTicks.delete(id);
+        refresh(true);announce(`${ids.length===1?'1 menu':`${ids.length} menus`} reset. Undo puts ${ids.length===1?'it':'them'} back.`);
         element.querySelector('[data-cme-undo]')?.focus();
       }catch(error){refresh(true);announce(error.message||'Could not tidy the saved menus.');}
     },{'data-cme-tidy-confirm':''});
     const label=()=>{const count=boxes.filter(box=>box.checked).length;confirm.textContent=count===1?'Reset 1 menu':`Reset ${count} menus`;confirm.disabled=!count;};
     for(const box of boxes)box.addEventListener('change',label);label();
-    if(!reset.length)confirm.hidden=true;
-    footer.append(confirm,button(reset.length?'Cancel':'Close',()=>closePopover(),{'data-cme-tidy-cancel':''}));
+    if(!offered.length)confirm.hidden=true;
+    footer.append(confirm,button(offered.length?'Cancel':'Close',()=>closePopover(),{'data-cme-tidy-cancel':''}));
     add(node('p','Your appearance settings and other menus stay as they are.',{class:'cme-help'}),footer);
     focusPopover();
   }

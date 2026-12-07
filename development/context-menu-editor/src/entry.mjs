@@ -114,17 +114,21 @@ export function startContextMenuEditor(window,{Services:services}={}){
   const registry={
    getInventory:()=>browserWindow()?.__contextMenuEditor?.controller?.getInventory()||[],
    // Tidy Saved Menus (0.2.12) checks a saved menu against every open browser
-   // window: windows can differ, and a menu is reset only if all agree.
+   // window: windows can differ, and a menu is offered only if all agree. A
+   // window that cannot be asked (still loading, or the list fails) makes the
+   // answer incomplete, and Tidy then offers nothing.
    getAllScans(){
-    const result=[];
+    const windows=[];let complete=true;
     try{
-     const windows=services.wm?.getEnumerator('navigator:browser');
-     while(windows?.hasMoreElements()){
-      const controller=windows.getNext().__contextMenuEditor?.controller;
-      if(controller)result.push({inventory:controller.getInventory()||[],opened:controller.getOpenScans?.()||[]});
+     const list=services.wm?.getEnumerator('navigator:browser');
+     if(!list)complete=false;
+     while(list?.hasMoreElements()){
+      const controller=list.getNext().__contextMenuEditor?.controller;
+      if(!controller||typeof controller.getOpenScans!=='function'){complete=false;continue;}
+      windows.push({inventory:controller.getInventory()||[],opened:controller.getOpenScans()||[]});
      }
-    }catch{/* No window list: the menus count as not checked. */}
-    return result;
+    }catch{complete=false;}
+    return {complete:complete&&windows.length>0,windows};
    },
    subscribe(listener){
     const observer={observe(){listener();}};

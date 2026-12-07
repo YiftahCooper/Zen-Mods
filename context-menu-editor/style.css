@@ -79,6 +79,8 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 .cme-icon-button img { width: 16px; height: 16px; object-fit: contain; }
 .cme-icon-muted { opacity: .38; }
 .cme-item-hidden .cme-name { opacity: .5; }
+/* A hidden row's icon is dimmed like its name (0.2.12); the button keeps its full focus ring. */
+.cme-item-hidden .cme-icon-button:not(.cme-icon-muted) > * { opacity: .5; }
 .cme-badges { display: flex; min-width: 0; max-width: 28%; }
 .cme-source { font-size: 11px; color: color-mix(in srgb, currentColor 65%, transparent); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, currentColor 7%, transparent); }
 .cme-kind-separator .cme-name { color: color-mix(in srgb, currentColor 60%, transparent); font-size: 11px; display: flex; align-items: center; gap: 8px; }

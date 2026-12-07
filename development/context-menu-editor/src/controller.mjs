@@ -605,15 +605,24 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   }
   for(const popup of [c.root,...c.root.querySelectorAll('menupopup')])decorateAnonymousRows(c,popup,options);
  }
+ const OPENINGS_CAP=8;
+ function rememberOpening(c,items){
+  const signature=JSON.stringify(items.filter(item=>!item.remembered).map(item=>[item.key,item.parentKey,item.kind]));
+  c.openings??=new Map();
+  if(c.openings.has(signature))return;
+  if(c.openings.size>=OPENINGS_CAP){c.openingsOverflow=true;return;}
+  c.openings.set(signature,items);
+ }
  function reconcile(c){
   if(destroyed||!c.root.isConnected)return;
   restore(c,c.open);
   try{
    c.scan=discoverRoot(c.root,{resolveSource});
-   // The last scan taken while the menu was open, after its owners built it:
-   // the order Tidy Saved Menus may trust (0.2.12). Kept until the next opening,
-   // because every settings change rescans closed menus.
-   if(c.open)c.openScan=c.scan.items;
+   // Every distinct scan taken while the menu was open, after its owners built
+   // it: the orders Tidy Saved Menus may trust (0.2.12). All are kept for the
+   // session, because a menu can open in different orders and every settings
+   // change rescans closed menus. Past the cap Tidy treats the menu as unsure.
+   if(c.open)rememberOpening(c,c.scan.items);
    ownerChanges(c);
    if(c.open)apply(c);else restore(c);
   }catch(error){
@@ -936,7 +945,7 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
  return {
   getInventory:()=>inventory,
   /** Each menu's last scan taken while it was open (Tidy Saved Menus, 0.2.12). */
-  getOpenScans:()=>[...contexts.values()].filter(c=>c.openScan).map(c=>({id:c.root.id,items:c.openScan})),
+  getOpenScans:()=>[...contexts.values()].filter(c=>c.openings?.size).map(c=>({id:c.root.id,scans:[...c.openings.values()],overflow:Boolean(c.openingsOverflow)})),
   noteOwnerSettingsChange,
   clearOwnerSettingsChanges,
   refresh(){sync(true);for(const c of contexts.values())reconcile(c);},

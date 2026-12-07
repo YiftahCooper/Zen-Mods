@@ -119,8 +119,9 @@ Click a row's icon. The icon window has three tabs:
 - **Symbol:** type 1 to 8 characters or emoji.
 
 Built-in icons take the colour of their row's text: dark or light like the
-words, light on the highlighted row, and dimmed on a greyed-out row. Pictures
-and emoji keep their own colours. The icon the row will show has a coloured
+words, light on the highlighted row, and dimmed on a greyed-out row. Pictures,
+emoji, extension icons and the full-colour **Firefox logo** keep their own
+colours. The icon the row will show has a coloured
 frame in the Built-in grid. Untick
 **Show This Icon** to show no icon on that row. **Automatic** goes back to the
 icon the mod suggests for that row and ticks **Show This Icon** again. Click
@@ -172,19 +173,28 @@ Click **⋯** at the top of the editor.
 | Restore removed items… | Bring back rows you removed from this menu. | |
 | Restore original order | Put this menu's rows back in Zen's order. Your names, icons and hidden rows stay. | |
 | Reset this menu | Undo every change to this menu. Undo can bring it back. | |
-| Tidy Saved Menus… | Reset the saved menus you never changed, after showing you the list. | |
+| Tidy Saved Menus… | List the saved menus with no changes of yours found, and reset the ones you tick. | |
 
-**Tidy Saved Menus** looks at every menu an older version saved. A menu goes on
-its reset list only if nothing in it is yours: no renamed, hidden, removed or
-moved row, no chosen icon, and no submenu or separator you added. A menu with
-any change of yours stays as it is, and so does a menu the editor isn't sure
-about, such as one you haven't opened since Zen started (right-click it once,
-then come back). The list says which rows will move back to their own place.
-Untick a menu to keep it, then click the **Reset** button. Nothing changes until you do,
-and **Undo**, while the editor is still open, puts the menus back. It checks the
-menus in every open Zen window.
+**Tidy Saved Menus** looks at every menu an older version saved and sorts them
+into three lists:
 
-![The Tidy Saved Menus panel beside the editor: the Tab menu ticked for reset, with Duplicate Tab named as the row that moves back into place; the Page menu left as it is because it has a renamed row; the Folder menu left as it is until it has been opened once; and a Reset 1 menu button.](screenshots/tidy-saved-menus.png)
+- **Reset only if you never moved their rows.** No change of yours was found:
+  no renamed, hidden or removed row, no chosen icon, no submenu or separator
+  you added, and the saved order matches the menu's own order today. Tidy
+  can't tell whether you once moved rows into that very order, so it ticks
+  nothing here. Tick a menu only if you never moved its rows. Each one says
+  which rows will leave the bottom for their own place.
+- **Left as they are: they have your changes**, with the changes it found.
+- **Left as they are: not sure.** For example a menu you haven't opened in
+  every Zen window since Zen started (right-click it once in each, then come
+  back), or one that has shown its rows in different orders.
+
+Nothing changes until you click **Reset**. Just before it saves, Tidy checks
+every window again; if a ticked menu would now do something other than the
+list said, it resets nothing and tells you what changed. **Undo**, while the
+editor is still open, puts the menus back.
+
+![The Tidy Saved Menus panel beside the editor: the Tab menu offered unticked under "Reset only if you never moved their rows", with Duplicate Tab named as the row that moves back into place; the Page menu left as it is because it has a renamed row; the Folder menu left as it is until it has been opened once; and the Reset button.](screenshots/tidy-saved-menus.png)
 
 *Tidy Saved Menus lists what it would reset and what it leaves alone.*
 
@@ -281,8 +291,8 @@ Developer notes and test records are in
 
 - **0.2.12:** Built-in icons follow their row's text colour, so the icon on
   the highlighted row is as easy to see as its words. New **⋯ → Tidy Saved
-  Menus…** resets the menus older versions saved that you never changed, after
-  showing you the list.
+  Menus…** lists the menus older versions saved with no changes of yours found,
+  and resets the ones you tick.
 - **0.2.11:** Better default icons: outline icons instead of the dark badges
   (Close Multiple Tabs, clearing downloads), and different icons for rows that
   shared one, including rows from Better Zen Folders, Glance Bubbles and Define

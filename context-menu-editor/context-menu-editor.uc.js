@@ -221,12 +221,13 @@
     }
     return validateState(result);
   }
-  function judgeSavedMenu(root, scans) {
-    if (!object(root) || !Array.isArray(root.children) || !object(root.records)) return { verdict: "unsure", reasons: ["unclear"], moves: [] };
+  function judgeSavedMenu(root, windows, { complete = true } = {}) {
+    const verdict = (name, reasons2, moves2 = []) => ({ verdict: name, reasons: reasons2, moves: moves2 });
+    if (!object(root) || !Array.isArray(root.children) || !object(root.records)) return verdict("unsure", ["unclear"]);
     const reasons = /* @__PURE__ */ new Set();
     if (Object.keys(root).some((key) => key !== "children" && key !== "records")) reasons.add("menu-setting");
     for (const record of Object.values(root.records)) {
-      if (!object(record)) return { verdict: "unsure", reasons: ["unclear"], moves: [] };
+      if (!object(record)) return verdict("unsure", ["unclear"]);
       if (record.kind === "submenu") reasons.add("submenu");
       if (record.kind === "separator" && record.owned) reasons.add("separator");
       if ("name" in record && record.kind !== "submenu") reasons.add("name");
@@ -234,9 +235,9 @@
       if (record.hidden) reasons.add("hidden");
       if (record.removed) reasons.add("removed");
     }
-    const valid = (Array.isArray(scans) ? scans : []).filter((scan) => object(scan) && Array.isArray(scan.items));
-    const opened = valid.filter((scan) => scan.opened === true);
-    const checks = [...opened, ...valid.filter((scan) => scan.opened !== true)].map(({ opened: open, items }) => {
+    const list = Array.isArray(windows) ? windows.filter(object) : [];
+    const check = (items, open) => {
+      if (!Array.isArray(items)) return { verdict: "unsure", reason: "unclear" };
       let present;
       try {
         present = descriptorsByKey(items.filter((item) => item && !item.remembered));
@@ -247,14 +248,14 @@
       for (const [key, record] of Object.entries(root.records)) {
         if (record.kind === "submenu" || record.owned) continue;
         const item = present.get(key);
-        if (item ? item.kind !== record.kind : open === true) return { verdict: "unsure", reason: "missing" };
+        if (item ? item.kind !== record.kind : open) return { verdict: "unsure", reason: "missing" };
       }
-      const nativeOrder = (list, parentKey) => {
+      const nativeOrder = (keys, parentKey) => {
         let last = -1;
-        for (const key of list) {
+        for (const key of keys) {
           if (root.records[key]?.kind === "submenu" || root.records[key]?.owned) continue;
           const item = present.get(key);
-          if (!item && open !== true) continue;
+          if (!item && !open) continue;
           if (!item || item.parentKey !== parentKey || order.get(key) < last) return false;
           last = order.get(key);
         }
@@ -262,15 +263,24 @@
       };
       const ordered = nativeOrder(root.children, null) && Object.entries(root.records).every(([key, record]) => !CONTAINERS.has(record.kind) || record.kind === "submenu" || nativeOrder(record.children, key));
       if (!ordered) return { verdict: "keep", reason: "order" };
-      const moves = [...present.values()].filter((item) => !Object.hasOwn(root.records, item.key) && (item.parentKey === null || Object.hasOwn(root.records, item.parentKey)) && [...present.values()].some((other) => Object.hasOwn(root.records, other.key) && other.parentKey === item.parentKey && order.get(other.key) > order.get(item.key))).map((item) => item.key);
-      return { verdict: "reset", moves };
-    });
-    if (checks.some((check) => check.verdict === "keep")) reasons.add("order");
-    if (reasons.size) return { verdict: "keep", reasons: [...reasons], moves: [] };
-    const unsure = checks.filter((check) => check.verdict === "unsure");
-    if (unsure.length) return { verdict: "unsure", reasons: [...new Set(unsure.map((check) => check.reason))], moves: [] };
-    if (!opened.length) return { verdict: "unsure", reasons: ["not-opened"], moves: [] };
-    return { verdict: "reset", reasons: [], moves: checks[0].moves };
+      const moves2 = [...present.values()].filter((item) => !Object.hasOwn(root.records, item.key) && (item.parentKey === null || Object.hasOwn(root.records, item.parentKey)) && [...present.values()].some((other) => Object.hasOwn(root.records, other.key) && other.parentKey === item.parentKey && order.get(other.key) > order.get(item.key))).map((item) => item.key);
+      return { verdict: "ok", moves: moves2 };
+    };
+    const openings = list.flatMap((win) => (Array.isArray(win.openings) ? win.openings : []).map((items) => check(items, true)));
+    const currents = list.filter((win) => win.current !== null && win.current !== void 0).map((win) => check(win.current, false));
+    const checks = [...openings, ...currents];
+    if (checks.some((entry) => entry.verdict === "keep")) reasons.add("order");
+    if (reasons.size) return verdict("keep", [...reasons]);
+    if (!complete || !list.length) return verdict("unsure", ["windows"]);
+    const unsure = checks.filter((entry) => entry.verdict === "unsure");
+    if (unsure.length) return verdict("unsure", [...new Set(unsure.map((entry) => entry.reason))]);
+    if (list.some((win) => !Array.isArray(win.openings) || !win.openings.length)) return verdict("unsure", ["not-opened"]);
+    if (list.some((win) => win.overflow)) return verdict("unsure", ["differs"]);
+    const same = (a, b) => a.length === b.length && a.every((key, index) => key === b[index]);
+    const moves = openings[0].moves;
+    if (!openings.every((entry) => same(entry.moves, moves))) return verdict("unsure", ["differs"]);
+    if (!currents.every((entry) => entry.moves.every((key) => moves.includes(key)))) return verdict("unsure", ["differs"]);
+    return verdict("candidate", ["order-unknown"], moves);
   }
   function withoutMenus(state, ids) {
     const next = validateState(state);
@@ -2138,12 +2148,23 @@
       }
       for (const popup of [c.root, ...c.root.querySelectorAll("menupopup")]) decorateAnonymousRows(c, popup, options);
     }
+    const OPENINGS_CAP = 8;
+    function rememberOpening(c, items) {
+      const signature = JSON.stringify(items.filter((item) => !item.remembered).map((item) => [item.key, item.parentKey, item.kind]));
+      c.openings ??= /* @__PURE__ */ new Map();
+      if (c.openings.has(signature)) return;
+      if (c.openings.size >= OPENINGS_CAP) {
+        c.openingsOverflow = true;
+        return;
+      }
+      c.openings.set(signature, items);
+    }
     function reconcile(c) {
       if (destroyed || !c.root.isConnected) return;
       restore(c, c.open);
       try {
         c.scan = discoverRoot(c.root, { resolveSource });
-        if (c.open) c.openScan = c.scan.items;
+        if (c.open) rememberOpening(c, c.scan.items);
         ownerChanges(c);
         if (c.open) apply(c);
         else restore(c);
@@ -2450,7 +2471,7 @@
     return {
       getInventory: () => inventory,
       /** Each menu's last scan taken while it was open (Tidy Saved Menus, 0.2.12). */
-      getOpenScans: () => [...contexts.values()].filter((c) => c.openScan).map((c) => ({ id: c.root.id, items: c.openScan })),
+      getOpenScans: () => [...contexts.values()].filter((c) => c.openings?.size).map((c) => ({ id: c.root.id, scans: [...c.openings.values()], overflow: Boolean(c.openingsOverflow) })),
       noteOwnerSettingsChange,
       clearOwnerSettingsChanges,
       refresh() {
@@ -3339,7 +3360,10 @@
         const reset2 = button("Reset this menu", () => commit((state) => resetRoot(state, currentRoot), "Menu reset."), { "data-cme-reset-menu": "" });
         order.disabled = reset2.disabled = !view.roots[currentRoot];
         panel.append(order, reset2);
-        const tidy = button("Tidy Saved Menus…", () => openTopPanel("tidy"), { "data-cme-tidy": "" });
+        const tidy = button("Tidy Saved Menus…", () => {
+          tidyTicks.clear();
+          openTopPanel("tidy");
+        }, { "data-cme-tidy": "" });
         tidy.disabled = Boolean(readError);
         panel.append(tidy, node("p", "Checks every menu that older versions saved, and lists the ones it can reset before anything changes.", { class: "cme-help" }));
       } else if (kind === "tidy") {
@@ -3362,27 +3386,38 @@
       "menu-setting": "a menu option"
     };
     const TIDY_UNSURE = {
-      "not-opened": "Open this menu once, then come back.",
+      "not-opened": "Open this menu once in every Zen window, then come back.",
+      windows: "A Zen window could not be checked. Wait until every window has finished opening, then try again.",
       missing: "Some of its saved rows are not in the menu now: a mod may be off, or a row shows only in some places. Open the menu where those rows show, then come back.",
+      differs: "It has looked different between openings or between windows, so Tidy can't say what a reset would do.",
       unclear: "Its rows could not be told apart reliably."
     };
+    const tidyTicks = /* @__PURE__ */ new Map();
+    const tidyEffect = (menu) => `${menu.verdict}|${menu.moves.join("\0")}`;
     function tidyPlan() {
       const saved = store.read();
-      const windows = (registry.getAllScans?.() || [{ inventory: registry.getInventory() || [], opened: [] }]).map((win) => ({ inventory: Array.isArray(win?.inventory) ? win.inventory : [], opened: Array.isArray(win?.opened) ? win.opened : [] }));
+      const all = registry.getAllScans?.();
+      const complete = Boolean(all && all.complete === true && Array.isArray(all.windows));
+      const windows = (Array.isArray(all?.windows) ? all.windows : []).map((win) => ({ inventory: Array.isArray(win?.inventory) ? win.inventory : [], opened: Array.isArray(win?.opened) ? win.opened : [] }));
       const labels = new Map(ROOTS.map((root) => [root.id, root.label]));
       for (const win of windows) for (const root of win.inventory) if (root?.id && root.label) labels.set(root.id, root.label);
       const menus = saved.error ? [] : Object.entries(saved.state.roots).map(([id2, root]) => {
-        const scans = windows.flatMap((win) => [
-          ...win.opened.filter((scan) => scan?.id === id2).map((scan) => ({ opened: true, items: scan.items })),
-          ...win.inventory.filter((scan) => scan?.id === id2).map((scan) => ({ opened: false, items: scan.items }))
-        ]);
-        const judgement = judgeSavedMenu(root, scans);
+        const perWindow = windows.map((win) => {
+          const opened = win.opened.find((scan) => scan?.id === id2), current = win.inventory.find((scan) => scan?.id === id2);
+          return { openings: Array.isArray(opened?.scans) ? opened.scans : [], overflow: Boolean(opened?.overflow), current: Array.isArray(current?.items) ? current.items : null };
+        });
+        const judgement = judgeSavedMenu(root, perWindow, { complete });
         const names = /* @__PURE__ */ new Map();
-        for (const scan of scans) for (const item of scan.items || []) if (!names.has(item.key)) names.set(item.key, item.label || item.key);
+        for (const win of perWindow) for (const items of [...win.openings, win.current || []]) for (const item of items) if (item?.key && !names.has(item.key)) names.set(item.key, item.label || item.key);
         return { id: id2, label: labels.get(id2) || id2, ...judgement, moveNames: judgement.moves.map((key) => names.get(key) || key) };
       });
       return { raw: saved.raw, error: saved.error, menus };
     }
+    const tidyMoves = (menu) => {
+      const shown = menu.moveNames.slice(0, 6), more = menu.moveNames.length - shown.length;
+      return menu.moveNames.length ? `These rows leave the bottom for their own place: ${shown.join(", ")}${more > 0 ? `, and ${more} more` : ""}.` : "Nothing moves now. Rows added later will appear in their own place.";
+    };
+    const tidyNow = (menu) => !menu ? "it is no longer saved." : menu.verdict === "candidate" ? tidyMoves(menu) : menu.verdict === "keep" ? `it is now left as it is (${menu.reasons.map((reason) => TIDY_REASONS[reason] || reason).join(", ")}).` : `it is now left as it is: ${menu.reasons.map((reason) => TIDY_UNSURE[reason] || reason).join(" ")}`;
     function renderTidy(panel) {
       const plan = tidyPlan(), add3 = (...nodes) => panel.append(...nodes), list = (items, heading, help) => {
         if (!items.length) return;
@@ -3397,29 +3432,36 @@
         focusPopover();
         return;
       }
-      const reset2 = plan.menus.filter((menu) => menu.verdict === "reset"), kept = plan.menus.filter((menu) => menu.verdict === "keep"), unsure = plan.menus.filter((menu) => menu.verdict === "unsure");
+      const offered = plan.menus.filter((menu) => menu.verdict === "candidate"), kept = plan.menus.filter((menu) => menu.verdict === "keep"), unsure = plan.menus.filter((menu) => menu.verdict === "unsure");
       add3(node("p", "Older versions saved whole menus, even ones you never changed. A saved menu stays as it was: rows that Zen or your mods add later land at its bottom. Resetting a menu you never changed lets it follow Zen again.", { class: "cme-help" }));
       if (!plan.menus.length) {
         add3(node("p", "No menu is saved, so there is nothing to tidy.", { class: "cme-tidy-empty" }));
         focusPopover();
         return;
       }
+      for (const [id2, effect] of tidyTicks) {
+        const menu = offered.find((entry) => entry.id === id2);
+        if (!menu || tidyEffect(menu) !== effect) tidyTicks.delete(id2);
+      }
       const boxes = [];
-      list(reset2.map((menu) => {
+      list(offered.map((menu) => {
         const row = node("li"), box = node("input", null, { type: "checkbox", "data-cme-tidy-menu": menu.id });
-        box.checked = true;
+        box.checked = tidyTicks.get(menu.id) === tidyEffect(menu);
         boxes.push(box);
+        box.addEventListener("change", () => {
+          if (box.checked) tidyTicks.set(menu.id, tidyEffect(menu));
+          else tidyTicks.delete(menu.id);
+        });
         const title = node("label", menu.label);
         title.prepend(box);
-        const shown = menu.moveNames.slice(0, 6), more = menu.moveNames.length - shown.length;
-        row.append(title, node("p", menu.moveNames.length ? `These rows leave the bottom for their own place: ${shown.join(", ")}${more > 0 ? `, and ${more} more` : ""}.` : "Nothing moves now. Rows added later will appear in their own place.", { class: "cme-help" }));
+        row.append(title, node("p", tidyMoves(menu), { class: "cme-help" }));
         return row;
-      }), "Reset: no changes of yours found", "Untick a menu to keep it as it is.");
+      }), "Reset only if you never moved their rows", "No other changes of yours were found, and each saved order matches the menu's own order today. Tidy can't tell whether you chose that order, so it ticks nothing. Tick a menu only if you never moved its rows.");
       list(kept.map((menu) => node("li", `${menu.label}: ${menu.reasons.map((reason) => TIDY_REASONS[reason] || reason).join(", ")}.`)), "Left as they are: they have your changes", "If you never made a change listed here, choose that menu above and use Menu options, Reset this menu.");
       list(unsure.map((menu) => node("li", `${menu.label}: ${menu.reasons.map((reason) => TIDY_UNSURE[reason] || reason).join(" ")}`)), "Left as they are: not sure");
       const footer = node("div", null, { class: "cme-popover-footer" });
       const confirm = button("", () => {
-        const chosen = boxes.filter((box) => box.checked).map((box) => box.dataset.cmeTidyMenu);
+        const chosen = offered.filter((menu) => tidyTicks.get(menu.id) === tidyEffect(menu));
         if (!chosen.length) return;
         const now = tidyPlan();
         if (now.raw !== plan.raw || now.error) {
@@ -3427,16 +3469,23 @@
           announce("Settings changed. Open Tidy Saved Menus again.");
           return;
         }
-        if (chosen.some((id2) => now.menus.find((menu) => menu.id === id2)?.verdict !== "reset")) {
+        const changed = chosen.filter((menu) => {
+          const current = now.menus.find((entry) => entry.id === menu.id);
+          return !current || tidyEffect(current) !== tidyEffect(menu);
+        });
+        if (changed.length) {
+          for (const menu of changed) tidyTicks.delete(menu.id);
           closePopover(false);
           openTopPanel("tidy");
-          announce("A menu changed while this list was open. Check the list again.");
+          announce(`Nothing was reset. ${changed.map((menu) => `${menu.label} changed while this list was open: ${tidyNow(now.menus.find((entry) => entry.id === menu.id))}`).join(" ")} Check the list again.`);
           return;
         }
         try {
-          store.save(withoutMenus(store.read().state, chosen), plan.raw);
+          const ids = chosen.map((menu) => menu.id);
+          store.save(withoutMenus(store.read().state, ids), plan.raw);
+          for (const id2 of ids) tidyTicks.delete(id2);
           refresh(true);
-          announce(`${chosen.length === 1 ? "1 menu" : `${chosen.length} menus`} reset. Undo puts ${chosen.length === 1 ? "it" : "them"} back.`);
+          announce(`${ids.length === 1 ? "1 menu" : `${ids.length} menus`} reset. Undo puts ${ids.length === 1 ? "it" : "them"} back.`);
           element.querySelector("[data-cme-undo]")?.focus();
         } catch (error) {
           refresh(true);
@@ -3450,8 +3499,8 @@
       };
       for (const box of boxes) box.addEventListener("change", label);
       label();
-      if (!reset2.length) confirm.hidden = true;
-      footer.append(confirm, button(reset2.length ? "Cancel" : "Close", () => closePopover(), { "data-cme-tidy-cancel": "" }));
+      if (!offered.length) confirm.hidden = true;
+      footer.append(confirm, button(offered.length ? "Cancel" : "Close", () => closePopover(), { "data-cme-tidy-cancel": "" }));
       add3(node("p", "Your appearance settings and other menus stay as they are.", { class: "cme-help" }), footer);
       focusPopover();
     }
@@ -4122,18 +4171,27 @@
       const registry = {
         getInventory: () => browserWindow()?.__contextMenuEditor?.controller?.getInventory() || [],
         // Tidy Saved Menus (0.2.12) checks a saved menu against every open browser
-        // window: windows can differ, and a menu is reset only if all agree.
+        // window: windows can differ, and a menu is offered only if all agree. A
+        // window that cannot be asked (still loading, or the list fails) makes the
+        // answer incomplete, and Tidy then offers nothing.
         getAllScans() {
-          const result = [];
+          const windows = [];
+          let complete = true;
           try {
-            const windows = services.wm?.getEnumerator("navigator:browser");
-            while (windows?.hasMoreElements()) {
-              const controller2 = windows.getNext().__contextMenuEditor?.controller;
-              if (controller2) result.push({ inventory: controller2.getInventory() || [], opened: controller2.getOpenScans?.() || [] });
+            const list = services.wm?.getEnumerator("navigator:browser");
+            if (!list) complete = false;
+            while (list?.hasMoreElements()) {
+              const controller2 = list.getNext().__contextMenuEditor?.controller;
+              if (!controller2 || typeof controller2.getOpenScans !== "function") {
+                complete = false;
+                continue;
+              }
+              windows.push({ inventory: controller2.getInventory() || [], opened: controller2.getOpenScans() || [] });
             }
           } catch {
+            complete = false;
           }
-          return result;
+          return { complete: complete && windows.length > 0, windows };
         },
         subscribe(listener) {
           const observer = { observe() {

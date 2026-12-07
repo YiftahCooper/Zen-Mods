@@ -1313,7 +1313,7 @@
             "check"
           ],
           "path": "assets/packs/fluent/spell-check.svg",
-          "sha256": "1a302274cbee0e4f99be8c7a5538c017fed15f8a1bbf195818092bdea3ca2a1e",
+          "sha256": "2d9bffc8b043d51a36701744546bbb9d5b61186e1a55f3ce471640a625b1a57a",
           "originalSha256": "1a302274cbee0e4f99be8c7a5538c017fed15f8a1bbf195818092bdea3ca2a1e"
         },
         {
@@ -3922,5 +3922,5 @@
       "unloadTab"
     ]
   },
-  "transformation": "Fluent SVG context-fill/context-stroke kept, so icons follow the text colour; contextual opacity replaced by 1. Zen artwork referenced from the installed browser, not copied."
+  "transformation": "Fluent SVG context-fill/context-stroke kept, so icons follow the text colour; fills in prefers-color-scheme style rules replaced by context-fill; contextual opacity replaced by 1. Zen artwork referenced from the installed browser, not copied."
 }

@@ -254,6 +254,11 @@ def adopt_svg(data):
     # every icon was filled with a fixed #667b91, which almost vanished on the
     # highlighted row. Contextual opacity stays fixed at 1.
     text = text.replace("context-fill-opacity", "1").replace("context-stroke-opacity", "1")
+    # A few upstream icons pick black or white in their own prefers-color-scheme
+    # rules, which outrank the context paint: spell-check.svg stayed black on the
+    # white-text highlighted row. Their fills become the context paint too.
+    text = re.sub(r"<style>.*?</style>", lambda m: re.sub(r"fill:\s*#[0-9a-fA-F]{3,8}\s*;", "fill: context-fill;", m.group(0))
+                  if "prefers-color-scheme" in m.group(0) else m.group(0), text, flags=re.S)
     return text.encode("utf-8")
 
 def build(archive):
@@ -333,7 +338,7 @@ def build(archive):
             by_mod_label={mod:local_mapping(rows, pack_id) for mod, rows in MOD_LABELS.items()}
             output["mappings"][pack_id]={"byId":by_id,"byL10n":by_l10n,"byModLabel":by_mod_label}
     output["localAdditions"]={"fluentGlyphs":sorted(FLUENT_GLYPHS),"zenReferences":sorted(ZEN_REFERENCES)}
-    output["transformation"]="Fluent SVG context-fill/context-stroke kept, so icons follow the text colour; contextual opacity replaced by 1. Zen artwork referenced from the installed browser, not copied."
+    output["transformation"]="Fluent SVG context-fill/context-stroke kept, so icons follow the text colour; fills in prefers-color-scheme style rules replaced by context-fill; contextual opacity replaced by 1. Zen artwork referenced from the installed browser, not copied."
     (ROOT/"assets"/"catalog.json").write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n",encoding="utf-8",newline="\n")
     print(f"Catalogued {sum(len(p['icons']) for p in output['packs'])} icons; {sum(len(m['byId']) for m in output['mappings'].values())} ID mappings.")
 

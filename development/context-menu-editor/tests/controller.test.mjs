@@ -275,17 +275,24 @@ test('all saved permutations restore the original source order on close and dest
 test('permutation rollback uses the next surviving source anchor without reviving a removed neighbor',async()=>{
  const f=setup('<menuitem id="a"></menuitem><menuitem id="b"></menuitem><menuitem id="c"></menuitem>',{},['c','b','a']);f.event('popupshowing');await wait();const b=f.w.document.getElementById('b');b.remove();f.ctl.destroy();assert.deepEqual([...f.root.children].map(n=>n.id),['a','c']);assert.equal(b.isConnected,false);f.dom.window.close();
 });
-test('Tidy Saved Menus baseline: the last scan taken while a menu was open, in the owner order, kept across closed rescans',async()=>{
- const f=setup(),opened=()=>f.ctl.getOpenScans().find(scan=>scan.id==='contentAreaContextMenu');
+test('Tidy Saved Menus baseline: every distinct order seen while a menu was open, kept across closed rescans',async()=>{
+ const f=setup(),opened=()=>f.ctl.getOpenScans().find(scan=>scan.id==='contentAreaContextMenu'),orders=()=>opened().scans.map(items=>items.map(item=>item.key));
  assert.equal(opened(),undefined);
- // The owner rearranges its rows when the menu opens; the opened scan has that order.
+ // The owner rearranges its rows when the menu opens; the opening has that order.
  f.root.addEventListener('popupshowing',()=>f.root.prepend(f.w.document.getElementById('b')),{once:true});
  f.event('popupshowing');await wait();
- assert.deepEqual(opened().items.map(item=>item.key),['b','a']);
+ assert.deepEqual(orders(),[['b','a']]);
  f.event('popuphiding');await wait();
- // A settings change rescans the closed menu; the opened scan stays.
+ // A settings change rescans the closed menu; the openings stay.
  f.ctl.refresh();await wait();
- assert.deepEqual(opened().items.map(item=>item.key),['b','a']);
+ assert.deepEqual(orders(),[['b','a']]);
  assert.equal(Object.hasOwn(f.ctl.getInventory()[0],'opened'),false);
+ // The same order again adds nothing; another order is kept beside the first.
+ f.event('popupshowing');await wait();f.event('popuphiding');await wait();
+ assert.deepEqual(orders(),[['b','a']]);
+ f.root.addEventListener('popupshowing',()=>f.root.prepend(f.w.document.getElementById('a')),{once:true});
+ f.event('popupshowing');await wait();f.event('popuphiding');await wait();
+ assert.deepEqual(orders(),[['b','a'],['a','b']]);
+ assert.equal(opened().overflow,false);
  f.ctl.destroy();f.dom.window.close();
 });

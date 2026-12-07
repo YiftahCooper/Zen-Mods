@@ -111,10 +111,15 @@ session; drag-to-move is only proven on Windows.
 `tools/readme-screenshots.py` remakes the README screenshots on Linux/WSL at
 double resolution (see its docstring). `tools/native-colour-tidy.py` (0.2.12)
 checks, in a disposable Zen on a private Xvfb screen, that menu and editor icons
-take their row's text colour (pixels measured on the highlighted, normal and
-greyed-out rows, light and dark; pass `--mod` an older build for comparison
-pictures), and runs Tidy Saved Menus through the real editor on seeded 0.2.10-style
-settings, including Undo. Its tidy picture is `screenshots/tidy-saved-menus.png`.
+take their row's text colour (pixels measured on the highlighted, normal,
+checked and greyed-out rows, light and dark), that a custom PNG, an emoji and a
+coloured extension icon keep their colours, and that a hidden row's icon is
+dimmed in the editor. It runs Tidy Saved Menus through the real editor on
+seeded 0.2.10-style settings: nothing ticked, a second window that has not
+opened the menu, a list that went stale before Reset, Undo. Every check is
+asserted: it exits 1 and prints the failed checks. Pass `--mod` an older build
+and `--no-assert` for comparison pictures. Its tidy picture is
+`screenshots/tidy-saved-menus.png`.
 
 Version 0.2.0 was qualified with Zen 1.24.1b / Gecko 159 and Sine revision
 `fb0bd4ca6af888f10648e126947f7d1f82228433`. Development uses Node 24.18.0,
@@ -389,39 +394,52 @@ original nodes and removes the editor's owned containers and styles.
   5.7 KB in a synthetic fixture. Edits are kept whatever the size.
 - **Tidy Saved Menus (r2-9, 0.2.12).** A command, not a migration: it runs only
   when the user opens it from **⋯**, lists every saved menu, and resets only the
-  ticked ones after the user confirms. `judgeSavedMenu` (`model.mjs`) answers
-  `reset`, `keep` or `unsure` and is built around the review findings that
-  removed the 0.2.11 migration:
+  menus the user ticks. Tidy never ticks one itself. `judgeSavedMenu`
+  (`model.mjs`) answers `candidate`, `keep` or `unsure` and is built around the
+  review findings that removed the 0.2.11 migration and the Round 3 review.
+  - **What it can tell:** a field of a row (name, icon, `showIcon`, `iconOwner`,
+    hidden, removed), a user submenu or separator, a menu option
+    (`hideUnavailable`, `legacyHiddenIds`), and a saved order that differs from
+    any order the menu showed this session. All of these mean `keep`.
+  - **What it can't tell:** whether a saved order that matches the menu's own
+    order today was chosen. Moving A above B in a menu that was B, A saves A, B,
+    which is the same as an untouched A, B, and if the menu is now A, X, B both
+    look identical. This holds for menus saved by current versions too. So
+    `candidate` means "no edit found", and the panel lists those menus unticked
+    under "Reset only if you never moved their rows".
   - It judges the menu **as saved**, never merged with the live menu, so rows
     that arrived later cannot look like a reorder (finding 4).
-  - Order is checked only against scans taken **while the menu was open**
-    (`opened` in the controller's inventory, set from the scan in `reconcile`
-    while `c.open`). At least one is required, and the latest scan in every
-    other browser window (opened or not) must agree too, so a mod that builds
-    rows in one order at startup and another when its menu opens, or windows
-    that differ, keep the menu (finding 3).
-  - Any record field, a menu option (`hideUnavailable`, `legacyHiddenIds`), a
-    user submenu or separator, a saved row missing from a scan, or an order
-    other than the menu's own means keep or unsure.
+  - Order is trusted only from scans taken **while the menu was open**. The
+    controller keeps every distinct one for the session (`c.openings`, up to 8,
+    then `overflow`; `getOpenScans()`), because every settings change rescans
+    closed menus and a menu can open in different orders. Every browser window
+    must have opened the menu; `getAllScans()` in `entry.mjs` reports
+    `complete: false` when a window has no controller yet or the window list
+    fails, and then nothing is offered (finding 3; Round 3 finding 2).
+  - Every opening in every window must predict the same rows moving, and a
+    closed scan may predict fewer (rows built on opening) but no other. Else
+    `unsure`/`differs` (Round 3 finding 3).
   - The save is `withoutMenus`: the exact saved value minus those menus. It must
     fit the write limits as it is, so `fitWriteLimits` can never trim rows of
     another menu (finding 5); otherwise nothing is saved.
   - It runs from the editor itself, so it cannot cancel a draft in the
     background, and it is a normal store save, so **Undo** restores the menus
-    (finding 6). Before saving it reads the settings and the menus again; if the
-    saved value changed or a ticked menu no longer qualifies, it saves nothing.
-  The remaining blind spot is a menu whose saved order the user set to exactly
-  the menu's own current order. Resetting it changes nothing visible now, but
-  that order would no longer be kept if the menu changes later; the list the
-  user checks is the safeguard for that case.
+    (finding 6). A tick remembers the effect shown when it was ticked. Before
+    saving it reads the settings and every window again; if the saved value
+    changed, or a ticked menu would now do anything else, it saves nothing,
+    redraws the list (unticking only the menus that changed), and says what
+    changed.
 - **Icons follow the text colour (r2-8, 0.2.12).** The Fluent artwork keeps its
   `context-fill`/`context-stroke` (`tools/import-cmi.py`, `tools/adopt-fluent.py`).
   Every image the editor draws (menus, the list, the gallery, the preview) sets
   `-moz-context-properties` with `fill`/`stroke: currentColor`, so an icon takes
   its row's text colour, including the highlighted and disabled rows. Up to
   0.2.11 the files were filled with a fixed `#667b91`, and built-in icons were
-  also greyscaled; both are gone. Pictures, emoji and extension or mod artwork
-  without context paint keep their own colours.
+  also greyscaled; both are gone. `import-cmi.py` also turns the fills of an
+  upstream `prefers-color-scheme` style into context paint (`spell-check.svg`
+  was black or white whatever the row). Pictures, emoji, extension or mod
+  artwork without context paint, and the full-colour `firefox-logo.svg` keep
+  their own colours. In the editor a hidden row's icon is dimmed like its name.
 - **Browser popups (B6).** A popup from `browser.xhtml` is adopted only for rows a
   mod added to it; listeners do not count. Decisions wait until that markup has
   loaded. Popups the browser markup does not contain keep the earlier rule.
