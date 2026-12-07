@@ -324,6 +324,14 @@
   background: color-mix(in srgb, currentColor 13%, transparent) !important;
 }
 
+/* The icon the arrow keys reached from the search box (focus stays in the
+ * box). Drawn like a keyboard-focused icon: Zen's focus ring and a tint. */
+#zen-icons-sine-root .zen-icons-result[zen-icons-active] {
+  background: color-mix(in srgb, currentColor 13%, transparent) !important;
+  outline: var(--focus-outline, 2px solid AccentColor);
+  outline-offset: var(--focus-outline-offset, 2px);
+}
+
 #zen-icons-sine-root .zen-icons-result-image {
   -moz-context-properties:
     fill, fill-opacity, stroke, stroke-opacity !important;

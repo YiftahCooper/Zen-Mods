@@ -14,6 +14,7 @@ import { readPickerDefaults, writePickerDefaults } from "./modules/src/zen-icons
 import { categoryDisplayName } from "./modules/src/zen/common/emojis/ZenIconCategories.mjs";
 import {connectIconSettings} from './modules/src/zen-icons-sine/settings.mjs';
 import {connectIconGestures} from './modules/src/zen-icons-sine/icon-gestures.mjs';
+import { GRID_KEYS, gridKeyAction, startsTyping } from "./modules/src/zen-icons-sine/grid-keyboard.mjs";
 import { folderLucideSourceForStoredValue, folderSelectionValueForRecord } from "./modules/src/zen-icons-sine/folder-icon-source.mjs";
 import { findFolderForAnchor } from "./modules/src/zen-icons-sine/folder-anchor.mjs";
 import { writeFolderIcon } from "./modules/src/zen-icons-sine/folder-icon-writer.mjs";
@@ -487,6 +488,64 @@ function createPickerView({
   root.append(defaultSection, groupsContainer);
   panel.append(root);
   const collapsed = new Set();
+  // Keyboard state. Category grids are all as wide as the results list, so
+  // their column count is read when that list changes size (for example when
+  // a scrollbar appears or goes), not on every key press. The Default row is
+  // laid out differently (no gap, one more column), so it is never measured.
+  let gridColumns = 0;
+  let pendingFocusIconId = null;
+  const focusIcon = (button) => {
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: "nearest" });
+  };
+  const measureColumns = () => {
+    if (destroyed) return;
+    const grid = groupsContainer.querySelector(".zen-icons-grid:not([hidden])");
+    const tracks = grid
+      ? String(document.defaultView.getComputedStyle(grid).gridTemplateColumns ?? "")
+          .split(/\s+/)
+          .filter(Boolean).length
+      : 0;
+    gridColumns = tracks;
+  };
+  const ResizeObserverClass = document.defaultView.ResizeObserver;
+  const resizeObserver = ResizeObserverClass
+    ? new ResizeObserverClass(() => measureColumns())
+    : null;
+  resizeObserver?.observe(groupsContainer);
+  // While the search box has focus, the arrow keys move a highlight (the
+  // "active" icon) rather than focus, so typing always lands in the box and
+  // accents (dead keys) and input methods compose there as usual. The
+  // highlight follows its icon through refreshes, by record id.
+  const ACTIVE_RESULT_ID = "zen-icons-active-result";
+  const DEFAULT_ACTIVE_KEY = "default";
+  let activeButton = null;
+  let pendingActiveKey = null;
+  const activeKeyOf = (button) =>
+    button === defaultButton ? DEFAULT_ACTIVE_KEY : (button?.dataset?.iconId ?? null);
+  const setActive = (button) => {
+    if (activeButton && activeButton !== button) {
+      activeButton.removeAttribute("zen-icons-active");
+      if (activeButton.id === ACTIVE_RESULT_ID) activeButton.removeAttribute("id");
+    }
+    activeButton = button ?? null;
+    if (!activeButton) {
+      search.removeAttribute("aria-activedescendant");
+      return;
+    }
+    activeButton.setAttribute("zen-icons-active", "true");
+    activeButton.id = ACTIVE_RESULT_ID;
+    search.setAttribute("aria-activedescendant", ACTIVE_RESULT_ID);
+    activeButton.scrollIntoView({ block: "nearest" });
+  };
+  const findResult = (container, id) =>
+    [...container.querySelectorAll(".zen-icons-result")].find(
+      (candidate) => candidate.dataset?.iconId === id,
+    );
+  // Focus moving onto an icon (Tab or a click) ends the highlight.
+  root.addEventListener("focusin", (event) => {
+    if (event.target !== search) setActive(null);
+  });
   let deferredRenderingStarted = false;
   let renderGeneration = 0;
   let pendingRenderFrame = null;
@@ -577,6 +636,22 @@ function createPickerView({
       grid.dataset.populated = "true";
       grid.removeAttribute("aria-busy");
     }
+    // A refresh moved focus to the search box because the focused icon was not
+    // drawn yet; give it back once it is, unless the user has moved on.
+    if (pendingFocusIconId && document.activeElement === search) {
+      const button = findResult(grid, pendingFocusIconId);
+      if (button) {
+        pendingFocusIconId = null;
+        focusIcon(button);
+      }
+    }
+    if (pendingActiveKey && !activeButton) {
+      const button = findResult(grid, pendingActiveKey);
+      if (button) {
+        pendingActiveKey = null;
+        setActive(button);
+      }
+    }
   }
 
   function deferGridRendering(entries, generation) {
@@ -587,7 +662,12 @@ function createPickerView({
     const queue = [...entries];
     const renderNext = () => {
       pendingRenderFrame = null;
-      if (generation !== renderGeneration || !queue.length) {
+      if (generation !== renderGeneration) {
+        return;
+      }
+      if (!queue.length) {
+        pendingFocusIconId = null;
+        pendingActiveKey = null;
         return;
       }
       const { grid, records, append = false } = queue.shift();
@@ -604,6 +684,9 @@ function createPickerView({
       if (queue.length) {
         pendingRenderFrame =
           document.defaultView.requestAnimationFrame(renderNext);
+      } else {
+        pendingFocusIconId = null;
+        pendingActiveKey = null;
       }
     };
     if (queue.length) {
@@ -614,8 +697,17 @@ function createPickerView({
 
   function render() {
     if (destroyed) return;
-    const focusedProvider = document.activeElement?.dataset?.provider;
-    const focusedCategory = document.activeElement?.dataset?.categoryToggle;
+    // Icons also carry data-provider, so only Filter controls restore Filter
+    // focus. A focused icon is found again by its record id after the rebuild.
+    const active = document.activeElement;
+    const inFilter = Boolean(active) && filterPanel.contains(active);
+    const focusedProvider = inFilter ? active.dataset?.provider : undefined;
+    const focusedCategory = inFilter ? active.dataset?.categoryToggle : undefined;
+    const focusedIconId =
+      active && active !== defaultButton && groupsContainer.contains(active)
+        ? active.dataset?.iconId
+        : undefined;
+    const keptActiveKey = activeKeyOf(activeButton);
     cancelDeferredRendering();
     const generation = renderGeneration;
     const state = model.snapshot();
@@ -806,6 +898,25 @@ function createPickerView({
         if (input.dataset.categoryToggle === focusedCategory) input.focus({ preventScroll: true });
       }
     }
+    if (keptActiveKey) {
+      const button =
+        keptActiveKey === DEFAULT_ACTIVE_KEY
+          ? defaultButton
+          : findResult(groupsContainer, keptActiveKey);
+      setActive(button ?? null);
+      // Not drawn yet (later batches): highlight it once it is.
+      if (!button) pendingActiveKey = keptActiveKey;
+    }
+    if (focusedIconId) {
+      const button = findResult(groupsContainer, focusedIconId);
+      if (button) {
+        focusIcon(button);
+      } else {
+        // Gone, or in a part of the list drawn later: wait in the search box.
+        pendingFocusIconId = focusedIconId;
+        search.focus({ preventScroll: true });
+      }
+    }
   }
 
   // Leading-edge search: the first keystroke renders at once; further input
@@ -826,11 +937,89 @@ function createPickerView({
     render();
   };
   search.addEventListener("input", () => {
+    // Typing starts a new search: the highlight goes.
+    pendingFocusIconId = null;
+    pendingActiveKey = null;
+    setActive(null);
     if (destroyed || searchTimer !== null) return;
     const wait = lastSearchRender + SEARCH_DEBOUNCE_MS - Date.now();
     if (wait <= 0) applySearch();
     // Clamped so a backwards clock change cannot postpone the render.
     else searchTimer = document.defaultView.setTimeout(applySearch, Math.min(wait, SEARCH_DEBOUNCE_MS));
+  });
+  // Arrow keys move through the icons and Enter chooses one. From the search
+  // box they move the highlight (focus stays in the box); on an icon reached
+  // with Tab or a click they move focus. Only plain keys aimed at the search
+  // box or an icon are handled; everything else (Tab, Esc, typing, shortcuts
+  // with modifier keys) keeps its usual meaning.
+  root.addEventListener("keydown", (event) => {
+    if (
+      destroyed ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
+    const target = event.target;
+    const onIcon =
+      target !== search && target?.classList?.contains("zen-icons-result");
+    if (target !== search && !onIcon) return;
+    pendingFocusIconId = null;
+    pendingActiveKey = null;
+    // Typing while an icon has focus goes on with the search: any printable
+    // character (capitals with Shift included), and the first key of an
+    // accent (dead key) or input-method sequence, so it composes in the box.
+    if (onIcon && startsTyping(event.key)) {
+      search.focus({ preventScroll: true });
+      return;
+    }
+    if (event.shiftKey || !GRID_KEYS.has(event.key)) return;
+    // Moving into the icons uses the latest search, not a list that a pending
+    // (debounced) update is about to replace.
+    if (target === search && searchTimer !== null) {
+      cancelPendingSearch();
+      applySearch();
+    }
+    const sections = [
+      [defaultButton],
+      ...[...groupsContainer.querySelectorAll(".zen-icons-grid:not([hidden])")].map(
+        (grid) => [...grid.children],
+      ),
+    ];
+    if (activeButton && !root.contains(activeButton)) setActive(null);
+    // From the search box, keys act on the highlighted icon, if there is one.
+    const current = onIcon ? target : activeButton;
+    let position = "search";
+    if (current) {
+      const section = sections.findIndex((items) => items.includes(current));
+      if (section < 0) return;
+      position = { section, index: sections[section].indexOf(current) };
+      // Normally measured by the resize observer; measure once here only if
+      // no category grid existed when it last ran.
+      if (!gridColumns) measureColumns();
+    }
+    const action = gridKeyAction({
+      key: event.key,
+      position,
+      sizes: sections.map((items) => items.length),
+      columns: gridColumns,
+      rtl: root.matches(":dir(rtl)"),
+    });
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action.type === "choose") {
+      current.click();
+    } else if (action.type === "search") {
+      setActive(null);
+      search.focus({ preventScroll: true });
+    } else if (action.type === "focus") {
+      const next = sections[action.section][action.index];
+      if (onIcon) focusIcon(next);
+      else setActive(next);
+    }
   });
   filterButton.addEventListener("click", () => {
     if (filterPanel.state === "open" || filterPanel.state === "showing") {
@@ -866,13 +1055,15 @@ function createPickerView({
         deferGridRendering(entries, generation);
       }
     },
+    // Every picker, folders included, opens with the search box focused, so
+    // typing searches at once and Down reaches the icons. (Zen's own folder
+    // picker, which asks for icons only, has no search box to focus.)
     focus() {
-      if (!getOptions()?.onlySvgIcons) {
-        search.focus({ preventScroll: true });
-      }
+      search.focus({ preventScroll: true });
     },
     destroy() {
       destroyed = true;
+      resizeObserver?.disconnect();
       cancelPendingSearch();
       cancelDeferredRendering();
       filterPanel.hidePopup();

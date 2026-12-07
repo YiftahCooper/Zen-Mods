@@ -222,3 +222,37 @@ Checked in a disposable Zen 1.25.1b (see the polish report for the full list).
   instead of keeping a width from an earlier opening.
 - Search reads at most 200 characters and 16 distinct words, so a long paste
   cannot stall the window.
+
+## 0.3.0 (December 2026, round 2)
+
+The first release that is not a release candidate.
+
+- Keyboard: in the picker, Down from the search box highlights the Default tile,
+  then the icons. Focus stays in the search box (`aria-activedescendant`, like a
+  combo box), so typing, dead keys and input methods keep working there; the
+  highlighted icon has the focus look. The arrow keys move the highlight
+  (Left/Right cross into the next or previous category, Up/Down keep the column,
+  a short last row is not skipped, right-to-left windows swap Left and Right),
+  Enter chooses it, and Up from the Default tile or typing ends it. An icon
+  reached with Tab or a click has real focus: the arrows move focus, and a
+  printable key (capitals too) sends focus back to the search box. Only plain keys
+  aimed at the search box or an icon are handled, so Tab, Esc, Space, Shift+arrows
+  and shortcuts are unchanged. Down right after fast typing first applies the
+  pending search. A catalogue refresh keeps the focused or highlighted icon (also
+  one drawn later), or returns to the search box if it is gone. The column count
+  comes from a category grid (not the Default row, which has no gap and so one
+  more column) and is measured again by a `ResizeObserver` whenever the list
+  changes size, for example when a scrollbar appears. The logic is
+  `src/zen-icons-sine/grid-keyboard.mjs`; tests are
+  `tests/icons/grid-keyboard.test.mjs`, `tests/icons/grid-keyboard-runtime.test.mjs`
+  and, with real key presses, `tests/native/grid_keys_linux.py`. Left over: a
+  dead-key accent typed as the very first key on an icon focused with Tab or a
+  click is lost (the platform only composes in a text field); IME and
+  right-to-left were not tested natively.
+- Dark mode: a folder coloured by Better Zen Folders got a black outline in both
+  themes, which vanished on the dark sidebar (with a near-black colour the whole
+  folder vanished). `--zen-folder-stroke` is now
+  `light-dark(#000000, color-mix(in srgb, var(--zen-colors-primary) 15%, #ebebeb))`:
+  black in light mode, and in dark mode exactly Zen 1.25.1b's own dark folder
+  stroke (`zen-folders.css`). Better Zen Folders uses the same value. The icon
+  inside a folder with its outline stays black.

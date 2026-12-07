@@ -10,6 +10,9 @@ const root = path.resolve(import.meta.dirname, "../..");
 
 export const tick = () => new Promise((resolve) => setImmediate(resolve));
 
+// The fixture document whose activeElement focus() updates.
+let focusDocument = null;
+
 export class Element {
   constructor(tag) {
     this.tag = tag;
@@ -82,6 +85,8 @@ export class Element {
     this.append(...nodes);
   }
   remove() {
+    if (focusDocument?.activeElement && this.contains(focusDocument.activeElement))
+      focusDocument.activeElement = null;
     if (this.parentNode)
       this.parentNode.children = this.parentNode.children.filter(
         (n) => n !== this,
@@ -101,9 +106,14 @@ export class Element {
   }
   matches(s) {
     return s.split(",").some((raw) => {
-      const q = raw.trim();
+      let q = raw.trim();
+      // Supports "tag", ".a.b" and a trailing ":not([hidden])".
+      if (q.endsWith(":not([hidden])")) {
+        if (this.hidden) return false;
+        q = q.slice(0, -":not([hidden])".length);
+      }
       return q.startsWith(".")
-        ? this.classList.contains(q.slice(1))
+        ? q.slice(1).split(".").every((name) => this.classList.contains(name))
         : q === this.tag;
     });
   }
@@ -126,7 +136,12 @@ export class Element {
     this.state = "closed";
     this.fire("popuphidden");
   }
-  focus() {}
+  focus() {
+    if (!focusDocument) return;
+    focusDocument.activeElement = this;
+    for (let node = this; node; node = node.parentNode)
+      for (const fn of [...(node.listeners.get("focusin") || [])]) fn({ target: this });
+  }
   scrollIntoView() {}
   getBoundingClientRect() {
     return { width: 340 };
@@ -142,6 +157,8 @@ export async function fixture({
   imports = {},
 } = {}) {
   const document = new Element("document");
+  focusDocument = document;
+  document.activeElement = null;
   document.documentElement = new Element("window");
   document.append(document.documentElement);
   document.createElementNS = (_, tag) => new Element(tag);

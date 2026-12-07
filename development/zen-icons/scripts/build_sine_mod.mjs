@@ -21,6 +21,7 @@ const MODULE_FILES = [
   "src/zen-icons-sine/picker-defaults.mjs",
   "src/zen-icons-sine/settings.mjs",
   "src/zen-icons-sine/icon-gestures.mjs",
+  "src/zen-icons-sine/grid-keyboard.mjs",
   "src/zen-icons-sine/folder-shape-state.mjs",
   "src/zen-icons-sine/custom-image-fallback.mjs",
   "src/zen-icons-sine/folder-icon-source.mjs",
