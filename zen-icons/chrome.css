@@ -431,7 +431,9 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
 
 #zen-icons-sine-filter-panel {
   --panel-padding: 0;
-  --panel-width: min(360px, calc(100vw - 24px));
+  /* Wide enough for names such as "Communication" on one line beside their
+   * icon at this font size; narrow windows still cap it. */
+  --panel-width: min(400px, calc(100vw - 24px));
 }
 
 #zen-icons-sine-filter-panel .zen-icons-filter-menu {
@@ -475,6 +477,9 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
 }
 
 #zen-icons-sine-filter-panel .zen-icons-category-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   width: 100%;
   padding: 7px 9px;
   background: color-mix(in srgb, currentColor 8%, transparent);
@@ -484,11 +489,19 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
 
 #zen-icons-sine-filter-panel .zen-icons-category-icon {
   display: inline-block;
+  flex: none;
   min-width: 1.4em;
-  margin-inline-end: 5px;
+  margin-inline-end: 0;
   font-size: 19px;
   line-height: 1;
   text-align: center;
+}
+
+/* A name that still does not fit wraps beside the icon, between words, and
+ * breaks inside a word only when one word alone is too long. */
+#zen-icons-sine-filter-panel .zen-icons-category-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 #zen-icons-sine-filter-panel .zen-icons-category-link:hover,
@@ -585,6 +598,21 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
   transform-box: fill-box;
   transform-origin: center;
   transform: scale(1.36) !important;
+}
+
+/*
+ * An emoji is drawn as text in a small SVG and fills less of its box than an
+ * image or icon. Without the outline, enlarge it a little more so it shows at
+ * about the same size as icons, custom images and Space emoji (about 15 px).
+ */
+:is(zen-folder, tab-group)[zen-icons-enlarge-inner-icon][zen-icons-emoji-inner-icon]:not(
+    [zen-icons-custom-unavailable]
+  )
+  > .tab-group-label-container
+  > .tab-group-folder-icon
+  svg
+  .icon {
+  transform: scale(1.5) !important;
 }
 
 :is(zen-folder, tab-group)[zen-icons-recolor-inner-icon]:not(

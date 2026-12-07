@@ -158,3 +158,20 @@ Tabs, Folders and Spaces retain independent picker defaults. Settings headings
 are larger; Save as Defaults also refreshes open Sine settings controls without
 overwriting a focused text-field draft. No website is reloaded to restore a
 favicon, and no network icon repository or account is required.
+
+## Release Candidate 0.3.0-rc.7
+
+- Filter: each category name is in its own box beside its icon, and the panel
+  is 400 px wide (still capped by the window). Long names such as
+  Communication stay on the icon's row; a name that cannot fit wraps beside
+  the icon instead of dropping below it.
+- Folders without the outline enlarge emoji by 1.5 instead of 1.36. An emoji
+  is drawn as SVG text and fills less of its box than an image or icon. In a
+  disposable Zen 1.25b the emoji went from about 13 px to 15 px, the size of a
+  custom image (15 px) and close to a Space emoji (16 px). Emoji values are
+  recognised by their SVG `<text>`, so earlier choices change too.
+- The custom-pack guide was rewritten and checked against the code.
+- Found, not fixed: Lucide icons chosen for folders are stored as `file://`
+  URLs, and Gecko gives `context-stroke` only to `chrome://` and `resource://`
+  images, so they paint nothing (seen in a disposable Zen 1.25b; the same file
+  through its `chrome://sine/...` URL paints).

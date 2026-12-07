@@ -28,6 +28,28 @@ export function isRecolorableFolderIconSource(source) {
   );
 }
 
+const SVG_DATA_URL = /^data:image\/svg\+xml((?:;[^,;]*)*),/i;
+
+// Folder emoji are stored as small SVGs that draw the emoji as text (both
+// this mod's and Zen's own picker make them). The glyph fills less of its
+// box than an image or icon does, so outline-free folders enlarge it more.
+export function isEmojiFolderIconSource(source) {
+  const value = String(source ?? "");
+  const match = SVG_DATA_URL.exec(value);
+  if (!match) {
+    return false;
+  }
+  const payload = value.slice(match[0].length);
+  try {
+    const markup = /;base64$/i.test(match[1])
+      ? globalThis.atob(payload)
+      : decodeURIComponent(payload);
+    return /<text[\s>]/.test(markup);
+  } catch {
+    return false;
+  }
+}
+
 export function createFolderIconPresentation({
   showFolderShape,
   source,
@@ -98,8 +120,10 @@ export function applyFolderIconPresentation({
   const hasInnerIcon = presentation.hasInnerIcon && !unavailable;
   const enlargeInnerIcon = presentation.enlargeInnerIcon && !unavailable;
   const innerIconColor = unavailable ? null : presentation.innerIconColor;
+  const emojiInnerIcon = hasInnerIcon && isEmojiFolderIconSource(source);
   folder.toggleAttribute("zen-icons-has-inner-icon", hasInnerIcon);
   folder.toggleAttribute("zen-icons-enlarge-inner-icon", enlargeInnerIcon);
+  folder.toggleAttribute("zen-icons-emoji-inner-icon", emojiInnerIcon);
   folder.toggleAttribute(
     "zen-icons-recolor-inner-icon",
     Boolean(innerIconColor),
@@ -128,6 +152,7 @@ export function applyFolderIconPresentation({
     folderShapeColor,
     hasInnerIcon,
     enlargeInnerIcon,
+    emojiInnerIcon,
     innerIconColor,
   };
 }
