@@ -16,13 +16,23 @@
     window.addUnloadListener?.(destroy);
   }
 
-  // 0.4.7 had a separate Follow the Sidebar checkbox; since 0.5.0 it is a choice of Button
-  // Side. Carry it over once. (chrome.css still honours the old checkbox until then.)
+  // Button Side is "follow", "left" or "right". 0.4.7 had a separate Follow the Sidebar
+  // checkbox; since 0.5.0 it is a choice of Button Side. Carry it over once: ticked means
+  // Follow; unticked with no valid side means Left, as 0.4.7 showed it. A side that is
+  // empty or unknown (edited by hand) becomes Follow, the default, so Sine's menu can show
+  // it. A missing side is left to Sine, which saves Follow when it first shows the settings;
+  // chrome.css already treats it as Follow. Without JavaScript chrome.css honours the old
+  // checkbox, and Sine shows it under Button Side while it is ticked.
   try {
-    const P = Services.prefs, OLD = 'glance.position.follow-sidebar';
+    const P = Services.prefs, OLD = 'glance.position.follow-sidebar', SIDE = 'glance.position.side';
+    const valid = ['follow', 'left', 'right'];
+    const side = P.getPrefType(SIDE) === P.PREF_STRING ? P.getStringPref(SIDE) : null;
     if (P.getPrefType(OLD) === P.PREF_BOOL && P.prefHasUserValue(OLD)) {
-      if (P.getBoolPref(OLD)) P.setStringPref('glance.position.side', 'follow');
+      if (P.getBoolPref(OLD)) P.setStringPref(SIDE, 'follow');
+      else if (!valid.includes(side)) P.setStringPref(SIDE, 'left');
       P.clearUserPref(OLD);
+    } else if (side !== null && !valid.includes(side)) {
+      P.setStringPref(SIDE, 'follow');
     }
   } catch (e) { console.error('[Glance Controls]', e); }
 

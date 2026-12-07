@@ -6,9 +6,10 @@
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls",
   "version": "0.5.0",
   "createdAt": "2026-09-21",
-  "updatedAt": "2026-12-07T13:21:27Z",
+  "updatedAt": "2026-12-07T13:59:11Z",
   "style": {
-    "chrome": "chrome.css"
+    "chrome": "chrome.css",
+    "content": "content.css"
   },
   "preferences": "preferences.json",
   "scripts": {

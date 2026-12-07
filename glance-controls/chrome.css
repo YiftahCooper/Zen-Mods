@@ -51,6 +51,18 @@
     translate: 0 calc(-100% * var(--glance-position-fraction)) !important;
   }
 
+  /* Without JavaScript nothing measures the column, so estimate the same fit from CSS:
+     - the space beside the Glance is a tenth of the content area on each side, which is
+       12.5% of the Glance's own width (the column's containing block, so a margin in % is
+       a share of it); a wider column moves in over the Glance's edge by the difference;
+     - only Zen's three buttons exist then (Copy URL and Minimise need JavaScript), and the
+       Glance is at most the window's height minus Zen's toolbar, so the buttons shrink
+       when that column would be taller. */
+  .zen-glance-sidebar-container:not([glance-position-measured]) {
+    --glance-fit-scale: max(0.25, (100vh - 100px) / (3 * var(--size-item-large) + 48px));
+    --glance-inset: max(0px, (var(--size-item-large) + 24px) * var(--glance-button-scale) - 12.5%);
+  }
+
   .zen-glance-sidebar-container[glance-position-measured] {
     /* Centre the measured visible stack at the requested panel percentage.
        Keep a 15px edge margin; translate preserves Zen's transform animation. */
@@ -95,20 +107,25 @@
     .zen-glance-sidebar-container > .glance-bubbles-minimise { display: none !important; }
   }
 
-  /* Button Side: Left is the base rule above. The preference is read directly, so a
-     change applies at once. */
-  @media (-moz-pref("glance.position.side", "right")) {
+  /* Button Side. The preference is read directly, so a change applies at once. Its values
+     are "follow" (Follow the Sidebar, the default), "left" and "right"; Left is the base
+     rule above. A missing, empty or unknown value counts as Follow the Sidebar, so a new
+     install follows the sidebar before Sine first shows the settings.
+     glance.position.follow-sidebar is the checkbox of 0.4.7. While it is ticked it
+     overrides Button Side, as it did in 0.4.7, and Sine shows it under Button Side so it
+     can be unticked (button-order.uc.js carries it over when JavaScript runs). Unticked
+     with no side saved means Left, as in 0.4.7. */
+  @media (-moz-pref("glance.position.side", "right")) and (not -moz-pref("glance.position.follow-sidebar")) {
     .zen-glance-sidebar-container {
       left: 100% !important;
       right: auto !important;
     }
   }
 
-  /* Button Side "Follow the Sidebar": the buttons go on the same side as the tab sidebar.
+  /* Follow the Sidebar: the buttons go on the same side as the tab sidebar.
      Zen sets :root[zen-right-side] when the sidebar is on the right. The doubled class
-     outranks the rules above. glance.position.follow-sidebar is the checkbox of 0.4.7;
-     button-order.uc.js turns it into this choice, and it is honoured until then. */
-  @media (-moz-pref("glance.position.side", "follow")) or (-moz-pref("glance.position.follow-sidebar")) {
+     outranks the rules above. */
+  @media (-moz-pref("glance.position.side", "follow")) or (-moz-pref("glance.position.follow-sidebar")) or ((not -moz-pref("glance.position.side", "left")) and (not -moz-pref("glance.position.side", "right")) and (not -moz-pref("glance.position.follow-sidebar", false))) {
     :root:not([zen-right-side="true"]) .zen-glance-sidebar-container.zen-glance-sidebar-container {
       left: auto !important;
       right: 100% !important;
@@ -130,7 +147,7 @@
     }
   }
   /* Compact mode that hides only the top toolbar leaves the sidebar in place. */
-  @media ((-moz-pref("glance.position.side", "follow")) or (-moz-pref("glance.position.follow-sidebar"))) and (not -moz-pref("zen.view.compact.hide-tabbar")) and (not -moz-pref("zen.view.use-single-toolbar")) {
+  @media ((-moz-pref("glance.position.side", "follow")) or (-moz-pref("glance.position.follow-sidebar")) or ((not -moz-pref("glance.position.side", "left")) and (not -moz-pref("glance.position.side", "right")) and (not -moz-pref("glance.position.follow-sidebar", false)))) and (not -moz-pref("zen.view.compact.hide-tabbar")) and (not -moz-pref("zen.view.use-single-toolbar")) {
     :root:dir(rtl)[zen-compact-mode="true"]:not([zen-right-side="true"]) .zen-glance-sidebar-container.zen-glance-sidebar-container {
       left: 100% !important;
       right: auto !important;

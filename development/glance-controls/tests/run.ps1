@@ -15,7 +15,7 @@ Copy-Item -LiteralPath "$source\utils" -Destination "$chrome\utils" -Recurse
   $entry = Get-Content -LiteralPath "$root\theme.json" -Raw | ConvertFrom-Json
   $id = $entry.id
   New-Item -ItemType Directory -Path "$chrome\sine-mods\$id" | Out-Null
-  foreach ($name in @('chrome.css', 'preferences.json', 'theme.json')) {
+  foreach ($name in @('chrome.css', 'content.css', 'preferences.json', 'theme.json')) {
     Copy-Item -LiteralPath "$root\$name" -Destination "$chrome\sine-mods\$id\$name"
   }
   if (Test-Path -LiteralPath "$root\copy-url.uc.js") {

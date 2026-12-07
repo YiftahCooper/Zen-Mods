@@ -12,6 +12,13 @@
     ]
   },
   {
+    "type": "checkbox",
+    "property": "glance.position.follow-sidebar",
+    "label": "Follow the Sidebar (Setting From Version 0.4.7; Overrides Button Side)",
+    "defaultValue": false,
+    "conditions": [{ "if": { "property": "glance.position.follow-sidebar", "value": true } }]
+  },
+  {
     "type": "string",
     "property": "glance.position.percent",
     "label": "Vertical Position (%) — 0 Top, 50 Centre, 100 Bottom",

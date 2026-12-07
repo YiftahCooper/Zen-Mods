@@ -50,7 +50,8 @@ carry over.
 - **Left** or **Right**: always on that side of the Glance, wherever your tabs are.
 
 If you installed an earlier version, your side stays as it was: Left, unless you chose
-another one. (With your tabs on the left, Left and Follow the Sidebar look the same.)
+another one. (With your tabs on the left, Left and Follow the Sidebar look the same.) If
+you had ticked version 0.4.7's **Follow the Sidebar** box, you get Follow the Sidebar.
 
 ![The right part of a Glance with its buttons on the right, next to a tab sidebar on the right](screenshots/follow-sidebar.png)
 
@@ -105,8 +106,13 @@ elsewhere to apply what you typed.
   buttons are on the right, Glance Bubbles starts new bubbles at the left edge, so they
   don't cover the buttons. A bubble you drag over them stays there until you move it.
 - Without JavaScript (Sine's **Enable installing JS from unofficial sources** off), large
-  buttons can still reach over the tab sidebar or past the window's edge in a narrow
-  window.
+  buttons still stay inside the window, but the mod can only estimate the room, so they
+  shrink a little sooner in a short window. If you had ticked version 0.4.7's **Follow the
+  Sidebar** box, it stays in the settings under Button Side, ticked, and wins over Button
+  Side until you untick it.
+- In compact mode, when the floating tab sidebar slides out it covers whatever is at that
+  edge of the window: with Follow the Sidebar, the Glance's buttons too, at any size. They
+  are back when the sidebar slides away.
 - Zen has no official interface for mods, so a Zen update can change the Glance buttons.
   If a button stops moving or hiding after an update, check for a newer version of this mod.
 

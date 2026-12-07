@@ -377,6 +377,19 @@ test("0.4.7's Follow the Sidebar checkbox becomes Button Side's Follow the Sideb
   assert.equal(none.prefs.get('glance.position.side'), 'left', 'a side saved by Sine or by you stays');
 });
 
+test('Button Side: an unticked 0.4.7 checkbox without a side means Left; an empty or unknown side becomes Follow', async () => {
+  const run = prefs => { const page = settingsPage(undefined, prefs); page.window.eval(source('button-order.uc.js')); return page.prefs; };
+  let prefs = run({ 'glance.position.follow-sidebar': false });
+  assert.equal(prefs.get('glance.position.side'), 'left', "0.4.7 showed Left; keep it");
+  assert.equal(prefs.has('glance.position.follow-sidebar'), false);
+  prefs = run({ 'glance.position.side': 'sideways', 'glance.position.follow-sidebar': false });
+  assert.equal(prefs.get('glance.position.side'), 'left');
+  assert.equal(run({ 'glance.position.side': '' }).get('glance.position.side'), 'follow');
+  assert.equal(run({ 'glance.position.side': 'sideways' }).get('glance.position.side'), 'follow');
+  assert.equal(run({}).has('glance.position.side'), false, 'a new install is left to Sine, which saves Follow');
+  assert.equal(run({ 'glance.position.side': 'right' }).get('glance.position.side'), 'right');
+});
+
 test("Glance Bubbles' Minimise button takes its place in the saved order, in either load order", async () => {
   const order = ['minimise', 'close', 'expand', 'split', 'copy'];
   // Glance Bubbles loaded after this mod: its button joins the template and each new Glance.

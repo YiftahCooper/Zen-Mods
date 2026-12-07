@@ -67,12 +67,49 @@ In a disposable profile on a private Xvfb screen, with Glance Bubbles installed 
 ### 0.5.0 (2026-12-07, Round 2 of the polish pass, the owner's choices)
 
 - **Follow the Sidebar is the default for new installs.** Sine writes a setting's default into the user's preferences when it draws the mod's settings, which happens on install and whenever the Sine Mods page is shown (`src/core/preferences.sys.mjs`). A checkbox's `defaultValue: true` is written only when the preference doesn't exist; a dropdown's default likewise. So an existing install has `glance.position.side` saved as `left` (Sine's old default, or the user's choice) and can't be told apart from someone who picked Left. Making the old checkbox default to true would therefore have switched every existing install that never touched it, and racing a script against Sine's settings page to stop that is not reliable (an update re-draws the settings while the new scripts load). Instead Button Side got a third value, `follow`, as its default: Sine writes it only for an install with no side saved, so existing installs keep their side, chosen or not. With the sidebar on the left (most users) Left and Follow look the same.
-- **The 0.4.7 checkbox** `glance.position.follow-sidebar` is no longer in the settings. `button-order.uc.js` carries it over once (ticked: Button Side becomes `follow`; then the preference is cleared). `chrome.css` still honours it until then, so behaviour never changes in between.
+- **The 0.4.7 checkbox** `glance.position.follow-sidebar` is no longer offered in the settings (it shows only while ticked; see the review section). `button-order.uc.js` carries it over once (ticked: Button Side becomes `follow`; then the preference is cleared). `chrome.css` still honours it until then, so behaviour never changes in between.
 - **Side is read with `-moz-pref("glance.position.side", "right")`** (string values work in Zen 1.25.1b and update live) instead of Sine's `.sine-theme-strings` attribute, which changed only on a Sine rebuild. Size and height still come from Sine's CSS variables, so they still need Sine's rebuild (its settings page does it on change).
 - **Minimise.** `minimise` (`.glance-bubbles-minimise`) is a fifth key in the order and has its own checkbox `glance.position.show.minimise`. Glance Bubbles appends its button at the end of the template and of open columns; each new column is arranged on insertion, as for Copy URL, so either load order works. The settings row shows only when Sine's list has a `glance-bubbles` card (shown if the list can't be read).
-- **Large buttons.** Zen's Glance panel is 80% of the content area, so the strip beside it is a tenth of the content width (71 px in a 900 px window with the sidebar open; a size-3 column is 168 px). `copy-url.uc.js` measures layout sizes (`offsetWidth`, `clientWidth`; transform-free, so Zen's opening animation doesn't distort them) whenever a column or its panel resizes, in the next frame, and sets `--glance-inset` (the column moves that far in over the panel edge, via the margin on its anchored side) and, when the column is taller than the panel less 30 px, `--glance-fit-scale` (smaller buttons). `--glance-button-scale` and `--glance-wanted-scale` are registered numbers so the script can read them back. A small hysteresis stops a one-pixel rounding from resizing the column in a loop. Without JavaScript nothing changes.
+- **Large buttons.** Zen's Glance panel is 80% of the content area, so the strip beside it is a tenth of the content width (71 px in a 900 px window with the sidebar open; a size-3 column is 168 px). `copy-url.uc.js` measures layout sizes (`offsetWidth`, `clientWidth`; transform-free, so Zen's opening animation doesn't distort them) whenever a column or its panel resizes, in the next frame, and sets `--glance-inset` (the column moves that far in over the panel edge, via the margin on its anchored side) and, when the column is taller than the panel less 30 px, `--glance-fit-scale` (smaller buttons). `--glance-button-scale` and `--glance-wanted-scale` are registered numbers so the script can read them back. A small hysteresis stops a one-pixel rounding from resizing the column in a loop. (Without JavaScript, see the review section below.)
 - **Title Case** for every setting label.
 - Native suite: 57 of 57 on Zen 1.25.1b (new: Follow cases without a Sine rebuild; a new install gets Follow, an install with Left saved keeps it, the checkbox carried over ticked and unticked; seven fit cases in 900x800, 900x520 and 1280x800 windows, both sides, sidebar either side, compact; Glance Bubbles in both load orders with Minimise moved, hidden, each mod loaded twice and Glance Controls unloaded, and the settings row). On 0.4.7 six of the seven fit cases fail (all but the normal-size one): the column reaches over the sidebar or past the window edge, and in the 900x520 window it is also taller than the Glance.
+
+### Review of 0.5.0 (Codex, 2026-12-07), fixed before release
+
+Each layout finding was reproduced in a disposable Zen 1.25.1b first, and has a native check.
+- **A missing Button Side meant Left.** A new install's buttons stayed on the left until
+  Sine first drew the settings (and with an empty or unknown saved value, for good). The
+  rules are now: `right` is Right, `left` is Left, `follow` **or anything else, missing
+  included,** is Follow the Sidebar. `button-order.uc.js` also rewrites an empty or
+  unknown value to `follow` (so Sine's menu shows it) and turns 0.4.7's checkbox, when
+  unticked with no valid side, into `left` (what 0.4.7 showed) before clearing it.
+- **Without JavaScript, 0.4.7's ticked checkbox could not be undone.** `chrome.css` honours
+  it (as 0.4.7 did) and nothing can clear it without the script, so choosing Left or Right
+  had no effect, with no visible reason. The review suggested new stored values for Left
+  and Right; that would make Sine's menu show "false" for every existing install without
+  JavaScript (Sine labels a value that is not among the options with the placeholder, here
+  `false`). Instead the old checkbox is back in `preferences.json`, and the new
+  `content.css` hides it in Sine's settings unless it is ticked. So someone who ticked it
+  sees it under Button Side, ticked, labelled as overriding Button Side, and can untick it;
+  everyone else never sees it. Sine's `conditions` would be the natural tool, but in the
+  pinned Sine they don't hide anything at first (`setupPrefObserver` looks the row up
+  before it is added to the page); they are kept for changes made while the page is open.
+- **Without JavaScript, large buttons still overflowed.** `chrome.css` now estimates the fit
+  for a column nothing has measured (`:not([glance-position-measured])`): the strip beside
+  the Glance is 12.5% of the Glance's width, which is the column's containing block, so
+  `--glance-inset` is `max(0px, (size + 24px) * scale - 12.5%)`; and only Zen's three
+  buttons exist then, so `--glance-fit-scale` is `(100vh - 100px) / (3 * size + 48px)`
+  (dividing lengths gives a number in Zen 1.25.1b).
+- **Not changed: the floating sidebar in compact mode covers the buttons.** With Follow the
+  Sidebar in compact mode, the sidebar slides out over the Glance's buttons when you point
+  at that edge. This happens at every size (a size-1 column at 40 to 96 px is under the
+  revealed sidebar at -4 to 198 px in a 900 px window), and the sidebar covers the Glance
+  itself too (from 96 px). It is the same in 0.4.7. Moving the buttons out of the way while
+  the sidebar is out would make them jump as the pointer heads for the tabs, so this is
+  left as it is, and the README says so.
+- Native suite: 71 of 71 (new: ten first-use cases with and without JavaScript, before
+  Sine ever drew the settings, sidebar on the right; four size cases without JavaScript).
+  Unit tests: 15 of 15.
 
 ## Installation and migration tests
 

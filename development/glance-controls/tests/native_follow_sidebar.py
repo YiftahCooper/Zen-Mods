@@ -313,6 +313,72 @@ DEFAULT_CASES = [
      dict(before="right", followBefore=False, after="right", where="right")),
 ]
 
+# First use, before Sine has ever shown the settings, with the tab sidebar on the right (so
+# Follow the Sidebar puts the buttons on the right and Left on the left). Then the settings:
+# what Button Side shows and whether 0.4.7's checkbox is listed. `untick` then unticks that
+# checkbox and looks again. Runs with JavaScript and without (CSS only).
+FIRST_USE_PROBE = r"""
+const [untick] = arguments;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(50); } return false; };
+const P = Services.prefs, SP = Services.scriptSecurityManager.getSystemPrincipal(), G = gZenGlanceManager;
+const side = () => P.getPrefType("glance.position.side") ? P.getStringPref("glance.position.side") : null;
+const legacy = () => P.prefHasUserValue("glance.position.follow-sidebar") ? P.getBoolPref("glance.position.follow-sidebar") : null;
+async function where() {
+  await G.openGlance({url: "about:blank", clientX: 300, clientY: 300, width: 40, height: 40, triggeringPrincipal: SP});
+  await until(() => !G._animating && !G.animatingOpen); await sleep(600);
+  const c = [...document.querySelectorAll(".zen-glance-sidebar-container")].find(e => e.getBoundingClientRect().width > 0);
+  const col = c.getBoundingClientRect(), panel = c.parentElement.getBoundingClientRect();
+  await G.closeGlance({onTabClose: true}); await sleep(400);
+  return col.right <= panel.left + 1 ? "left" : col.left >= panel.right - 1 ? "right" : "inside";
+}
+const out = {js: !!window.__glanceControlsButtonOrder, where: await where(), side: side(), legacy: legacy()};
+const tab = gBrowser.addTrustedTab("about:preferences"); gBrowser.selectedTab = tab;
+const doc = () => tab.linkedBrowser.contentWindow?.document;
+const item = () => doc()?.querySelector('.sineItem[mod-id="glance-button-position"]');
+await until(() => item()?.querySelector("#glance-position-side menulist")); await sleep(800);
+const row = () => item().querySelector("#glance-position-follow-sidebar");
+out.shown = item().querySelector("#glance-position-side menulist").getAttribute("label");
+const shown = () => !!row() && tab.linkedBrowser.contentWindow.getComputedStyle(row()).display !== "none";
+out.legacyRow = shown();
+if (untick) {
+  row().click(); await sleep(400);
+  out.legacyRowAfter = shown();
+  gBrowser.selectedTab = gBrowser.tabs[0]; await sleep(300);
+  out.whereAfter = await where();
+  out.legacyAfter = legacy();
+}
+gBrowser.removeTab(tab); await sleep(300);
+return out;
+"""
+
+FIRST_USE_CASES = [
+    # (name, CSS only?, prefs before the mod starts, untick?, expected)
+    ("new install", False, {}, False, dict(where="right", side=None, shown="Follow the Sidebar", legacyRow=False)),
+    ("side saved empty", False, {"glance.position.side": ""}, False, dict(where="right", side="follow", shown="Follow the Sidebar")),
+    ("side saved unknown", False, {"glance.position.side": "middle"}, False, dict(where="right", side="follow", shown="Follow the Sidebar")),
+    ("0.4.7 unticked, no side saved", False, {"glance.position.follow-sidebar": False}, False,
+     dict(where="left", side="left", legacy=None, shown="Left", legacyRow=False)),
+    ("0.4.7 ticked, Left saved", False, {"glance.position.side": "left", "glance.position.follow-sidebar": True}, False,
+     dict(where="right", side="follow", legacy=None, shown="Follow the Sidebar", legacyRow=False)),
+    ("new install", True, {}, False, dict(js=False, where="right", side=None, shown="Follow the Sidebar", legacyRow=False)),
+    ("side saved unknown", True, {"glance.position.side": "middle"}, False, dict(js=False, where="right")),
+    # (Sine then saves Follow the Sidebar as the missing side's default; without JavaScript
+    # nothing can tell that from a choice. Only reachable by resetting the side by hand.)
+    ("0.4.7 unticked, no side saved", True, {"glance.position.follow-sidebar": False}, False, dict(js=False, where="left", legacyRow=False)),
+    ("0.4.7 ticked, Left saved; then unticked", True, {"glance.position.side": "left", "glance.position.follow-sidebar": True}, True,
+     dict(js=False, where="right", shown="Left", legacyRow=True, legacyRowAfter=False, whereAfter="left", legacyAfter=False)),
+    ("Right saved", True, {"glance.position.side": "right"}, False, dict(js=False, where="right", shown="Right")),
+]
+
+# Without JavaScript nothing measures the column: CSS alone must keep large buttons inside.
+CSS_FIT_CASES = [
+    (900, 800, 3, "left", False, False, dict(button=96)),
+    (900, 800, 3, "right", False, False, dict(button=96)),
+    (900, 800, 3, "follow", True, False, dict(button=96)),
+    (900, 480, 3, "left", False, False, dict(smaller=True)),
+]
+
 # Glance Controls with Glance Bubbles: Minimise moved and hidden like the other buttons; each
 # mod loaded twice; Glance Controls unloaded. Run once per load order.
 TOGETHER_PROBE = r"""
@@ -451,6 +517,32 @@ def main():
             fails += not ok
             total[0] += 1
             print(("PASS" if ok else "FAIL"), f"default side: {label}", "" if ok else got, flush=True)
+    # First use before the settings were ever shown, with and without JavaScript.
+    for label, css_only, prefs, untick, want in FIRST_USE_CASES:
+        prefs = dict(prefs, **{"zen.tabs.vertical.right-side": True})
+        if css_only:
+            prefs["sine.allow-unsafe-js"] = False
+        with Zen("glance-first-use", mods=[mod], prefs=prefs) as z:
+            z.ready()
+            got = z.m.chrome(wrap % FIRST_USE_PROBE, untick)
+            ok = isinstance(got, dict) and all(got.get(k) == v for k, v in want.items())
+            fails += not ok
+            total[0] += 1
+            print(("PASS" if ok else "FAIL"), f"first use{' (CSS only)' if css_only else ''}: {label}", "" if ok else got, flush=True)
+    # Large buttons without JavaScript.
+    with Zen("glance-fit-css", mods=[mod], prefs={"sine.allow-unsafe-js": False}) as z:
+        z.ready()
+        for w, h, scale, side, right, compact, want in CSS_FIT_CASES:
+            got = z.m.chrome(wrap % FIT_PROBE, w, h, scale, side, right, compact)
+            ok = isinstance(got, dict) and got.get("inside") and got.get("inHeight")
+            if "button" in want:
+                ok = ok and got.get("button") == want["button"]
+            if "smaller" in want:
+                ok = ok and 32 < got.get("button", 0) < 96
+            fails += not ok
+            total[0] += 1
+            print(("PASS" if ok else "FAIL"), f"fit (CSS only) {w}x{h} size {scale} side={side} sidebar={'right' if right else 'left'}",
+                  "" if ok else got, flush=True)
     # With Glance Bubbles, in both load orders.
     bubbles = REPO / "glance-bubbles"
     for mods in ([mod, bubbles], [bubbles, mod]):
