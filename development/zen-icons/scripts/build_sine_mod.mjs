@@ -30,6 +30,7 @@ const MODULE_FILES = [
   "src/zen-icons-sine/folder-presentation.mjs",
   "src/zen-icons-sine/custom-storage.mjs",
   "src/zen-icons-sine/picture-import.mjs",
+  "src/zen-icons-sine/picture-network.mjs",
 ];
 
 async function copyFilePreservingPath(

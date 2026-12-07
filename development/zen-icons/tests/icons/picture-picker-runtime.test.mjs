@@ -23,10 +23,11 @@ async function picker({ pictures = null } = {}) {
   await tick();
   const calls = [];
   const service = pictures ?? {
+    owns: (r) => r.id === added.id,
     fromFile: async () => { calls.push(["file"]); return null; },
     fromClipboard: async () => { calls.push(["clipboard"]); throw new PictureError("no-clipboard-picture"); },
     fromAddress: async (value) => { calls.push(["address", value]); return { id: added.id, message: "Added “Cat”." }; },
-    fromPaste: async (bytes) => { calls.push(["paste", bytes.length]); return { id: added.id, message: "Added “Cat”." }; },
+    fromPaste: async (file) => { calls.push(["paste", file.size]); return { id: added.id, message: "Added “Cat”." }; },
     remove: async (r) => { calls.push(["remove", r.id]); return { message: `Removed “${r.name}”.` }; },
   };
   const view = f.mod.namespace.createPickerView({
@@ -64,7 +65,7 @@ test("the Add Picture button opens and closes its section", async () => {
   assert.equal(section.hidden, false);
   assert.equal(add.getAttribute("aria-expanded"), "true");
   assert.match(p.find("zen-icons-add-note").textContent, /PNG, JPG, WebP, AVIF or ICO, up to 5 MB/);
-  assert.match(p.find("zen-icons-add-note").textContent, /downloaded once/);
+  assert.match(p.find("zen-icons-add-note").textContent, /downloaded once, saved on your computer and used from that copy/);
   p.click(add);
   assert.equal(section.hidden, true);
 });
@@ -105,7 +106,7 @@ test("errors are shown in plain words and nothing else changes", async () => {
     "closing the file chooser without a choice is not an error");
 });
 
-test("only pictures added here can be removed, after a confirmation", async () => {
+test("only pictures the service owns can be removed, after a confirmation", async () => {
   const p = await picker();
   const cat = p.icon(added.id);
   const dog = p.icon(own.id);
@@ -156,7 +157,7 @@ test("Ctrl+V with a picture adds it; ordinary text is pasted as usual", async ()
     const event = {
       target,
       clipboardData: {
-        files: file ? [{ type: "image/png", arrayBuffer: async () => new ArrayBuffer(12) }] : [],
+        files: file ? [{ type: "image/png", size: 12, arrayBuffer: async () => new ArrayBuffer(12) }] : [],
         getData: (type) => (type === "text/plain" ? text : ""),
       },
       preventDefault() { this.prevented = true; },
@@ -169,9 +170,15 @@ test("Ctrl+V with a picture adds it; ordinary text is pasted as usual", async ()
   assert.equal(paste(search, { file: false }).prevented, undefined);
   assert.equal(paste(p.find("zen-icons-add-address-input"), { text: "https://example.com/a.png" }).prevented, undefined,
     "an address pasted into the address field stays text");
-  assert.equal(paste(search, { text: "https://example.com/a.png" }).prevented, true);
+  assert.equal(paste(search, { text: "https://example.com/a.png" }).prevented, undefined,
+    "in the search box text wins, even an address (Paste Picture adds the picture)");
+  assert.equal(paste(p.icon(added.id), { text: "red apple" }).prevented, undefined, "outside a field ordinary text is left alone");
+  assert.equal(paste(p.icon(added.id), { text: "https://example.com/a.png" }).prevented, true,
+    "outside a field Copy Image's picture wins over its address");
   await p.settle();
-  assert.deepEqual(p.calls, [["paste", 12]]);
+  assert.equal(paste(search, { text: "" }).prevented, true, "a picture with no text: in the search box too");
+  await p.settle();
+  assert.deepEqual(p.calls, [["paste", 12], ["paste", 12]]);
   assert.equal(p.find("zen-icons-add-section").hidden, false, "the section opens to show the result");
 });
 
@@ -209,6 +216,22 @@ test("Ctrl+V with only a picture on the clipboard adds it (no paste event comes)
   await p.settle();
   assert.deepEqual(calls, ["clipboard"]);
   assert.equal(p.find("zen-icons-add-status").textContent, "Added “Cat”.");
+});
+
+test("a picker opened while a picture task runs shows it busy, then its outcome", async () => {
+  const p = await picker();
+  p.view.showPictureBusy("Downloading…");
+  assert.equal(p.find("zen-icons-add-section").hidden, false);
+  assert.equal(p.find("zen-icons-add-status").textContent, "Downloading…");
+  assert.equal(p.find("zen-icons-add-address-input").disabled, true);
+  p.click(p.button("Paste Picture"));
+  await p.settle();
+  assert.deepEqual(p.calls, [], "no second task from this picker");
+  p.view.showPictureOutcome({ result: { id: added.id, message: "Added “Cat”." } });
+  assert.equal(p.find("zen-icons-add-address-input").disabled, false);
+  assert.equal(p.find("zen-icons-add-status").textContent, "Added “Cat”.");
+  p.view.showPictureOutcome({ error: new PictureError("busy") });
+  assert.match(p.find("zen-icons-add-status").textContent, /Another picture is still being added/);
 });
 
 test("a picker reopened after the file chooser shows what happened", async () => {

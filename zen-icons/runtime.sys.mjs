@@ -32,19 +32,25 @@ import {
 } from "./modules/src/zen-icons-sine/custom-image-fallback.mjs";
 import {
   ADDED_PICTURES_PACK,
+  MAX_CLIPBOARD_BYTES,
   MAX_PICTURE_BYTES,
   PictureError,
+  createAddressCheck,
   downloadPicture,
-  isRemovablePicture,
   nameFromAddress,
+  ownsPicture,
   pasteWantsPicture,
   pastedPictureName,
   pictureErrorMessage,
   preparePicture,
+  randomToken,
+  readLedger,
   removePicture,
   savePicture,
+  sha256Hex,
   withoutExtension,
 } from "./modules/src/zen-icons-sine/picture-import.mjs";
+import { channelTransport, resolveHost } from "./modules/src/zen-icons-sine/picture-network.mjs";
 
 const PREFIX = "[Zen Icons]";
 const PANEL_ID = "PanelUI-zen-emojis-picker";
@@ -183,9 +189,11 @@ async function loadCustomCatalog() {
     const file=Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile);file.initWithPath(path);return file.exists()&&file.isSymlink();
   }}).catch(error=>{storageReady=null;throw error;});
   await storageReady;
+  const ledger = await readLedger({ profileDir: PathUtils.profileDir, pathUtils: PathUtils, ioUtils: IOUtils });
   const result = await scanCustomIconPacks({
     rootDirectory: customRootPath(),
     sourceFor: customSourceFor,
+    addedPictureLabels: new Map(Object.entries(ledger.pictures).map(([file, entry]) => [file, entry.label])),
   });
   for (const warning of result.warnings) {
     console.warn(`${PREFIX} ${warning}`);
@@ -194,6 +202,7 @@ async function loadCustomCatalog() {
     records: result.records,
     categoryMetadata: result.categoryMetadata,
     storagePrepared:true,
+    ledger,
   };
 }
 
@@ -451,8 +460,8 @@ function createPickerView({
     addressRow.append(addressInput, downloadButton);
     const note = html(document, "p", "zen-icons-add-note");
     note.textContent =
-      "PNG, JPG, WebP, AVIF or ICO, up to 5 MB. A web address is downloaded " +
-      "once; the website sees one request.";
+      "PNG, JPG, WebP, AVIF or ICO, up to 5 MB. A picture from a web address " +
+      "is downloaded once, saved on your computer and used from that copy.";
     addStatus = html(document, "p", "zen-icons-add-status");
     addStatus.setAttribute("role", "status");
     addStatus.textContent = ADD_PICTURE_HINT;
@@ -743,33 +752,46 @@ function createPickerView({
     if (state) addStatus.dataset.state = state;
     else delete addStatus.dataset.state;
   }
+  // The picture service runs one task at a time for the whole window and keeps
+  // it when this picker closes; a picker opened meanwhile shows it as busy and
+  // then shows its outcome (see initializeZenIcons).
   let pictureBusy = false;
-  // One picture task at a time. The picker may close meanwhile (or the mod
-  // be unloaded): the picture is still saved, only the message is dropped.
-  async function runPictureTask(task, busyText, onDone = null) {
-    if (pictureBusy || destroyed || !pictures) return;
-    pictureBusy = true;
-    for (const control of pictureControls) control.disabled = true;
-    showAddSection(true);
-    setPictureStatus(busyText, "busy");
-    try {
-      const result = await task();
-      if (destroyed) return;
-      if (!result) {
-        setPictureStatus(ADD_PICTURE_HINT);
-        return;
-      }
+  function setPictureBusy(busy, text = null) {
+    pictureBusy = busy;
+    for (const control of pictureControls) control.disabled = busy;
+    if (busy) {
+      showAddSection(true);
+      setPictureStatus(text, "busy");
+    }
+  }
+  function applyPictureOutcome({ result = null, error = null }, onDone = null) {
+    if (destroyed || !pictures) return;
+    setPictureBusy(false);
+    if (error) {
+      if (!(error instanceof PictureError))
+        console.error(`${PREFIX} unable to add or remove a picture`, error);
+      setPictureStatus(pictureErrorMessage(error), "error");
+    } else if (!result) {
+      setPictureStatus(ADD_PICTURE_HINT);
+    } else {
       onDone?.();
       setPictureStatus(result.message, "done");
       if (result.id) revealRecord(result.id);
-    } catch (error) {
-      if (!(error instanceof PictureError))
-        console.error(`${PREFIX} unable to add or remove a picture`, error);
-      if (!destroyed) setPictureStatus(pictureErrorMessage(error), "error");
-    } finally {
-      pictureBusy = false;
-      if (!destroyed) for (const control of pictureControls) control.disabled = false;
     }
+  }
+  async function runPictureTask(task, busyText, onDone = null) {
+    if (pictureBusy || destroyed || !pictures) return;
+    setPictureBusy(true, busyText);
+    let outcome;
+    try {
+      outcome = { result: await task() };
+    } catch (error) {
+      outcome = { error };
+    }
+    // Closed meanwhile, or reopened after the file chooser: the picker that
+    // shows now gets the outcome instead.
+    if (destroyed || outcome.result?.reopened) return;
+    applyPictureOutcome(outcome, onDone);
   }
   // Shows a picture just added: Custom Icons and its category are shown, the
   // search is cleared and the picture is highlighted, so Enter chooses it.
@@ -854,7 +876,7 @@ function createPickerView({
     const fragment = document.createDocumentFragment();
     for (const record of records) {
       const button = createRecordButton(document, record, selectRecord);
-      if (pictures && isRemovablePicture(record)) {
+      if (pictures?.owns?.(record)) {
         removableRecords.set(button, record);
         button.dataset.removable = "true";
         button.title = `${button.title}. Right-click to remove.`;
@@ -1282,21 +1304,21 @@ function createPickerView({
       runPictureTask(() => pictures.fromClipboard(), "Adding the picture…");
     }, true);
     // A picture with text (for example an address) comes as a paste event.
+    // In a text field (the search box, the address field) the text is pasted
+    // as usual; Paste Picture adds the picture.
     root.addEventListener("paste", (event) => {
       if (destroyed || pictureBusy) return;
       const data = event.clipboardData;
       const file = [...(data?.files ?? [])].find((item) => /^image\//.test(item.type));
       const text = data?.getData("text/plain") ?? "";
-      const wanted = event.target === addressInput
-        ? Boolean(file) && !text.trim()
-        : pasteWantsPicture({ hasPicture: Boolean(file), text });
-      if (!wanted) return;
+      const target = event.target;
+      const inTextField = target === search || target === addressInput ||
+        target?.localName === "input" || target?.localName === "textarea" ||
+        Boolean(target?.isContentEditable);
+      if (!pasteWantsPicture({ hasPicture: Boolean(file), text, inTextField })) return;
       event.preventDefault();
       event.stopPropagation();
-      runPictureTask(
-        async () => pictures.fromPaste(new Uint8Array(await file.arrayBuffer())),
-        "Adding the picture…",
-      );
+      runPictureTask(() => pictures.fromPaste(file), "Adding the picture…");
     });
   }
   filterButton.addEventListener("click", () => {
@@ -1321,18 +1343,18 @@ function createPickerView({
   render();
 
   return {
-    // A picture added from a file while the chooser had closed this picker.
-    showPictureOutcome({ result = null, error = null }) {
+    // The outcome of a picture task this picker didn't start: one started
+    // before the picker was closed and opened again, or a file added while the
+    // file chooser had closed it.
+    showPictureOutcome(outcome) {
       if (!pictures || destroyed) return;
       showAddSection(true);
-      if (error) {
-        if (!(error instanceof PictureError))
-          console.error(`${PREFIX} unable to add a picture`, error);
-        setPictureStatus(pictureErrorMessage(error), "error");
-      } else if (result) {
-        setPictureStatus(result.message, "done");
-        revealRecord(result.id);
-      }
+      applyPictureOutcome(outcome);
+    },
+    // A picture task of this window is still running.
+    showPictureBusy(text) {
+      if (!pictures || destroyed) return;
+      setPictureBusy(true, text);
     },
     updateCatalog(nextRecords, categoryMetadata) {
       model.updateRecords(nextRecords, categoryMetadata);
@@ -1415,6 +1437,10 @@ export function initializeZenIcons(browserWindow) {
   // What adding a file did while the file chooser had closed the picker; the
   // reopened picker shows it.
   let pendingPictureOutcome = null;
+  // The picture task running in this window, and the ledger of pictures added
+  // here (read with every scan of the custom icons).
+  let pictureTask = null;
+  let pictureLedger = { pictures: {}, removed: [] };
   let widthBefore = null;
   let widthApplied = null;
   const imageStates = new Map();
@@ -1744,6 +1770,7 @@ export function initializeZenIcons(browserWindow) {
         customStoragePrepared = Boolean(catalog.storagePrepared);
         customRecordsCache = catalog.records;
         customCategoryMetadataCache = catalog.categoryMetadata;
+        if (catalog.ledger) pictureLedger = catalog.ledger;
         customSources = new Set();
         for (const record of customRecordsCache) {
           customSources.add(record.source);
@@ -1766,8 +1793,9 @@ export function initializeZenIcons(browserWindow) {
   };
 
   // The three ways to add a picture, and removal. Each picture is checked,
-  // shrunk if big, saved in zen-icon-packs/Added Pictures/, and the catalogue
-  // is scanned again so the open picker shows it.
+  // decoded and redrawn as a small PNG, saved in zen-icon-packs/Added
+  // Pictures/, recorded in the ledger, and the catalogue is scanned again so
+  // the open picker shows it.
   const isSymlinkFor = (path) => {
     const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
     file.initWithPath(path);
@@ -1778,6 +1806,7 @@ export function initializeZenIcons(browserWindow) {
     pathUtils: PathUtils,
     ioUtils: IOUtils,
     isSymlinkFor,
+    digest: (data) => sha256Hex(data, browserWindow.crypto),
   });
   const currentRecords = () => {
     const liveNativeValues = [
@@ -1798,21 +1827,60 @@ export function initializeZenIcons(browserWindow) {
     view.updateCatalog(currentRecords(), customCategoryMetadataCache);
     if (panel.state === "open") view.startDeferredRendering();
   };
-  const addPictureBytes = async (bytes, { name, sizeLimit = true }) => {
-    const prepared = await preparePicture(browserWindow, bytes, { sizeLimit });
+  // One picture task at a time in this window, kept here and not in the
+  // picker: closing and reopening the picker can't start a second one, and a
+  // picker opened meanwhile shows it as busy, then its outcome. Unloading the
+  // mod (or a second copy taking over, Sine #790) stops the task: a download
+  // is cancelled, and nothing is saved and no picker is reopened after that.
+  const runExclusive = (busyText, work) => {
+    if (stopped) return Promise.reject(new PictureError("cancelled"));
+    if (pictureTask) return Promise.reject(new PictureError("busy"));
+    const controller = new browserWindow.AbortController();
+    const task = { controller, busyText, view };
+    task.release = () => {
+      if (pictureTask === task) pictureTask = null;
+    };
+    pictureTask = task;
+    const settle = (outcome) => {
+      task.release();
+      if (
+        !stopped && !controller.signal.aborted && view && view !== task.view &&
+        !outcome.result?.reopened
+      )
+        view.showPictureOutcome(outcome);
+    };
+    return work(controller.signal, task).then(
+      (result) => {
+        settle({ result });
+        return result;
+      },
+      (error) => {
+        settle({ error });
+        throw error;
+      },
+    );
+  };
+  const ensureLive = (signal) => {
+    if (stopped || signal.aborted) throw new PictureError("cancelled");
+  };
+  const addPictureBytes = async (bytes, { name, maxBytes = MAX_PICTURE_BYTES, signal }) => {
+    ensureLive(signal);
+    const prepared = await preparePicture(browserWindow, bytes, { maxBytes });
+    ensureLive(signal);
     const saved = await savePicture({
       bytes: prepared.bytes,
-      ext: prepared.ext,
       name,
       ...pictureFiles(),
+      token: () => randomToken(browserWindow.crypto),
+      signal,
     });
     await rescanCustomCatalog();
     let message = `Added “${saved.name}”. Press Enter or click it to use it.`;
     if (prepared.small)
-      message += ` It is only ${prepared.width} × ${prepared.height} pixels, so it may look blurry.`;
+      message += ` It is only ${prepared.originalWidth} × ${prepared.originalHeight} pixels, so it may look blurry.`;
     return { id: saved.id, message };
   };
-  const addChosenFile = async (file) => {
+  const addChosenFile = async (file, signal) => {
     let stat;
     try {
       stat = await IOUtils.stat(file.path);
@@ -1820,77 +1888,110 @@ export function initializeZenIcons(browserWindow) {
       throw new PictureError("broken");
     }
     if (stat.type !== "regular") throw new PictureError("not-image");
-    if (stat.size > MAX_PICTURE_BYTES) throw new PictureError("too-big");
-    const bytes = await IOUtils.read(file.path);
-    return addPictureBytes(bytes, { name: withoutExtension(file.leafName) });
+    if (stat.size > MAX_PICTURE_BYTES) throw new PictureError("too-big", MAX_PICTURE_BYTES);
+    // Read at most one byte past the limit: the file may have grown since.
+    let bytes;
+    try {
+      bytes = await IOUtils.read(file.path, { maxBytes: MAX_PICTURE_BYTES + 1 });
+    } catch {
+      throw new PictureError("broken");
+    }
+    if (bytes.length > MAX_PICTURE_BYTES) throw new PictureError("too-big", MAX_PICTURE_BYTES);
+    return addPictureBytes(bytes, { name: withoutExtension(file.leafName), signal });
+  };
+  // A copied picture: its size is known before it is read.
+  const addPastedBlob = async (blob, signal) => {
+    if (!blob || !(blob.size > 0)) throw new PictureError("no-clipboard-picture");
+    if (blob.size > MAX_CLIPBOARD_BYTES) throw new PictureError("too-big", MAX_CLIPBOARD_BYTES);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return addPictureBytes(bytes, { name: pastedPictureName(), maxBytes: MAX_CLIPBOARD_BYTES, signal });
+  };
+  // For the native tests only: an environment variable (never a setting) lets
+  // one exact origin on this computer be downloaded from.
+  const testDownloadOrigin = () => {
+    try {
+      const value = Services.env.get("ZEN_ICONS_TEST_DOWNLOAD_ORIGIN");
+      return value ? new URL(value).origin : null;
+    } catch {
+      return null;
+    }
   };
   const pictures = {
+    owns: (record) => ownsPicture(pictureLedger, record),
     // The system's file chooser is a separate window. Opening it takes focus
     // from Zen, which closes the picker (checked on Linux; popups close the
     // same way when the window loses focus on Windows). The picker is then
     // opened again on the same tab, folder or Space, with the outcome shown:
     // Zen's callers receive the choice through onSelect, which still works.
-    async fromFile() {
-      const opening = currentAnchor ? { anchor: currentAnchor, options: currentOptions } : null;
-      const chooser = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
-      chooser.init(browserWindow.browsingContext, "Add a Picture", Ci.nsIFilePicker.modeOpen);
-      chooser.appendFilter(
-        "Pictures (PNG, JPG, WebP, AVIF, ICO)",
-        "*.png; *.jpg; *.jpeg; *.webp; *.avif; *.ico",
-      );
-      chooser.appendFilters(Ci.nsIFilePicker.filterAll);
-      const choice = await new Promise((resolve) => chooser.open(resolve));
-      let outcome;
-      try {
-        outcome = {
-          result: choice === Ci.nsIFilePicker.returnOK && chooser.file
-            ? await addChosenFile(chooser.file)
-            : null,
-        };
-      } catch (error) {
-        outcome = { error };
-      }
-      if (
-        !stopped &&
-        opening?.anchor?.isConnected &&
-        !["open", "showing"].includes(panel.state)
-      ) {
-        pendingPictureOutcome = outcome;
+    fromFile() {
+      return runExclusive("Choose a picture…", async (signal, task) => {
+        const opening = currentAnchor ? { anchor: currentAnchor, options: currentOptions } : null;
+        const chooser = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+        chooser.init(browserWindow.browsingContext, "Add a Picture", Ci.nsIFilePicker.modeOpen);
+        chooser.appendFilter(
+          "Pictures (PNG, JPG, WebP, AVIF, ICO)",
+          "*.png; *.jpg; *.jpeg; *.webp; *.avif; *.ico",
+        );
+        chooser.appendFilters(Ci.nsIFilePicker.filterAll);
+        const choice = await new Promise((resolve) => chooser.open(resolve));
+        ensureLive(signal);
+        let outcome;
         try {
-          if (picker.open(opening.anchor, opening.options) === null) pendingPictureOutcome = null;
+          outcome = {
+            result: choice === Ci.nsIFilePicker.returnOK && chooser.file
+              ? await addChosenFile(chooser.file, signal)
+              : null,
+          };
         } catch (error) {
-          pendingPictureOutcome = null;
-          console.error(`${PREFIX} unable to reopen the picker`, error);
+          outcome = { error };
         }
-        return null;
-      }
-      if (outcome.error) throw outcome.error;
-      return outcome.result;
-    },
-    async fromAddress(text) {
-      const { bytes, url } = await downloadPicture(text, {
-        fetchImpl: (...args) => browserWindow.fetch(...args),
-        AbortControllerImpl: browserWindow.AbortController,
-        setTimeoutImpl: (...args) => browserWindow.setTimeout(...args),
-        clearTimeoutImpl: (id) => browserWindow.clearTimeout(id),
+        ensureLive(signal);
+        if (opening?.anchor?.isConnected && !["open", "showing"].includes(panel.state)) {
+          task.release();
+          pendingPictureOutcome = outcome;
+          try {
+            if (picker.open(opening.anchor, opening.options) === null) pendingPictureOutcome = null;
+          } catch (error) {
+            pendingPictureOutcome = null;
+            console.error(`${PREFIX} unable to reopen the picker`, error);
+          }
+          return { reopened: true };
+        }
+        if (outcome.error) throw outcome.error;
+        return outcome.result;
       });
-      return addPictureBytes(bytes, { name: nameFromAddress(url) });
     },
-    async fromClipboard() {
-      let bytes = null;
-      try {
-        for (const item of await browserWindow.navigator.clipboard.read()) {
-          const type = item.types.find((value) => /^image\//.test(value));
-          if (!type) continue;
-          bytes = new Uint8Array(await (await item.getType(type)).arrayBuffer());
-          break;
+    fromAddress(text) {
+      return runExclusive("Downloading…", async (signal) => {
+        const allowOrigin = testDownloadOrigin();
+        const { bytes, url } = await downloadPicture(text, {
+          transport: channelTransport({ allowOrigin }),
+          checkAddress: createAddressCheck({ resolve: resolveHost, allowOrigin }),
+          signal,
+          AbortControllerImpl: browserWindow.AbortController,
+          setTimeoutImpl: (...args) => browserWindow.setTimeout(...args),
+          clearTimeoutImpl: (id) => browserWindow.clearTimeout(id),
+        });
+        return addPictureBytes(bytes, { name: nameFromAddress(url), signal });
+      });
+    },
+    fromClipboard() {
+      return runExclusive("Adding the picture…", async (signal) => {
+        let blob = null;
+        try {
+          for (const item of await browserWindow.navigator.clipboard.read()) {
+            const type = item.types.find((value) => /^image\//.test(value));
+            if (!type) continue;
+            blob = await item.getType(type);
+            break;
+          }
+        } catch (error) {
+          console.warn(`${PREFIX} unable to read the clipboard`, error);
+          throw new PictureError("clipboard");
         }
-      } catch (error) {
-        console.warn(`${PREFIX} unable to read the clipboard`, error);
-        throw new PictureError("clipboard");
-      }
-      if (!bytes) throw new PictureError("no-clipboard-picture");
-      return addPictureBytes(bytes, { name: pastedPictureName(), sizeLimit: false });
+        if (!blob) throw new PictureError("no-clipboard-picture");
+        return addPastedBlob(blob, signal);
+      });
     },
     // Cheap and synchronous: only flavour names are read, not the data.
     clipboardHasOnlyPicture() {
@@ -1903,13 +2004,15 @@ export function initializeZenIcons(browserWindow) {
         return false;
       }
     },
-    async fromPaste(bytes) {
-      return addPictureBytes(bytes, { name: pastedPictureName(), sizeLimit: false });
+    fromPaste(file) {
+      return runExclusive("Adding the picture…", (signal) => addPastedBlob(file, signal));
     },
-    async remove(record) {
-      await removePicture({ record, ...pictureFiles() });
-      await rescanCustomCatalog();
-      return { message: `Removed “${record.name}”.` };
+    remove(record) {
+      return runExclusive("Removing…", async () => {
+        const { label } = await removePicture({ record, ...pictureFiles() });
+        await rescanCustomCatalog();
+        return { message: `Removed “${label}”.` };
+      });
     },
   };
 
@@ -1963,6 +2066,8 @@ export function initializeZenIcons(browserWindow) {
     if (pendingPictureOutcome) {
       view.showPictureOutcome(pendingPictureOutcome);
       pendingPictureOutcome = null;
+    } else if (pictureTask) {
+      view.showPictureBusy(pictureTask.busyText);
     }
   };
 
@@ -2126,6 +2231,10 @@ export function initializeZenIcons(browserWindow) {
     if (stopped) return;
     stopped = true;
     if (browserWindow[WINDOW_INSTANCE] === dispose) delete browserWindow[WINDOW_INSTANCE];
+    // A picture being added stops here: a download is cancelled, and nothing
+    // is saved after this.
+    pictureTask?.controller.abort();
+    pictureTask = null;
     openGeneration += 1;
     if (interval) {
       browserWindow.clearInterval(interval);

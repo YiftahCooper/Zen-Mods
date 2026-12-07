@@ -113,8 +113,9 @@ If you also use [Better Zen Folders](../better-zen-folders/) and give a folder a
 Zen's icons and Lucide icons take that colour too:
 
 - with the outline, the folder is filled with the colour and the icon is drawn in black,
-  so it stays clear. The folder's edge is black in light mode and light in dark mode, as
-  on Zen's own folders, so even a near-black folder shows on a dark sidebar;
+  or in white on a dark colour such as near-black, navy or dark red, so it stays clear. The
+  folder's edge is black in light mode and light in dark mode, as on Zen's own folders, so
+  even a near-black folder shows on a dark sidebar;
 - without the outline, the icon itself is coloured.
 
 Emoji and your own pictures keep their own colours. Neither mod needs the other.
@@ -133,10 +134,13 @@ Click **Add Your Own Picture**, the picture-with-a-plus button beside the search
 - **From a File…** opens your computer's file chooser. The chooser closes the picker for a
   moment; the picker comes back once you have chosen a file.
 - **Paste Picture** adds a picture you copied, for example with **Copy Image** on a web
-  page. **Ctrl+V** (Cmd+V on a Mac) in the picker does the same.
+  page. **Ctrl+V** (Cmd+V on a Mac) in the picker does the same; if there is also text on
+  the clipboard, Ctrl+V in the search box or the address field pastes the text.
 - **Web address:** paste the address of a picture and click **Download** (or press Enter).
-  The picture is downloaded once and kept; the address is never used again. The website
-  sees that one request, sent without your cookies.
+  The picture is downloaded once, saved on your computer and used from that copy; the
+  address isn't used again. The download sends no cookies or logins. Only public websites
+  work: addresses on your computer or local network (such as a router) are refused, also
+  when a website redirects there.
 
 The picture appears under **Added Pictures**, highlighted: click it or press Enter to use it.
 
@@ -144,16 +148,24 @@ The picture appears under **Added Pictures**, highlighted: click it or press Ent
 
 - **Types:** PNG, JPG, WebP, AVIF or ICO (not SVG or GIF). The type is checked from the
   picture itself, not from its name.
-- **Size:** up to 5 MB for a file or a download, and at most 8192 pixels on a side.
-- **Sharpness:** pictures wider or taller than 512 pixels are shrunk to 512 pixels when added.
-  That is plenty for an icon, keeps it sharp and saves space. Smaller pictures are kept exactly
-  as they are. Below 32 pixels a picture may look blurry; the picker tells you.
+- **Size:** up to 5 MB for a file or a download, 32 MB for a copied picture (the system
+  makes a bigger copy than the original file), and at most 16 megapixels (for example
+  4096 × 4096) and 8192 pixels on a side.
+- **Sharpness:** every picture is redrawn and saved as a PNG. Pictures wider or taller than
+  512 pixels are shrunk to 512 pixels: plenty for an icon, sharp, and small on disk. Smaller
+  pictures keep their size. Below 32 pixels a picture may look blurry; the picker tells you.
+  Animation and hidden details (such as where a photo was taken) are not kept.
 - **Names:** from the file name, the web address, or for a pasted picture the date and time
-  (`Pasted 2026-12-07 14.03.22`). Search finds pictures by these names.
+  (`Pasted 2026-12-07 14.03.22`). Search finds pictures by these names. The file itself gets
+  a short tag, for example `Red Apple (k3j9x2a8).png`, so the name of a removed picture is
+  never used again and a tab that used it never shows a different picture by mistake.
 
 **Remove a picture you added:** right-click it in the picker, or move to it with Tab and press
 Delete, then choose **Remove**. A tab, folder or Space that uses it shows a plain icon
-instead. Pictures in your own packs (below) are removed in the folder instead.
+instead. Only pictures added in the picker can be removed there (Zen Icons keeps a list of
+them in your profile). Pictures in your own packs (below), or put into the Added Pictures
+folder by hand, are removed in the folder instead. A picture whose file was changed after
+it was added is not removed from the picker either.
 
 ### Packs of pictures
 
@@ -236,7 +248,8 @@ already chosen.
   picker.
 - **Adding from a web address fails.** Some websites refuse downloads without cookies or
   from outside their pages. Copy the picture on the website and use **Paste Picture**, or save
-  it and use **From a File…**.
+  it and use **From a File…**. Addresses on your computer or local network are always
+  refused; save such a picture and use **From a File…**.
 - **A tab or Space shows a plain picture instead of my image.** The image was renamed,
   moved or deleted. Put it back, or choose it again.
 - Only if you used an unpublished test build from before 0.3.0-rc.4: read

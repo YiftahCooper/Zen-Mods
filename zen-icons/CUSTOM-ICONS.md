@@ -8,20 +8,25 @@ packs for them. No account, online service or build tool is needed.
 
 For one picture at a time you don't need this guide: the picker's **Add Your
 Own Picture** button adds a file, a picture from a web address (downloaded
-once) or a copied picture. Those are saved in a pack named **Added Pictures**:
+once) or a copied picture. Those are redrawn as PNG files (at most 512 pixels)
+and saved in a pack named **Added Pictures**, each with a short tag that is
+never used again:
 
 ```text
 zen-icon-packs/
   Added Pictures/
-    Red Apple.png
-    Pasted 2026-12-07 14.03.22.png
+    Red Apple (k3j9x2a8).png
+    Pasted 2026-12-07 14.03.22 (m4p7r2sx).png
 ```
 
-Pictures directly in **Added Pictures** are shown under a category of the same
-name (not **Other**), and only these can be removed from the picker
-(right-click, **Remove**). Folders you make inside it become categories, as in
-any pack. Pictures added this way that are larger than 512 pixels are shrunk
-to 512 pixels; files you copy into a pack yourself are used as they are.
+The picker shows them without the tag ("Red Apple"): Zen Icons keeps their
+names in `zen-icons-added-pictures.json` in your Zen profile, together with a
+fingerprint of each file. Pictures directly in **Added Pictures** are shown
+under a category of the same name (not **Other**). Only pictures listed in
+that file, and unchanged since, can be removed from the picker (right-click,
+**Remove**); a file you put in **Added Pictures** yourself is listed but is
+removed in the folder. Folders you make inside it become categories, as in any
+pack. Files you copy into a pack yourself are used as they are.
 
 ## Where packs go
 

@@ -69,6 +69,13 @@ the command. Build the package first (`npm run build:sine`).
 
 `pictures_linux.py` checks adding pictures from a web address (a local test server on
 127.0.0.1), from a file (a stand-in chooser and the real GTK one) and from the clipboard
-(Copy Image, Paste Picture, real Ctrl+V), removing them, a double load and a restart, in a
-disposable Zen on a private Xvfb screen. See its docstring for the command. Build the
-package first (`npm run build:sine`).
+(Copy Image, Paste Picture, real Ctrl+V), the address rules (local addresses and redirects
+there, file: and data: redirects, passwords in addresses, HTTP logins), a real AVIF and a
+three-size icon file, the size and pixel limits, removing pictures, one task at a time
+(closing and reopening the picker during a download, a second load during a download),
+a double load and a restart, in a disposable Zen on a private Xvfb screen. See its
+docstring for the command. Build the package first (`npm run build:sine`).
+
+The mod refuses downloads from this computer, so the test sets
+`ZEN_ICONS_TEST_DOWNLOAD_ORIGIN` to its server's exact origin before starting Zen. The mod
+reads that only from the environment (never from a setting), and allows only that origin.

@@ -13,7 +13,7 @@ Run (WSL; python3 without -I, numpy is in the user site):
 (same crop for each pair), for reviewing the feature. One Zen runs at a time; never touches
 any other profile.
 """
-import os, shutil, socketserver, sys, threading
+import hashlib, json, os, shutil, socketserver, sys, threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -88,7 +88,7 @@ STEP = r'''
     [...T.root().querySelectorAll('.zen-icons-add-action')].find(b => b.textContent === 'Download').click();
     await idle();
   } else if (step === 'remove') {
-    const heart = [...T.root().querySelectorAll('.zen-icons-result')].find(b => b.dataset.iconId === 'custom:Added%20Pictures:Heart.png');
+    const heart = [...T.root().querySelectorAll('.zen-icons-result')].find(b => b.dataset.iconId === 'custom:Added%20Pictures:Heart%20(hrt2star).png');
     heart.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2}));
     await sleep(500);
   } else if (step === 'error') {
@@ -117,6 +117,8 @@ def main():
         srv.daemon_threads = True
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         prefs = {**rs.PREFS, **(DARK if theme == 'dark' else {})}
+        # The mod only downloads from public websites; this lets it use the local server.
+        os.environ['ZEN_ICONS_TEST_DOWNLOAD_ORIGIN'] = f'http://127.0.0.1:{srv.server_address[1]}'
         try:
             with Screen(size=(1280, 800), scale=2, display=display) as s, \
                     s.zen('zen-icons-picture-shots', mods=[rs.MOD], prefs=prefs) as z:
@@ -128,10 +130,17 @@ def main():
                 s.fit(z)
                 js('T.base = arguments[0]; await sleep(800); return true;',
                    f'http://127.0.0.1:{srv.server_address[1]}')
+                # Two pictures "added before", recorded in the ledger like real ones.
                 added = z.profile / 'zen-icon-packs' / 'Added Pictures'
                 added.mkdir(parents=True)
-                (added / 'Heart.png').write_bytes(PICTURES['Heart.png'])
-                (added / 'Star.png').write_bytes(PICTURES['Star.png'])
+                ledger = {'version': 1, 'pictures': {}, 'removed': []}
+                for label, tag in (('Heart', 'hrt2star'), ('Star', 'str3hart')):
+                    data = PICTURES[f'{label}.png']
+                    (added / f'{label} ({tag}).png').write_bytes(data)
+                    ledger['pictures'][f'{label} ({tag}).png'] = {
+                        'label': label, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
+                        'added': '2026-12-07T12:00:00.000Z'}
+                (z.profile / 'zen-icons-added-pictures.json').write_text(json.dumps(ledger))
                 rs.setup(js)
                 for step in ('add', 'remove', 'error'):
                     r = js(STEP, step)

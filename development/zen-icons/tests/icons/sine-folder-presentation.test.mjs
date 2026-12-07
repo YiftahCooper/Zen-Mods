@@ -9,6 +9,7 @@ import {
   applyFolderIconPresentation,
   connectFolderColorBridge,
   createFolderIconPresentation,
+  innerIconColorOnFolder,
   isEmojiFolderIconSource,
   isRecolorableFolderIconSource,
   normalizeProjectedFolderColor,
@@ -101,6 +102,28 @@ test("fits monochrome icons inside a coloured outline in black", () => {
       innerIconColor: "#000000",
     },
   );
+});
+
+test("a dark outlined folder draws its inner icon in white; its colour is kept", () => {
+  for (const color of ["#1a1a1a", "#000000", "#1e2a4a", "#5a0000", "#333333"]) {
+    assert.deepEqual(
+      createFolderIconPresentation({
+        showFolderShape: true,
+        source: "chrome://sine/content/zen-icons-local/lucide/camera.svg",
+        projectedColor: color,
+      }),
+      { folderShapeColor: color, hasInnerIcon: true, enlargeInnerIcon: false, innerIconColor: "#ffffff" },
+      color,
+    );
+  }
+  // Every Better Zen Folders preset, mid colours (black still reaches 3:1) and light ones stay black.
+  for (const color of ["#e76565", "#ef8f4b", "#e3bd41", "#51c67c", "#3ebcd2", "#5f95eb", "#9b79ea",
+    "#e46da9", "#4f46e5", "#777777", "#f2f2f2", "#ffffff"])
+    assert.equal(innerIconColorOnFolder(color), "#000000", color);
+  assert.equal(innerIconColorOnFolder("not a colour"), "#000000");
+  // Without the outline the icon itself takes the colour, dark or not.
+  assert.equal(createFolderIconPresentation({ showFolderShape: false,
+    source: "chrome://sine/content/zen-icons-local/lucide/camera.svg", projectedColor: "#1a1a1a" }).innerIconColor, "#1a1a1a");
 });
 
 test("enlarges and colours monochrome icons without the outline", () => {

@@ -55,6 +55,24 @@ export function isEmojiFolderIconSource(source) {
   }
 }
 
+// The small icon inside a coloured folder with its outline is black. On a dark
+// colour (near-black, navy, dark red...) black would barely show, so the icon
+// is white there. The folder keeps exactly the colour chosen. Black is kept
+// whenever it reaches 3:1 contrast (the minimum for icons), so the Better Zen
+// Folders presets and other mid colours look as before.
+export function innerIconColorOnFolder(color) {
+  const hex = normalizeProjectedFolderColor(color);
+  if (!hex) return "#000000";
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const againstBlack = (luminance + 0.05) / 0.05;
+  const againstWhite = 1.05 / (luminance + 0.05);
+  return againstBlack < 3 && againstWhite > againstBlack ? "#ffffff" : "#000000";
+}
+
 export function createFolderIconPresentation({
   showFolderShape,
   source,
@@ -69,7 +87,7 @@ export function createFolderIconPresentation({
     innerIconColor:
       color && recolorable
         ? showFolderShape
-          ? "#000000"
+          ? innerIconColorOnFolder(color)
           : color
         : null,
   };

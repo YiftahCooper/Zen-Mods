@@ -4,9 +4,16 @@
 
 // Your own pictures, added from the picker: a file from the computer, a picture
 // from a web address (downloaded once, never fetched again) or a picture pasted
-// from the clipboard. Every picture is saved as a file in the profile's
-// zen-icon-packs folder, in the pack "Added Pictures", so it works offline,
-// survives restarts and is treated like any other custom icon.
+// from the clipboard. Every picture is decoded, redrawn as a small static PNG
+// and saved in the profile's zen-icon-packs folder, in the pack "Added
+// Pictures", so it works offline, survives restarts and is treated like any
+// other custom icon.
+//
+// Each saved picture gets a file name that is never used again ("Red Apple
+// (k3j9x2a8).png"), so a tab, folder or Space that used a removed picture
+// never shows a different one later. A ledger in the profile records which
+// files were added here (with their size and SHA-256), and only those can be
+// removed from the picker.
 
 import {
   ADDED_PICTURES_PACK,
@@ -18,8 +25,12 @@ import {
 export { ADDED_PICTURES_PACK };
 // Files and downloads: the same limit as pictures put in the folder by hand.
 export const MAX_PICTURE_BYTES = MAX_CUSTOM_ICON_BYTES;
-// A bigger picture would need too much memory to read (a small file can hold a
-// huge picture). Phone photos are well below this.
+// The clipboard holds a copy the system made (usually an uncompressed PNG), so
+// a picture copied from a page is often much larger than the original file.
+export const MAX_CLIPBOARD_BYTES = 32 * 1024 * 1024;
+// Decoding needs four bytes per pixel: 4096 × 4096 is 64 MB. Phone photos
+// (12 to 16 megapixels) fit; a long thin picture may be up to 8192 long.
+export const MAX_PICTURE_PIXELS = 4096 * 4096;
 export const MAX_PICTURE_SIDE = 8192;
 // Icons are shown at about 16 to 32 pixels (twice that on sharp screens), so a
 // bigger picture is shrunk to this once, when it is added.
@@ -27,8 +38,11 @@ export const STORED_PICTURE_SIDE = 512;
 // Below this a picture may look blurry on a sharp screen; it is still added.
 export const SMALL_PICTURE_SIDE = 32;
 export const DOWNLOAD_TIMEOUT_MS = 20000;
+export const MAX_REDIRECTS = 5;
+export const LEDGER_FILENAME = "zen-icons-added-pictures.json";
 const MAX_NAME_LENGTH = 60;
 const FORMATS = "PNG, JPG, WebP, AVIF or ICO";
+const megabytes = (bytes) => Math.round(bytes / (1024 * 1024));
 
 export class PictureError extends Error {
   constructor(code, detail = null) {
@@ -44,17 +58,26 @@ const MESSAGES = {
   svg: `SVG pictures aren't supported. Use ${FORMATS}.`,
   gif: `GIF pictures aren't supported. Use ${FORMATS}.`,
   empty: "That file is empty.",
-  "too-big": "That picture is larger than 5 MB.",
-  "too-many-pixels": `That picture is larger than ${MAX_PICTURE_SIDE} pixels on a side.`,
+  "too-big": (limit) => `That picture is larger than ${megabytes(limit ?? MAX_PICTURE_BYTES)} MB.`,
+  "too-many-pixels":
+    `That picture is too large. The limit is ${MAX_PICTURE_PIXELS / 1024 / 1024} megapixels ` +
+    `(for example 4096 × 4096) and ${MAX_PICTURE_SIDE} pixels on a side.`,
   broken: "That picture couldn't be read. It may be damaged.",
   "bad-address": "Enter a web address that starts with https:// or http://.",
+  credentials: "Web addresses with a user name or password can't be used.",
+  "blocked-address":
+    "That address is on this computer or your local network. Only public websites can be used.",
+  "bad-redirect": "The website sent the download on to an address Zen Icons doesn't follow. Nothing was saved.",
   http: (status) => `The website answered with an error (${status}). Nothing was saved.`,
   timeout: `The website took longer than ${DOWNLOAD_TIMEOUT_MS / 1000} seconds. Nothing was saved.`,
   network: "Couldn't reach that address. Check it and your connection.",
   "no-clipboard-picture": "There is no picture on the clipboard. Copy one first, for example with Copy Image.",
   clipboard: "Couldn't read the clipboard.",
+  busy: "Another picture is still being added. Try again in a moment.",
+  cancelled: "Stopped. Nothing was saved.",
   "save-failed": "The picture couldn't be saved in the zen-icon-packs folder of your Zen profile.",
   "not-removable": "Only pictures you added here can be removed here. Remove others from the folder.",
+  changed: "That picture's file was changed after it was added, so it wasn't removed. Remove it from the folder instead.",
   "remove-failed": "The picture couldn't be removed.",
 };
 
@@ -69,6 +92,20 @@ const startsWith = (bytes, signature, offset = 0) =>
   signature.every((byte, index) => bytes[offset + index] === byte);
 const ascii = (bytes, start, end) =>
   String.fromCharCode(...bytes.subarray(start, Math.min(end, bytes.length)));
+const uint32 = (bytes, at) =>
+  ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]) >>> 0;
+
+// AVIF: an ISO-BMFF "ftyp" box whose major brand or one of its compatible
+// brands (each four bytes, after the minor version) is "avif" or "avis".
+function isAvif(bytes) {
+  if (bytes.length < 16 || ascii(bytes, 4, 8) !== "ftyp") return false;
+  const boxSize = uint32(bytes, 0);
+  if (boxSize < 16 || boxSize % 4 !== 0) return false;
+  const end = Math.min(boxSize, bytes.length, 256);
+  const brands = [ascii(bytes, 8, 12)];
+  for (let at = 16; at + 4 <= end; at += 4) brands.push(ascii(bytes, at, at + 4));
+  return brands.some((brand) => brand === "avif" || brand === "avis");
+}
 
 // The type comes from the file's first bytes, never from its name or from what
 // a website says it is.
@@ -79,11 +116,7 @@ export function pictureType(bytes) {
   if (startsWith(bytes, [0xff, 0xd8, 0xff])) return { ext: ".jpg", mime: "image/jpeg" };
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP")
     return { ext: ".webp", mime: "image/webp" };
-  if (ascii(bytes, 4, 8) === "ftyp") {
-    const boxSize = (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
-    const brands = ascii(bytes, 8, Math.min(Math.max(boxSize, 16), 64));
-    if (/avi[fs]/.test(brands)) return { ext: ".avif", mime: "image/avif" };
-  }
+  if (isAvif(bytes)) return { ext: ".avif", mime: "image/avif" };
   if (startsWith(bytes, [0, 0, 1, 0]) && bytes.length > 6 && (bytes[4] | (bytes[5] << 8)) > 0)
     return { ext: ".ico", mime: "image/x-icon" };
   if (ascii(bytes, 0, 4) === "GIF8") throw new PictureError("gif");
@@ -92,16 +125,133 @@ export function pictureType(bytes) {
   throw new PictureError("not-image");
 }
 
-export function parseWebAddress(text) {
+// --- Web addresses -----------------------------------------------------------
+
+function webAddress(text, invalidCode) {
   let url;
   try {
     url = new URL(String(text ?? "").trim());
   } catch {
-    throw new PictureError("bad-address");
+    throw new PictureError(invalidCode);
   }
   if (!["http:", "https:"].includes(url.protocol) || !url.hostname)
-    throw new PictureError("bad-address");
+    throw new PictureError(invalidCode);
+  if (url.username || url.password) throw new PictureError("credentials");
   return url;
+}
+
+export function parseWebAddress(text) {
+  return webAddress(text, "bad-address");
+}
+
+// A redirect's Location, relative to the address that sent it.
+export function redirectTarget(location, from) {
+  let url;
+  try {
+    url = new URL(String(location ?? ""), from);
+  } catch {
+    throw new PictureError("bad-redirect");
+  }
+  if (!["http:", "https:"].includes(url.protocol) || !url.hostname)
+    throw new PictureError("bad-redirect");
+  if (url.username || url.password) throw new PictureError("bad-redirect");
+  return url;
+}
+
+export function isLocalHostName(host) {
+  const name = String(host ?? "").toLowerCase().replace(/\.$/, "");
+  return !name || name === "localhost" || name.endsWith(".localhost");
+}
+
+function ipv4Parts(text) {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
+  if (!match) return null;
+  const parts = match.slice(1).map(Number);
+  return parts.every((part) => part <= 255) ? parts : null;
+}
+
+function publicIPv4([a, b, c]) {
+  return !(
+    a === 0 || // "this network"
+    a === 10 || // private
+    a === 127 || // loopback
+    (a === 100 && b >= 64 && b <= 127) || // shared address space (carrier NAT)
+    (a === 169 && b === 254) || // link-local
+    (a === 172 && b >= 16 && b <= 31) || // private
+    (a === 192 && b === 0 && c === 0) || // protocol assignments
+    (a === 192 && b === 168) || // private
+    (a === 198 && (b === 18 || b === 19)) || // benchmarking
+    a >= 224 // multicast and reserved
+  );
+}
+
+function ipv6Groups(text) {
+  let value = text.toLowerCase().replace(/^\[|\]$/g, "").replace(/%.*$/, "");
+  const v4 = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value);
+  let tail = [];
+  if (v4) {
+    const parts = ipv4Parts(v4[1]);
+    if (!parts) return null;
+    tail = [(parts[0] << 8) | parts[1], (parts[2] << 8) | parts[3]];
+    value = value.slice(0, -v4[1].length);
+    if (value.endsWith(":") && !value.endsWith("::")) value = value.slice(0, -1);
+  }
+  const halves = value.split("::");
+  if (halves.length > 2) return null;
+  const parse = (half) => (half ? half.split(":").map((group) => parseInt(group, 16)) : []);
+  const head = parse(halves[0]);
+  const rest = halves.length === 2 ? parse(halves[1]) : [];
+  const missing = 8 - head.length - rest.length - tail.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
+  const groups = [...head, ...Array(missing).fill(0), ...rest, ...tail];
+  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff)
+    ? groups
+    : null;
+}
+
+// True only for an address on the public internet: not this computer
+// (loopback), not a local network (private, unique-local, link-local), not
+// multicast or reserved. Anything that can't be parsed is not public.
+export function isPublicAddress(address) {
+  const text = String(address ?? "").trim();
+  const v4 = ipv4Parts(text);
+  if (v4) return publicIPv4(v4);
+  const g = ipv6Groups(text);
+  if (!g) return false;
+  if (g.every((x) => x === 0)) return false; // ::
+  if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return false; // ::1
+  // IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible addresses: judge the IPv4 part.
+  if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0xffff || g[5] === 0))
+    return publicIPv4([g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255]);
+  // NAT64 (64:ff9b::/96) carries an IPv4 address too.
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0))
+    return publicIPv4([g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255]);
+  if ((g[0] & 0xfe00) === 0xfc00) return false; // unique local fc00::/7
+  if ((g[0] & 0xffc0) === 0xfe80) return false; // link-local fe80::/10
+  if ((g[0] & 0xffc0) === 0xfec0) return false; // old site-local fec0::/10
+  if ((g[0] & 0xff00) === 0xff00) return false; // multicast
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return false; // documentation
+  return true;
+}
+
+// Checks one address before anything is sent to it: the host must not be a
+// local name, and every address it resolves to must be public. `resolve`
+// returns the host's addresses; `allowOrigin` is for tests only (see the
+// runtime: it comes from an environment variable, never from a setting).
+export function createAddressCheck({ resolve, allowOrigin = null }) {
+  return async (url) => {
+    if (allowOrigin && url.origin === allowOrigin) return;
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    if (isLocalHostName(host)) throw new PictureError("blocked-address");
+    let addresses;
+    try {
+      addresses = await resolve(host);
+    } catch {
+      throw new PictureError("network");
+    }
+    if (!addresses?.length) throw new PictureError("network");
+    if (!addresses.every(isPublicAddress)) throw new PictureError("blocked-address");
+  };
 }
 
 // "https://example.com/img/Red-Apple.png?x=1" gives "Red-Apple".
@@ -120,10 +270,13 @@ export function withoutExtension(filename) {
   return dot > 0 ? name.slice(0, dot) : name;
 }
 
-const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+// Windows device names, also with an extension ("NUL.backup.png") and with the
+// superscript digits Windows treats as digits ("COM¹").
+const RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 
 // A name that is safe as a file name on Windows, macOS and Linux, and that the
-// pack scanner treats as an ordinary picture. Names become the search names.
+// pack scanner treats as an ordinary picture. It is also the name shown and
+// searched for.
 export function cleanPictureName(value, fallback = "Picture") {
   let name = String(value ?? "")
     .normalize("NFC")
@@ -133,8 +286,10 @@ export function cleanPictureName(value, fallback = "Picture") {
     .replace(/^[.\s]+/, "");
   name = [...name].slice(0, MAX_NAME_LENGTH).join("").replace(/[.\s]+$/, "");
   if (!name) name = fallback;
-  if (RESERVED.test(name) || /^category icon$/i.test(name) || /^icons$/i.test(name))
-    name = `${name} Picture`;
+  const dot = name.indexOf(".");
+  const stem = (dot < 0 ? name : name.slice(0, dot)).trim();
+  if (RESERVED.test(stem)) name = `${stem} Picture${dot < 0 ? "" : name.slice(dot)}`;
+  if (/^category icon$/i.test(name) || /^icons$/i.test(name)) name = `${name} Picture`;
   return name;
 }
 
@@ -144,92 +299,109 @@ export function pastedPictureName(date = new Date()) {
     `${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())}`;
 }
 
-// Downloads once: no cookies or other credentials, no referrer, no cache, a
-// time limit, and the size limit checked while the bytes arrive.
+// --- Downloading -------------------------------------------------------------
+
+class Redirect {
+  constructor(location) {
+    this.location = location;
+  }
+}
+
+// Downloads once, one hop at a time: redirects are not followed blindly; each
+// new address is checked like the first (http or https only, no user name or
+// password, a public address) before anything is sent to it. The transport
+// sends no cookies, credentials or referrer and skips the cache (see
+// picture-network.mjs). The download stops as soon as the declared size or the
+// bytes received pass the limit, or after the time limit.
+//
+// transport(url, {signal, onStart, onData}) makes one request and must not
+// follow redirects. onStart({status, contentLength, location}) and
+// onData(chunk) may throw: the transport then stops the request and rejects
+// with that error. It must also stop and reject when `signal` aborts.
 export async function downloadPicture(
   address,
   {
-    fetchImpl = globalThis.fetch,
+    transport,
+    checkAddress,
+    signal = null,
     AbortControllerImpl = globalThis.AbortController,
     setTimeoutImpl = globalThis.setTimeout,
     clearTimeoutImpl = globalThis.clearTimeout,
     timeoutMs = DOWNLOAD_TIMEOUT_MS,
     maxBytes = MAX_PICTURE_BYTES,
+    maxRedirects = MAX_REDIRECTS,
   } = {},
 ) {
-  const url = parseWebAddress(address);
+  let url = parseWebAddress(address);
   const controller = new AbortControllerImpl();
-  let timedOut = false;
-  const timer = setTimeoutImpl(() => {
-    timedOut = true;
+  let reason = null;
+  const stop = (why) => {
+    reason ??= why;
     controller.abort();
-  }, timeoutMs);
-  const failure = (error) =>
-    error instanceof PictureError
-      ? error
-      : new PictureError(timedOut ? "timeout" : "network");
+  };
+  const onCancel = () => stop("cancelled");
+  if (signal?.aborted) throw new PictureError("cancelled");
+  signal?.addEventListener?.("abort", onCancel);
+  const timer = setTimeoutImpl(() => stop("timeout"), timeoutMs);
+  // A stop for time or cancellation explains whatever error it caused.
+  const failure = (error) => {
+    if (reason) return new PictureError(reason);
+    if (error instanceof PictureError) return error;
+    return new PictureError("network");
+  };
   try {
-    let response;
-    try {
-      response = await fetchImpl(url.href, {
-        method: "GET",
-        credentials: "omit",
-        cache: "no-store",
-        referrerPolicy: "no-referrer",
-        redirect: "follow",
-        headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" },
-        signal: controller.signal,
+    for (let hop = 0; ; hop += 1) {
+      await checkAddress(url).catch((error) => {
+        throw failure(error);
       });
-    } catch (error) {
-      throw failure(error);
-    }
-    if (!response.ok) {
-      controller.abort();
-      throw new PictureError("http", response.status);
-    }
-    const declared = Number(response.headers?.get?.("content-length"));
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      controller.abort();
-      throw new PictureError("too-big");
-    }
-    const chunks = [];
-    let total = 0;
-    try {
-      const reader = response.body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.length;
-        if (total > maxBytes) {
-          controller.abort();
-          throw new PictureError("too-big");
-        }
-        chunks.push(value);
+      if (reason) throw new PictureError(reason);
+      const chunks = [];
+      let total = 0;
+      try {
+        await transport(url, {
+          signal: controller.signal,
+          onStart({ status, contentLength, location }) {
+            if (status >= 300 && status < 400 && location) throw new Redirect(location);
+            if (status < 200 || status >= 300) throw new PictureError("http", status);
+            if (Number.isFinite(contentLength) && contentLength > maxBytes)
+              throw new PictureError("too-big", maxBytes);
+          },
+          onData(chunk) {
+            total += chunk.length;
+            if (total > maxBytes) throw new PictureError("too-big", maxBytes);
+            chunks.push(chunk);
+          },
+        });
+      } catch (error) {
+        if (!(error instanceof Redirect)) throw failure(error);
+        if (hop >= maxRedirects) throw new PictureError("bad-redirect");
+        url = redirectTarget(error.location, url);
+        continue;
       }
-    } catch (error) {
-      throw failure(error);
+      if (reason) throw new PictureError(reason);
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return { bytes, url };
     }
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
-    let finalUrl = url;
-    try {
-      finalUrl = new URL(response.url || url.href);
-    } catch {}
-    return { bytes, url: finalUrl };
   } finally {
     clearTimeoutImpl(timer);
+    signal?.removeEventListener?.("abort", onCancel);
   }
 }
 
-// Checks the picture really opens, and shrinks a big one to STORED_PICTURE_SIDE
-// (a PNG). A small picture is kept byte for byte. Needs a window for decoding.
-export async function preparePicture(win, bytes, { sizeLimit = true } = {}) {
+// --- Decoding ----------------------------------------------------------------
+
+// Decodes the picture for real (not just its size) and redraws it as a static
+// PNG of at most STORED_PICTURE_SIDE pixels: this also drops animation and
+// any metadata (location, camera). The pixel limit is checked from the
+// picture's header, before the full decode. Needs a window for decoding.
+export async function preparePicture(win, bytes, { maxBytes = MAX_PICTURE_BYTES } = {}) {
   const type = pictureType(bytes);
-  if (sizeLimit && bytes.length > MAX_PICTURE_BYTES) throw new PictureError("too-big");
+  if (bytes.length > maxBytes) throw new PictureError("too-big", maxBytes);
   const url = win.URL.createObjectURL(new win.Blob([bytes], { type: type.mime }));
   try {
     const image = new win.Image();
@@ -241,12 +413,14 @@ export async function preparePicture(win, bytes, { sizeLimit = true } = {}) {
     const width = image.naturalWidth;
     const height = image.naturalHeight;
     if (!width || !height) throw new PictureError("broken");
-    if (Math.max(width, height) > MAX_PICTURE_SIDE) throw new PictureError("too-many-pixels");
-    const small = Math.min(width, height) < SMALL_PICTURE_SIDE;
-    if (Math.max(width, height) <= STORED_PICTURE_SIDE && bytes.length <= MAX_PICTURE_BYTES)
-      return { bytes, ext: type.ext, width, height, shrunk: false, small };
-    // Halve step by step, then draw the final size: sharper than one big step.
-    const scale = STORED_PICTURE_SIDE / Math.max(width, height);
+    if (Math.max(width, height) > MAX_PICTURE_SIDE || width * height > MAX_PICTURE_PIXELS)
+      throw new PictureError("too-many-pixels");
+    try {
+      await image.decode();
+    } catch {
+      throw new PictureError("broken");
+    }
+    const scale = Math.min(1, STORED_PICTURE_SIDE / Math.max(width, height));
     const targetWidth = Math.max(1, Math.round(width * scale));
     const targetHeight = Math.max(1, Math.round(height * scale));
     const canvasOf = (w, h) => {
@@ -255,6 +429,7 @@ export async function preparePicture(win, bytes, { sizeLimit = true } = {}) {
       canvas.height = h;
       return canvas;
     };
+    // Halve step by step, then draw the final size: sharper than one big step.
     let source = image;
     let sourceWidth = width;
     let sourceHeight = height;
@@ -272,18 +447,73 @@ export async function preparePicture(win, bytes, { sizeLimit = true } = {}) {
     context.imageSmoothingQuality = "high";
     context.drawImage(source, 0, 0, targetWidth, targetHeight);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) throw new PictureError("broken");
+    if (!blob?.size) throw new PictureError("broken");
     return {
       bytes: new Uint8Array(await blob.arrayBuffer()),
       ext: ".png",
       width: targetWidth,
       height: targetHeight,
-      shrunk: true,
-      small: false,
+      originalWidth: width,
+      originalHeight: height,
+      shrunk: scale < 1,
+      small: Math.min(width, height) < SMALL_PICTURE_SIDE,
     };
   } finally {
     win.URL.revokeObjectURL(url);
   }
+}
+
+// --- The ledger: which files were added here ---------------------------------
+
+const emptyLedger = () => ({ version: 1, pictures: {}, removed: [] });
+
+export function ledgerPath(profileDir, pathUtils) {
+  return pathUtils.join(profileDir, LEDGER_FILENAME);
+}
+
+function normalizeLedger(value) {
+  const ledger = emptyLedger();
+  if (!value || typeof value !== "object") return ledger;
+  for (const [filename, entry] of Object.entries(value.pictures ?? {})) {
+    if (
+      typeof filename === "string" && filename && !/[\\/]/.test(filename) &&
+      entry && typeof entry === "object" &&
+      typeof entry.label === "string" && Number.isFinite(entry.size) &&
+      typeof entry.sha256 === "string"
+    )
+      ledger.pictures[filename] = {
+        label: entry.label, size: entry.size, sha256: entry.sha256,
+        added: typeof entry.added === "string" ? entry.added : null,
+      };
+  }
+  if (Array.isArray(value.removed))
+    ledger.removed = value.removed.filter((name) => typeof name === "string");
+  return ledger;
+}
+
+export async function readLedger({ profileDir, pathUtils, ioUtils }) {
+  const path = ledgerPath(profileDir, pathUtils);
+  try {
+    if (!(await ioUtils.exists(path))) return emptyLedger();
+    return normalizeLedger(JSON.parse(await ioUtils.readUTF8(path)));
+  } catch {
+    // An unreadable ledger only means the pictures can't be removed from the
+    // picker any more; they still show. It is replaced on the next save.
+    return emptyLedger();
+  }
+}
+
+async function writeLedger(ledger, { profileDir, pathUtils, ioUtils }) {
+  const path = ledgerPath(profileDir, pathUtils);
+  await ioUtils.writeUTF8(path, JSON.stringify(ledger, null, 1), { tmpPath: `${path}.tmp` });
+}
+
+// Saves and removals in this window run one after another.
+let ledgerQueue = Promise.resolve();
+function withLedger(work) {
+  const run = ledgerQueue.then(work, work);
+  ledgerQueue = run.catch(() => {});
+  return run;
 }
 
 function refuseLinks(paths, isSymlinkFor) {
@@ -294,54 +524,89 @@ export function addedPicturesFolder(profileDir, pathUtils) {
   return pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME, ADDED_PICTURES_PACK);
 }
 
-// Saves under a new name ("Cat.png", then "Cat 2.png", ...): an existing file is
-// never replaced. The bytes are written to a temporary name the scanner ignores
-// and then moved into place, so a half-written picture never shows.
+const TOKEN_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+export function randomToken(cryptoImpl = globalThis.crypto, length = 8) {
+  const values = cryptoImpl.getRandomValues(new Uint8Array(length));
+  return [...values].map((value) => TOKEN_ALPHABET[value % TOKEN_ALPHABET.length]).join("");
+}
+
+export async function sha256Hex(bytes, cryptoImpl = globalThis.crypto) {
+  const digest = new Uint8Array(await cryptoImpl.subtle.digest("SHA-256", bytes));
+  return [...digest].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+const cancelledError = () => new PictureError("cancelled");
+
+// Saves under a new file name, "<name> (<token>).png", that has never been used
+// (not on disk, not in the ledger, not removed before), and records it in the
+// ledger. The bytes are written to a temporary name the scanner ignores and
+// moved into place, so a half-written picture never shows; on any failure
+// the temporary file and the picture are removed again.
 export async function savePicture({
   bytes,
-  ext,
   name,
   profileDir,
   pathUtils,
   ioUtils,
   isSymlinkFor = () => false,
-  random = () => Math.random().toString(36).slice(2),
+  token = () => randomToken(),
+  digest = (data) => sha256Hex(data),
+  signal = null,
+  now = () => new Date(),
 }) {
+  const files = { profileDir, pathUtils, ioUtils };
   const root = pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME);
   const folder = addedPicturesFolder(profileDir, pathUtils);
-  const base = cleanPictureName(name);
-  try {
-    refuseLinks([root, folder], isSymlinkFor);
-    await ioUtils.makeDirectory(folder, { createAncestors: true, ignoreExisting: true });
-    refuseLinks([root, folder], isSymlinkFor);
-    for (let number = 1; number <= 500; number += 1) {
-      const filename = `${number === 1 ? base : `${base} ${number}`}${ext}`;
-      const target = pathUtils.join(folder, filename);
-      if (await ioUtils.exists(target)) continue;
-      const pending = `${target}.zen-icons-partial-${random()}`;
-      await ioUtils.write(pending, bytes, { mode: "create" });
-      try {
+  const label = cleanPictureName(name);
+  const sha256 = await digest(bytes);
+  return withLedger(async () => {
+    if (signal?.aborted) throw cancelledError();
+    const ledger = await readLedger(files);
+    const used = new Set([...Object.keys(ledger.pictures), ...ledger.removed].map((n) => n.toLowerCase()));
+    let pending = null;
+    let target = null;
+    let moved = false;
+    try {
+      refuseLinks([root, folder], isSymlinkFor);
+      await ioUtils.makeDirectory(folder, { createAncestors: true, ignoreExisting: true });
+      refuseLinks([root, folder], isSymlinkFor);
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const id = token();
+        const filename = `${label} (${id}).png`;
+        if (used.has(filename.toLowerCase())) continue;
+        const candidate = pathUtils.join(folder, filename);
+        if (await ioUtils.exists(candidate)) continue;
+        if (signal?.aborted) throw cancelledError();
+        target = candidate;
+        pending = `${candidate}.zen-icons-partial-${id}`;
+        await ioUtils.write(pending, bytes, { mode: "create" });
         await ioUtils.move(pending, target, { noOverwrite: true });
-      } catch (error) {
-        try {
-          await ioUtils.remove(pending);
-        } catch {}
-        if (await ioUtils.exists(target)) continue;
-        throw error;
+        moved = true;
+        pending = null;
+        ledger.pictures[filename] = { label, size: bytes.length, sha256, added: now().toISOString() };
+        await writeLedger(ledger, files);
+        return { filename, path: target, name: label, id: customIconId(ADDED_PICTURES_PACK, filename) };
       }
-      return {
-        filename,
-        path: target,
-        name: withoutExtension(filename),
-        id: customIconId(ADDED_PICTURES_PACK, filename),
-      };
+    } catch (error) {
+      if (pending) {
+        try {
+          await ioUtils.remove(pending, { ignoreAbsent: true });
+        } catch {}
+      }
+      // Saved but not recorded: take it away again, or it could never be
+      // removed from the picker.
+      if (moved && target) {
+        try {
+          await ioUtils.remove(target, { ignoreAbsent: true });
+        } catch {}
+      }
+      if (error instanceof PictureError) throw error;
     }
-  } catch (error) {
-    if (error instanceof PictureError) throw error;
-  }
-  throw new PictureError("save-failed");
+    throw new PictureError("save-failed");
+  });
 }
 
+// The shape of a picture added here: a file directly in "Added Pictures".
 export function isRemovablePicture(record) {
   return (
     record?.provider === "custom" &&
@@ -354,34 +619,58 @@ export function isRemovablePicture(record) {
   );
 }
 
-// Removes only a picture added here: a plain file directly in "Added Pictures".
+// Added here, according to the ledger: only these can be removed in the picker.
+export function ownsPicture(ledger, record) {
+  return isRemovablePicture(record) && Object.hasOwn(ledger?.pictures ?? {}, record.path);
+}
+
+// Removes a picture added here. At the moment of removal the ledger is read
+// again and the file must still be the one that was saved (same size and
+// SHA-256); a file changed by hand is left alone. A file already gone (removed
+// in another window) only leaves the ledger.
 export async function removePicture({
   record,
   profileDir,
   pathUtils,
   ioUtils,
   isSymlinkFor = () => false,
+  digest = (data) => sha256Hex(data),
 }) {
   if (!isRemovablePicture(record)) throw new PictureError("not-removable");
-  const root = pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME);
-  const folder = addedPicturesFolder(profileDir, pathUtils);
-  const target = pathUtils.join(folder, record.path);
-  try {
-    refuseLinks([root, folder, target], isSymlinkFor);
-    const stat = await ioUtils.stat(target);
-    if (stat.type !== "regular") throw new PictureError("not-removable");
-    await ioUtils.remove(target);
-  } catch (error) {
-    if (error instanceof PictureError) throw error;
-    throw new PictureError("remove-failed");
-  }
+  const files = { profileDir, pathUtils, ioUtils };
+  return withLedger(async () => {
+    const ledger = await readLedger(files);
+    const entry = ledger.pictures[record.path];
+    if (!entry) throw new PictureError("not-removable");
+    const root = pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME);
+    const folder = addedPicturesFolder(profileDir, pathUtils);
+    const target = pathUtils.join(folder, record.path);
+    try {
+      refuseLinks([root, folder, target], isSymlinkFor);
+      if (await ioUtils.exists(target)) {
+        const stat = await ioUtils.stat(target);
+        if (stat.type !== "regular" || stat.size !== entry.size) throw new PictureError("changed");
+        if ((await digest(await ioUtils.read(target))) !== entry.sha256) throw new PictureError("changed");
+        await ioUtils.remove(target);
+      }
+      delete ledger.pictures[record.path];
+      if (!ledger.removed.includes(record.path)) ledger.removed.push(record.path);
+      await writeLedger(ledger, files);
+      return { label: entry.label };
+    } catch (error) {
+      if (error instanceof PictureError) throw error;
+      throw new PictureError("remove-failed");
+    }
+  });
 }
 
-// Ctrl+V in the picker: a picture on the clipboard wins over text only when the
-// text is empty or is just an address (Copy Image puts the picture's address
-// there as well). Other text is pasted into the search box as usual.
-export function pasteWantsPicture({ hasPicture, text }) {
+// Ctrl+V outside a text field: a picture on the clipboard wins over text only
+// when the text is empty or is just an address (Copy Image puts the picture's
+// address there as well). In a text field, any text wins.
+export function pasteWantsPicture({ hasPicture, text, inTextField = false }) {
   if (!hasPicture) return false;
   const value = String(text ?? "").trim();
-  return !value || (/^(https?|data|blob|file):/i.test(value) && !/\s/.test(value));
+  if (!value) return true;
+  if (inTextField) return false;
+  return /^(https?|data|blob|file):/i.test(value) && !/\s/.test(value);
 }

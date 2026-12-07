@@ -81,7 +81,9 @@ export function customIconId(pack, relativeWithinPack) {
   return `custom:${encodedPack}:${encodedPath}`;
 }
 
-export function buildCustomIconCatalog({ files, manifests = new Map(), categoryImageSources = new Map() }) {
+// addedPictureLabels: names of pictures added in the picker ("Added Pictures"
+// pack), by file name; their file names carry a unique tag the user never sees.
+export function buildCustomIconCatalog({ files, manifests = new Map(), categoryImageSources = new Map(), addedPictureLabels = new Map() }) {
   const records = [];
   const skipped = [];
   const categoryMetadata = {};
@@ -125,7 +127,10 @@ export function buildCustomIconCatalog({ files, manifests = new Map(), categoryI
       !Array.isArray(manifest[relativeWithinPack])
         ? manifest[relativeWithinPack]
         : {};
-    const inferredName = humanizeFilename(filename) || filename;
+    const label = pack === ADDED_PICTURES_PACK ? addedPictureLabels.get(relativeWithinPack) : null;
+    const inferredName = typeof label === "string" && label.trim()
+      ? label.trim()
+      : humanizeFilename(filename) || filename;
     const categories = [
       ...new Set([...inferredCategories, ...stringList(metadata.categories)]),
     ];
@@ -215,6 +220,7 @@ export async function scanCustomIconPacks({
     file.initWithPath(filePath);
     return file.exists() && file.isSymlink();
   },
+  addedPictureLabels = new Map(),
 } = {}) {
   const basePath =
     rootDirectory ?? pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME);
@@ -316,7 +322,7 @@ export async function scanCustomIconPacks({
 
   const artwork=await resolveCategoryArtwork({files,manifests,basePath,ioUtils,pathUtils,isSymlinkFor});
   warnings.push(...artwork.warnings);
-  const catalog = buildCustomIconCatalog({ files, manifests, categoryImageSources:artwork.images });
+  const catalog = buildCustomIconCatalog({ files, manifests, categoryImageSources:artwork.images, addedPictureLabels });
   return {
     basePath,
     warnings,
