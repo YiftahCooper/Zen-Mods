@@ -4,6 +4,22 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.33: owner's Round 3 choices (unreleased, on branch `round3/bzf`)
+
+- **Undo with subfolders (r2-7) was taken out before release.** Ctrl+Shift+T
+  behaves exactly as in 0.3.32, and the delete question still warns that a
+  folder with subfolders can't come back as it was. The attempt is parked on
+  branch `bzf/nested-undo-wip`; see `nested-folder-undo-wip.md` for the open
+  findings.
+- **The delete question reads like Zen's own dialogs** (d-b3): title "Delete
+  Folder?" and one paragraph, as in Zen's Delete Space dialog. It was already
+  Zen's own dialog box (same font, spacing, buttons, radius and colours, checked
+  side by side in light and dark). Cancel stays the default button.
+- **Sticky line in the right-click menu** (r2-1): Sticky Tab and Sticky Folder
+  show the icon with a dotted line when not Sticky and a solid line in the
+  folder's colour when Sticky, with no tick, so the words line up. Screen
+  readers still get a checked/unchecked check menu item.
+
 ## 0.3.32: owner's Round 2 choices (unreleased, on branch `round2/bzf`)
 
 - **Long right-to-left folder names show their start.** Zen lays the folder

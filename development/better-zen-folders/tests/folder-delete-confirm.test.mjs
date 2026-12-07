@@ -157,8 +157,9 @@ const fakeTab = (empty = false) => ({ localName: "tab", hasAttribute: name => em
 test("0.3.32: the question names the folder, counts real tabs and is honest about subfolders", () => {
   const flat = { label: "Work", tabs: [fakeTab(true), fakeTab(), fakeTab()], allItemsRecursive: [] };
   let q = folderDeletionQuestion(flat);
-  assert.equal(q.title, "Delete Folder");
-  assert.equal(q.text, "Delete “Work” and its 2 tabs?\n\nReopen Closed Tab (Ctrl+Shift+T) brings it back.");
+  assert.equal(q.title, "Delete Folder?");
+  assert.equal(q.text, "Delete “Work” and its 2 tabs? Reopen Closed Tab (Ctrl+Shift+T) brings it back.");
+  assert.doesNotMatch(q.text, /\n/, "0.3.33: one paragraph under a question title, like Zen's own Delete Space? dialog");
 
   q = folderDeletionQuestion({ label: "Solo", tabs: [fakeTab()], allItemsRecursive: [] }, { mac: true });
   assert.match(q.text, /^Delete “Solo” and its tab\?/);
@@ -167,7 +168,7 @@ test("0.3.32: the question names the folder, counts real tabs and is honest abou
   const nested = { label: "Outer", tabs: [fakeTab(), fakeTab()], allItemsRecursive: [{ isZenFolder: true }, fakeTab()] };
   q = folderDeletionQuestion(nested);
   assert.equal(q.subfolders, 1);
-  assert.match(q.text, /\n\nIt has a subfolder, so Reopen Closed Tab \(Ctrl\+Shift\+T\) can’t bring it back as it was\.$/);
+  assert.match(q.text, /\? It has a subfolder, so Reopen Closed Tab \(Ctrl\+Shift\+T\) can’t bring it back as it was\.$/);
   q = folderDeletionQuestion({ ...nested, allItemsRecursive: [{ isZenFolder: true }, { isZenFolder: true }] });
   assert.match(q.text, /It has 2 subfolders, so/);
   assert.doesNotMatch(q.text, /brings it back/);
@@ -179,14 +180,14 @@ test("0.3.32: the question names the folder, counts real tabs and is honest abou
 test("0.3.32: an empty folder, or one with only unsaved new tabs, is not promised an undo", () => {
   let q = folderDeletionQuestion({ label: "Ideas", tabs: [fakeTab(true)], allItemsRecursive: [] });
   assert.equal(q.tabs, 0);
-  assert.equal(q.text, "Delete “Ideas”?\n\nIt’s empty, so Reopen Closed Tab (Ctrl+Shift+T) can’t bring it back.");
+  assert.equal(q.text, "Delete “Ideas”? It’s empty, so Reopen Closed Tab (Ctrl+Shift+T) can’t bring it back.");
   assert.doesNotMatch(q.text, /brings it back/);
 
   const blank = fakeTab();
   const page = fakeTab();
   const isSaveable = tab => tab === page;
   q = folderDeletionQuestion({ label: "Ideas", tabs: [blank], allItemsRecursive: [] }, { isSaveable });
-  assert.equal(q.text, "Delete “Ideas” and its tab?\n\nIts tab has no page to keep, so Reopen Closed Tab (Ctrl+Shift+T) can’t bring it back.");
+  assert.equal(q.text, "Delete “Ideas” and its tab? Its tab has no page to keep, so Reopen Closed Tab (Ctrl+Shift+T) can’t bring it back.");
   q = folderDeletionQuestion({ label: "Ideas", tabs: [blank, fakeTab()], allItemsRecursive: [] }, { isSaveable });
   assert.match(q.text, /Its tabs have no page to keep, so/);
   q = folderDeletionQuestion({ label: "Ideas", tabs: [blank, page], allItemsRecursive: [] }, { isSaveable });
@@ -225,7 +226,7 @@ test("0.3.32: Enter defaults to Cancel, and the question opens in Zen's own dial
   const [bc, modalType, title, , flags, button0] = fake.calls[0];
   assert.equal(bc, "bc");
   assert.equal(modalType, 4);
-  assert.equal(title, "Delete Folder");
+  assert.equal(title, "Delete Folder?");
   assert.equal(button0, "Delete Folder");
   assert.equal(flags & 0x03000000, 0x01000000, "button 1 (Cancel) is the default");
   fake.answer(0);

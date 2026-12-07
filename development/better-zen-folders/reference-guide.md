@@ -314,9 +314,20 @@ Both CMI FluentUI and ZenUI mappings were source-inspected;
 live combined acceptance remains manual. BZF also works without CMI. No CMI or
 Sine source files are modified.
 
-Sticky Tab and Sticky Folder keep their native checkbox semantics in every mode.
-Mod Icons and Compatibility show artwork matching **Sticky Marker** beside the label
-whether Sticky is enabled or disabled; Off removes only that artwork. The settings
+Sticky Tab and Sticky Folder keep their native checkbox semantics in every mode
+(`type="checkbox"` and `checked`; screen readers hear a "check menu item", checked
+or not, verified with the accessibility service in disposable Zen 1.25.1b).
+Since 0.3.33 (owner's choice r2-1), Mod Icons and Compatibility show the state in
+the icon instead of a tick: the folder or tab glyph with a dotted line under it when
+it isn't Sticky, and a solid line in the folder's colour when it is
+(`--better-zen-folders-sticky-menu-color`, read from the folder's
+`--better-zen-folders-folder-color`), so the label lines up with the rows above.
+The dotted line is 1.6px with round dots 2.75px apart; at real size it measured
+about 3.3:1 against Zen's light menu and 6:1 against the dark one. Because
+CMI's stylesheet drops a ticked row's start padding, the mod pins the unticked
+padding inline while the item is checked. **Folded Corner** keeps a filled corner
+for Sticky and a dotted outline for not Sticky. Off shows Firefox's tick and no
+artwork. The settings
 selector reserves a stable font-relative width for all three labels and wraps on
 narrow windows, without changing other Sine controls or saving a preference merely
 to measure layout.
@@ -645,7 +656,9 @@ remains available.
 With the middle-click setting enabled, a direct ordinary-folder header calls
 Zen's native `folder.delete()` path; Zen's own context-menu **Delete Folder**
 uses the same native path. Since 0.3.32 the middle-click first asks
-(**Ask Before Deleting a Folder**, on by default). The question is an
+(**Ask Before Deleting a Folder**, on by default). Since 0.3.33 it is worded
+like Zen's own Delete Space dialog: the title is a question ("Delete Folder?")
+and the body is one paragraph. The question is an
 `asyncConfirmEx` with `MODAL_TYPE_INTERNAL_WINDOW` (Zen's `gDialogBox`, falling
 back to a window prompt) and `BUTTON_POS_1_DEFAULT`, so Enter and Escape both
 cancel. Only one question is open at a time. Before asking and again after the
@@ -684,8 +697,9 @@ keys (0.3.32, December 2026):
   second result, because `#createTabsForSavedOrClosedTabGroup` passes only
   that group's data. The question says Ctrl+Shift+T "can't bring it back as it
   was". A fix would need the mod to redirect the shortcut to the outer closed
-  group and rebuild subfolders from each tab's restore record; not attempted
-  yet.
+  group and rebuild subfolders from each tab's restore record. One was built
+  in Round 3 (December 2026) and taken out before release after three Codex
+  reviews still found ways it could lose tabs; see `nested-folder-undo-wip.md`.
 
 For individual folder tabs, the visible X and middle-click use native removal.
 The native Close Tab command (`Ctrl+W`) also closes a folder tab instead of

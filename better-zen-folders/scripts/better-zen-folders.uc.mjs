@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.32
+// Better Zen Folders 0.3.33
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3001,22 +3001,40 @@ export class StickyFolderVisibilityManager {
     command.hidden = !eligible;command._bzfStickyTarget = eligible ? item : null;
     command.setAttribute('label',folderMenu ? 'Sticky Folder' : 'Sticky Tab');
     command.setAttribute('tooltiptext','Keep visible when containing folders are collapsed; original order is preserved.');
-    this.syncStickyMenuCheck(command);
-    // The check uses the native .menu-icon slot even when decorative icons are
-    // off. BZF's generic command class hides that slot without [image]; CMI
-    // instead hides it itself and supplies a [checked]::before checkmark.
+    const color = eligible ? stickyMenuColor(item, this.host) : null;
+    if (color) command.style?.setProperty?.(STICKY_MENU_COLOR, color);
+    else command.style?.removeProperty?.(STICKY_MENU_COLOR);
+    // With icons off the tick uses the native .menu-icon slot. BZF's generic
+    // command class hides that slot without [image]; CMI instead hides it
+    // itself and supplies a [checked]::before checkmark.
     command.classList.remove('better-zen-folders-command-item');
     command.classList.add('menuitem-iconic');
     command.style.setProperty('--menu-image', 'none');
-    // Sticky is a state checkbox, not a decorative command icon. Keep one
-    // meaning in this slot: empty when off, a check when on, in every theme.
+    // Sticky is a state, not a decorative command icon.
     command.removeAttribute('image');
-    setStickyMenuDecoration(command, this.preferences?.get?.('commandIconMode') ?? 'mod', this.host, this.preferences?.get?.('stickyMarker'));
+    this.syncStickyMenuCheck(command);
   }
   syncStickyMenuCheck(command) {
+    const mode = this.preferences?.get?.('commandIconMode') ?? 'mod';
+    const sticky = Boolean(command._bzfStickyTarget && this.isSticky(command._bzfStickyTarget));
+    command.style?.removeProperty?.('padding-inline-start');
     // Both installed Windows menu.css and CMI match presence, not value.
-    if (command._bzfStickyTarget && this.isSticky(command._bzfStickyTarget)) command.setAttribute('checked', 'true');
+    if (sticky && ['mod', 'compatibility'].includes(mode)) {
+      // Context Menu Icons clears a ticked row's leading padding to make room
+      // for its tick. This row shows no tick, so keep the unticked padding
+      // and its words stay in line with the other commands.
+      command.removeAttribute('checked');
+      const padding = this.menuItemPadding(command);
+      command.setAttribute('checked', 'true');
+      if (padding && this.menuItemPadding(command) !== padding) {
+        command.style?.setProperty?.('padding-inline-start', padding, 'important');
+      }
+    } else if (sticky) command.setAttribute('checked', 'true');
     else command.removeAttribute('checked');
+    setStickyMenuDecoration(command, mode, this.host, this.preferences?.get?.('stickyMarker'));
+  }
+  menuItemPadding(item) {
+    try { return this.host.getComputedStyle?.(item)?.paddingInlineStart || null; } catch { return null; }
   }
   handleEvent(event) {
     if (!this.started) return;
@@ -3447,7 +3465,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.32", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.33", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -6649,7 +6667,7 @@ export function folderDeletionQuestion(folder, { mac = false, isSaveable = null 
   const name = typeof folder?.label === "string" && folder.label.trim() ? folder.label.trim() : "this folder";
   const what = tabs === 1 ? "its tab" : tabs > 1 ? `its ${tabs} tabs` : "";
   const reopen = `Reopen Closed Tab (${mac ? "Cmd+Shift+T" : "Ctrl+Shift+T"})`;
-  let text = `Delete \u201c${name}\u201d${what ? ` and ${what}` : ""}?\n\n`;
+  let text = `Delete \u201c${name}\u201d${what ? ` and ${what}` : ""}? `;
   if (tabs === 0) {
     text += `It\u2019s empty, so ${reopen} can\u2019t bring it back.`;
   } else if (saveable === 0) {
@@ -6660,7 +6678,7 @@ export function folderDeletionQuestion(folder, { mac = false, isSaveable = null 
     text += `${reopen} brings it back`
       + (saveable < tabs ? `, without the new tabs that have no page yet.` : ".");
   }
-  return { title: "Delete Folder", text, subfolders, tabs, saveable };
+  return { title: "Delete Folder?", text, subfolders, tabs, saveable };
 }
 
 function sessionStoreKeepsTab(host, tab) {
@@ -9218,28 +9236,39 @@ const BZF_COMMAND_ICON_STATE = new WeakMap();
 const BZF_COMMAND_ICON_MODE = "data-better-zen-folders-command-icon-mode";
 const BZF_COMMAND_IMAGE = "--better-zen-folders-command-image";
 
+// The Sticky command shows the sidebar's own Sticky sign as its state: a
+// faint dotted line under the icon when off, a solid line in the folder's
+// colour when on (or the folded corner, outlined or filled). There is no tick,
+// so its words line up with the other commands. The item stays a checkbox
+// with a real checked state, which is what screen readers announce. With
+// icons off it keeps the plain native tick instead.
+const STICKY_MENU_ITEM_IDS = ['better-zen-folders-sticky-tab', 'better-zen-folders-sticky-folder'];
+const STICKY_MENU_COLOR = '--better-zen-folders-sticky-menu-color';
+
 export function setStickyMenuDecoration(item, mode, host = item?.ownerDocument?.defaultView, marker = 'underline') {
-  if (!item || !['better-zen-folders-sticky-tab', 'better-zen-folders-sticky-folder'].includes(item.id)) return;
+  if (!item || !STICKY_MENU_ITEM_IDS.includes(item.id)) return;
   const selector = ':scope > .better-zen-folders-sticky-menu-mark';
   if (!['mod', 'compatibility'].includes(mode)) {
     item.querySelector?.(selector)?.remove();
+    item.removeAttribute?.('data-bzf-sticky-state');
     return;
   }
+  const state = item.hasAttribute?.('checked') ? 'on' : 'off';
+  if (item.getAttribute?.('data-bzf-sticky-state') !== state) item.setAttribute('data-bzf-sticky-state', state);
   // Gecko builds these children lazily and clears its initial child content.
   // Render first, then put the decoration between the check slot and labels.
   // The labels flex to fill the row; anything after them lands at the far edge.
   item.render?.();
   const label = item.querySelector?.(':scope > .menu-text, :scope > .menu-highlightable-text');
   if (!label || !host?.document?.createElementNS) return;
+  const svgNamespace = 'http://www.w3.org/2000/svg';
   let mark = item.querySelector(selector);
   if (!mark) {
-    const svgNamespace = 'http://www.w3.org/2000/svg';
     mark = host.document.createElementNS(svgNamespace, 'svg');
     mark.setAttribute('class', 'better-zen-folders-sticky-menu-mark');
-    mark.setAttribute('viewBox', '0 0 100 100');
-    mark.setAttribute('width', '12');
-    mark.setAttribute('height', '12');
-    mark.setAttribute('fill', 'currentColor');
+    mark.setAttribute('viewBox', '0 0 16 16');
+    mark.setAttribute('width', '16');
+    mark.setAttribute('height', '16');
     mark.setAttribute('aria-hidden', 'true');
     mark.setAttribute('focusable', 'false');
     mark.setAttribute('pointer-events', 'none');
@@ -9248,22 +9277,35 @@ export function setStickyMenuDecoration(item, mode, host = item?.ownerDocument?.
   if (mark.getAttribute('data-bzf-sticky-marker') !== style) {
     mark.replaceChildren();
     mark.setAttribute('data-bzf-sticky-marker', style);
-    const path = host.document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const path = (className, d) => {
+      const node = host.document.createElementNS(svgNamespace, 'path');
+      node.setAttribute('class', className);
+      node.setAttribute('d', d);
+      mark.appendChild(node);
+    };
     if (style === 'corner') {
-      path.setAttribute('d', 'M20 0H76Q100 0 83 17L17 83Q0 100 0 76V20Q0 0 20 0Z');
+      path('better-zen-folders-sticky-menu-sign', 'M4.4 2H11.1Q14 2 12 4L4 12Q2 14 2 11.1V4.4Q2 2 4.4 2Z');
     } else {
-      path.setAttribute('d', item.id.endsWith('-folder')
-        ? 'M18 60V18Q18 12 24 12H42L52 24H76Q82 24 82 30V60Q82 66 76 66H24Q18 66 18 60Z M18 88H82'
-        : 'M24 12H76Q82 12 82 18V60Q82 66 76 66H24Q18 66 18 60V18Q18 12 24 12Z M18 88H82');
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', 'currentColor');
-      path.setAttribute('stroke-width', '10');
-      path.setAttribute('stroke-linecap', 'round');
-      path.setAttribute('stroke-linejoin', 'round');
+      path('better-zen-folders-sticky-menu-glyph', item.id.endsWith('-folder')
+        ? 'M2.5 9.5V3.6Q2.5 2.5 3.6 2.5H6.2L7.7 4.2H12.4Q13.5 4.2 13.5 5.3V9.5Q13.5 10.6 12.4 10.6H3.6Q2.5 10.6 2.5 9.5Z'
+        : 'M3.6 2.5H12.4Q13.5 2.5 13.5 3.6V9.5Q13.5 10.6 12.4 10.6H3.6Q2.5 10.6 2.5 9.5V3.6Q2.5 2.5 3.6 2.5Z');
+      path('better-zen-folders-sticky-menu-sign', 'M2.5 14H13.5');
     }
-    mark.appendChild(path);
   }
   if (mark.nextElementSibling !== label) item.insertBefore(mark, label);
+}
+
+// The folder colour the sidebar's Sticky sign uses for this item, or null
+// for the text colour. Read once each time the menu opens.
+export function stickyMenuColor(target, host = target?.ownerDocument?.defaultView) {
+  const element = target?.isZenFolder ? target : target?.localName === 'tab' ? target
+    : target?.querySelector?.('tab') ?? target;
+  try {
+    const value = host?.getComputedStyle?.(element)?.getPropertyValue?.('--better-zen-folders-folder-color')?.trim();
+    return value ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 export function setBzfCommandIcon(item, image, mode, host = item?.ownerDocument?.defaultView) {
@@ -9489,7 +9531,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.32 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.33 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
