@@ -17,6 +17,16 @@ release notes, dictionary-adapter details and test records.
   private Xvfb screen (Linux/WSL; see its docstring). It looks words up live, so it needs
   internet access.
 
+## New in 0.3.8
+
+- Academy: entries are grouped by their pointed spelling compared in Unicode NFC, so the
+  same word with its marks in a different order is one word (no look-alike suggestion).
+  Every distinct sense from rows with that spelling is shown; only repeated senses are
+  dropped. Only verbs get a part-of-speech label: the Academy's other item type
+  (`AcItemShem`) also covers adjectives and adverbs, so 0.3.7's "שם" label is gone.
+- The user README states each dictionary's terms where users choose one, and the privacy
+  section says what each dictionary receives and where API keys go.
+
 ## New in 0.3.7
 
 - The Hebrew Academy shows every entry spelled the same way, so a word that is both a verb

@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus without writing any CSS. Reorder rows, hide the
 ones you never use, rename them, group them into your own submenus, add
-separators and give any row a different icon. **Version 0.2.9.**
+separators and give any row a different icon. **Version 0.2.10.**
 
 ![The editor in Sine's settings showing the Tab menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -17,8 +17,8 @@ rows, and other mods and extensions add more. Firefox has no built-in way to
 change them, so people usually hide rows with hand-written CSS, which breaks
 when Zen renames something.
 
-This mod gives you a settings window where you can see every row of each menu
-and change it with the mouse. It also puts an icon beside every row, so you can
+This mod gives you a settings window where you can see the rows of each menu
+and change them with the mouse. It also puts an icon beside the rows, so you can
 find commands at a glance.
 
 ![Zen's Tab menu after those edits. Refresh is near the top, the Organise submenu is open showing Pin Tab, Duplicate Tab and Unload Tab, Mute Tab is gone, and every row has an icon.](screenshots/menu-result.png)
@@ -35,8 +35,7 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/context-menu-editor
 
 The mod runs JavaScript, so Sine's **Enable installing JS from unofficial
 sources** setting must be on.
-The editor opens from the gear on the mod's card in Sine Mods (Zen's settings
-window → **More settings** → **Sine Mods** in the list on the left).
+The editor: the gear on the mod's card in **More settings → Sine Mods**.
 
 ## Menus you can edit
 
@@ -56,8 +55,8 @@ also appear in the list once you have opened them. One example is Zen Site
 Appearance Toggle's toolbar menu. Rows that other mods add show the mod's name
 in a small grey tag, so you can tell where they came from.
 
-**Icons:** as soon as you install the mod, every row in the menus above gets an
-icon. A few other menus get icons too, but you can't edit them: the menu of the
+**Icons:** as soon as you install the mod, the rows in the menus above get an
+icon (rows that show a tick or a dot, such as playback speed, may have none). A few other menus get icons too, but you can't edit them: the menu of the
 address bar and other text boxes in Zen's own interface, the download menus,
 the Zen Library's menus, the extensions menu, the "…" menu in Zen's site panel,
 the tab group list and the Picture-in-Picture button on videos.
@@ -90,11 +89,13 @@ an arrow if it has a submenu, and **⋯** for more actions.
 Every change is saved straight away and shows the next time you open that menu.
 There is no overall Save button.
 
-Each list holds every row the menu can ever show, not only the ones you see
-right now. That is why the Page menu list is long (link rows, image rows,
+Each list holds the rows the menu can show, not only the ones you see right
+now. That is why the Page menu list is long (link rows, image rows,
 text-selection rows and so on), and why the Tab menu list has rows such as
 Play Tab. Zen still shows each row only where it makes sense, so a link row
-moved to the top still appears only when you right-click a link.
+moved to the top still appears only when you right-click a link. A few rows
+the editor can't recognise reliably, such as some rows another mod adds
+without an ID, aren't listed; they stay as Zen draws them.
 
 Some rows have limits, and the editor tells you why when you try:
 
@@ -188,9 +189,6 @@ Click **⋯** at the top of the editor.
   and reopen the editor.
 - **My changes don't show:** check **⋯ → Enable customization** is on, and that
   you are not holding Shift.
-- **The Mods page in Zen's settings is blank:** this is a known Sine problem in
-  Zen 1.25. Open Zen's settings window, choose **More settings**, then **Sine
-  Mods** in the list on the left.
 - **The editor says your settings can't be read:** it turns your changes off
   and offers to reset them. A copy of the old value is kept first (see
   *Privacy* below).
@@ -258,6 +256,8 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.10:** Undo turns itself off when you change settings in another
+  window, instead of failing when clicked.
 - **0.2.9:** The editor's buttons, boxes and lists now look like the rest of
   Zen's settings, with proper icons on the small buttons. Undo is greyed out
   when there is nothing to undo. Icon names such as "AI" and "Unload tab" are
