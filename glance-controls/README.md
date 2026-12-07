@@ -29,7 +29,9 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls
 ```
 
 The mod needs Sine's **Enable installing JS from unofficial sources** setting turned on.
-Its settings open from the gear on its card in Sine Mods.
+Its settings open from the gear on its card in Sine Mods. In Zen 1.25 the **Mods** button
+in Zen's Settings window opens a blank page; choose **More settings** there, then **Sine
+Mods** in the list on the left.
 
 Turn off any other mod that moves the Glance buttons, such as **Left Side Glance Buttons**.
 Used the old **Glance Button Position** mod? Install from the URL above; your settings
@@ -97,8 +99,6 @@ elsewhere to apply what you typed.
   but the height is less exact.
 - **The buttons are still where Zen puts them:** another mod that moves the Glance buttons
   is on, or this mod is turned off in Sine Mods.
-- **Sine's mods page looks empty in Zen's new Settings window:** open **More Settings**
-  there and go to Sine Mods.
 
 ## Credits and licence
 

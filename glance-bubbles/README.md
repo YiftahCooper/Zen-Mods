@@ -25,7 +25,9 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles
 ```
 
 The mod needs Sine's **Enable installing JS from unofficial sources** setting turned on.
-Its settings open from the gear on its card in Sine Mods.
+Its settings open from the gear on its card in Sine Mods. In Zen 1.25 the **Mods** button
+in Zen's Settings window opens a blank page; choose **More settings** there, then **Sine
+Mods** in the list on the left.
 
 ## Using it
 
