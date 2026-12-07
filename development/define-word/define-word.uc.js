@@ -1,8 +1,8 @@
-// Define Word 0.3.8 - generated from src/entry.js; run node build.mjs.
+// Define Word 0.3.9 - generated from src/entry.js; run node build.mjs.
 // Local candidate; native Zen verification required.
 (() => {
   // project:src/version.mjs
-  var VERSION = "0.3.8";
+  var VERSION = "0.3.9";
 
   // project:src/providers/http.mjs
   function failure(code) {
