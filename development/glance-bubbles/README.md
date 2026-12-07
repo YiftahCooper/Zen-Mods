@@ -1,8 +1,8 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-07: version 0.1.11 ([`glance-bubbles/`](../../glance-bubbles/)) is on
-`main`; 0.1.12 (new bubbles keep clear of the Glance's buttons, Title Case settings; see
-"Round 2") waits on a branch for review. Trying 0.1.0-0.1.2 turned up three problems, all
+Status on 2026-12-07: version 0.1.12 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+`main`; 0.1.13 (a loading arc that shows on any page; see "Round 3") waits on a branch for
+review. Trying 0.1.0-0.1.2 turned up three problems, all
 fixed (see "Owner feedback"); 0.1.4 was released after a final review. 0.1.5 adds
 the next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that
 (see "Owner requests on 0.1.5"). Two independent reviews and 47 native checks (see "Tests") back it.
@@ -121,7 +121,7 @@ runs its own local test pages, then four browser sessions: the main checks, a re
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
 passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux), 50 of 50 on 2026-12-07 (Zen
 1.25.1b, with the split view checks of 0.1.10 and the refused-hide check of 0.1.11), and
-60 of 60 with 0.1.12 (Round 2, after its review).
+60 of 60 with 0.1.12 (Round 2, after its review), and 62 of 62 with 0.1.13 (Round 3, after its review).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -211,6 +211,11 @@ resolution straight into `glance-bubbles/screenshots/`, on a private Xvfb screen
 right-click menu shows (see `development/tools/zenshot.py` and the script's docstring).
 Only Glance Bubbles is installed for them, so they show Zen's own button column.
 
+`tools/arc_pictures.py` draws the loading arc in light and dark Zen over a dark, a light and
+a mid-grey page, at one crop and with the arc held still, and measures its contrast (from
+the live CSS colours and from the pixels). Pass `--mod` a copy of any version's
+`glance-bubbles/` folder to compare versions.
+
 Not proven by these tests (as written on 2026-12-04; the polish pass below has since
 checked split view, dark mode and compact mode by hand): the look and feel in a real
 window on Windows, with real pages and the owner's theme; essentials, split view and
@@ -254,6 +259,53 @@ window (both mods load, no errors).
   buttons on the right (Zen's default with the sidebar on the left, or Glance Controls set
   to right) a bubble at the right edge can cover them in narrower windows (seen at 900
   and 1000 px wide, not at 1280 px).
+
+## Round 3 (2026-12-07), in 0.1.13
+
+- **The loading arc shows on any page** (owner's choice r2-3: a lighter arc in dark Zen,
+  but it must stay dark over light pages, with enough contrast in every case). The arc
+  sits on the page, outside the bubble, so its background can be anything. It is two
+  strokes on one path: an edge 5.5 px wide in the bubble's own colour
+  (`--zen-dialog-background`, #fafafa or #1c1c1c), and a 2 px core on top, so 1.75 px of
+  edge shows on each side.
+- **The core's lightness is held, not taken from the accent** (review finding 1): light Zen
+  `oklch(from accent min(l, 0.38) min(c, 0.2) h)`, dark Zen
+  `oklch(from accent max(l, 0.82) min(c, 0.04) h)`. So the core keeps the accent's hue
+  but is always dark in light Zen and light (nearly grey) in dark Zen, even with a pale
+  accent or a Space colour. Core against edge is then about 9.8:1, and for any plain page
+  colour one of the two tones contrasts at least the square root of that: 3.1:1 (the
+  worst page is the grey where both tones contrast equally).
+- **How dark Zen is told apart:** `prefers-color-scheme` does not follow Zen's theme in the
+  browser window (it stayed `light` with `zen.view.window.scheme` set to dark, Zen
+  1.25.1b), but the root's `color-scheme` does, so the core uses `light-dark()`, as Zen's
+  own `--zen-dialog-background` does.
+- **Still arc, full strength** (finding 2): with the mod's Animations off or the system's
+  reduce-motion, the arc stands still at full opacity (it was 60%).
+- **Room between bubbles** (finding 3): the arc runs from 1 px to 6.5 px beyond the bubble
+  (its edge's first half pixel lies on the bubble's hairline, same colour), and the gap
+  between bubbles placed by the mod went from 8 to 14 px, so two loading arcs never meet.
+  The ring is scaled by 1/1.06 while its bubble is hovered, so it keeps its size when the
+  bubble grows. Bubbles you drag next to each other, or the "touching" fallback of a full
+  edge, can still bring arcs together.
+- Contrast of the arc's stronger tone with the page (today's arc in brackets), Zen's
+  default accent:
+
+  | | dark | white | #808080 | #a0a0a0 | #b8b8b8 | #c8c8c8 |
+  |---|---|---|---|---|---|---|
+  | Dark Zen | 9.8 (1.2) | 17.0 (14.1) | 4.3 (3.6) | 6.5 (5.4) | 8.6 (7.1) | 10.2 (8.4) |
+  | Light Zen | 16.4 (4.5) | 10.3 (3.8) | 3.8 (1.04) | 3.9 (1.45) | 5.2 (1.92) | 6.1 (2.27) |
+
+  With a pale accent (`zen.theme.accent-color` #ffe9a8; Zen draws it as rgb(255,201,43)
+  in light Zen and rgb(102,93,67) in dark Zen): new 3.78 to 17.0 everywhere; today 1.09
+  to 11.1, under 2:1 on white and the light greys in light Zen and on #808080 in dark Zen.
+- Native suite: 62 of 62. The arc checks keep a page loading for the whole check, wait until
+  the root's computed `color-scheme` really changed, and cover light and dark Zen x motion
+  on / Animations off / reduce-motion x Zen's accent / a pale accent (12 cases): the arc is
+  fully opaque, two-tone, and its stronger tone contrasts at least 3:1 with a dark, white
+  and four grey pages. A second check measures the arc's reach (6.5 px, half the gap
+  or less) at rest and hovered.
+- `tools/arc_pictures.py` captures the same bubble with the arc shown and hidden and
+  measures only the pixels that change; it records the root's colour scheme.
 
 ## Round 2 (2026-12-07), in 0.1.12
 

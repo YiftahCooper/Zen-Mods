@@ -16,6 +16,7 @@
   #glance-bubbles-layer {
     --glance-bubble-size: 44px;
     --glance-bubble-close-size: clamp(16px, calc(var(--glance-bubble-size) * 0.46), 24px);
+    --glance-bubble-hover-scale: 1.06;
     position: absolute;
     inset: 0;
     z-index: 5;
@@ -64,7 +65,7 @@
     border-radius: 50%;
   }
   .glance-bubble:hover {
-    transform: scale(1.06);
+    transform: scale(var(--glance-bubble-hover-scale));
   }
   .glance-bubble:focus-visible {
     outline: 2px solid var(--zen-primary-color, AccentColor);
@@ -93,14 +94,35 @@
     pointer-events: none;
     overflow: visible;
     opacity: 0;
+    transition: scale 120ms ease;
   }
+  /* The arc keeps its size when the bubble grows on hover, so it never reaches further
+     towards a neighbouring bubble (the scales cancel out round the same centre). */
+  .glance-bubble:hover:not([dragging]) > .glance-bubble-ring {
+    scale: calc(1 / var(--glance-bubble-hover-scale));
+  }
+  /* Two strokes on one path, from 1px to 6.5px beyond the bubble's edge: half the 14px
+     gap the mod leaves between bubbles (GAP in the script), so two arcs never meet. The
+     edge's first half pixel lies on the bubble's hairline, which has the same colour. */
   .glance-bubble-ring > circle {
-    r: calc(50% - 2px);   /* 4px outside the bubble's edge */
+    r: calc(50% - 2.25px);
     fill: none;
-    stroke: var(--zen-primary-color, AccentColor);
-    stroke-width: 2.5;
     stroke-linecap: round;
     stroke-dasharray: 30 100;
+  }
+  /* The arc shows on any page, light, dark or in between: a core line edged on both sides
+     in the bubble's own colour (5.5px in all, the core 2px). The core takes the accent's
+     hue, with its lightness held far from the edge's whatever the accent or Space colour:
+     at most 0.38 (dark) in light Zen, at least 0.82 (light, nearly grey) in dark Zen.
+     Then one of the two tones contrasts at least 3:1 with any plain page colour. */
+  .glance-bubble-ring > .glance-bubble-arc-edge {
+    stroke: var(--zen-dialog-background, Field);
+    stroke-width: 5.5px;
+  }
+  .glance-bubble-ring > .glance-bubble-arc {
+    stroke: light-dark(oklch(from var(--zen-primary-color, AccentColor) min(l, 0.38) min(c, 0.2) h),
+                       oklch(from var(--zen-primary-color, AccentColor) max(l, 0.82) min(c, 0.04) h));
+    stroke-width: 2px;
   }
   .glance-bubble[loading] > .glance-bubble-ring {
     opacity: 1;
@@ -124,24 +146,24 @@
   @media (prefers-reduced-motion: reduce) {
     .glance-bubble,
     .glance-bubble[ready],
-    .glance-bubble-close {
+    .glance-bubble-close,
+    .glance-bubble-ring {
       transition: none;
       animation: none;
     }
     .glance-bubble[loading] > .glance-bubble-ring {
       animation: none;
-      opacity: 0.6;
     }
   }
   #glance-bubbles-layer[no-motion] .glance-bubble,
   #glance-bubbles-layer[no-motion] .glance-bubble[ready],
-  #glance-bubbles-layer[no-motion] .glance-bubble-close {
+  #glance-bubbles-layer[no-motion] .glance-bubble-close,
+  #glance-bubbles-layer[no-motion] .glance-bubble-ring {
     transition: none;
     animation: none;
   }
   #glance-bubbles-layer[no-motion] .glance-bubble[loading] > .glance-bubble-ring {
     animation: none;
-    opacity: 0.6;
   }
 
   /* Close button, shown on hover or keyboard focus: at once, then fades on the way out. */
