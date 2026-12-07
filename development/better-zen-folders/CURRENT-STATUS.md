@@ -4,6 +4,26 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.29: folder colour reaches the icon; submenu icons
+
+- **Folder icon colour without Zen Icons.** Sine loads `chrome.css` as a user
+  sheet, and Zen (1.23.2b onwards, still in 1.25b) declares
+  `--zen-folder-stroke`, `--zen-folder-front-bgcolor` and
+  `--zen-folder-behind-bgcolor` on every `zen-folder` in its author sheet, so the
+  coloured-folder rule (stroke only, not `!important`) never applied. Only Zen
+  Icons, which writes these variables inline, coloured the icon. The rule now
+  paints the whole shape as Zen Icons does (colour fill, black outline) with
+  `!important`, and stands back when the folder already has inline paint.
+- **Submenu icons.** `setBzfCommandIcon` gave `<menu>` items `menuitem-iconic`,
+  which leaves a submenu's icon slot hidden (Move to Folder in the folder menu),
+  and treated the native submenu arrow (`menupopup > menu::after`) as another
+  mod's icon, so Pinned URL kept an empty slot. Submenus now get `menu-iconic`
+  and only `::before` is checked for them.
+- Checked in disposable Zen 1.25b (Linux) profiles, with and without Zen Icons
+  and with Use Space Colour off. Unit regressions fail on 0.3.28.
+- The drag and colour diagnostics' build stamp still said 0.3.27, so two
+  version-match tests failed on 0.3.28; both stamps now say 0.3.29.
+
 ## 0.3.28: one-time URL-pin unavailable notice
 
 The "Folder URL Pins are not available" notice used to appear in every popup

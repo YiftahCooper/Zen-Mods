@@ -2188,7 +2188,7 @@ export class FolderPinPresentation {
     ];
     if (!this.urlMenu) {
       this.urlMenu = this.host.document.createXULElement('menu');this.urlMenu.id = 'better-zen-folders-url-pin-menu';
-      this.urlMenu.classList.add('menu-iconic');this.urlMenu.setAttribute('label','Pinned URL');
+      this.urlMenu.setAttribute('label','Pinned URL');
       this.urlPopup = this.host.document.createXULElement('menupopup');this.urlMenu.appendChild(this.urlPopup);
       const anchor = this.host.document.getElementById('context_unpinTab');
       this.menu.insertBefore(this.urlMenu,anchor?.parentElement === this.menu ? anchor : null);
@@ -3443,7 +3443,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.27", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.29", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -9123,6 +9123,10 @@ export function setBzfCommandIcon(item, image, mode, host = item?.ownerDocument?
     || ["checkbox", "radio"].includes(item.getAttribute?.("type"))) return;
   const state = BZF_COMMAND_ICON_STATE.get(item);
   const slot = item.querySelector?.(":scope > .menu-icon");
+  // A submenu (<menu>) shows its icon slot only with menu-iconic; menuitem-iconic
+  // leaves it hidden (toolkit menu.css). Its ::after is the native submenu arrow.
+  const submenu = item.localName === "menu";
+  const iconicClass = submenu ? "menu-iconic" : "menuitem-iconic";
   if (state) {
     const currentImage = item.getAttribute("image");
     const source = slot?.getAttribute?.("srcset") ?? null;
@@ -9134,7 +9138,7 @@ export function setBzfCommandIcon(item, image, mode, host = item?.ownerDocument?
     }
     if (state.addedClass && (!currentImage || currentImage === state.image)
       && !slot?.getAttribute?.("src")
-      && (!source || source === state.image)) item.classList?.remove?.("menuitem-iconic");
+      && (!source || source === state.image)) item.classList?.remove?.(iconicClass);
     if (item.getAttribute(BZF_COMMAND_ICON_MODE) === state.mode) item.removeAttribute(BZF_COMMAND_ICON_MODE);
     if (state.mode === "compatibility" && item.style?.getPropertyValue?.(BZF_COMMAND_IMAGE) === state.cssImage) {
       if (state.previousCss) item.style.setProperty(BZF_COMMAND_IMAGE, state.previousCss, state.previousPriority);
@@ -9156,20 +9160,20 @@ export function setBzfCommandIcon(item, image, mode, host = item?.ownerDocument?
         if (node === slot || mode === "mod") properties.push("background-image");
         if (properties.some(key => painted(style.getPropertyValue(key)))) return;
       }
-      for (const pseudo of ["::before", "::after"]) {
+      for (const pseudo of submenu ? ["::before"] : ["::before", "::after"]) {
         const style = host.getComputedStyle(item, pseudo);
         if (["content", "background-image", "mask-image"].some(key => painted(style.getPropertyValue(key)))) return;
       }
     } catch { return; }
   }
   const next = {mode, image, previousImage:item.getAttribute("image"),
-    addedClass:mode === "mod" && !item.classList?.contains?.("menuitem-iconic"),
+    addedClass:mode === "mod" && !item.classList?.contains?.(iconicClass),
     cssImage:`url("${image}")`, previousCss:item.style?.getPropertyValue?.(BZF_COMMAND_IMAGE) ?? "",
     previousPriority:item.style?.getPropertyPriority?.(BZF_COMMAND_IMAGE) ?? ""};
   BZF_COMMAND_ICON_STATE.set(item, next);
   item.setAttribute(BZF_COMMAND_ICON_MODE, mode);
   if (mode === "mod") {
-    item.classList?.add?.("menuitem-iconic");
+    item.classList?.add?.(iconicClass);
     item.setAttribute("image", image);
   } else {
     item.style?.setProperty?.(BZF_COMMAND_IMAGE, next.cssImage);
@@ -9333,7 +9337,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.27 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.29 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

@@ -121,3 +121,27 @@ test('native folder commands stay untouched while the owned Colour command chang
   }
   manager.destroy();assert.equal(subscriber,null);
 });
+
+// Break caught (0.3.28): submenus got menuitem-iconic, which leaves a <menu> icon
+// slot hidden, and the native submenu arrow in ::after was mistaken for another
+// mod's icon, leaving Pinned URL with an empty slot.
+test('submenu commands use menu-iconic and are not blocked by the native submenu arrow', () => {
+  const arrow = {getComputedStyle:(_,pseudo)=>({getPropertyValue:key=>
+    pseudo==='::after' && key==='background-image' ? 'url("chrome://global/skin/icons/arrow-right.svg")'
+      : pseudo==='::after' && key==='content' ? '""' : ''})};
+  for (const id of ['better-zen-folders-move-folder','better-zen-folders-url-pin-menu']) {
+    const item=node(id);item.localName='menu';
+    setBzfCommandIcon(item,'bzf.svg','mod',arrow);
+    assert.equal(item.getAttribute('image'),'bzf.svg',id);
+    assert.equal(item.classList.contains('menu-iconic'),true,id);
+    assert.equal(item.classList.contains('menuitem-iconic'),false,id);
+    setBzfCommandIcon(item,'bzf.svg','off',arrow);
+    assert.equal(item.getAttribute('image'),null,id);
+    assert.equal(item.classList.contains('menu-iconic'),false,id);
+  }
+  const item=node('better-zen-folders-move-folder');item.localName='menu';
+  const painted={getComputedStyle:(_,pseudo)=>({getPropertyValue:key=>
+    pseudo==='::before' && key==='background-image' ? 'url("external.svg")' : ''})};
+  setBzfCommandIcon(item,'bzf.svg','mod',painted);
+  assert.equal(item.getAttribute('image'),null,'an external ::before icon still wins');
+});

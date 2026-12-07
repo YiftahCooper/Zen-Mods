@@ -572,8 +572,9 @@ is disabled when no custom colour exists. No extra Apply or Cancel footer is
 required. The context-menu action uses a recognizable palette icon with one
 paint well showing the folder's current colour, or a neutral theme-derived
 well at the default; the BZF command-icon setting can hide that icon without removing
-the action. The colour applies to the hierarchy line. The coordinated Zen
-Icons presentation applies the same canonical colour to the complete native
+the action. The colour applies to the hierarchy line and fills the native
+folder shape with a black outline (0.3.29; before that only Zen Icons painted
+the shape). The coordinated Zen Icons presentation applies the same canonical colour to the complete native
 folder shape, keeping a recolourable selected inner icon black while the
 outline is enabled and using the custom colour when the outline is disabled.
 
