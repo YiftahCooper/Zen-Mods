@@ -1,5 +1,5 @@
 import {
-  createState, mergeInventory, pruneUnsavedAbsentRows, dropDefaultRoots, moveItem, updateItem, addSubmenu, addSeparator,
+  createState, mergeInventory, pruneUnsavedAbsentRows, keepOnlyChangedRoots, moveItem, updateItem, addSubmenu, addSeparator,
   removeItem, restoreItem, resetRoot, restoreOriginalOrder, validatePlacement,
 } from './model.mjs';
 import {textIcon} from './icons.mjs';
@@ -162,16 +162,21 @@ export function createSettingsUI(window, {store, registry, icons}) {
       inventory=registry.getInventory() || [];
       let merged=view;
       for(const root of inventory)merged=mergeInventory(merged,root.id,root.items);
-      let next = transform(merged);
-      // Every save includes the discovered view; guard all inventoried roots,
-      // including structural additions which do not go through moveItem.
+      const transformed = transform(merged);
+      let next = transformed;
+      // Guard all inventoried roots, including structural additions which do
+      // not go through moveItem.
       for (const root of inventory) next = validatePlacement(next, root.id, root.items);
       // Remembered rows that are absent now are shown for editing, but saved
       // only once they carry an edit (B4).
-      next = pruneUnsavedAbsentRows(next, store.read().state, merged, inventory);
-      // Save only the menus the user changed (b22, 0.2.11): a menu that matches
-      // the browser's own stays unsaved and keeps following it.
-      next = dropDefaultRoots(next, inventory);
+      const saved = store.read().state;
+      next = pruneUnsavedAbsentRows(next, saved, merged, inventory);
+      // Save only the menus this action changed (b22, 0.2.11). Up to 0.2.10
+      // every save stored every menu it knew, which froze untouched menus.
+      // Now a menu this action did not change is written back exactly as it
+      // was saved before (or stays unsaved), so new rows never get appended
+      // to it and nothing already saved is dropped or rewritten.
+      next = keepOnlyChangedRoots(next, transformed, merged, saved);
       store.save(next, raw);
       refresh(true);if(reopen){openTopPanel(reopen);const more=popover?.element.querySelector('.cme-appearance-more');if(more)more.open=Boolean(moreOpen);positionPopover();}announce(message); restoreFocus(focus, fallbackKey);
       return true;
@@ -405,16 +410,17 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const local = draft;
     editor.append(node('p',record.iconOwner?'This icon follows its mod. Save here to change it again.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.',{class:'cme-help'}));
     const preview = node('div',null,{class:'cme-icon-preview','aria-label':'Icon preview'});
-    // The gallery marks the icon this row would show: the chosen built-in icon, or
-    // the suggested one while Automatic is selected (b19, 0.2.11).
+    // The gallery marks the icon this row would show (b19, 0.2.11). The preview
+    // and the mark both come from this one draft record: a mod's own artwork
+    // shows until Automatic or another icon is chosen, because saving any
+    // choice here ends the mod's ownership of the icon.
+    const draftRecord = () => ({...record,icon:local.value,iconOwner:Boolean(record.iconOwner&&!local.touched),showIcon:true});
+    const draftIcon = () => { try { return icons.resolve(descriptors().find(item=>item.key===key) || {}, draftRecord(), {...view.options,showIcons:true}); } catch { return null; } };
     const chosenAsset = () => {
       if (local.value?.kind === 'asset') return `${local.value.pack}:${local.value.id}`;
       if (local.value) return null;
-      try {
-        const resolved = icons.resolve(descriptors().find(item=>item.key===key) || {}, {...record,icon:undefined,iconOwner:false,showIcon:true}, {...view.options,showIcons:true});
-        const entry = resolved?.type === 'image' ? icons.catalog().find(item=>item.src===resolved.src && item.pack===(view.options.iconPack==='zen'?'zen':'fluent')) : null;
-        return entry ? `${entry.pack}:${entry.id}` : null;
-      } catch { return null; }
+      const resolved = draftIcon();
+      return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
     };
     const markGallery = () => { const chosen=chosenAsset();
       for (const tile of editor.querySelectorAll('[data-icon-asset]')) {
@@ -426,15 +432,15 @@ export function createSettingsUI(window, {store, registry, icons}) {
       if (value?.kind === 'text') appendFittedSymbol(window,preview,value.text,32);
       else if (value?.kind === 'image') preview.append(iconImage(value.data));
       else if (value?.kind === 'asset') {const asset=icons.catalog().find(item=>item.pack===value.pack&&item.id===value.id);if(asset)preview.append(iconImage(asset.src,asset.fallbackSrc));}
-      else decorateIcon(preview,descriptors().find(item=>item.key===key),{...record,icon:undefined});
+      else decorateIcon(preview,descriptors().find(item=>item.key===key),draftRecord());
     };
     const draftButton = (text,action,callback) => button(text,callback,{'data-icon-action':action,'aria-label':`${text} icon for ${label}`});
     // One button (b18, 0.2.11): the suggested icon, shown. It replaces Automatic
     // (suggested icon, visibility kept) and Reset icon (the same, and shown).
-    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
+    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
     automatic.title='Use the icon the editor suggests for this row, and show it.';
     const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;});
-    const showLabel=node('label','Show this icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic);editor.append(previewBar);
+    const showLabel=node('label','Show This Icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic);editor.append(previewBar);
     const tabs=node('div',null,{role:'tablist','aria-label':'Icon source',class:'cme-icon-tabs'}),panels={};
     const selectTab=id=>{for(const [name,panel] of Object.entries(panels)){panel.hidden=name!==id;const tab=tabs.querySelector(`[data-icon-tab="${name}"]`);tab.setAttribute('aria-selected',String(name===id));tab.tabIndex=name===id?0:-1;}positionPopover();};
     for(const [id,title] of [['built-in','Built-in'],['image','Image'],['symbol','Symbol']]){

@@ -41,12 +41,11 @@ export function createStore(prefs,{onError=()=>{}}={}) {
   }
   return {
     read,
-    // remember:false writes without an undo step (housekeeping, not a user edit).
-    save(next,expectedRaw,{remember=true}={}){
+    save(next,expectedRaw){
       guard(expectedRaw);
       if(read().error)throw new Error('Reset the invalid saved settings before editing.');
       const encoded=serializeState(next);
-      write(encoded,expectedRaw,remember);
+      write(encoded,expectedRaw);
       return parseState(encoded);
     },
     subscribe(listener){if(disposed)return()=>{};listeners.add(listener);return()=>listeners.delete(listener);},

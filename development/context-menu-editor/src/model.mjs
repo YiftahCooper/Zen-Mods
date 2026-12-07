@@ -210,51 +210,19 @@ export function pruneUnsavedAbsentRows(state, saved, before, inventory) {
   return validateState(next);
 }
 
-/** Whether a saved menu holds nothing the user chose, so it can go unsaved and
- * follow the browser's own menu (b22, 0.2.11). Up to 0.2.10 every save stored
- * every menu, edited or not. Conservative: a menu counts as unedited only when
- * it has no menu-level setting, no row carries any choice (name, icon, icon
- * visibility, hidden, removed, mod icon, own submenu or separator), every saved
- * row is in the menu now, and each saved row keeps its native parent and native
- * order. Rows the browser added since the save may be missing. Remembered rows
- * (absent now, kept only for editing) are not part of the native menu. */
-export function rootMatchesDefault(state, rootId, descriptors) {
-  const root = state?.roots?.[rootId];
-  if (!root) return true;
-  if (Object.keys(root).some(key => key !== 'children' && key !== 'records')) return false;
-  let present;
-  try { present = descriptorsByKey((descriptors || []).filter(item => item && !item.remembered)); }
-  catch { return false; }
-  const order = new Map([...present.keys()].map((key, index) => [key, index]));
-  for (const [key, record] of Object.entries(root.records)) {
-    const item = present.get(key);
-    if (!item || item.kind !== record.kind || record.kind === 'submenu' || record.owned) return false;
-    if (record.hidden || record.removed || record.showIcon === false || record.iconOwner) return false;
-    if ('name' in record || 'icon' in record) return false;
+/** The state a settings action saves (b22, 0.2.11): its options, plus each
+ * menu the action changed (`transformed` differs from `merged`, the editable
+ * view) as it is in `next`, plus every other menu exactly as it was in `saved`.
+ * A menu the action did not touch is never added, rewritten or dropped. */
+export function keepOnlyChangedRoots(next, transformed, merged, saved) {
+  const result = validateState(next), before = saved?.roots || {};
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const id of new Set([...Object.keys(result.roots), ...Object.keys(before)])) {
+    if (!same(transformed.roots?.[id], merged.roots?.[id])) continue;
+    if (Object.hasOwn(before, id)) result.roots[id] = jsonCopy(before[id]);
+    else delete result.roots[id];
   }
-  const nativeOrder = (list, parentKey) => {
-    let last = -1;
-    for (const key of list) {
-      if (present.get(key).parentKey !== parentKey || order.get(key) < last) return false;
-      last = order.get(key);
-    }
-    return true;
-  };
-  if (!nativeOrder(root.children, null)) return false;
-  return Object.entries(root.records).every(([key, record]) => !record.children || nativeOrder(record.children, key));
-}
-
-/** The state without the saved menus that match the browser's own (see
- * rootMatchesDefault). Only menus in `inventory` are judged. Returns `state`
- * itself when nothing changes. */
-export function dropDefaultRoots(state, inventory) {
-  let next = null;
-  for (const { id, items } of inventory || []) {
-    if (!validKey(id) || !Object.hasOwn(state?.roots || {}, id) || !rootMatchesDefault(state, id, items)) continue;
-    next ??= validateState(state);
-    delete next.roots[id];
-  }
-  return next ? validateState(next) : state;
+  return validateState(result);
 }
 
 export function parseState(raw) {

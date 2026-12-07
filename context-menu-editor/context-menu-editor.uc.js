@@ -211,42 +211,15 @@
     }
     return validateState(next);
   }
-  function rootMatchesDefault(state, rootId, descriptors) {
-    const root = state?.roots?.[rootId];
-    if (!root) return true;
-    if (Object.keys(root).some((key) => key !== "children" && key !== "records")) return false;
-    let present;
-    try {
-      present = descriptorsByKey((descriptors || []).filter((item) => item && !item.remembered));
-    } catch {
-      return false;
+  function keepOnlyChangedRoots(next, transformed, merged, saved) {
+    const result = validateState(next), before = saved?.roots || {};
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    for (const id2 of /* @__PURE__ */ new Set([...Object.keys(result.roots), ...Object.keys(before)])) {
+      if (!same(transformed.roots?.[id2], merged.roots?.[id2])) continue;
+      if (Object.hasOwn(before, id2)) result.roots[id2] = jsonCopy(before[id2]);
+      else delete result.roots[id2];
     }
-    const order = new Map([...present.keys()].map((key, index) => [key, index]));
-    for (const [key, record] of Object.entries(root.records)) {
-      const item = present.get(key);
-      if (!item || item.kind !== record.kind || record.kind === "submenu" || record.owned) return false;
-      if (record.hidden || record.removed || record.showIcon === false || record.iconOwner) return false;
-      if ("name" in record || "icon" in record) return false;
-    }
-    const nativeOrder = (list, parentKey) => {
-      let last = -1;
-      for (const key of list) {
-        if (present.get(key).parentKey !== parentKey || order.get(key) < last) return false;
-        last = order.get(key);
-      }
-      return true;
-    };
-    if (!nativeOrder(root.children, null)) return false;
-    return Object.entries(root.records).every(([key, record]) => !record.children || nativeOrder(record.children, key));
-  }
-  function dropDefaultRoots(state, inventory) {
-    let next = null;
-    for (const { id: id2, items } of inventory || []) {
-      if (!validKey(id2) || !Object.hasOwn(state?.roots || {}, id2) || !rootMatchesDefault(state, id2, items)) continue;
-      next ??= validateState(state);
-      delete next.roots[id2];
-    }
-    return next ? validateState(next) : state;
+    return validateState(result);
   }
   function parseState(raw) {
     if (raw === null || raw === void 0 || raw === "") return createState();
@@ -545,12 +518,11 @@
     }
     return {
       read,
-      // remember:false writes without an undo step (housekeeping, not a user edit).
-      save(next, expectedRaw, { remember = true } = {}) {
+      save(next, expectedRaw) {
         guard(expectedRaw);
         if (read().error) throw new Error("Reset the invalid saved settings before editing.");
         const encoded = serializeState(next);
-        write(encoded, expectedRaw, remember);
+        write(encoded, expectedRaw);
         return parseState(encoded);
       },
       subscribe(listener) {
@@ -719,7 +691,7 @@
       if (signal.aborted) throw signal.reason || abortError();
     };
     function asset(entry, source) {
-      return entry ? { type: "image", src: entry.src, monochrome: true, source, ...entry.fallbackSrc ? { fallbackSrc: entry.fallbackSrc } : {} } : null;
+      return entry ? { type: "image", src: entry.src, monochrome: true, source, pack: entry.pack, id: entry.id, ...entry.fallbackSrc ? { fallbackSrc: entry.fallbackSrc } : {} } : null;
     }
     function resolve(descriptor = {}, record = {}, options = {}) {
       if (record.iconOwner) {
@@ -2649,10 +2621,12 @@
         inventory = registry.getInventory() || [];
         let merged = view;
         for (const root of inventory) merged = mergeInventory(merged, root.id, root.items);
-        let next = transform(merged);
+        const transformed = transform(merged);
+        let next = transformed;
         for (const root of inventory) next = validatePlacement(next, root.id, root.items);
-        next = pruneUnsavedAbsentRows(next, store.read().state, merged, inventory);
-        next = dropDefaultRoots(next, inventory);
+        const saved = store.read().state;
+        next = pruneUnsavedAbsentRows(next, saved, merged, inventory);
+        next = keepOnlyChangedRoots(next, transformed, merged, saved);
         store.save(next, raw);
         refresh(true);
         if (reopen) {
@@ -3037,16 +3011,19 @@
       const local = draft;
       editor.append(node("p", record.iconOwner ? "This icon follows its mod. Save here to change it again." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.", { class: "cme-help" }));
       const preview = node("div", null, { class: "cme-icon-preview", "aria-label": "Icon preview" });
-      const chosenAsset = () => {
-        if (local.value?.kind === "asset") return `${local.value.pack}:${local.value.id}`;
-        if (local.value) return null;
+      const draftRecord = () => ({ ...record, icon: local.value, iconOwner: Boolean(record.iconOwner && !local.touched), showIcon: true });
+      const draftIcon = () => {
         try {
-          const resolved = icons.resolve(descriptors().find((item) => item.key === key) || {}, { ...record, icon: void 0, iconOwner: false, showIcon: true }, { ...view.options, showIcons: true });
-          const entry = resolved?.type === "image" ? icons.catalog().find((item) => item.src === resolved.src && item.pack === (view.options.iconPack === "zen" ? "zen" : "fluent")) : null;
-          return entry ? `${entry.pack}:${entry.id}` : null;
+          return icons.resolve(descriptors().find((item) => item.key === key) || {}, draftRecord(), { ...view.options, showIcons: true });
         } catch {
           return null;
         }
+      };
+      const chosenAsset = () => {
+        if (local.value?.kind === "asset") return `${local.value.pack}:${local.value.id}`;
+        if (local.value) return null;
+        const resolved = draftIcon();
+        return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
       };
       const markGallery = () => {
         const chosen = chosenAsset();
@@ -3065,12 +3042,13 @@
         else if (value?.kind === "asset") {
           const asset = icons.catalog().find((item) => item.pack === value.pack && item.id === value.id);
           if (asset) preview.append(iconImage(asset.src, asset.fallbackSrc));
-        } else decorateIcon(preview, descriptors().find((item) => item.key === key), { ...record, icon: void 0 });
+        } else decorateIcon(preview, descriptors().find((item) => item.key === key), draftRecord());
       };
       const draftButton = (text2, action, callback) => button(text2, callback, { "data-icon-action": action, "aria-label": `${text2} icon for ${label}` });
       const automatic = draftButton("Automatic", "automatic", () => {
         local.controller?.abort();
         local.pending = false;
+        local.touched = true;
         local.value = void 0;
         local.show = true;
         show.checked = true;
@@ -3085,7 +3063,7 @@
       show.addEventListener("change", () => {
         local.show = show.checked;
       });
-      const showLabel = node("label", "Show this icon");
+      const showLabel = node("label", "Show This Icon");
       showLabel.prepend(show);
       const previewBar = node("div", null, { class: "cme-icon-preview-bar" });
       previewBar.append(preview, showLabel, automatic);
@@ -3859,7 +3837,6 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var BACKUP_FILE = "context-menu-editor-settings-backup.json";
   var VERSION = true ? "0.2.11" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
@@ -3894,7 +3871,6 @@
     let disposed = false, offStore = () => {
     }, controller = null, bridge = null, sources = null, ownerSettings = null;
     let ownerWrite = false, ownerRaw = null, markup = null, markupState = "pending", stylesheet = null, ownerWriteObserved = false;
-    let tidyTimer = null;
     const store = createStore(services.prefs, { onError: (problem) => window2.console?.warn?.("Context Menu Editor could not refresh settings.", problem) });
     const browserWindow = () => window2.browsingContext?.topChromeWindow || (/^chrome:/.test(window2.location.href) ? window2 : services.wm?.getMostRecentWindow("navigator:browser"));
     const icons = createIconService(window2, { baseURL: BASE, fetch: (...args) => browserWindow().fetch(...args) });
@@ -3923,9 +3899,6 @@
         disposed = true;
         for (const step of [
           () => offStore(),
-          () => {
-            if (tidyTimer !== null) window2.clearTimeout(tidyTimer);
-          },
           () => ownerSettings?.destroy(),
           () => bridge?.destroy(),
           () => controller?.destroy(),
@@ -3995,38 +3968,6 @@
         controller?.refresh();
         void ownerSettings?.refresh();
       };
-      let tidying = false;
-      const scheduleTidy = () => {
-        if (disposed || !started || tidyTimer !== null) return;
-        tidyTimer = window2.setTimeout(() => {
-          tidyTimer = null;
-          void tidySavedMenus();
-        }, 3e3);
-      };
-      async function tidySavedMenus() {
-        if (disposed || tidying || !controller) return;
-        tidying = true;
-        try {
-          const before = store.read();
-          if (before.error) return;
-          const next = dropDefaultRoots(before.state, controller.getInventory());
-          if (next === before.state) return;
-          const path = PathUtils.join(PathUtils.profileDir, BACKUP_FILE);
-          if (!await IOUtils.exists(path)) await IOUtils.writeUTF8(path, before.raw, { mode: "create" });
-          if (disposed || store.read().raw !== before.raw) return;
-          ownerWrite = true;
-          try {
-            services.obs?.notifyObservers(null, OWNER_WRITE_TOPIC, serializeState(next));
-            store.save(next, before.raw, { remember: false });
-          } finally {
-            ownerWrite = false;
-          }
-        } catch (problem) {
-          window2.console?.warn?.("Context Menu Editor left its saved settings as they were.", problem);
-        } finally {
-          tidying = false;
-        }
-      }
       sources = createSourceTracker(window2, {
         loadMods: loadSineMods,
         listenerInfo: (node) => listenerService?.getListenerInfoFor(node) || [],
@@ -4074,10 +4015,7 @@
             ownerWrite = false;
           }
         },
-        onInventory: () => {
-          services.obs?.notifyObservers(null, TOPIC);
-          scheduleTidy();
-        }
+        onInventory: () => services.obs?.notifyObservers(null, TOPIC)
       });
       services.obs?.addObserver(ownerWriteObserver, OWNER_WRITE_TOPIC);
       ownerWriteObserved = true;
@@ -4104,7 +4042,6 @@
       void Promise.allSettled([sources.ready, markupLoaded]).then(() => {
         started = true;
         refreshAll();
-        scheduleTidy();
       });
     }
   }

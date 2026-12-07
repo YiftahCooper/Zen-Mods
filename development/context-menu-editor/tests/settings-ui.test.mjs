@@ -134,7 +134,7 @@ test('appearance edits remain open for further changes and every global option i
 test('an explicit global icon change reclaims previously yielded icons',()=>{
  let state=mergeInventory(createState(),'content',items);state.roots.content.records.copy.iconOwner=true;const f=fixture({initial:state});
  f.el.querySelector('[data-cme-toolbar="appearance"]').click();const input=f.el.querySelector('[data-option="showIcons"]');input.checked=false;fire(f,input);
- assert.equal(f.state.options.showIcons,false);assert.equal(f.state.roots.content,undefined,'the reclaimed menu has no edit left, so it is no longer saved (b22)');f.ui.destroy();
+ assert.equal(f.state.options.showIcons,false);assert.equal(f.state.roots.content.records.copy.iconOwner,undefined);f.ui.destroy();
 });
 test('item details receives focus and moving to a collapsed submenu reveals the moved row',()=>{
  let s=mergeInventory(createState(),'content',items);s=addSubmenu(s,'content','Tools',null,1,'custom-tools');const f=fixture({initial:s});
@@ -173,6 +173,31 @@ test('0.2.11: one Automatic button picks the suggested icon and shows it; the ga
   f.el.querySelector('[data-icon-action="save"]').click();
   assert.equal(f.state.roots.content?.records.copy.icon,undefined);assert.notEqual(f.state.roots.content?.records.copy.showIcon,false);f.ui.destroy();
 });
+test('0.2.11: the gallery mark and the preview agree, for shared artwork and for a mod-owned icon',()=>{
+  const rows=[{key:'context_closeTab',kind:'command',label:'Close Tab',nativeId:'context_closeTab',parentKey:null,available:true},
+    {key:'owned',kind:'command',label:'Reload Tab',nativeId:'context_reloadTab',iconURL:PNG,parentKey:null,available:true}];
+  let initial=mergeInventory(createState(),'content',rows);initial.options.iconPack='zen';initial.roots.content.records.owned.iconOwner=true;
+  const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);
+  const chosen=()=>[...f.el.querySelectorAll('[data-icon-asset][aria-pressed="true"]')].map(tile=>`${tile.dataset.iconPack}:${tile.dataset.iconAsset}`);
+  const previewSrc=()=>f.el.querySelector('.cme-icon-preview img')?.getAttribute('src');
+  action(f,'context_closeTab','icon').click();
+  assert.deepEqual(chosen(),['zen:close'],'ZenUI Close Tab is "close", not another entry with the same artwork');
+  f.el.querySelector('[data-icon-action="cancel"]').click();
+  action(f,'owned','icon').click();
+  assert.deepEqual(chosen(),[],'a mod-owned icon is not a gallery icon');assert.equal(previewSrc(),PNG,'the preview shows the mod\'s artwork');
+  f.el.querySelector('[data-icon-action="automatic"]').click();
+  const [mark]=chosen();assert.equal(mark,'zen:reload','Automatic marks the suggested icon');
+  const tile=f.el.querySelector(`[data-icon-pack="${mark.split(':')[0]}"][data-icon-asset="${mark.split(':')[1]}"] img`);
+  assert.equal(previewSrc(),tile.getAttribute('src'),'the preview shows the marked icon');
+  f.ui.destroy();
+});
+test('b22: a save does not rewrite a menu saved by 0.2.10 that the action did not touch',()=>{
+  const initial=mergeInventory(createState(),'content',items.filter(item=>item.key!=='paste'));const before=JSON.stringify(initial.roots.content);
+  const f=fixture({initial});
+  f.el.querySelector('[data-cme-toolbar="appearance"]').click();const input=f.el.querySelector('[data-option="showIcons"]');input.checked=false;fire(f,input);
+  assert.equal(f.state.options.showIcons,false);assert.equal(JSON.stringify(f.state.roots.content),before,'the newly seen Paste row is not appended to the saved order');
+  f.ui.destroy();
+});
 test('b22: a save keeps only the menus the user changed; an unedited menu follows the browser',()=>{
   const f=fixture();
   f.notifyInventory([{id:'content',label:'Page menu',items},{id:'tabs',label:'Tab menu',items:[{key:'reload',kind:'command',label:'Reload',parentKey:null,available:true},{key:'close',kind:'command',label:'Close',parentKey:null,available:true}]}]);
@@ -204,7 +229,7 @@ test('checkbox retains ordering, name Enter saves, Escape cancels, reset uses li
 test('remove leaves a tombstone, focuses a remaining row, and restore returns the command',()=>{
   const f=fixture();action(f,'copy','remove').click();assert.equal(row(f,'copy'),null);
   assert.equal(f.state.roots.content.records.copy.removed,true);assert.ok(f.el.contains(f.dom.window.document.activeElement));
-  menuOption(f,'Restore removed items…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content,undefined,'restoring the only edit leaves nothing to save (b22)');f.ui.destroy();
+  menuOption(f,'Restore removed items…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content.records.copy.removed,false);f.ui.destroy();
 });
 test('nested keyboard move preserves the subtree and parent action ungroups one command',()=>{
   let s=mergeInventory(createState(),'content',items);s=addSubmenu(s,'content','Tools',null,1,'custom-tools');

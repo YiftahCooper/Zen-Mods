@@ -79,7 +79,8 @@ export function createIconService(window, {baseURL = DEFAULT_ICON_BASE, fetch:fe
   const check = signal => { if (signal.aborted) throw signal.reason || abortError(); };
 
   function asset(entry, source) {
-    return entry ? {type:'image',src:entry.src,monochrome:true,source,...(entry.fallbackSrc ? {fallbackSrc:entry.fallbackSrc} : {})} : null;
+    // pack and id name the exact catalog entry: two entries can share artwork (0.2.11).
+    return entry ? {type:'image',src:entry.src,monochrome:true,source,pack:entry.pack,id:entry.id,...(entry.fallbackSrc ? {fallbackSrc:entry.fallbackSrc} : {})} : null;
   }
   function resolve(descriptor = {}, record = {}, options = {}) {
     if(record.iconOwner){

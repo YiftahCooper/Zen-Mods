@@ -87,8 +87,11 @@ an arrow if it has a submenu, and **⋯** for more actions.
   goes back one step only, and is greyed out when there is nothing to undo.
 
 Every change is saved straight away and shows the next time you open that menu.
-There is no overall Save button. Only the menus you change are saved; a menu
-you never changed keeps following Zen, including rows Zen or a mod adds later.
+There is no overall Save button. From version 0.2.11 a change saves only the
+menu you changed, so a menu you never touch keeps following Zen, including rows
+Zen or a mod adds later. Menus that version 0.2.10 or older already saved stay
+saved as they were; **⋯ → Reset this menu** lets one follow Zen again (it also
+clears any changes you made to that menu).
 
 Each list holds the rows the menu can show, not only the ones you see right
 now. That is why the Page menu list is long (link rows, image rows,
@@ -115,11 +118,11 @@ Click a row's icon. The icon window has three tabs:
 - **Symbol:** type 1 to 8 characters or emoji.
 
 The icon the row will show has a coloured frame in the Built-in grid. Untick
-**Show this icon** to show no icon on that row. **Automatic** goes back to the
-icon the mod suggests for that row and ticks **Show this icon** again. Click
+**Show This Icon** to show no icon on that row. **Automatic** goes back to the
+icon the mod suggests for that row and ticks **Show This Icon** again. Click
 **Save icon** to keep your choice, or **Cancel** to leave the row as it was.
 
-![The icon window for the Organise submenu, open on the Built-in tab: the preview, Show this icon and the Automatic button on one line, a search for "folder", and the chosen Folder icon framed in the grid.](screenshots/icon-picker.png)
+![The icon window for the Organise submenu, open on the Built-in tab: the preview, Show This Icon and the Automatic button on one line, a search for "folder", and the chosen Folder icon framed in the grid.](screenshots/icon-picker.png)
 
 *Choosing an icon for the Organise submenu from the Built-in icons.*
 
@@ -245,10 +248,6 @@ Your settings are kept in your Zen profile, in the preference
 `extension.context-menu-editor.settings`. If that value can't be read, the
 editor turns your changes off and offers to reset it; it first keeps a copy in
 `extension.context-menu-editor.settings.recovery`.
-Version 0.2.11 stops saving menus you never changed. The first time it removes
-such a menu from your saved settings, it keeps a copy of the old value in the
-file `context-menu-editor-settings-backup.json` in your Zen profile folder.
-Menus you changed are not touched.
 
 **Turning the mod off** in Sine, or turning off **Enable Customization**, puts
 every menu back the way Zen draws it.
@@ -265,9 +264,9 @@ Developer notes and test records are in
   (Close Multiple Tabs, clearing downloads), and different icons for rows that
   shared one, including rows from Better Zen Folders, Glance Bubbles and Define
   Word. **Automatic** and **Reset icon** are now one button, and the Built-in
-  grid marks the icon the row will show. Only the menus you change are saved,
-  so untouched menus keep up with Zen (your old settings are backed up first).
-  Setting names are in Title Case.
+  grid marks the icon the row will show. A change now saves only the menu you
+  changed, so menus you never touch keep up with Zen; menus saved by older
+  versions are left exactly as they were. Setting names are in Title Case.
 - **0.2.10:** Undo turns itself off when you change settings in another
   window, instead of failing when clicked.
 - **0.2.9:** The editor's buttons, boxes and lists now look like the rest of

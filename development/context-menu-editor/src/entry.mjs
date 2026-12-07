@@ -1,4 +1,4 @@
-import {createState,serializeState,dropDefaultRoots} from './model.mjs';
+import {createState,serializeState} from './model.mjs';
 import {createStore} from './store.mjs';
 import {createIconService} from './icons.mjs';
 import {createMenuController} from './controller.mjs';
@@ -12,9 +12,6 @@ const TOPIC='context-menu-editor-inventory';
 // Other windows then know that write is not a user edit (see B5 in DEVELOPMENT.md).
 const OWNER_WRITE_TOPIC='context-menu-editor-owner-write';
 const BASE='chrome://sine/content/context-menu-editor/';
-// The saved settings as they were before the first clean-up of unedited menus
-// (b22, 0.2.11), in the profile folder. Written once and never overwritten.
-const BACKUP_FILE='context-menu-editor-settings-backup.json';
 // build.mjs replaces __CME_VERSION__ with theme.json's version.
 const VERSION=typeof __CME_VERSION__==='string'?__CME_VERSION__:'dev';
 
@@ -52,7 +49,6 @@ export function startContextMenuEditor(window,{Services:services}={}){
 
  let disposed=false,offStore=()=>{},controller=null,bridge=null,sources=null,ownerSettings=null;
  let ownerWrite=false,ownerRaw=null,markup=null,markupState='pending',stylesheet=null,ownerWriteObserved=false;
- let tidyTimer=null;
  const store=createStore(services.prefs,{onError:problem=>window.console?.warn?.('Context Menu Editor could not refresh settings.',problem)});
  const browserWindow=()=>window.browsingContext?.topChromeWindow||(/^chrome:/.test(window.location.href)?window:services.wm?.getMostRecentWindow('navigator:browser'));
  // about:preferences blocks external fetches through its document CSP. Keep
@@ -77,7 +73,6 @@ export function startContextMenuEditor(window,{Services:services}={}){
    disposed=true;
    for(const step of [
     ()=>offStore(),
-    ()=>{if(tidyTimer!==null)window.clearTimeout(tidyTimer);},
     ()=>ownerSettings?.destroy(),
     ()=>bridge?.destroy(),
     ()=>controller?.destroy(),
@@ -138,35 +133,6 @@ export function startContextMenuEditor(window,{Services:services}={}){
    controller?.refresh();
    void ownerSettings?.refresh();
   };
-  // Up to 0.2.10 every save stored every menu, edited or not, which froze
-  // unedited menus in their old order. Once the menus are known, drop the saved
-  // menus that match the browser's own (b22, 0.2.11). Menus with any edit stay
-  // exactly as saved. The old value is backed up to a file first; without a
-  // backup nothing is changed. Runs again only when the menus change.
-  let tidying=false;
-  const scheduleTidy=()=>{
-   if(disposed||!started||tidyTimer!==null)return;
-   tidyTimer=window.setTimeout(()=>{tidyTimer=null;void tidySavedMenus();},3000);
-  };
-  async function tidySavedMenus(){
-   if(disposed||tidying||!controller)return;
-   tidying=true;
-   try{
-    const before=store.read();
-    if(before.error)return;
-    const next=dropDefaultRoots(before.state,controller.getInventory());
-    if(next===before.state)return;
-    const path=PathUtils.join(PathUtils.profileDir,BACKUP_FILE);
-    if(!await IOUtils.exists(path))await IOUtils.writeUTF8(path,before.raw,{mode:'create'});
-    if(disposed||store.read().raw!==before.raw)return;
-    ownerWrite=true;
-    try{
-     services.obs?.notifyObservers(null,OWNER_WRITE_TOPIC,serializeState(next));
-     store.save(next,before.raw,{remember:false});
-    }finally{ownerWrite=false;}
-   }catch(problem){window.console?.warn?.('Context Menu Editor left its saved settings as they were.',problem);}
-   finally{tidying=false;}
-  }
   sources=createSourceTracker(window,{
    loadMods:loadSineMods,
    listenerInfo:node=>listenerService?.getListenerInfoFor(node)||[],
@@ -210,7 +176,7 @@ export function startContextMenuEditor(window,{Services:services}={}){
      store.save(next,before.raw);
     }finally{ownerWrite=false;}
    },
-   onInventory:()=>{services.obs?.notifyObservers(null,TOPIC);scheduleTidy();}});
+   onInventory:()=>services.obs?.notifyObservers(null,TOPIC)});
   services.obs?.addObserver(ownerWriteObserver,OWNER_WRITE_TOPIC);ownerWriteObserved=true;
   offStore=store.subscribe(()=>{
    if(ownerWrite){ownerRaw=null;return;}
@@ -227,7 +193,7 @@ export function startContextMenuEditor(window,{Services:services}={}){
     window.queueMicrotask(()=>{if(!disposed)controller.refresh();});
    },
   });
-  void Promise.allSettled([sources.ready,markupLoaded]).then(()=>{started=true;refreshAll();scheduleTidy();});
+  void Promise.allSettled([sources.ready,markupLoaded]).then(()=>{started=true;refreshAll();});
  }
 }
 
