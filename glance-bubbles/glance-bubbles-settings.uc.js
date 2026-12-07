@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.9: settings page
+// Glance Bubbles 0.1.10: settings page
 // Turns the "Bubble size" number box in Sine's settings for this mod into a slider with
 // a live preview. Without this script (or if Sine changes its settings page) the number
 // box still works on its own.
@@ -35,8 +35,11 @@
     .glance-bubbles-size { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
     .glance-bubbles-size input[type="range"] { width: 180px; margin: 0; accent-color: var(--zen-primary-color, AccentColor); }
     .glance-bubbles-size output { min-width: 4.5em; text-align: end; font-variant-numeric: tabular-nums; }
-    .glance-bubbles-preview { display: flex; height: ${MAX + 24}px; margin: 6px 0 12px; border-radius: 8px;
-      overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+    /* Sine gives every row of the dialog width: 100% plus side padding; border-box and no
+       padding keep the preview inside the dialog, in line with the rows above. */
+    .sineItemPreferenceDialogContent > .glance-bubbles-preview, .glance-bubbles-preview {
+      display: flex; box-sizing: border-box; width: 100%; padding: 0; height: ${MAX + 24}px; margin: 6px 0 12px;
+      border-radius: 8px; overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
     .glance-bubbles-preview > div { flex: 1; display: flex; align-items: center; justify-content: center; }
     .glance-bubbles-preview .light { background: #f4f4f5; }
     .glance-bubbles-preview .dark { background: #1c1c1f; }

@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.9
+// Glance Bubbles 0.1.10
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -353,6 +353,10 @@
     if (page.pinned) gBrowser.unpinTab(page);
     if (gBrowser.selectedTab === page) gBrowser.selectedTab = home;
     gBrowser.hideTab(page);
+    // From a tab in split view, Zen leaves the page's panel marked as the shown one, and
+    // it covers the split with a blank page (Zen 1.25.1b). A hidden page is never shown.
+    const panel = page.linkedBrowser?.closest('.browserSidebarContainer');
+    if (panel?.classList.contains('deck-selected') && gBrowser.selectedTab !== page) panel.classList.remove('deck-selected');
     link(page, home);
     savePosition(page, spot);
     return true;
@@ -864,7 +868,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.9', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.10', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

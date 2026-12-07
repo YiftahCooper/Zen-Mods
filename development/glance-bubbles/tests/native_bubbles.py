@@ -104,7 +104,8 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.9' and r['tpl'], r)
+    version = json.loads((MOD / 'theme.json').read_text())['version']
+    check('mod loads and adds Minimise to the Glance template', r['api'] == version and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -529,6 +530,25 @@ def run_checks(z):
           and r.get('box') == '60' and r.get('samples') == [60, 60], r)
     check('turning the mod off removes the slider; turning it on brings it back',
           r.get('offScript') is False and r.get('offStyle') is False and r.get('onSlider'), r)
+
+    # A Glance opened from a tab in split view (0.1.10): after Minimise both halves of the
+    # split show again; Zen 1.25.1b left the page's panel covering them with a blank page.
+    r = js('''const a = await T.home(arguments[0]); const b = await T.home(arguments[1]);
+        gZenViewSplitter.splitTabs([a, b]); await sleep(1200); gBrowser.selectedTab = a; await sleep(400);
+        const p = await T.glance(arguments[2]); await T.clickMinimise(); await sleep(300);
+        const panel = t => t.linkedBrowser.closest('.browserSidebarContainer');
+        const shown = [...document.getElementById('tabbrowser-tabpanels').children].filter(c => c.classList.contains('deck-selected'));
+        const out = {split: gZenViewSplitter.currentView >= 0, hidden: p.hidden, bubble: T.bubbles().length,
+                     pageShown: shown.includes(panel(p)), halves: [a, b].map(t => Math.round(panel(t).getBoundingClientRect().width))};
+        await T.click(T.bubbles()[0]); await until(() => p.hasAttribute('zen-glance-tab') && !G.animatingOpen); await sleep(300);
+        out.restored = p.hasAttribute('zen-glance-tab');
+        G.closeGlance({}); await until(() => !p.isConnected); await sleep(300);
+        out.splitAfter = gZenViewSplitter.currentView >= 0;
+        await T.closeAll(); return out;''',
+        BASE + '/split-a', BASE + '/split-b', BASE + '/split-glance')
+    check('from a tab in split view, Minimise leaves both halves showing and the bubble restores the Glance',
+          r['split'] and r['hidden'] and r['bubble'] == 1 and not r['pageShown'] and all(w > 100 for w in r['halves'])
+          and r['restored'] and r['splitAfter'], r)
 
     errors = js('''return Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
         && /glance-bubbles/.test(m.sourceName + ' ' + m.errorMessage)).map(m => m.errorMessage);''')
