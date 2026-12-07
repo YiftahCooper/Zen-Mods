@@ -17,6 +17,36 @@ release notes, dictionary-adapter details and test records.
   private Xvfb screen (Linux/WSL; see its docstring). It looks words up live, so it needs
   internet access.
 
+## New in 0.3.9
+
+- **Lexicala removed** (a small free limit, and better dictionaries are available). The
+  provider, its Configure field, sign-up button and note, its RapidAPI request path and
+  its `lexicala.com` link host are gone. A Hebrew default set to `lexicala-he` is cleared
+  at startup, so the Academy (the default) is used; other settings are untouched. A key
+  saved for Lexicala is deleted the next time Configure loads keys with credential
+  storage unlocked (`forgetRetired` in `credentials.sys.mjs`); it never prompts for the
+  Primary Password, and nothing can read or set that key any more.
+- **Wiktionary identifies the mod** (Wikimedia's User-Agent policy): every English and
+  Hebrew Wiktionary request carries
+  `Api-User-Agent: DefineWord/<version> (https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word)`.
+  The contact is the mod's GitHub page, never an email address.
+- **Milog works again.** Its 403 came from Milog's own server (nginx, behind Cloudflare),
+  not from a Cloudflare challenge: pages Cloudflare had cached answered 200, pages that
+  reached the server answered 403. On 7 December 2026, from a disposable Zen 1.25.1b, a
+  request with Zen's Firefox User-Agent and the mod's usual headers got 403 for an
+  uncached word, while the same request naming the mod in `User-Agent` got 200 (a plain
+  curl request also got 200). So the server turns away requests that claim to be a
+  browser without a page visit's other headers, and serves clients that say what they
+  are. The mod now sends `User-Agent: DefineWord/<version> (…)` to Milog only. It does
+  not imitate a browser or solve any challenge, and it sends no cookies. Milog's
+  robots.txt disallows only `/Research/`. This depends on Milog keeping that policy; if
+  it starts refusing identified clients, the popup again says the dictionary refused the
+  request. Milog's terms (copying and reorganising content need written permission) are
+  unchanged and still stated in the user README.
+- Configure: setting labels in Title Case (Popup Base Text Size, Keyboard Shortcut,
+  Current Shortcut, Dictionary API Keys, each key field, and the Sine settings).
+  Buttons and help text keep sentence case.
+
 ## New in 0.3.8
 
 - Academy: entries are grouped by their pointed spelling compared in Unicode NFC, so the
@@ -48,6 +78,7 @@ restored, with real key presses), the menu-icon and text-size settings, and the
 missing-key message for Merriam-Webster. Milog answered HTTP 403 to every request from the
 mod. English Wiktionary answered HTTP 429 (retry after 10 s) after about fifteen quick
 lookups from one machine. Merriam-Webster and Lexicala were not tested with real keys.
+(0.3.9: Milog answers again; see above. Lexicala is removed.)
 
 Look up selected English and Hebrew words in a compact popup. Select a word, right-click **Define**, or press **Ctrl+Alt+D**. Edit the search field and press Enter to look up another word; the language is detected automatically. Change dictionaries with the top-right selector. Hebrew definitions use right-to-left text.
 
@@ -93,25 +124,20 @@ Update through Sine, then restart Zen once to load the updated selection module.
 | Hebrew | האקדמיה ללשון העברית (default for new settings) | No key |
 | Hebrew | מילוג | No key; public-page adapter |
 | Hebrew | ויקימילון | No key |
-| Hebrew | Lexicala Hebrew (test) | Approved API access and RapidAPI key |
 
 Set defaults in **Sine → Define Word → Configure**. A failed lookup does not switch providers. Dictionary coverage varies, especially for Hebrew inflections. Wiktionary can retry without niqqud; English searches can retry lowercase. The popup labels a different dictionary headword. Requests time out after ten seconds and show an error instead of loading indefinitely. If a provider is unavailable, retry or choose another dictionary; the mod does not silently substitute a different source.
 
 **Merriam-Webster:** [register for API keys](https://dictionaryapi.com/register/index), request Collegiate Dictionary and Learner’s Dictionary, and complete the required verification. Paste each key into its matching masked field under **Configure → Dictionary API keys**. Then select that dictionary. The two products use separate keys.
 
-**Lexicala test:** obtain access through [Lexicala on RapidAPI](https://rapidapi.com/kdictionaries/api/lexicala1); provider approval may be required. Save its **X-RapidAPI-Key** in the Lexicala field, then select **Lexicala Hebrew (test)**. Try familiar words such as `מדריך`, `הבית`, `מחשב` and `טלפון` and check the displayed headword and meaning. These examples are test inputs, not verified coverage claims.
-
-Lexicala uses its Global Hebrew monolingual resource. Each explicit lookup makes one request; typing makes none, as for every dictionary that needs an API key, Merriam-Webster included. Matching words come from that response, and selecting one costs another request. The candidate examines the first ten returned entries and shows up to eight alternatives. Broad morphology/stem matching may return related words or phrases; the displayed headword identifies the result. Definitions are not cached. [The advertised free plan](https://api.lexicala.com/plans/) allows 200 requests/month; confirm current limits and terms before subscribing. Published terms require prior consent for dictionary-product use or entry display. A free subscription alone does not establish that permission.
-
 The Academy adapter uses its public keyless dictionary interface, preserves vocalized headwords and explicit inflection mappings, and displays alternative entries. It does not silently treat a prefix suggestion as an exact definition. Academy content is based on Milon HaHoveh; its [terms](https://hebrew-academy.org.il/תנאי-שימוש/) permit study/research with attribution and restrict commercial use. The endpoint has no published third-party quota or stability guarantee.
 
-Milog lookups read the requested public word page without executing site scripts. Definitions and examples remain separate; no remote autocomplete requests are made. This adapter depends on the site's HTML structure. Milog's [terms](https://milog.co.il/ראשי/a/תנאי_השימוש_של_מילוג) restrict copying and reorganization without written consent; inclusion of this local test adapter does not claim provider approval. Source attribution and entry links are preserved.
+Milog lookups read the requested public word page without executing site scripts, and name the mod in `User-Agent` (0.3.9). Definitions and examples remain separate; no remote autocomplete requests are made. This adapter depends on the site's HTML structure. Milog's [terms](https://milog.co.il/ראשי/a/תנאי_השימוש_של_מילוג) restrict copying and reorganization without written consent; inclusion of this local test adapter does not claim provider approval. Source attribution and entry links are preserved.
 
 Existing valid default dictionary preferences are preserved on update. Select the Academy or Milog in Configure or in the popup to try them.
 
 ## Settings and popup
 
-- **Search:** edit the prefilled word and press Enter or Search. Wiktionary and the Academy offer autocomplete; Merriam-Webster offers matching headwords and spelling suggestions when a search runs. English Wiktionary suggestions are checked for English entries and can propose spelling corrections. Milog, Free Dictionary API, Merriam-Webster and this Lexicala test do not request suggestions while typing; dictionaries that need an API key never do, so typing spends none of their request quota. Use arrow keys and Enter to select a match.
+- **Search:** edit the prefilled word and press Enter or Search. Wiktionary and the Academy offer autocomplete; Merriam-Webster offers matching headwords and spelling suggestions when a search runs. English Wiktionary suggestions are checked for English entries and can propose spelling corrections. Milog, Free Dictionary API and Merriam-Webster do not request suggestions while typing; dictionaries that need an API key never do, so typing spends none of their request quota. Use arrow keys and Enter to select a match.
 - **Text size:** type a base size from 10–32 px in Configure. Headings, definitions and controls scale proportionally.
 - **Resize:** drag any edge or corner. There is no triangle icon; the resize cursor appears on hover. Width and height are remembered across sessions. On opening, the displayed size is limited to the available space so it does not cover the selected word. With the corner focused, arrow keys resize, Shift makes larger steps, and Home or double-click resets.
 - **Position:** opens near the selected word, below or above it as space allows. Drag the top header to move it, or focus the header and use arrow keys. Definition text can be selected and copied. Each new selection gets a fresh position. When selection geometry is unavailable for a context-menu lookup, its click location is used. Keyboard invocation without geometry falls back beside the content area.
@@ -136,6 +162,6 @@ Disposable headless Linux and Windows 11 Zen **1.23.2b / Gecko 157.0.1**, with p
 
 Define and explicit searches send the word to the selected dictionary. Keyless providers with autocomplete also receive edited queries after a short pause. Requests omit cookies and page URL/context, reject redirects, and time out. Password selections are excluded. No persistent lookup history or telemetry is added.
 
-Keys remain in Firefox credential storage. Merriam-Webster keys go only to its API; the Lexicala key goes in a header only to its RapidAPI search endpoint. Clearing a key field in Configure deletes that dictionary's saved credential. Uninstalling the mod does not automatically erase keys.
+Keys remain in Firefox credential storage. Merriam-Webster keys go only to its API. Clearing a key field in Configure deletes that dictionary's saved credential. Uninstalling the mod does not automatically erase keys.
 
-Definitions render as text. **View dictionary entry** opens the original page when a safe entry URL is available; Lexicala currently provides an attribution link only. Dictionary content and trademarks retain their owners' rights. [Merriam-Webster attribution](assets/README.md). [Mozilla Public License 2.0](LICENSE). [All mods](../README.md).
+Definitions render as text. **View dictionary entry** opens the original page when a safe entry URL is available. Dictionary content and trademarks retain their owners' rights. [Merriam-Webster attribution](assets/README.md). [Mozilla Public License 2.0](LICENSE). [All mods](../README.md).

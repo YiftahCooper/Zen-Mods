@@ -25,10 +25,16 @@ test('locked credentials never downgrade storage or expose a key',async()=>{
   const credentials=createCredentials({isLoggedIn:false},()=>{throw Error('should not create');});await assert.rejects(credentials.set('mw-collegiate','secret'),/credential-unavailable/);await assert.rejects(credentials.get('mw-collegiate'),/credential-unavailable/);await assert.rejects(credentials.set('other','secret'));
 });
 
-test('Lexicala uses its own credential realm and can be removed independently',async()=>{
-  const entries=[];const manager={isLoggedIn:true,findLogins:(origin,form,realm)=>entries.filter(e=>e.origin===origin&&e.httpRealm===realm),addLoginAsync:async e=>entries.push(e),removeLogin:e=>entries.splice(entries.indexOf(e),1)};
-  const credentials=createCredentials(manager,fields=>fields);await credentials.set('lexicala-he','fixture-lexicala-key');await credentials.set('mw-collegiate','fixture-mw-key');
-  assert.equal(await credentials.get('lexicala-he'),'fixture-lexicala-key');assert.equal(entries[0].httpRealm,'define-word:lexicala-he');await credentials.remove('lexicala-he');assert.equal(await credentials.get('lexicala-he'),null);assert.equal(await credentials.get('mw-collegiate'),'fixture-mw-key');
+test('0.3.9: a key saved for the removed Lexicala dictionary is deleted without a prompt, and only while storage is unlocked',async()=>{
+  const entries=[{origin:'https://define-word.invalid',httpRealm:'define-word:lexicala-he',username:'api-key',password:'fixture-lexicala-key'},{origin:'https://define-word.invalid',httpRealm:'define-word:mw-collegiate',username:'api-key',password:'fixture-mw-key'}];
+  let loggedIn=false,prompts=0;
+  const manager={get isLoggedIn(){return loggedIn;},findLogins:(origin,form,realm)=>entries.filter(e=>e.origin===origin&&e.httpRealm===realm),addLoginAsync:async e=>entries.push(e),removeLogin:e=>entries.splice(entries.indexOf(e),1)};
+  const credentials=createCredentials(manager,fields=>fields,async()=>{prompts++;});
+  assert.equal(await credentials.forgetRetired(),0);assert.equal(entries.length,2,'locked storage: nothing is removed');assert.equal(prompts,0);
+  loggedIn=true;
+  await assert.rejects(credentials.get('lexicala-he'),/credential-unavailable/);await assert.rejects(credentials.set('lexicala-he','fixture'),/credential-unavailable/);
+  assert.equal(await credentials.forgetRetired(),1);assert.deepEqual(entries.map(e=>e.httpRealm),['define-word:mw-collegiate']);
+  assert.equal(await credentials.get('mw-collegiate'),'fixture-mw-key');assert.equal(await credentials.forgetRetired(),0);assert.equal(prompts,0);
 });
 
 test('recreating the mod credential service reads existing version-independent Merriam-Webster keys without rewriting them',async()=>{

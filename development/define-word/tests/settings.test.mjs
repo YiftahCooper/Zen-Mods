@@ -9,7 +9,8 @@ test('settings default to working public dictionaries and reject a language mism
 });
 test('Hebrew fallback uses Academy while preserving a previously selected valid dictionary',()=>{
   const p=store();p.values.set('extension.define-word.hebrew','wiktionary-he');assert.equal(readSettings(p).hebrewProvider,'wiktionary-he');
-  p.values.set('extension.define-word.hebrew','lexicala-he');assert.equal(readSettings(p).hebrewProvider,'lexicala-he');
+  // Lexicala was removed in 0.3.9: a saved choice of it falls back to the Academy.
+  p.values.set('extension.define-word.hebrew','lexicala-he');assert.equal(readSettings(p).hebrewProvider,'academy-he');
   p.values.set('extension.define-word.hebrew','not-a-provider');assert.equal(readSettings(p).hebrewProvider,'academy-he');
 });
 test('popup font preference accepts supported sizes and safely defaults invalid values',()=>{const p=store();assert.equal(readSettings(p).textSize,14);p.values.set('extension.define-word.text-size','20');assert.equal(readSettings(p).textSize,20);p.values.set('extension.define-word.text-size','1000');assert.equal(readSettings(p).textSize,14);});

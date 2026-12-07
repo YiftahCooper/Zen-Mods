@@ -1,26 +1,25 @@
 // Define Word 0.3.8 - generated from src/entry.js; run node build.mjs.
 // Local candidate; native Zen verification required.
 (() => {
+  // project:src/version.mjs
+  var VERSION = "0.3.8";
+
   // project:src/providers/http.mjs
   function failure(code) {
     return Object.assign(new Error(code), { code });
   }
-  async function request(url, { fetch, signal, key, lexicalaKey }, format) {
+  var CLIENT_AGENT = `DefineWord/${VERSION} (https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word)`;
+  async function request(url, { fetch, signal, key }, format) {
     try {
       const target = new URL(url);
-      const lexicala = target.hostname === "lexicala1.p.rapidapi.com";
       const headers = { Accept: format === "json" ? "application/json" : "text/html" };
-      if (lexicala || lexicalaKey !== void 0) {
-        if (!safeUrl(url, ["lexicala1.p.rapidapi.com"]) || target.port || target.pathname !== "/search" || target.hash) throw failure("unavailable");
-        if (typeof lexicalaKey !== "string" || !lexicalaKey.trim()) throw failure("missing-key");
-        if (lexicalaKey.length > 4096 || /[\x00-\x20\x7f]/.test(lexicalaKey)) throw failure("unavailable");
-        headers["X-RapidAPI-Key"] = lexicalaKey;
-        headers["X-RapidAPI-Host"] = "lexicala1.p.rapidapi.com";
-      } else if (!safeUrl(url, ["api.dictionaryapi.dev", "en.wiktionary.org", "he.wiktionary.org", "www.dictionaryapi.com", "kalanit.hebrew-academy.org.il", "milog.co.il"]) || target.port) throw failure("unavailable");
+      if (!safeUrl(url, ["api.dictionaryapi.dev", "en.wiktionary.org", "he.wiktionary.org", "www.dictionaryapi.com", "kalanit.hebrew-academy.org.il", "milog.co.il"]) || target.port) throw failure("unavailable");
       if (target.hostname === "kalanit.hebrew-academy.org.il" && (target.pathname !== "/api/Ac/" || format !== "json")) throw failure("unavailable");
       if (format === "html" && target.hostname !== "milog.co.il") throw failure("unavailable");
+      if (target.hostname.endsWith(".wiktionary.org")) headers["Api-User-Agent"] = CLIENT_AGENT;
+      if (target.hostname === "milog.co.il") headers["User-Agent"] = CLIENT_AGENT;
       const init = { signal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", headers };
-      if (key !== void 0 || lexicala || lexicalaKey !== void 0) init.cache = "no-store";
+      if (key !== void 0) init.cache = "no-store";
       const response = await fetch(url, init);
       if (response.status === 404) return null;
       if (response.status === 401) throw failure("unauthorized");
@@ -256,51 +255,8 @@
     };
   }
 
-  // project:src/providers/lexicala.mjs
-  var hebrewText = (value) => {
-    const valueText = text(value);
-    return /[\u05d0-\u05ea]/u.test(valueText) ? valueText : "";
-  };
-  var unpointed = (value) => text(value).normalize("NFD").replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu, "");
-  function parseLexicalaHebrew(data, query = "") {
-    if (!data || !Array.isArray(data.results) || data.error || data.message) throw failure("unavailable");
-    const entries = [];
-    for (const entry of data.results) {
-      if (!entry || entry.language !== "he" || !Array.isArray(entry.senses)) continue;
-      const head = Array.isArray(entry.headword) ? entry.headword[0] : entry.headword;
-      const headword = hebrewText(typeof head === "string" ? head : head?.text);
-      if (!headword) continue;
-      const senses2 = [];
-      for (const sense of entry.senses) {
-        const definition = hebrewText(sense?.definition);
-        if (!definition) continue;
-        const examples = Array.isArray(sense.examples) ? sense.examples.map((example) => hebrewText(example?.text)).filter(Boolean).slice(0, 3) : [];
-        senses2.push({ partOfSpeech: text(entry.pos) || text(head?.pos), text: definition, examples });
-        if (senses2.length === 20) break;
-      }
-      if (senses2.length) entries.push({ headword, senses: senses2 });
-    }
-    if (!entries.length) return null;
-    const selected = entries.find((entry) => entry.headword.normalize("NFC") === text(query).normalize("NFC")) || entries.find((entry) => unpointed(entry.headword) === unpointed(query)) || entries[0];
-    const identity = selected.headword, senses = [], matches = [], seen = /* @__PURE__ */ new Set([identity]);
-    for (const entry of entries) {
-      const word = entry.headword;
-      if (word === identity) senses.push(...entry.senses.slice(0, 20 - senses.length));
-      else if (!seen.has(word) && matches.length < 8) {
-        seen.add(word);
-        matches.push({ word: entry.headword, language: "he" });
-      }
-    }
-    return { headword: selected.headword, language: "he", senses, matches, attribution: { label: "Lexicala · K Dictionaries", url: "https://lexicala.com/" } };
-  }
-  var lexicalaHebrew = { id: "lexicala-he", label: "Lexicala Hebrew (test)", language: "he", keyRequired: true, supportsFallback: false, suggestionsLabel: null, async lookup(options) {
-    const params = new URLSearchParams({ source: "global", language: "he", text: options.query, morph: "true", analyzed: "true", page: "1", "page-length": "10" });
-    const data = await requestJson(`https://lexicala1.p.rapidapi.com/search?${params}`, { fetch: options.fetch, signal: options.signal, lexicalaKey: options.key });
-    return data === null ? null : parseLexicalaHebrew(data, options.query);
-  } };
-
   // project:src/providers/academy.mjs
-  var unpointed2 = (value) => text(value).normalize("NFD").replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu, "");
+  var unpointed = (value) => text(value).normalize("NFD").replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu, "");
   var displayWord = (value) => text(value).replace(/_פועל$/u, "");
   var wordKey = (value) => displayWord(value).normalize("NFC");
   function rows(data) {
@@ -319,12 +275,12 @@
     return words.slice(0, 8).map((word) => ({ word, language: "he" }));
   }
   function sourceMatches(row, query) {
-    const wanted = unpointed2(query);
-    if ([row.keyword, row.keywordWithoutNikud, row.ktiv_male, row.menukad].some((value) => unpointed2(displayWord(value)) === wanted)) return true;
+    const wanted = unpointed(query);
+    if ([row.keyword, row.keywordWithoutNikud, row.ktiv_male, row.menukad].some((value) => unpointed(displayWord(value)) === wanted)) return true;
     const title = text(row.title), separator = title.indexOf(" > ");
     if (separator < 0) return false;
     const form = title.slice(0, separator);
-    return unpointed2(form.replace(/\s*\([^)]*\)\s*$/u, "")) === wanted || [...form.matchAll(/\(([^)]+)\)/gu)].some((match) => unpointed2(match[1]) === wanted);
+    return unpointed(form.replace(/\s*\([^)]*\)\s*$/u, "")) === wanted || [...form.matchAll(/\(([^)]+)\)/gu)].some((match) => unpointed(match[1]) === wanted);
   }
   function definitionText(html, parseDocument) {
     const document2 = parseDocument(html);
@@ -347,7 +303,7 @@
     return { headword, language: "he", senses, matches: candidates(entries, headword), sourceUrl, attribution: { label: "האקדמיה ללשון העברית · מילון ההווה", url: sourceUrl } };
   }
   async function search(options) {
-    return requestJson(`https://kalanit.hebrew-academy.org.il/api/Ac/?${new URLSearchParams({ SearchString: unpointed2(options.query) })}`, options);
+    return requestJson(`https://kalanit.hebrew-academy.org.il/api/Ac/?${new URLSearchParams({ SearchString: unpointed(options.query) })}`, options);
   }
   var academyHebrew = {
     id: "academy-he",
@@ -373,7 +329,7 @@
   };
 
   // project:src/providers/milog.mjs
-  var unpointed3 = (value) => text(value).normalize("NFD").replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu, "");
+  var unpointed2 = (value) => text(value).normalize("NFD").replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu, "");
   var lookupUrl = (query) => `https://milog.co.il/${encodeURIComponent(query.replace(/\s+/gu, "_").replace(/\//gu, "_slash_"))}`;
   function plain2(node, remove = "script,style,iframe,object,template") {
     const copy = node.cloneNode(true);
@@ -398,7 +354,7 @@
       }
       if (senses.length) entries.push({ headword, senses, sourceUrl: safeUrl(title.getAttribute("href"), ["milog.co.il"]) || lookupUrl(query) });
     }
-    const selected = entries.find((entry) => entry.headword.normalize("NFC") === text(query).normalize("NFC")) || entries.find((entry) => unpointed3(entry.headword) === unpointed3(query));
+    const selected = entries.find((entry) => entry.headword.normalize("NFC") === text(query).normalize("NFC")) || entries.find((entry) => unpointed2(entry.headword) === unpointed2(query));
     if (!selected) return null;
     const matches = [...new Set(entries.map((entry) => entry.headword))].filter((word) => word !== selected.headword).slice(0, 8).map((word) => ({ word, language: "he" }));
     return { ...selected, language: "he", matches, attribution: { label: "מילוג", url: selected.sourceUrl } };
@@ -409,7 +365,7 @@
   } };
 
   // project:src/providers/registry.mjs
-  var providers = new Map([wiktionary("en"), freeDictionary, merriamWebster("collegiate"), merriamWebster("learners"), academyHebrew, milogHebrew, wiktionary("he"), lexicalaHebrew].map((p) => [p.id, p]));
+  var providers = new Map([wiktionary("en"), freeDictionary, merriamWebster("collegiate"), merriamWebster("learners"), academyHebrew, milogHebrew, wiktionary("he")].map((p) => [p.id, p]));
 
   // project:src/lookup.mjs
   function suggestionsFor(candidates2, term) {
@@ -925,7 +881,7 @@
     let binding = readSettings(prefs).shortcut, recording = false, disposed2 = false;
     const sizeRow = el("div");
     sizeRow.className = "dw-setting-row";
-    const sizeLabel = el("label", "Popup base text size (px)"), sizeInput = el("input");
+    const sizeLabel = el("label", "Popup Base Text Size (px)"), sizeInput = el("input");
     sizeInput.id = "dw-text-size";
     sizeLabel.htmlFor = sizeInput.id;
     sizeInput.type = "number";
@@ -965,11 +921,11 @@
     const error = el("p");
     error.setAttribute("role", "status");
     error.setAttribute("aria-live", "polite");
-    root.append(el("h3", "Keyboard shortcut"), el("p", "Record a key combination, then save it. Use it to define the selected word."));
+    root.append(el("h3", "Keyboard Shortcut"), el("p", "Record a key combination, then save it. Use it to define the selected word."));
     const shortcutRow = el("div");
     shortcutRow.className = "dw-setting-row";
     root.append(shortcutRow);
-    const label = el("label", "Current shortcut"), field = el("input");
+    const label = el("label", "Current Shortcut"), field = el("input");
     field.readOnly = true;
     field.value = bindingLabel(binding);
     label.append(field);
@@ -1025,9 +981,9 @@
         error.textContent = problem.message;
       }
     });
-    root.append(el("h3", "Dictionary API keys"), el("p", "Wiktionary, Free Dictionary API, the Hebrew Academy and Milog need no key. Merriam-Webster and Lexicala need your own key: Merriam-Webster gives a separate key for each of its two dictionaries. Keys are saved in Firefox credential storage."));
+    root.append(el("h3", "Dictionary API Keys"), el("p", "Wiktionary, Free Dictionary API, the Hebrew Academy and Milog need no key. Merriam-Webster needs your own key, a separate one for each of its two dictionaries. Keys are saved in Firefox credential storage."));
     const keyControls = [];
-    for (const id of ["mw-collegiate", "mw-learners", "lexicala-he"]) {
+    for (const id of ["mw-collegiate", "mw-learners"]) {
       let conceal = function() {
         input.type = "password";
         reveal.setAttribute("aria-label", `Show ${providerLabel} API key`);
@@ -1063,7 +1019,7 @@
       const group = el("div");
       group.className = "dw-setting-row";
       root.append(group);
-      const providerLabel = providers.get(id).label, row = el("label", providerLabel + " API key"), input = el("input");
+      const providerLabel = providers.get(id).label, row = el("label", providerLabel + " API Key"), input = el("input");
       input.id = `dw-key-${id}`;
       row.htmlFor = input.id;
       input.type = "password";
@@ -1140,16 +1096,12 @@
     info.type = "button";
     info.className = "dw-key-help";
     info.addEventListener("click", () => browserWindow().openTrustedLinkIn("https://dictionaryapi.com/register/index", "tab"));
-    const lexicalaInfo = el("button", "Get a Lexicala API key");
-    lexicalaInfo.type = "button";
-    lexicalaInfo.className = "dw-key-help";
-    lexicalaInfo.addEventListener("click", () => browserWindow().openTrustedLinkIn("https://rapidapi.com/kdictionaries/api/lexicala1", "tab"));
     const keyLinks = el("div");
     keyLinks.className = "dw-actions";
-    keyLinks.append(info, lexicalaInfo);
+    keyLinks.append(info);
     root.append(keyLinks);
-    root.append(el("p", "Lexicala Hebrew is a test integration. Subscribe to Lexicala on RapidAPI, save its X-RapidAPI-Key above, then select it as your Hebrew dictionary. It searches only when you submit a word; typing uses no quota. Check the provider’s current plan limits and display terms."));
     function reset() {
+      void credentials.forgetRetired?.();
       for (const control of keyControls) void control.refresh();
       recording = false;
       const settings = readSettings(prefs);
@@ -1174,7 +1126,7 @@
   }
 
   // project:src/popup.mjs
-  var hosts = ["en.wiktionary.org", "he.wiktionary.org", "dictionaryapi.dev", "www.merriam-webster.com", "creativecommons.org", "lexicala.com", "hebrew-academy.org.il", "milog.co.il", "www.milog.co.il"];
+  var hosts = ["en.wiktionary.org", "he.wiktionary.org", "dictionaryapi.dev", "www.merriam-webster.com", "creativecommons.org", "hebrew-academy.org.il", "milog.co.il", "www.milog.co.il"];
   var wordKey2 = (value) => String(value || "").normalize("NFC").trim().toLocaleLowerCase("en");
   var displayWord2 = (value, language) => {
     const text2 = String(value || "");
@@ -1695,9 +1647,6 @@
     } };
   }
 
-  // project:src/version.mjs
-  var VERSION = "0.3.8";
-
   // project:src/sine-settings.mjs
   function createSineSettingsBridge(window2, options) {
     const { document: document2 } = window2;
@@ -1753,7 +1702,8 @@
 
   // project:src/credentials.sys.mjs
   var ORIGIN = "https://define-word.invalid";
-  var allowed = /* @__PURE__ */ new Set(["mw-collegiate", "mw-learners", "lexicala-he"]);
+  var allowed = /* @__PURE__ */ new Set(["mw-collegiate", "mw-learners"]);
+  var retired = /* @__PURE__ */ new Set(["lexicala-he"]);
   function createCredentials(manager, createLogin, unlock) {
     async function check(provider, onUnlockPrompt) {
       if (!allowed.has(provider)) throw new Error("Unsupported credential provider");
@@ -1766,10 +1716,15 @@
       }
       if (!manager.isLoggedIn) throw new Error("credential-unavailable");
     }
+    const search2 = (provider) => (
+      // The legacy method can still exist as a throwing stub in newer Firefox.
+      typeof manager.searchLoginsAsync === "function" ? manager.searchLoginsAsync({ origin: ORIGIN, httpRealm: `define-word:${provider}` }) : manager.findLogins(ORIGIN, null, `define-word:${provider}`)
+    );
     async function find(provider, onUnlockPrompt) {
       await check(provider, onUnlockPrompt);
-      return typeof manager.searchLoginsAsync === "function" ? manager.searchLoginsAsync({ origin: ORIGIN, httpRealm: `define-word:${provider}` }) : manager.findLogins(ORIGIN, null, `define-word:${provider}`);
+      return search2(provider);
     }
+    const removeLogin = (login) => (manager.removeLoginAsync ?? manager.removeLogin).call(manager, login);
     return {
       async get(provider, { onUnlockPrompt } = {}) {
         try {
@@ -1791,9 +1746,25 @@
       },
       async remove(provider) {
         try {
-          for (const login of await find(provider)) await (manager.removeLoginAsync ?? manager.removeLogin).call(manager, login);
+          for (const login of await find(provider)) await removeLogin(login);
         } catch {
           throw new Error("credential-unavailable");
+        }
+      },
+      // Deletes keys saved for retired dictionaries (Lexicala, removed in 0.3.9).
+      // Only while storage is already unlocked: it never shows a password prompt.
+      async forgetRetired() {
+        try {
+          await manager.initializationPromise;
+          if (!manager.isLoggedIn) return 0;
+          let removed = 0;
+          for (const provider of retired) for (const login of await search2(provider)) {
+            await removeLogin(login);
+            removed++;
+          }
+          return removed;
+        } catch {
+          return 0;
         }
       }
     };
@@ -1828,6 +1799,10 @@
   function start() {
     if (disposed || controller || settingsBridge) return;
     let selection;
+    try {
+      if (Services.prefs.getStringPref(`${PREF}hebrew`, "") === "lexicala-he") Services.prefs.clearUserPref(`${PREF}hebrew`);
+    } catch {
+    }
     try {
       const credentials = createCredentials(Services.logins, (fields) => {
         const login = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(Ci.nsILoginInfo);

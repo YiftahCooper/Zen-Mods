@@ -15,7 +15,7 @@ function fixture(){
 }
 test('Sine Configure autosaves masked keys on change, keeps values, and conceals revealed keys on close',async t=>{
   const h=fixture();t.after(()=>h.dom.window.close());const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());h.addCard();await tick();
-  const root=h.window.document.querySelector('[data-define-word-settings]');assert(root);assert.equal(root.querySelectorAll('input[type=password]').length,3);
+  const root=h.window.document.querySelector('[data-define-word-settings]');assert(root);assert.equal(root.querySelectorAll('input[type=password]').length,2);
   const buttons=[...root.querySelectorAll('button')];assert(buttons.some(b=>b.textContent==='Record shortcut'));assert(buttons.some(b=>b.textContent==='Save shortcut'));
   assert(!buttons.some(b=>/^(Save|Remove) key$/.test(b.textContent)));
   const input=root.querySelector('input[type=password]');input.value='synthetic-test-key';input.dispatchEvent(new h.window.Event('change'));await tick();assert.equal(h.keys.get('mw-collegiate'),'synthetic-test-key');assert.equal(input.value,'synthetic-test-key');assert.deepEqual(h.changes,['mw-collegiate']);assert(![...h.values.values()].includes('synthetic-test-key'));
@@ -44,14 +44,14 @@ test('settings deep link waits for its Configure button when Sine builds the car
   assert.equal(opened,1);h.window.document.querySelector('[mod-id]').append(h.window.document.createElement('p'));await tick();assert.equal(opened,1);
 });
 
-test('Lexicala key autosaves on blur and clearing it removes only its saved credential',async t=>{
-  const h=fixture();t.after(()=>h.dom.window.close());h.addCard();const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());
-  await tick();
-  const label=[...h.window.document.querySelectorAll('label')].find(n=>n.textContent.includes('Lexicala'));assert(label,'Lexicala must have its own key field');
-  const input=label.querySelector('input');assert.equal(input.type,'password');input.value='lexicala-fixture-only';
-  input.dispatchEvent(new h.window.Event('blur'));await tick();
-  assert.equal(h.keys.get('lexicala-he'),'lexicala-fixture-only');assert.equal(input.value,'lexicala-fixture-only');assert(![...h.values.values()].includes('lexicala-fixture-only'));assert.deepEqual(h.changes,['lexicala-he']);
-  input.value='';input.dispatchEvent(new h.window.Event('change'));await tick();assert(!h.keys.has('lexicala-he'));
+test('0.3.9: Configure has no Lexicala field or link, deletes a leftover Lexicala key, and labels settings in Title Case',async t=>{
+  const h=fixture();t.after(()=>h.dom.window.close());h.keys.set('lexicala-he','fixture-leftover');
+  h.options.credentials.forgetRetired=async()=>{h.keys.delete('lexicala-he');return 1;};
+  h.addCard();const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());await tick();
+  const root=h.window.document.querySelector('[data-define-word-settings]');
+  assert(!/Lexicala|RapidAPI/i.test(root.textContent));assert(!h.keys.has('lexicala-he'));
+  const labels=[...root.querySelectorAll('label,h3')].map(n=>n.firstChild?.textContent?.trim()).filter(Boolean);
+  for(const label of ['Popup Base Text Size (px)','Keyboard Shortcut','Current Shortcut','Dictionary API Keys','Merriam-Webster Collegiate API Key','Merriam-Webster Learner\'s API Key'])assert(labels.includes(label),label);
 });
 
 test('loading existing credentials cannot clear them and saved values return when Configure reopens',async t=>{

@@ -1,22 +1,26 @@
+import {VERSION} from '../version.mjs';
 export function failure(code) {return Object.assign(new Error(code),{code});}
-async function request(url,{fetch,signal,key,lexicalaKey},format) {
+// How the mod names itself to dictionaries that ask clients to identify
+// themselves. The contact is the mod's public page, never an email (0.3.9).
+export const CLIENT_AGENT=`DefineWord/${VERSION} (https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word)`;
+async function request(url,{fetch,signal,key},format) {
   try {
     const target=new URL(url);
-    const lexicala=target.hostname==='lexicala1.p.rapidapi.com';
     const headers={Accept:format==='json'?'application/json':'text/html'};
-    if(lexicala||lexicalaKey!==undefined){
-      // A dedicated credential channel: never forward this key to other hosts or routes.
-      if(!safeUrl(url,['lexicala1.p.rapidapi.com'])||target.port||target.pathname!=='/search'||target.hash)throw failure('unavailable');
-      if(typeof lexicalaKey!=='string'||!lexicalaKey.trim())throw failure('missing-key');
-      if(lexicalaKey.length>4096||/[\x00-\x20\x7f]/.test(lexicalaKey))throw failure('unavailable');
-      headers['X-RapidAPI-Key']=lexicalaKey;headers['X-RapidAPI-Host']='lexicala1.p.rapidapi.com';
-    }else if(!safeUrl(url,['api.dictionaryapi.dev','en.wiktionary.org','he.wiktionary.org','www.dictionaryapi.com','kalanit.hebrew-academy.org.il','milog.co.il'])||target.port)throw failure('unavailable');
+    if(!safeUrl(url,['api.dictionaryapi.dev','en.wiktionary.org','he.wiktionary.org','www.dictionaryapi.com','kalanit.hebrew-academy.org.il','milog.co.il'])||target.port)throw failure('unavailable');
     if(target.hostname==='kalanit.hebrew-academy.org.il'&&(target.pathname!=='/api/Ac/'||format!=='json'))throw failure('unavailable');
     if(format==='html'&&target.hostname!=='milog.co.il')throw failure('unavailable');
+    // Wikimedia's API etiquette asks for Api-User-Agent (b23).
+    if(target.hostname.endsWith('.wiktionary.org'))headers['Api-User-Agent']=CLIENT_AGENT;
+    // Milog's server refuses a request that carries Zen's browser User-Agent
+    // but not a page visit's other headers (HTTP 403, from its own server, not
+    // Cloudflare), and serves clients that say what they are. So the mod says
+    // it is Define Word instead of looking like a browser (a4a, 0.3.9).
+    if(target.hostname==='milog.co.il')headers['User-Agent']=CLIENT_AGENT;
     const init={signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers};
     // Merriam-Webster requires its key in the URL query. Keep keyed responses
     // out of the HTTP cache so none is stored under a key-bearing URL (0.3.6).
-    if(key!==undefined||lexicala||lexicalaKey!==undefined)init.cache='no-store';
+    if(key!==undefined)init.cache='no-store';
     const response=await fetch(url,init);
     if(response.status===404)return null;
     if(response.status===401)throw failure('unauthorized');
