@@ -1,4 +1,4 @@
-// Define Word 0.3.6 - generated from src/entry.js; run node build.mjs.
+// Define Word 0.3.7 - generated from src/entry.js; run node build.mjs.
 // Local candidate; native Zen verification required.
 (() => {
   // project:src/providers/http.mjs
@@ -322,12 +322,21 @@
     document2.querySelectorAll("script,style,iframe,object,template").forEach((node) => node.remove());
     return text(document2.body.textContent);
   }
+  var isVerb = (row) => /Poal/u.test(row.ItemTypeName || "") || /_פועל$/u.test(text(row.keyword));
   function parseAcademyHebrew(data, query, parseDocument) {
-    const entries = rows(data), defined = entries.map((row) => ({ row, senses: (Array.isArray(row.hagdarot) ? row.hagdarot : []).filter((value) => typeof value === "string").flatMap((value) => value.split("|")).map((value) => definitionText(value, parseDocument)).filter(Boolean).slice(0, 20).map((value) => ({ partOfSpeech: /Poal/u.test(row.ItemTypeName || "") ? "פועל" : "", text: value, examples: [] })) })).filter((entry) => entry.senses.length && sourceMatches(entry.row, query));
+    const entries = rows(data), defined = entries.map((row) => ({ row, senses: (Array.isArray(row.hagdarot) ? row.hagdarot : []).filter((value) => typeof value === "string").flatMap((value) => value.split("|")).map((value) => definitionText(value, parseDocument)).filter(Boolean).slice(0, 20).map((value) => ({ partOfSpeech: isVerb(row) ? "פועל" : "", text: value, examples: [] })) })).filter((entry) => entry.senses.length && sourceMatches(entry.row, query));
     const selected = defined.find((entry) => displayWord(entry.row.keyword).normalize("NFC") === text(query).normalize("NFC")) || defined[0];
     if (!selected) return null;
     const headword = displayWord(selected.row.keyword), sourceUrl = `https://hebrew-academy.org.il/דף-מילה/${encodeURIComponent(selected.row.keyword)}/`;
-    return { headword, language: "he", senses: selected.senses, matches: candidates(entries, headword), sourceUrl, attribution: { label: "האקדמיה ללשון העברית · מילון ההווה", url: sourceUrl } };
+    const seen = /* @__PURE__ */ new Set(), same = defined.filter((entry) => {
+      const key = text(entry.row.keyword);
+      if (displayWord(key) !== headword || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const mixed = same.some((entry) => isVerb(entry.row)) && same.some((entry) => !isVerb(entry.row));
+    const senses = same.flatMap((entry) => entry.senses.map((sense) => ({ ...sense, partOfSpeech: sense.partOfSpeech || (mixed ? "שם" : "") }))).slice(0, 20);
+    return { headword, language: "he", senses, matches: candidates(entries, headword), sourceUrl, attribution: { label: "האקדמיה ללשון העברית · מילון ההווה", url: sourceUrl } };
   }
   async function search(options) {
     return requestJson(`https://kalanit.hebrew-academy.org.il/api/Ac/?${new URLSearchParams({ SearchString: unpointed2(options.query) })}`, options);
@@ -392,7 +401,7 @@
   } };
 
   // project:src/providers/registry.mjs
-  var providers = new Map([freeDictionary, wiktionary("en"), wiktionary("he"), merriamWebster("collegiate"), merriamWebster("learners"), lexicalaHebrew, academyHebrew, milogHebrew].map((p) => [p.id, p]));
+  var providers = new Map([wiktionary("en"), freeDictionary, merriamWebster("collegiate"), merriamWebster("learners"), academyHebrew, milogHebrew, wiktionary("he"), lexicalaHebrew].map((p) => [p.id, p]));
 
   // project:src/lookup.mjs
   function suggestionsFor(candidates2, term) {
@@ -1416,6 +1425,7 @@
         status.textContent = messages[outcome.status] || "";
         status.dir = "ltr";
         status.lang = "en";
+        if (outcome.status === "access-denied" && !providers2.find((p) => p.id === providerId)?.keyRequired) status.textContent = "This dictionary refused the request. Try again later, or choose another dictionary.";
         if (outcome.status === "no-result") {
           const label = providers2.find((p) => p.id === providerId)?.label || "This dictionary";
           status.textContent = term.language === "he" ? `לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו מילה מההצעות או חפשו את צורת הבסיס.` : `No entry for “${term.original}” in ${label}. Try a matching word or edit your search.`;
@@ -1674,7 +1684,7 @@
   }
 
   // project:src/version.mjs
-  var VERSION = "0.3.6";
+  var VERSION = "0.3.7";
 
   // project:src/sine-settings.mjs
   function createSineSettingsBridge(window2, options) {

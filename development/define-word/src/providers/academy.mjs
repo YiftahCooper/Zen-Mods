@@ -18,12 +18,19 @@ function sourceMatches(row,query){
 function definitionText(html,parseDocument){
   const document=parseDocument(html);document.querySelectorAll('script,style,iframe,object,template').forEach(node=>node.remove());return text(document.body.textContent);
 }
+const isVerb=row=>/Poal/u.test(row.ItemTypeName||'')||/_פועל$/u.test(text(row.keyword));
 export function parseAcademyHebrew(data,query,parseDocument){
-  const entries=rows(data),defined=entries.map(row=>({row,senses:(Array.isArray(row.hagdarot)?row.hagdarot:[]).filter(value=>typeof value==='string').flatMap(value=>value.split('|')).map(value=>definitionText(value,parseDocument)).filter(Boolean).slice(0,20).map(value=>({partOfSpeech:/Poal/u.test(row.ItemTypeName||'')?'פועל':'',text:value,examples:[]}))})).filter(entry=>entry.senses.length&&sourceMatches(entry.row,query));
+  const entries=rows(data),defined=entries.map(row=>({row,senses:(Array.isArray(row.hagdarot)?row.hagdarot:[]).filter(value=>typeof value==='string').flatMap(value=>value.split('|')).map(value=>definitionText(value,parseDocument)).filter(Boolean).slice(0,20).map(value=>({partOfSpeech:isVerb(row)?'פועל':'',text:value,examples:[]}))})).filter(entry=>entry.senses.length&&sourceMatches(entry.row,query));
   const selected=defined.find(entry=>displayWord(entry.row.keyword).normalize('NFC')===text(query).normalize('NFC'))||defined[0];
   if(!selected)return null;
   const headword=displayWord(selected.row.keyword),sourceUrl=`https://hebrew-academy.org.il/דף-מילה/${encodeURIComponent(selected.row.keyword)}/`;
-  return {headword,language:'he',senses:selected.senses,matches:candidates(entries,headword),sourceUrl,attribution:{label:'האקדמיה ללשון העברית · מילון ההווה',url:sourceUrl}};
+  // Homographs with the same pointed spelling (גִּנָּה the verb and גִּנָּה "a small
+  // garden") are separate entries. Show each one's senses, once per entry: the
+  // match list cannot offer the second, because it reads exactly like the first.
+  const seen=new Set(),same=defined.filter(entry=>{const key=text(entry.row.keyword);if(displayWord(key)!==headword||seen.has(key))return false;seen.add(key);return true;});
+  const mixed=same.some(entry=>isVerb(entry.row))&&same.some(entry=>!isVerb(entry.row));
+  const senses=same.flatMap(entry=>entry.senses.map(sense=>({...sense,partOfSpeech:sense.partOfSpeech||(mixed?'שם':'')}))).slice(0,20);
+  return {headword,language:'he',senses,matches:candidates(entries,headword),sourceUrl,attribution:{label:'האקדמיה ללשון העברית · מילון ההווה',url:sourceUrl}};
 }
 // The public search endpoint accepts unpointed spelling, even for vocalized
 // entries. Keep the original query for exact homograph selection in the parser.
