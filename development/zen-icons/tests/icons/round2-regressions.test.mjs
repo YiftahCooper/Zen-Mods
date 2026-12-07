@@ -103,7 +103,8 @@ test('built-in picker action labels use title case while search stays sentence c
     assert.equal(f.document.querySelector('.zen-icons-open-custom-folder').textContent,'Open Custom Icons Folder');
     assert.equal(f.document.querySelector('.zen-icons-save-defaults').textContent,'Save as Defaults for Tabs');
     assert.equal(f.document.querySelector('.zen-icons-filter-button').getAttribute('aria-label'),'Filter Icons');
-    assert.equal(f.document.querySelector('.zen-icons-search').placeholder,'Search icons and tags');
+    assert.equal(f.document.querySelector('.zen-icons-search').placeholder,'Search icons');
+    assert.equal(f.document.querySelector('.zen-icons-search').getAttribute('aria-label'),'Search icons and tags');
   }finally{f.dispose();}
 });
 

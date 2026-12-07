@@ -199,6 +199,8 @@
 }
 #zen-icons-sine-filter-panel .zen-icons-save-defaults {
   width: 100%;
+  padding: 8px 10px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 #zen-icons-sine-root .zen-icons-filter-menu {
@@ -521,6 +523,33 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
   width: 100%;
   padding: 8px 10px;
   background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+#zen-icons-sine-filter-panel :is(.zen-icons-open-custom-folder, .zen-icons-save-defaults):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+
+#zen-icons-sine-filter-panel :is(button, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+#zen-icons-sine-root .zen-icons-empty {
+  padding: 14px 9px;
+  text-align: center;
+}
+
+#zen-icons-sine-root .zen-icons-empty p {
+  margin: 0;
+}
+
+#zen-icons-sine-root .zen-icons-empty-title {
+  font-weight: 600;
+}
+
+#zen-icons-sine-root .zen-icons-empty-hint {
+  margin-block-start: 4px !important;
+  opacity: 0.75;
 }
 
 /*
