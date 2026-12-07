@@ -4,6 +4,7 @@
   "description": "Tagged, categorized Zen, Lucide, emoji, and custom icons in Zen's normal picker.",
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/zen-icons",
   "author": "Yiftah Cooper",
+  "ai": "yes",
   "version": "0.3.0",
   "preferences": "preferences.json",
   "chromeManifest": "chrome.manifest",

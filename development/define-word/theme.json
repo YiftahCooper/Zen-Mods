@@ -3,6 +3,7 @@
   "name": "Define Word",
   "description": "Compact English and Hebrew dictionary definitions for selected words.",
   "author": "YiftahCooper",
+  "ai": "yes",
   "version": "0.3.9",
   "createdAt": "2026-09-29",
   "updatedAt": "2026-12-07T13:45:26Z",
