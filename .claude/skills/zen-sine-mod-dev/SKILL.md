@@ -89,9 +89,12 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
 
 ### Linux (WSL) runtime: the default
 
-- `development/tools/setup-linux-zen.sh [version]` downloads the Zen Linux build into
+- `development/tools/setup-linux-zen.sh [version]` (zenprobe expects 1.25.1b) downloads the Zen Linux build into
   `.backup-scratch/zen-<version>-linux/` and adds Sine's loader. The 1.25b Linux build has
   the same BuildID as the Windows one.
+- `development/tools/zenshot.py` draws a disposable Zen on a private Xvfb screen so menus and
+  pop-ups show in screenshots (`scale=2` for README images); give each parallel run its own
+  display number. Its and zenprobe's docstrings list pitfalls (quit hang, focus, restart prefs).
 - `development/tools/zenprobe.py` starts a disposable headless profile with Sine from a
   checkout of the Sine fork at the pinned commit (default `../Sine`), and gives you a
   Marionette client. A profile starts in about 4 s.
@@ -144,7 +147,8 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
 | Site Appearance Toggle (fork repo) | `node --test` | `python tests/native_appearance.py` etc. (`tests/native_support.py`; Windows) |
 | Better Zen Folders | `npm test` in `development/better-zen-folders` (about 1,375 tests; about 3 min) | `npm run test:python`; native fixtures under `tests/*native*` |
 | Context Menu Editor | `npm test` in `development/context-menu-editor` | `npm run test:native` (`tools/run-native-tests.py`; stops at first failure) |
-| Glance Controls | `node --test glance-controls/development/tests/*.test.mjs` (first install jsdom: the test prints the exact `npm install --prefix ...` command) | `development/tests/run.ps1 -SineChromePath <fixture> -ZenPath <zen.exe> [-TestModule ButtonOrderTest.sys.mjs] [-HotInstall]` (PowerShell, Windows) |
+| Glance Controls | `node --test development/glance-controls/tests/*.test.mjs` (first install jsdom: the test prints the exact `npm install --prefix ...` command) | Linux: `python3 -I development/glance-controls/tests/native_follow_sidebar.py`; Windows: `development/glance-controls/tests/run.ps1 -SineChromePath <fixture> -ZenPath <zen.exe> [-TestModule ButtonOrderTest.sys.mjs] [-HotInstall]` |
+| Glance Bubbles | (native only) | `python3 -I development/glance-bubbles/tests/native_bubbles.py` (Linux) |
 | Zen Icons | `npm run test:icons` in `development/zen-icons` | `python tests/native/qualify.py --package dist/sine/zen-icons --sine-source <fixture> --bzf-source <bzf pkg>` |
 | Search Engine Select (fork repo) | `npm test` | `python tests/native-probe.py --launch --output <new.json>` (its settings check uses `new Function()`, which Gecko 159+ blocks) |
 | Define Word | `npm test` in `development/define-word` | `python tests/native/popup_probe.py` (see `tests/native/README.md`) |
