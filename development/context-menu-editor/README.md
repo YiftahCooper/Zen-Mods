@@ -241,5 +241,7 @@ Context-Menu-Icons (MIT). The QR code, comment and highlight icons come from
 Microsoft's Fluent UI System Icons (MIT). The ZenUI pack shows the icons that
 come with your Zen and doesn't copy them.
 
-See [THIRD_PARTY.md](THIRD_PARTY.md), [LICENSE](LICENSE) and the
-[licenses](licenses/) folder for the full notices.
+The mod itself is under the [Mozilla Public License 2.0](LICENSE).
+
+See [THIRD_PARTY.md](THIRD_PARTY.md) and the [licenses](licenses/) folder
+for the icons' full notices.

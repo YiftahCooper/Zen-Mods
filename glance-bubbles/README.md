@@ -127,7 +127,7 @@ the same size.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[Mozilla Public License 2.0](LICENSE).
 
 Development notes and tests:
 [development/glance-bubbles](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-bubbles).

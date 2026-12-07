@@ -158,7 +158,7 @@ Your images folder is never deleted.
 
 ## Credits
 
-Zen-derived code retains its [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt).
+Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt), like the Zen code it builds on.
 Lucide and its Feather-derived artwork retain the complete
 [ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants.
 

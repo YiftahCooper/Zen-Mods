@@ -277,4 +277,4 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 
 </details>
 
-[All mods](../README.md)
+[Mozilla Public License 2.0](LICENSE). [All mods](../README.md)

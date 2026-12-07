@@ -47,7 +47,7 @@ The root `theme.json`, `catalogue.css`, and `catalogue-preferences.json` are int
 
 ## Licenses and credits
 
-See each mod's README and license. Linked forks retain their own licenses and upstream attribution.
+The mods in this repository are under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/), the same licence as Zen and Sine; each mod folder has its own copy. Bundled icons and other third-party material keep their own licences, listed in each mod's README. Linked forks keep their own licences and upstream credit.
 
 ## Development archives
 

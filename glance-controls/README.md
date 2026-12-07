@@ -53,6 +53,6 @@ Without this mod, Zen puts these buttons on the side away from your tab sidebar.
 - **Buttons don't fit:** very large buttons may not fit a small Glance. Make them smaller or hide some.
 - **Enable installing JS from unofficial sources is off:** side, size, height and hiding still work, but Copy URL and reordering don't, and the height is less exact.
 
-Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods). [MIT license](LICENSE). [All mods](../README.md).
+Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods). [Mozilla Public License 2.0](LICENSE). [All mods](../README.md).
 
 For developers: source layout, tests and screenshot capture are in [Developing Glance Controls](development/README.md).
