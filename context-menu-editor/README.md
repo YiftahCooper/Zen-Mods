@@ -1,17 +1,46 @@
 # Context Menu Editor
 
-Change Zen's right-click menus without writing any CSS. You can reorder rows,
-hide the ones you never use, rename them, group them into your own submenus,
-add separators and give any row a different icon. **Version 0.2.8.**
+Change Zen's right-click menus without writing any CSS. Reorder rows, hide the
+ones you never use, rename them, group them into your own submenus, add
+separators and give any row a different icon. **Version 0.2.9.**
 
 ![The editor in Sine's settings showing the Tab menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
 *The editor, showing the Tab menu: Reload Tab renamed to Refresh, a new Organise submenu
 with three rows moved into it, and Mute Tab unticked (hidden).*
 
-## What it changes
+## Why you might want it
 
-**Menus you can edit:**
+When you right-click something in Zen (a page, a tab, a bookmark), a menu of
+commands opens. Zen's menus are long: the tab menu alone has more than thirty
+rows, and other mods and extensions add more. Firefox has no built-in way to
+change them, so people usually hide rows with hand-written CSS, which breaks
+when Zen renames something.
+
+This mod gives you a settings window where you can see every row of each menu
+and change it with the mouse. It also puts an icon beside every row, so you can
+find commands at a glance.
+
+![Zen's Tab menu after those edits. Refresh is near the top, the Organise submenu is open showing Pin Tab, Duplicate Tab and Unload Tab, Mute Tab is gone, and every row has an icon.](screenshots/menu-result.png)
+
+*The same Tab menu in Zen after those edits, with the Organise submenu open.*
+
+## Install
+
+Paste this folder URL into Sine's install box and click **Install**:
+
+```text
+https://github.com/YiftahCooper/Zen-Mods/tree/main/context-menu-editor
+```
+
+The mod runs JavaScript, so Sine's **Enable installing JS from unofficial
+sources** setting must be on.
+The editor opens from the gear on the mod's card in Sine Mods (Zen's settings
+window → **More settings** → **Sine Mods** in the list on the left).
+
+## Menus you can edit
+
+Pick a menu from the list at the top of the editor.
 
 | In the editor | What you right-click in Zen |
 | --- | --- |
@@ -23,44 +52,15 @@ with three rows moved into it, and Mute Tab unticked (hidden).*
 | Toolbar menu | An empty part of the sidebar or a toolbar |
 
 Menus that other mods create, and other Zen menus that a mod adds rows to,
-also appear in the editor once you have opened them. One example is Zen Site
-Appearance Toggle's toolbar menu. Rows that other mods add usually show the
-mod's name, so you can tell where they came from.
+also appear in the list once you have opened them. One example is Zen Site
+Appearance Toggle's toolbar menu. Rows that other mods add show the mod's name
+in a small grey tag, so you can tell where they came from.
 
 **Icons:** as soon as you install the mod, every row in the menus above gets an
 icon. A few other menus get icons too, but you can't edit them: the menu of the
 address bar and other text boxes in Zen's own interface, the download menus,
 the Zen Library's menus, the extensions menu, the "…" menu in Zen's site panel,
 the tab group list and the Picture-in-Picture button on videos.
-
-![Zen's Tab menu after those edits. Refresh is near the top, the Organise submenu is open showing Pin Tab, Duplicate Tab and Unload Tab, Mute Tab is gone, and every row has an icon.](screenshots/menu-result.png)
-
-*The same Tab menu in Zen after those edits, with the Organise submenu open.*
-
-## Install
-
-You need [Sine](https://github.com/CosmoCreeper/Sine), the mod manager for Zen
-([how to install a mod](https://github.com/YiftahCooper/Zen-Mods#installation)).
-Paste this URL into Sine's install box and click **Install**:
-
-```text
-https://github.com/YiftahCooper/Zen-Mods/tree/main/context-menu-editor
-```
-
-This mod runs JavaScript, so Sine's **Enable installing JS from unofficial
-sources** setting must be on.
-
-**If you use Zen Context Menu or Context-Menu-Icons,** turn them off before
-turning this mod on. This mod does the same jobs, and their styles can clash
-with it. See [Moving from older mods](#moving-from-older-mods).
-
-## Open the editor
-
-The editor is this mod's settings window in Sine. Pick a menu from the list at
-the top.
-
-If a menu is missing from that list, right-click it once in Zen, then come back.
-The same applies to rows another mod adds only when its menu opens.
 
 ## Edit a menu
 
@@ -73,13 +73,7 @@ an arrow if it has a submenu, and **⋯** for more actions.
   tick it again later.
 - **Rename:** click the name, type, then press Enter. Escape cancels.
   **⋯ → Reset name** brings back the original name.
-- **Change the icon:** click the icon. Choose one of three tabs:
-  - **Built-in:** pick from 295 icons in two styles, FluentUI and ZenUI.
-  - **Image:** choose a file, paste an image, or load an `https://` image link.
-  - **Symbol:** type 1 to 8 characters or emoji.
-
-  Click **Save icon**. **Automatic** goes back to the suggested icon. Untick
-  **Show this icon** to show no icon on that row.
+- **Change the icon:** click the icon (see the next section).
 - **Remove:** **⋯ → Remove** hides the row and takes it out of the editor list
   too. Get it back with **⋯ (top bar) → Restore removed items…**. Removing a
   separator or submenu you added deletes it.
@@ -88,9 +82,10 @@ an arrow if it has a submenu, and **⋯** for more actions.
   it, if that row is a submenu). Type the submenu's name and press Enter, then
   drag rows into it. Removing your own submenu puts its rows back where it
   was. A submenu with nothing visible in it is hidden.
-- **Find a row:** click **⌕** and type part of a name or a mod's name.
+- **Find a row:** click the magnifying glass and type part of a name or a
+  mod's name.
 - **Undo:** the **Undo** button at the bottom reverses your last change. It
-  goes back one step only.
+  goes back one step only, and is greyed out when there is nothing to undo.
 
 Every change is saved straight away and shows the next time you open that menu.
 There is no overall Save button.
@@ -108,11 +103,27 @@ Some rows have limits, and the editor tells you why when you try:
 - A row inside one of Zen's own submenus must stay inside that submenu.
 - The AI chatbot row stays together with the separator next to it.
 
+## Change an icon
+
+Click a row's icon. The icon window has three tabs:
+
+- **Built-in:** pick from 295 icons in two styles, FluentUI and ZenUI (Zen's
+  own icons). Type in **Find an icon** to search by name.
+- **Image:** choose a file, paste an image, or load an `https://` image link.
+- **Symbol:** type 1 to 8 characters or emoji.
+
+Untick **Show this icon** to show no icon on that row. **Automatic** picks the
+icon the mod suggests for that row; **Reset icon** does the same and also ticks
+**Show this icon** again. Click **Save icon** to keep your choice, or
+**Cancel** to leave the row as it was.
+
 ![The icon window for the Organise submenu, open on the Built-in tab: a grid of icons to pick from, with the chosen folder icon shown in the preview at the top.](screenshots/icon-picker.png)
 
 *Choosing an icon for the Organise submenu from the Built-in icons.*
 
 ## Settings
+
+### Appearance
 
 Click **Appearance** in the editor. These apply to all menus.
 
@@ -139,7 +150,9 @@ Under **Spacing and style**:
 | Separator strength | How visible separators are, from 0 (invisible) to 1 (solid). | 0.5 |
 | Monochrome extension icons | Show extension icons in one colour. | Off |
 
-Click **⋯** at the top of the editor for **Menu options**:
+### Menu options
+
+Click **⋯** at the top of the editor.
 
 | Option | What it does | Default |
 | --- | --- | --- |
@@ -149,7 +162,40 @@ Click **⋯** at the top of the editor for **Menu options**:
 | Shift shows the original menu | Hold Shift while you right-click to see Zen's normal menu. | On |
 | Restore removed items… | Bring back rows you removed from this menu. | |
 | Restore original order | Put this menu's rows back in Zen's order. Your names, icons and hidden rows stay. | |
-| Reset this menu | Undo every change to this menu. | |
+| Reset this menu | Undo every change to this menu. Undo can bring it back. | |
+
+## Tips and limits
+
+- **Hold Shift** while you right-click to see Zen's normal menu for a moment,
+  without your changes.
+- **Other menu mods:** if you use Zen Context Menu or Context-Menu-Icons, turn
+  them off before turning this mod on. This mod does the same jobs, and their
+  styles can clash with it. See [Moving from older mods](#moving-from-older-mods).
+- **Other mods' rows:** the editor keeps your changes to a mod's row as long as
+  that mod keeps the row's ID or name. If you later change a setting in that
+  mod which moves or renames the row, the mod's new choice wins for that part.
+- Tested on Zen 1.25.1b (December 2026), alongside the other mods in this
+  collection. Zen has no official interface for mods, so a future Zen update
+  can break parts of the editor until the mod is updated.
+
+## Troubleshooting
+
+- **A menu is missing from the editor's list:** right-click that menu once in
+  Zen, then come back. The same applies to rows another mod adds only when its
+  menu opens.
+- **Rows show rough names such as "reload Tab" instead of "Reload Tab":** Zen
+  names some rows only when their menu first opens. Right-click that menu once
+  and reopen the editor.
+- **My changes don't show:** check **⋯ → Enable customization** is on, and that
+  you are not holding Shift.
+- **The Mods page in Zen's settings is blank:** this is a known Sine problem in
+  Zen 1.25. Open Zen's settings window, choose **More settings**, then **Sine
+  Mods** in the list on the left.
+- **The editor says your settings can't be read:** it turns your changes off
+  and offers to reset them. A copy of the old value is kept first (see
+  *Privacy* below).
+- **To undo everything:** use **⋯ → Reset this menu** on each menu, or turn
+  the mod off in Sine; every menu then goes back to the way Zen draws it.
 
 ## Moving from older mods
 
@@ -212,6 +258,10 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.9:** The editor's buttons, boxes and lists now look like the rest of
+  Zen's settings, with proper icons on the small buttons. Undo is greyed out
+  when there is nothing to undo. Icon names such as "AI" and "Unload tab" are
+  spelled properly.
 - **0.2.8:** Rows Zen adds itself, such as Add to Essentials and Change
   Label…, no longer show "Source unknown". Icon names in the icon window no
   longer break in the middle of a word.
