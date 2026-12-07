@@ -11,59 +11,59 @@ def digest(data):
 
 # Local additions, not from CMI. Fluent glyphs are adopted from Microsoft's
 # Fluent UI System Icons (MIT, licenses/FluentUI-System-Icons-MIT.txt) by
-# tools/adopt-fluent.py: the 20 px regular outline, recoloured like the other
-# Fluent assets and drawn at 16 px. ZenUI entries reference artwork the
+# tools/adopt-fluent.py: the 20 px regular outline, filled with context-fill like
+# the other Fluent assets and drawn at 16 px. ZenUI entries reference artwork the
 # installed browser already ships; nothing is copied. A missing browser
 # resource falls back to the Fluent file with the same ID.
 FLUENT_REVISION = "e15fc0de25fab983e3e42bac8798be69a85c23bf"
 FLUENT_GLYPHS = {
     "qr-code": {"label":"QR code", "file":"assets/QR Code/SVG/ic_fluent_qr_code_20_regular.svg",
                 "originalSha256":"69f9c0a55a5362e7299af893426f5096156c6ad459f02642a53f5b325284b55a",
-                "sha256":"34ced1ba5650d68abd7c022ed0e13e7a856d77e71c35c0836d1d8f3b6d22f790"},
+                "sha256":"11e48eb53204308f92c3f3870c3eed1346cf059935dbf88f6904fb82be3d475b"},
     "comment": {"label":"Comment", "file":"assets/Comment/SVG/ic_fluent_comment_20_regular.svg",
                 "originalSha256":"553257ec69c1337652f6627c7901dec1cd263483c9f04ae669f074353c65bccb",
-                "sha256":"92f83c395b99f6f8bb2d7beaef78bedc827e568dcafabb59451fdfafc5f972c5"},
+                "sha256":"687f821a514978371ec958fda95eb531f649e2648243bdf525e159d5da22936d"},
     "highlight": {"label":"Highlight", "file":"assets/Highlight/SVG/ic_fluent_highlight_20_regular.svg",
                   "originalSha256":"32a83b8b6ecfc870fd1b633dfaa0a997128f7d3fe168affec723045a29f71d0d",
-                  "sha256":"f5131100958ffe9ce8dff44f0222c425cd1639b8050813091b14d6dee0c67a60"},
+                  "sha256":"e8c3d9e211f673f7238eb04ae7d853a5296e7678659c5aa6abbeca8389710cfb"},
     # 0.2.11: icon audit (b20). Outline glyphs for rows that had a filled badge, a
     # placeholder, a wrong meaning or the same icon as a neighbour.
     "dismiss-square-multiple": {"label":"Close multiple", "file":"assets/Dismiss Square Multiple/SVG/ic_fluent_dismiss_square_multiple_20_regular.svg",
                                "originalSha256":"98319dcb07acb8755f3fb383f1be13acb6d4f5c63f479f05ea5c4a45414b9fcf",
-                               "sha256":"a43777d7fcb5e415104993ac4e781c5675bae0143d05696e1ce359777769ee16"},
+                               "sha256":"2795ac7304d10f411e9a0acf4d765afc180442d18680db4aecb6e55e09103867"},
     "dismiss-square": {"label":"Close one", "file":"assets/Dismiss Square/SVG/ic_fluent_dismiss_square_20_regular.svg",
                       "originalSha256":"a10d7236f10c914ef5f3a5f9892061fefe443a5ee7dbc6d69cd2b32cadf55b50",
-                      "sha256":"d299390b8bf2a1e869be5c01254a3e26688b2f432087023d343edfd50a1987b7"},
+                      "sha256":"b63d4810dbd5c94e2092898e7b7eaee8e8fb75486b07bbaee9f9b6bf817ee39f"},
     "link-edit": {"label":"Edit link", "file":"assets/Link Edit/SVG/ic_fluent_link_edit_20_regular.svg",
                  "originalSha256":"ae34728b8b4ac92f14cf665546cafc0ae8e311c43f17a33ae6c1c33e27a8bf91",
-                 "sha256":"a26732b876e22ce7d189d21998f437399faeab023ac6b7e92ccc57aa436ef0a6"},
+                 "sha256":"b7fcf6b9849a38c982aa038717d53c9dea970abfd2e2af6d7fcddce0b4133666"},
     "arrow-reset": {"label":"Reset", "file":"assets/Arrow Reset/SVG/ic_fluent_arrow_reset_20_regular.svg",
                    "originalSha256":"8f7ee75b0194f186e8de8de57272c0237f10fae1c9dcd0d579ec241848324296",
-                   "sha256":"0e891c61b6b220d4cc377998eb01b4455ac79d3e328e8333fd6edd848d496864"},
+                   "sha256":"04ed9dae80b0dc166a7b1c101ab3abf5acd8a8f60fc14c78202798f98ceb8d50"},
     "window-new": {"label":"New window", "file":"assets/Window New/SVG/ic_fluent_window_new_20_regular.svg",
                   "originalSha256":"5fcced8c614f8d4567fc23c04e249b381d0dfcfe0dd88ec6a8446eb28d16e6b3",
-                  "sha256":"fdd41480d347fe5eb991cbd7e831c7cd01716bd1437e1c105cfa33f8ce119c0a"},
+                  "sha256":"39987678284c0b560d80a8654cd64b719eaa71e002d9e3facbc244ddd2be0705"},
     "phone": {"label":"Phone", "file":"assets/Phone/SVG/ic_fluent_phone_20_regular.svg",
              "originalSha256":"f8986c14a1f92b5d3f63defe21d0f6467c8f41896ca6d4f569ea2f52a0bc30de",
-             "sha256":"d3e7950b009bd855b8d41de89b74eb5149addb6803bc4907d3348d6643234db2"},
+             "sha256":"fdcd5b1a0b5644e53767b30dba6e37da796b51ce12239f806b82ac6bd4c1a7b4"},
     "scan-text": {"label":"Text from image", "file":"assets/Scan Text/SVG/ic_fluent_scan_text_20_regular.svg",
                  "originalSha256":"1f404973deb35a021f7636b65ae74f1b9b8a16bedc5a0a9a220c23e11fdfe672",
-                 "sha256":"72c9ef6f2430e54145bdd5f9b9376d3a0a803581d01289bbeeb6cdb93bd1b86d"},
+                 "sha256":"6b2613d630550ceba6c6eb80449549fba932ba73714e6172ab2c52f29526f4bf"},
     "line-horizontal-1": {"label":"Separator line", "file":"assets/Line Horizontal 1/SVG/ic_fluent_line_horizontal_1_20_regular.svg",
                          "originalSha256":"a2efe091b8f47a4eac4dd3fedc8c43a7c964c60d0feb0bbfe8762f1fd6331bc7",
-                         "sha256":"21dbff2e06df86e0a6b34e5f3b3b7a3512a4fb94da3450fd0291f4d0ddd255c1"},
+                         "sha256":"65c8ea31871be29633a5bf089353fd5e8b9dc4d99fb6753d2352890c7ca3d4db"},
     "rss": {"label":"Feed", "file":"assets/RSS/SVG/ic_fluent_rss_20_regular.svg",
            "originalSha256":"36271764bccc1b2672cfaf4a3fa081fc89cccf336e7acf472e169f9d12266b5b",
-           "sha256":"33d6ec1cd6ab03a522fc36838b7e1a7a526f089ee1ba87b44a0f3170039a5ae0"},
+           "sha256":"241228c71d6a7f679f7b30ef3876115365c018a76d722082a3c96f445ce0c8aa"},
     "book-open": {"label":"Open book", "file":"assets/Book Open/SVG/ic_fluent_book_open_20_regular.svg",
                  "originalSha256":"902200bc2ca473ed6a3087029fb36638feeca826531e1f92a1d0da2a4a11cb96",
-                 "sha256":"b8ca3638cf4b5f377019cbc4c1ad15ad2a27755517cfcc26d8b2781113d5ea05"},
+                 "sha256":"f371ace55d546b013c1f261d9b9e77565ecb80ac346effc53e07bfe3193f89d4"},
     "panel-top-contract": {"label":"Close above", "file":"assets/Panel Top Contract/SVG/ic_fluent_panel_top_contract_20_regular.svg",
                           "originalSha256":"978aeeea49221a54faf36e351730e47d83e4a0f171bc93242dab7a7e40642da3",
-                          "sha256":"1ef56b48a423dfc04f37e23a7961a9cac971a14dce7324899bb00d59af96959d"},
+                          "sha256":"21c2214819dbbe5ee86ee75febcfb8e970f5b19f19c614f407e9481d242ef8a8"},
     "panel-bottom-contract": {"label":"Close below", "file":"assets/Panel Bottom Contract/SVG/ic_fluent_panel_bottom_contract_20_regular.svg",
                              "originalSha256":"a988b45bbb2225aa36b7c909b7e87dc4a522d12c5313d97c14033dc5b53ed8a0",
-                             "sha256":"4e6d1e7a8c2bcee9e742e8a074010569453b8026d8fbad2a6e71cf3e89807d95"},
+                             "sha256":"bac204c00e04ef222e29c0649fb9611633d764e0d598a9fc64863420cad00790"},
 }
 # Zen ships no unload, AI, sort, comment or highlight glyph under these names;
 # these are the closest artwork it does ship (moon for a sleeping tab, sparkles
@@ -247,10 +247,13 @@ def adopt_svg(data):
                 raise ValueError("External SVG reference")
             if re.search(r"url\(\s*['\"]?(?!#)", value, re.I):
                 raise ValueError("External CSS reference")
-    # Native context paint cannot be inherited by the HTML gallery. A neutral
-    # fallback also supplies the alpha mask used for theme-colored menu icons.
+    # The artwork keeps the browser's context paint (0.2.12, r2-8): menus, the
+    # editor's list and its icon gallery set fill and stroke to the text colour
+    # with -moz-context-properties, so an icon takes its row's text colour
+    # (light on the highlighted row, dimmed on a disabled one). Up to 0.2.11
+    # every icon was filled with a fixed #667b91, which almost vanished on the
+    # highlighted row. Contextual opacity stays fixed at 1.
     text = text.replace("context-fill-opacity", "1").replace("context-stroke-opacity", "1")
-    text = text.replace("context-fill", "#667b91").replace("context-stroke", "#667b91")
     return text.encode("utf-8")
 
 def build(archive):
@@ -330,7 +333,7 @@ def build(archive):
             by_mod_label={mod:local_mapping(rows, pack_id) for mod, rows in MOD_LABELS.items()}
             output["mappings"][pack_id]={"byId":by_id,"byL10n":by_l10n,"byModLabel":by_mod_label}
     output["localAdditions"]={"fluentGlyphs":sorted(FLUENT_GLYPHS),"zenReferences":sorted(ZEN_REFERENCES)}
-    output["transformation"]="Fluent SVG context-fill/context-stroke replaced by #667b91; contextual opacity replaced by 1. Zen artwork referenced from the installed browser, not copied."
+    output["transformation"]="Fluent SVG context-fill/context-stroke kept, so icons follow the text colour; contextual opacity replaced by 1. Zen artwork referenced from the installed browser, not copied."
     (ROOT/"assets"/"catalog.json").write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n",encoding="utf-8",newline="\n")
     print(f"Catalogued {sum(len(p['icons']) for p in output['packs'])} icons; {sum(len(m['byId']) for m in output['mappings'].values())} ID mappings.")
 

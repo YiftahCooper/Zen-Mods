@@ -109,7 +109,12 @@ synthesized mouse input on a bare Xvfb screen does not start a Gecko drag
 session; drag-to-move is only proven on Windows.
 
 `tools/readme-screenshots.py` remakes the README screenshots on Linux/WSL at
-double resolution (see its docstring).
+double resolution (see its docstring). `tools/native-colour-tidy.py` (0.2.12)
+checks, in a disposable Zen on a private Xvfb screen, that menu and editor icons
+take their row's text colour (pixels measured on the highlighted, normal and
+greyed-out rows, light and dark; pass `--mod` an older build for comparison
+pictures), and runs Tidy Saved Menus through the real editor on seeded 0.2.10-style
+settings, including Undo. Its tidy picture is `screenshots/tidy-saved-menus.png`.
 
 Version 0.2.0 was qualified with Zen 1.24.1b / Gecko 159 and Sine revision
 `fb0bd4ca6af888f10648e126947f7d1f82228433`. Development uses Node 24.18.0,
@@ -378,10 +383,45 @@ original nodes and removes the editor's owned containers and styles.
   settings save; a saved order-only edit could match a startup scan and be lost;
   the write-budget trimming could touch another menu; a late pass could cancel an
   open draft or Undo). So a menu saved by 0.2.10 stays saved until the user resets
-  it. The README says how. Saving fewer menus makes the setting smaller but does
+  it with Tidy Saved Menus (below) or Reset this menu. Saving fewer menus makes the setting smaller but does
   not keep it under Gecko's 4 KiB advisory warning: each saved menu still stores
   all its rows, and one 50-row menu with a single renamed command came to about
   5.7 KB in a synthetic fixture. Edits are kept whatever the size.
+- **Tidy Saved Menus (r2-9, 0.2.12).** A command, not a migration: it runs only
+  when the user opens it from **⋯**, lists every saved menu, and resets only the
+  ticked ones after the user confirms. `judgeSavedMenu` (`model.mjs`) answers
+  `reset`, `keep` or `unsure` and is built around the review findings that
+  removed the 0.2.11 migration:
+  - It judges the menu **as saved**, never merged with the live menu, so rows
+    that arrived later cannot look like a reorder (finding 4).
+  - Order is checked only against scans taken **while the menu was open**
+    (`opened` in the controller's inventory, set from the scan in `reconcile`
+    while `c.open`). At least one is required, and the latest scan in every
+    other browser window (opened or not) must agree too, so a mod that builds
+    rows in one order at startup and another when its menu opens, or windows
+    that differ, keep the menu (finding 3).
+  - Any record field, a menu option (`hideUnavailable`, `legacyHiddenIds`), a
+    user submenu or separator, a saved row missing from a scan, or an order
+    other than the menu's own means keep or unsure.
+  - The save is `withoutMenus`: the exact saved value minus those menus. It must
+    fit the write limits as it is, so `fitWriteLimits` can never trim rows of
+    another menu (finding 5); otherwise nothing is saved.
+  - It runs from the editor itself, so it cannot cancel a draft in the
+    background, and it is a normal store save, so **Undo** restores the menus
+    (finding 6). Before saving it reads the settings and the menus again; if the
+    saved value changed or a ticked menu no longer qualifies, it saves nothing.
+  The remaining blind spot is a menu whose saved order the user set to exactly
+  the menu's own current order. Resetting it changes nothing visible now, but
+  that order would no longer be kept if the menu changes later; the list the
+  user checks is the safeguard for that case.
+- **Icons follow the text colour (r2-8, 0.2.12).** The Fluent artwork keeps its
+  `context-fill`/`context-stroke` (`tools/import-cmi.py`, `tools/adopt-fluent.py`).
+  Every image the editor draws (menus, the list, the gallery, the preview) sets
+  `-moz-context-properties` with `fill`/`stroke: currentColor`, so an icon takes
+  its row's text colour, including the highlighted and disabled rows. Up to
+  0.2.11 the files were filled with a fixed `#667b91`, and built-in icons were
+  also greyscaled; both are gone. Pictures, emoji and extension or mod artwork
+  without context paint keep their own colours.
 - **Browser popups (B6).** A popup from `browser.xhtml` is adopted only for rows a
   mod added to it; listeners do not count. Decisions wait until that markup has
   loaded. Popups the browser markup does not contain keep the earlier rule.

@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus without writing any CSS. Reorder rows, hide the
 ones you never use, rename them, group them into your own submenus, add
-separators and give any row a different icon. **Version 0.2.11.**
+separators and give any row a different icon. **Version 0.2.12.**
 
 ![The editor in Sine's settings showing the Tab menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -89,9 +89,10 @@ an arrow if it has a submenu, and **⋯** for more actions.
 Every change is saved straight away and shows the next time you open that menu.
 There is no overall Save button. From version 0.2.11 a change saves only the
 menu you changed, so a menu you never touch keeps following Zen, including rows
-Zen or a mod adds later. Menus that version 0.2.10 or older already saved stay
-saved as they were; **⋯ → Reset this menu** lets one follow Zen again (it also
-clears any changes you made to that menu).
+Zen or a mod adds later. Version 0.2.10 and older saved whole menus, even ones
+you never changed, and a row added later lands at the bottom of such a menu.
+**⋯ → Tidy Saved Menus…** finds those menus and lists them before it resets
+anything (see [Menu options](#menu-options)).
 
 Each list holds the rows the menu can show, not only the ones you see right
 now. That is why the Page menu list is long (link rows, image rows,
@@ -117,7 +118,10 @@ Click a row's icon. The icon window has three tabs:
 - **Image:** choose a file, paste an image, or load an `https://` image link.
 - **Symbol:** type 1 to 8 characters or emoji.
 
-The icon the row will show has a coloured frame in the Built-in grid. Untick
+Built-in icons take the colour of their row's text: dark or light like the
+words, light on the highlighted row, and dimmed on a greyed-out row. Pictures
+and emoji keep their own colours. The icon the row will show has a coloured
+frame in the Built-in grid. Untick
 **Show This Icon** to show no icon on that row. **Automatic** goes back to the
 icon the mod suggests for that row and ticks **Show This Icon** again. Click
 **Save icon** to keep your choice, or **Cancel** to leave the row as it was.
@@ -168,6 +172,21 @@ Click **⋯** at the top of the editor.
 | Restore removed items… | Bring back rows you removed from this menu. | |
 | Restore original order | Put this menu's rows back in Zen's order. Your names, icons and hidden rows stay. | |
 | Reset this menu | Undo every change to this menu. Undo can bring it back. | |
+| Tidy Saved Menus… | Reset the saved menus you never changed, after showing you the list. | |
+
+**Tidy Saved Menus** looks at every menu an older version saved. A menu goes on
+its reset list only if nothing in it is yours: no renamed, hidden, removed or
+moved row, no chosen icon, and no submenu or separator you added. A menu with
+any change of yours stays as it is, and so does a menu the editor isn't sure
+about, such as one you haven't opened since Zen started (right-click it once,
+then come back). The list says which rows will move back to their own place.
+Untick a menu to keep it, then click the **Reset** button. Nothing changes until you do,
+and **Undo**, while the editor is still open, puts the menus back. It checks the
+menus in every open Zen window.
+
+![The Tidy Saved Menus panel beside the editor: the Tab menu ticked for reset, with Duplicate Tab named as the row that moves back into place; the Page menu left as it is because it has a renamed row; the Folder menu left as it is until it has been opened once; and a Reset 1 menu button.](screenshots/tidy-saved-menus.png)
+
+*Tidy Saved Menus lists what it would reset and what it leaves alone.*
 
 ## Tips and limits
 
@@ -260,6 +279,10 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.12:** Built-in icons follow their row's text colour, so the icon on
+  the highlighted row is as easy to see as its words. New **⋯ → Tidy Saved
+  Menus…** resets the menus older versions saved that you never changed, after
+  showing you the list.
 - **0.2.11:** Better default icons: outline icons instead of the dark badges
   (Close Multiple Tabs, clearing downloads), and different icons for rows that
   shared one, including rows from Better Zen Folders, Glance Bubbles and Define

@@ -1,5 +1,5 @@
 <!-- do not round the stroke-width -->
-<svg xmlns="http://www.w3.org/2000/svg" stroke-width="1.001" stroke="#667b91" stroke-opacity="1" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" stroke-width="1.001" stroke="context-fill" stroke-opacity="1" fill="none" stroke-linecap="round" stroke-linejoin="round">
   <defs>
     <clipPath id="a"><path d="m3 6 11 11h3V3H3Z"/></clipPath>
     <clipPath id="b"><path d="M5 3 3 5l12 12 2-2L5 3zm10 0-2 2 2 2 2-2-2-2z"/></clipPath>

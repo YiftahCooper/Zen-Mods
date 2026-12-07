@@ -141,7 +141,14 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 .cme-icon-editor [data-icon-url], .cme-icon-editor [data-icon-text], .cme-icon-editor input[type="file"] { width: 100%; }
 .cme-paste-target { margin: 8px 0; padding: 12px; border: 1px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius: 6px; font-size: 12px; }
 .cme-popover-footer { display: flex; gap: 6px; justify-content: end; padding-top: 10px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
-.cme-popover-footer [data-icon-action="save"], .cme-popover-footer [data-icon-action="save"]:hover:not(:disabled) {
+/* Tidy Saved Menus (0.2.12): the list the user checks before anything is reset. */
+.cme-tidy-heading { font: inherit; font-weight: 600; margin: 12px 0 2px; }
+.cme-tidy-list { list-style: none; margin: 4px 0; padding: 0; }
+.cme-tidy-list li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.cme-tidy-list label { display: flex; gap: 7px; align-items: center; font-weight: 600; }
+.cme-tidy-list .cme-help { margin: 1px 0 0 23px; }
+.cme-tidy-empty { margin: 10px 0; }
+.cme-popover-footer :is([data-icon-action="save"], [data-cme-tidy-confirm]), .cme-popover-footer :is([data-icon-action="save"], [data-cme-tidy-confirm]):hover:not(:disabled) {
   background-color: var(--button-background-color-primary, AccentColor); color: var(--button-text-color-primary, AccentColorText);
 }
 .cme-icon-button img, .cme-icon-preview img, .cme-gallery-items img,

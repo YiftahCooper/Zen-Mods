@@ -610,6 +610,10 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   restore(c,c.open);
   try{
    c.scan=discoverRoot(c.root,{resolveSource});
+   // The last scan taken while the menu was open, after its owners built it:
+   // the order Tidy Saved Menus may trust (0.2.12). Kept until the next opening,
+   // because every settings change rescans closed menus.
+   if(c.open)c.openScan=c.scan.items;
    ownerChanges(c);
    if(c.open)apply(c);else restore(c);
   }catch(error){
@@ -931,6 +935,8 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
  window.addEventListener('unload',destroy,{once:true});
  return {
   getInventory:()=>inventory,
+  /** Each menu's last scan taken while it was open (Tidy Saved Menus, 0.2.12). */
+  getOpenScans:()=>[...contexts.values()].filter(c=>c.openScan).map(c=>({id:c.root.id,items:c.openScan})),
   noteOwnerSettingsChange,
   clearOwnerSettingsChanges,
   refresh(){sync(true);for(const c of contexts.values())reconcile(c);},

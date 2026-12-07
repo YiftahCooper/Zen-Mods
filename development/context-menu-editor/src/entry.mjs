@@ -113,6 +113,19 @@ export function startContextMenuEditor(window,{Services:services}={}){
   linkStylesheet();
   const registry={
    getInventory:()=>browserWindow()?.__contextMenuEditor?.controller?.getInventory()||[],
+   // Tidy Saved Menus (0.2.12) checks a saved menu against every open browser
+   // window: windows can differ, and a menu is reset only if all agree.
+   getAllScans(){
+    const result=[];
+    try{
+     const windows=services.wm?.getEnumerator('navigator:browser');
+     while(windows?.hasMoreElements()){
+      const controller=windows.getNext().__contextMenuEditor?.controller;
+      if(controller)result.push({inventory:controller.getInventory()||[],opened:controller.getOpenScans?.()||[]});
+     }
+    }catch{/* No window list: the menus count as not checked. */}
+    return result;
+   },
    subscribe(listener){
     const observer={observe(){listener();}};
     services.obs?.addObserver(observer,TOPIC);
