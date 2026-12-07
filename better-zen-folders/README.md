@@ -182,13 +182,11 @@ Essentials aren't affected.
   **Reopen Closed Tab** puts it back in its folder.
 - **Delete a folder:** middle-click its name. Zen asks first (**Delete Folder** or
   **Cancel**; Enter and Escape both cancel). You can turn the question off, or
-  turn middle-click deleting off, in the settings. **Ctrl+Shift+T** (Reopen
-  Closed Tab) brings a deleted folder back in one step, in the same place with
-  its subfolders, colours, icons, tabs and Sticky choices. It can't bring back
-  an empty folder or subfolder, or new tabs that never had a page. The question
-  tells you when that's the case. Only the shortcut rebuilds subfolders: Zen's
-  History menu and its Recently Closed Tabs list don't, so use Ctrl+Shift+T for
-  a folder that had subfolders.
+  turn middle-click deleting off, in the settings. **Reopen Closed Tab**
+  (Ctrl+Shift+T) brings a deleted folder back in one step, in the same place
+  with its colour, icon, tabs and Sticky choices. It can't bring back an empty
+  folder, new tabs that never had a page, or a folder that had subfolders as it
+  was. The question tells you when that's the case.
 - **Empty folders** are deleted when their last tab closes or moves out.
 - **Moving tabs into a folder** (with **Move to Folder**, or by dropping them on a
   folder's name) puts them at the bottom of the folder by default (see **Place
@@ -297,8 +295,8 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 - Version 0.3.33. Tested on Zen 1.25.1b (December 2026) in fresh test profiles.
   Version 0.3.32 was also tested together with the other mods in this repository,
   including [Zen Icons](../zen-icons/), which also paints folder icons: the two work
-  alone or together. 0.3.33's changes (undo with subfolders, the delete question
-  and the Sticky menu icon) were tested with this mod alone.
+  alone or together. 0.3.33's changes (the delete question's wording and the
+  Sticky menu icon) were tested with this mod alone.
 - Folder names in Hebrew, Arabic or another right-to-left script read right to
   left: a long name shows its beginning and is cut at its end, like a tab title.
 - Zen has no official mod interface, so a Zen update can break parts of this mod

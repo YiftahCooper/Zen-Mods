@@ -6,15 +6,11 @@ testing. Publication, source checks, native checks and user acceptance are disti
 
 ## 0.3.33: owner's Round 3 choices (unreleased, on branch `round3/bzf`)
 
-- **Ctrl+Shift+T brings back a folder with its subfolders** (r2-7). After two
-  Codex reviews the feature is deliberately narrow: only the Ctrl+Shift+T
-  command, only for a folder whose every closed tab has a valid record of this
-  mod, in the same window, from the exact newest close action. Everything else
-  (the History menu, Recently Closed Tabs, plain native groups) is left to Zen,
-  except clearing a pointer that would certainly make Firefox's own undo fail.
-  See reference-guide "Deleting and undoing a folder" for the rules and the
-  native checks. A subfolder with no page to keep still can't come back, and
-  the question says so.
+- **Undo with subfolders (r2-7) was taken out before release.** Ctrl+Shift+T
+  behaves exactly as in 0.3.32, and the delete question still warns that a
+  folder with subfolders can't come back as it was. The attempt is parked on
+  branch `bzf/nested-undo-wip`; see `nested-folder-undo-wip.md` for the open
+  findings.
 - **The delete question reads like Zen's own dialogs** (d-b3): title "Delete
   Folder?" and one paragraph, as in Zen's Delete Space dialog. It was already
   Zen's own dialog box (same font, spacing, buttons, radius and colours, checked

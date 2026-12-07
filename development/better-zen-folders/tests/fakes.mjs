@@ -1747,7 +1747,6 @@ export function makeLazyDeletedGroupRestoreFixture({
     },
     synchronizeMetadata: () => manager.metadataSynchronizer.synchronize(),
     restoreNativeGroup: () => manager.restoreNativeGroup(nativeGroup),
-    deferredCallbacks: () => deferred.splice(0),
     realFolderIds: () => [...foldersById.keys()].sort(),
     directTabIds: id => foldersById.get(id)?.visibleItems
       .filter(item => !item.zenEmptyTab && !item.isZenFolder)

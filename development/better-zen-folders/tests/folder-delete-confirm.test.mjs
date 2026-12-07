@@ -165,36 +165,16 @@ test("0.3.32: the question names the folder, counts real tabs and is honest abou
   assert.match(q.text, /^Delete “Solo” and its tab\?/);
   assert.match(q.text, /Cmd\+Shift\+T/);
 
-  // 0.3.33: Reopen Closed Tab rebuilds subfolders from their tabs' records.
-  const inner = fakeTab();
-  const sub = { isZenFolder: true, tabs: [fakeTab(true), inner] };
-  const nested = { label: "Outer", tabs: [fakeTab(), inner], allItemsRecursive: [sub, inner] };
+  const nested = { label: "Outer", tabs: [fakeTab(), fakeTab()], allItemsRecursive: [{ isZenFolder: true }, fakeTab()] };
   q = folderDeletionQuestion(nested);
   assert.equal(q.subfolders, 1);
-  assert.equal(q.lost, 0);
-  assert.equal(q.text, "Delete “Outer” and its 2 tabs? Ctrl+Shift+T brings it back with its subfolder.");
-  const deeper = { isZenFolder: true, tabs: [inner] };
-  q = folderDeletionQuestion({ ...nested, allItemsRecursive: [{ ...sub, allItemsRecursive: [deeper, inner] }, deeper, inner] });
-  assert.match(q.text, /brings it back with its 2 subfolders\.$/);
+  assert.match(q.text, /\? It has a subfolder, so Reopen Closed Tab \(Ctrl\+Shift\+T\) can’t bring it back as it was\.$/);
+  q = folderDeletionQuestion({ ...nested, allItemsRecursive: [{ isZenFolder: true }, { isZenFolder: true }] });
+  assert.match(q.text, /It has 2 subfolders, so/);
+  assert.doesNotMatch(q.text, /brings it back/);
 
   q = folderDeletionQuestion({ label: "  ", tabs: [] });
   assert.match(q.text, /^Delete “this folder”\?/);
-});
-
-test("0.3.33: a subfolder with nothing Firefox keeps is named as not coming back", () => {
-  const page = fakeTab(), blank = fakeTab();
-  const isSaveable = tab => tab !== blank;
-  const empty = { isZenFolder: true, tabs: [fakeTab(true)] };
-  const unsaved = { isZenFolder: true, tabs: [blank] };
-  const kept = { isZenFolder: true, tabs: [page] };
-  let q = folderDeletionQuestion({ label: "Outer", tabs: [page, fakeTab()], allItemsRecursive: [empty, kept, page] }, { isSaveable });
-  assert.equal(q.lost, 1);
-  assert.equal(q.text, "Delete “Outer” and its 2 tabs? Ctrl+Shift+T brings it back with its subfolder."
-    + " One subfolder has no page to keep, so it won’t come back.");
-  q = folderDeletionQuestion({ label: "Outer", tabs: [page, blank], allItemsRecursive: [empty, unsaved, blank] }, { isSaveable });
-  assert.equal(q.lost, 2);
-  assert.equal(q.text, "Delete “Outer” and its 2 tabs? Reopen Closed Tab (Ctrl+Shift+T) brings it back,"
-    + " without the new tabs that have no page yet. 2 subfolders have no page to keep, so they won’t come back.");
 });
 
 test("0.3.32: an empty folder, or one with only unsaved new tabs, is not promised an undo", () => {
