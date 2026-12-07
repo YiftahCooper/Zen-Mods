@@ -30,7 +30,8 @@ class PackageContractTests(unittest.TestCase):
             ("Folder Previews", ["preview-subfolders"]),
             ("Folder Controls", ["new-tab-button-visibility", "double-click-rename",
                                  "folder-title-click-delay-ms", "rename-escape-action",
-                                 "middle-click-delete", "delete-empty-regular-folders",
+                                 "middle-click-delete", "middle-click-delete-confirm",
+                                 "delete-empty-regular-folders",
                                  "show-folder-unload-button"]),
             ("Dragging", ["drag-hover-delay-ms", "drag-destination-delay-ms",
                           "colour-code-drag-destinations", "drag-recollapse-delay-ms"]),
@@ -41,7 +42,7 @@ class PackageContractTests(unittest.TestCase):
             ("Diagnostics", ["drag-diagnostics-enabled"]),
         ])
         rows = {item["property"]: item for item in preferences if "property" in item}
-        self.assertEqual(len(rows), 43)
+        self.assertEqual(len(rows), 44)
         self.assertEqual(
             [option["value"] for option in rows[
                 "better-zen-folders.new-tab-button-visibility"

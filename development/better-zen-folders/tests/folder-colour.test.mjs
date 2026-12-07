@@ -896,7 +896,9 @@ test("chosen folder colour paints the whole native folder icon over Zen's author
   for (const name of ["--zen-folder-behind-bgcolor", "--zen-folder-front-bgcolor"]) {
     assert.match(body, new RegExp(`${name}:\\s*var\\(--better-zen-folders-custom-color\\)\\s*!important`));
   }
-  assert.match(body, /--zen-folder-stroke:\s*#000000\s*!important/);
+  // 0.3.32 (owner's choice b2): black outline in light mode, Zen's own dark
+  // stroke recipe (15% of the colour into #ebebeb) in dark mode.
+  assert.match(body, /--zen-folder-stroke:\s*light-dark\(#000000,\s*color-mix\(in srgb,\s*var\(--better-zen-folders-custom-color\)\s*15%,\s*#ebebeb\)\)\s*!important/);
   for (const declaration of body.split(";").filter(d => /--zen-folder-/.test(d))) {
     assert.match(declaration, /!important\s*$/, declaration);
   }

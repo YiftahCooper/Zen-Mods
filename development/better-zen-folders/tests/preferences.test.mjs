@@ -36,6 +36,7 @@ const PROPERTY = Object.freeze({
   dragDestinationDelayMs: "better-zen-folders.drag-destination-delay-ms",
   colourCodeDragDestinations: "better-zen-folders.colour-code-drag-destinations",
   middleClickDelete: "better-zen-folders.middle-click-delete",
+  middleClickDeleteConfirm: "better-zen-folders.middle-click-delete-confirm",
   deleteEmptyRegularFolders: "better-zen-folders.delete-empty-regular-folders",
   decorateMoveToFolderMenu: "better-zen-folders.decorate-move-to-folder-menu",
   showFolderColourMenuIcon: "better-zen-folders.show-folder-colour-menu-icon",
@@ -126,6 +127,7 @@ test("documented defaults are available through the typed preference service", (
   assert.equal(preferences.get("showFolderUnloadButton"), false);
   assert.equal(preferences.get("dragDiagnosticsEnabled"), false);
   assert.equal(preferences.get("middleClickDelete"), true);
+  assert.equal(preferences.get("middleClickDeleteConfirm"), true);
   assert.equal(preferences.get("deleteEmptyRegularFolders"), true);
   assert.equal(preferences.get("decorateMoveToFolderMenu"), true);
   assert.equal(preferences.get("showFolderColourMenuIcon"), true);

@@ -4,6 +4,32 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.32: owner's Round 2 choices (unreleased, on branch `round2/bzf`)
+
+- **Long right-to-left folder names show their start.** Zen lays the folder
+  label out left to right, so a long Hebrew name lost its first words and got
+  its ellipsis on the wrong side. The label now uses `unicode-bidi: plaintext`
+  (direction from its own first letters), stays aligned to the interface's
+  start side, clips at its content box (the icon sits in the label's padding,
+  where right-to-left overflow used to paint over it) and has an ellipsis on
+  either side. English names are unchanged.
+- **Light folder outline in dark mode** for folders with a chosen colour:
+  `light-dark(#000000, color-mix(in srgb, <colour> 15%, #ebebeb))`, the same
+  recipe as Zen's own dark folder stroke. Near-black colours stay visible,
+  expanded and collapsed. Light mode is unchanged.
+- **Ask Before Deleting a Folder** (new, on by default,
+  `better-zen-folders.middle-click-delete-confirm`): a folder-header
+  middle-click asks Delete Folder / Cancel first (async window-modal prompt,
+  one at a time, nothing deleted if the mod unloads or the folder is gone).
+  The question warns when the folder has subfolders, because Reopen Closed Tab
+  can't restore those (see reference-guide "Deleting and undoing a folder").
+- Settings labels: "Re-collapse" is now "Re-Collapse" (Title Case everywhere).
+- Checked in disposable Zen 1.25.1b with real mouse and keys (xdotool): the
+  question, Cancel, Delete Folder, setting off (deletes at once, live), and
+  Ctrl+Shift+T restoring a flat folder and a leaf subfolder identically
+  (place, id, name, colour, icon, collapsed state, tab order, URLs, Sticky);
+  a folder with a subfolder is not restored (Firefox/Zen limitation, recorded).
+
 ## 0.3.31: fixes from an independent review (unreleased, on branch `polish/bzf`)
 
 - **macOS submenu icons.** On macOS, a popup with a checkbox gutter gives every

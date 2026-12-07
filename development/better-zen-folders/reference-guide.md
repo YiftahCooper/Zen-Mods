@@ -238,13 +238,14 @@ The Sine settings use these defaults:
 | Folder Title Click Delay (ms) | 300 | Type a whole number of milliseconds to wait for a second click. 0 means no waiting. Only title text waits; icons and blank row space remain immediate. Available when double-click rename is enabled. |
 | Escape While Renaming a Tab or Folder | Save Name | **Save Name** commits on Escape; **Cancel Changes** restores the old name. Clicking away saves. Uses Zen's native rename editor. |
 | Middle-Click a Folder to Delete It | Enabled | Lets a middle-click on a direct regular-folder header use Zen's native whole-folder deletion path. |
+| Ask Before Deleting a Folder | Enabled | A middle-click on a folder header first asks **Delete Folder** / **Cancel** (window-modal). Off deletes at once. Zen's context-menu **Delete Folder** never asks. Shown while middle-click deletion is enabled. |
 | Delete Regular Folders When They Become Empty | Enabled | Removes an ordinary folder after its final real tab is gone. |
 | Show Unload Button on Folder Rows | Disabled | Shows Zen's native minus on eligible hovered ordinary folders. Hiding it does not remove **Unload All Tabs** from the context menu or affect the New Tab button, chevron or live-provider actions. |
 | **Dragging** | — | — |
 | Drag-to-Expand Delay (ms) | 500 | Type a whole number of milliseconds before a collapsed folder expands during a tab drag. 0 means immediate. |
 | Drag Destination Hover Delay (ms) | 300 | Wait at a folder's bottom edge before showing its destination choices. Independent of folder expansion; 0 means immediate. |
 | Colour-Code Drag Destinations | Enabled | Show each receiving folder's colour strip and icon. Off removes the strips and uses neutral icons; labels and hover delay stay the same. |
-| Re-collapse Drag-Opened Folders After Leaving (ms) | 500 | Wait after leaving a drag-opened branch before closing it again. Re-entering cancels the timer; a confirmed drop keeps it open. Already-expanded folders are untouched. 0 means immediate. |
+| Re-Collapse Drag-Opened Folders After Leaving (ms) | 500 | Wait after leaving a drag-opened branch before closing it again. Re-entering cancels the timer; a confirmed drop keeps it open. Already-expanded folders are untouched. 0 means immediate. |
 | **Appearance** | — | — |
 | Show … on Folders Without an Icon | Disabled | Enable active dots on iconless folders without changing their contents or Sticky visibility. |
 | Folder Name Font Size (px) | 14 | Explicit CSS pixel size for folder labels, not tabs. Decimal values such as 14.5 are supported. |
@@ -643,12 +644,30 @@ remains available.
 
 With the middle-click setting enabled, a direct ordinary-folder header calls
 Zen's native `folder.delete()` path; Zen's own context-menu **Delete Folder**
-uses the same native path. Native group deletion creates a single
-closed-group history record for the folder's real tabs, rather than separately
-closing every child. The earlier disposable candidate was observed restoring a
-four-tab folder as one functional folder in order. The successor candidate in
-this checkout adds colour/context behavior and must still repeat that live
-check before the result is attributed to this exact package.
+uses the same native path. Since 0.3.32 the middle-click first asks
+(**Ask Before Deleting a Folder**, on by default; one question at a time, and
+nothing is deleted if the folder disappeared or the mod unloaded meanwhile).
+Native group deletion creates a single closed-group history record for the
+folder's real tabs, rather than separately closing every child.
+
+Reopen Closed Tab (Ctrl+Shift+T), checked in disposable Zen 1.25.1b with real
+keys (0.3.32, December 2026):
+
+- **A folder without subfolders** (top-level or a subfolder) comes back in one
+  step, identical to before: same place, id, name, colour, icon, collapsed
+  state, tab order, addresses and Sticky choices.
+- **A folder that has subfolders does not come back.** Firefox records each
+  closed tab with its *direct* group (`closedInTabGroupId`) and sets the
+  window's `lastClosedTabGroupId` from the last tab collected, which is in the
+  innermost subfolder. Only the outer folder is a closed group, so
+  `SessionWindowUI.undoCloseTab` throws `Tab group not found in source` and
+  nothing happens. Restoring the outer group by hand
+  (`SessionStore.undoCloseTabGroup`) rebuilds the outer folder, but
+  `#createTabsForSavedOrClosedTabGroup` passes only that group's data, so the
+  subfolders' tabs come back loose and the subfolders are lost. The question
+  dialog says so for folders with subfolders. A fix would need the mod to
+  redirect the shortcut to the outer closed group and rebuild subfolders from
+  each tab's restore record; not attempted yet.
 
 For individual folder tabs, the visible X and middle-click use native removal.
 The native Close Tab command (`Ctrl+W`) also closes a folder tab instead of

@@ -376,6 +376,22 @@ zen-folder[data-bzf-chevron] > .tab-group-label-container > .tab-group-label {
   text-overflow: ellipsis;
 }
 
+/* A folder name takes its direction from its own first letters, so a long
+   Hebrew or Arabic name shows its start and is cut at its end, like a tab
+   title. Short names stay next to the icon (the interface's start side).
+   Clip at the content box: the icon sits in the label's padding, and right-
+   to-left overflow would otherwise draw over it. */
+zen-folder > .tab-group-label-container > .tab-group-label {
+  unicode-bidi: plaintext !important;
+  text-align: left !important;
+  overflow: clip !important;
+  overflow-clip-margin: content-box !important;
+  text-overflow: ellipsis ellipsis !important;
+}
+zen-folder:dir(rtl) > .tab-group-label-container > .tab-group-label {
+  text-align: right !important;
+}
+
 zen-folder[collapsed]
   > .tab-group-container
   > :is(tab[aria-hidden="true"], tab-split-view-wrapper[aria-hidden="true"]):not([data-bzf-visibility="visible"]):not([data-bzf-motion]) {
@@ -485,14 +501,17 @@ zen-folder:not([data-better-zen-folders-color]) {
 }
 
 /* A chosen colour paints the whole folder icon the way Zen Icons does (colour
-   fill, black outline), so it looks the same with or without Zen Icons. Zen
-   declares these variables on every zen-folder (author sheet), so a normal
-   Sine user-sheet declaration loses and needs !important. Stand back when
-   another writer, such as Zen Icons, has painted this folder inline. */
+   fill, black outline in light mode), so it looks the same with or without
+   Zen Icons. In dark mode the outline is light, built like Zen's own dark
+   folder stroke (15% of the colour mixed into #ebebeb), so the folder stays
+   visible on a dark sidebar even with a near-black colour. Zen declares these
+   variables on every zen-folder (author sheet), so a normal Sine user-sheet
+   declaration loses and needs !important. Stand back when another writer,
+   such as Zen Icons, has painted this folder inline. */
 zen-folder[data-better-zen-folders-color]:not([style*="--zen-folder-front-bgcolor"]) {
   --zen-folder-behind-bgcolor: var(--better-zen-folders-custom-color) !important;
   --zen-folder-front-bgcolor: var(--better-zen-folders-custom-color) !important;
-  --zen-folder-stroke: #000000 !important;
+  --zen-folder-stroke: light-dark(#000000, color-mix(in srgb, var(--better-zen-folders-custom-color) 15%, #ebebeb)) !important;
 }
 
 /* Custom native art must match its swatch. The installed native SVG has two
