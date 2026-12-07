@@ -41,7 +41,9 @@
   // Bubble size in pixels: a slider in the mod's settings (glance-bubbles-settings.uc.js).
   const SIZE_PREF = 'glance.bubbles.bubble-size', SIZE_MIN = 28, SIZE_MAX = 80, SIZE_DEFAULT = 44;
   const OLD_SIZES = { small: 36, medium: 44, large: 56 }; // 0.1.4 and earlier: a dropdown
-  const MARGIN = 12, GAP = 8, DRAG_START = 4, RELEASE_DELAY = 3000;
+  // GAP between bubbles: room for two loading arcs (each reaches 6.5px beyond its bubble,
+  // and keeps that size on hover; see chrome.css), so they never meet.
+  const MARGIN = 12, GAP = 14, DRAG_START = 4, RELEASE_DELAY = 3000;
   const WATCHED = new Set(['busy', 'image', 'label', 'pending']);
 
   const pages = new Map();          // page tab -> home tab

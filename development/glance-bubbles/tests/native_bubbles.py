@@ -50,18 +50,9 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{srv.server_address[1]}'
 
 
-def parse_colour(css):
-    """'rgb(1, 2, 3)' or 'color(srgb r g b)' -> (r, g, b), 0-255."""
-    import re
-    m = re.match(r'color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)', css)
-    if m:
-        return tuple(float(x) * 255 for x in m.groups())
-    return tuple(float(x) for x in re.findall(r'[\d.]+', css)[:3])
-
-
 def lum(c):
     ch = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-    r, g, b = (ch(x / 255) for x in c)
+    r, g, b = (ch(x / 255) for x in c[:3])
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
@@ -205,28 +196,6 @@ def run_checks(z):
           and r['css']['round'] == '50%', r['css'])
     check('the bubble shows a loading ring while the page loads', r['loading'], r)
 
-    # The loading arc shows on any page (Round 3): a core line on a wider edge in the
-    # bubble's own colour. Core and edge contrast with each other in light and dark Zen,
-    # and in dark Zen the core is the light one.
-    r = js('''const P = Services.prefs, had = P.prefHasUserValue('zen.view.window.scheme'), old = P.getIntPref('zen.view.window.scheme', 2);
-        const out = {};
-        for (const [name, v] of [['light', 1], ['dark', 0]]) {
-          P.setIntPref('zen.view.window.scheme', v); await sleep(500);
-          const b = T.bubbles()[0], ring = b.querySelector('.glance-bubble-ring');
-          const [edge, arc] = ['.glance-bubble-arc-edge', '.glance-bubble-arc'].map(q => getComputedStyle(ring.querySelector(q)));
-          out[name] = {fill: getComputedStyle(b).backgroundColor, edge: edge.stroke, arc: arc.stroke,
-                       widths: [parseFloat(edge.strokeWidth), parseFloat(arc.strokeWidth)], dash: [edge.strokeDasharray, arc.strokeDasharray]};
-        }
-        if (had) P.setIntPref('zen.view.window.scheme', old); else P.clearUserPref('zen.view.window.scheme');
-        await sleep(300); return out;''')
-    arc_ok = {}
-    for name, v in r.items():
-        core, edge = parse_colour(v['arc']), parse_colour(v['edge'])
-        arc_ok[name] = (contrast(core, edge) >= 3 and v['edge'] == v['fill'] and v['widths'][0] >= v['widths'][1] + 3
-                        and v['dash'][0] == v['dash'][1] and (name == 'light' or lum(core) > lum(edge)))
-    check('the loading arc is two-tone (core on an edge in the bubble\'s colour), contrasting in light and dark Zen',
-          all(arc_ok.values()) and set(arc_ok) == {'light', 'dark'}, {'ok': arc_ok, **r})
-
     # The × sits half outside the circle. Reaching that corner must count as hovering the
     # bubble, and the × must be there at once (no fade-in), ready to click.
     r = js('''const b = T.bubbles()[0]; const x = b.querySelector('.glance-bubble-close'); const xr = x.getBoundingClientRect();
@@ -274,7 +243,7 @@ def run_checks(z):
         P.setIntPref('glance.bubbles.bubble-size', 44); await sleep(150);
         out.small = T.bubbles().map(b => Math.round(b.getBoundingClientRect().width)); return out;''')
     check('changing the size resizes open bubbles at once and moves overlapping ones apart',
-          r['big'] == [80, 80] and 0 <= r['gap'] <= 10 and r['close'] == 24 and r['small'] == [44, 44], r)
+          r['big'] == [80, 80] and 0 <= r['gap'] <= 16 and r['close'] == 24 and r['small'] == [44, 44], r)
 
     # Drag moves one bubble on its own and snaps it to a side; its position is saved.
     r = js('''const before = Services.prefs.getStringPref('glance.bubbles.position', '');
@@ -716,6 +685,74 @@ def run_checks(z):
     check('a swap puts the minimised Glance in the clicked bubble\'s place', r['swapped'] == r['clicked'] and r['clicked'], r)
     check('a new bubble finds a free spot off the usual spacing instead of covering another',
           len(r['tops']) == 4 and not r['covers'], r)
+
+    # The loading arc shows on any page (Round 3 and its review): a core line on a wider
+    # edge in the bubble's own colour. On a page that keeps loading, in light and dark Zen
+    # (waiting until the window's colour scheme really changed), with motion on, with the
+    # mod's Animations off and with the system's reduce-motion, and with Zen's accent and a
+    # pale one: the arc is fully opaque, and one of its tones contrasts at least 3:1 with
+    # each test page. It never reaches more than half the gap between bubbles, hovered or not.
+    r = js('''const P = Services.prefs, root = document.documentElement;
+        const keep = n => P.prefHasUserValue(n) ? [n, P.getPrefType(n), P.getPrefType(n) === P.PREF_INT ? P.getIntPref(n) : P.getPrefType(n) === P.PREF_BOOL ? P.getBoolPref(n) : P.getStringPref(n)] : [n];
+        const saved = ['zen.view.window.scheme', 'zen.theme.accent-color', 'ui.prefersReducedMotion', 'glance.bubbles.animations'].map(keep);
+        const h = await T.home(arguments[0]); const p = await T.glance(arguments[1], false); await T.clickMinimise(); await sleep(200);
+        const b = T.bubbles().find(x => x._page === p), ring = b.querySelector('.glance-bubble-ring');
+        const rgba = css => { const c = InspectorUtils.colorToRGBA(css, document); return c && [c.r, c.g, c.b, c.a]; };
+        const read = () => { const rs = getComputedStyle(ring), [edge, arc] = ['.glance-bubble-arc-edge', '.glance-bubble-arc'].map(q => getComputedStyle(ring.querySelector(q)));
+          return {loading: b.hasAttribute('loading'), opacity: +rs.opacity * +getComputedStyle(b).opacity, spin: rs.animationName,
+                  fill: rgba(getComputedStyle(b).backgroundColor), edge: rgba(edge.stroke), core: rgba(arc.stroke), coreCss: arc.stroke,
+                  widths: [parseFloat(edge.strokeWidth), parseFloat(arc.strokeWidth)], dash: [edge.strokeDasharray, arc.strokeDasharray]}; };
+        // How far the arc's outer edge reaches beyond the bubble's resting edge (an SVG
+        // shape's client rect includes its stroke).
+        const reach = () => { const c = ring.querySelector('.glance-bubble-arc-edge').getBoundingClientRect();
+          return +(c.width / 2 - b.offsetWidth / 2).toFixed(2); };
+        const out = {cases: {}, reach: {}};
+        for (const [accent, a] of [['zen', null], ['pale', '#ffe9a8']]) {
+          if (a) P.setStringPref('zen.theme.accent-color', a); else P.clearUserPref('zen.theme.accent-color');
+          for (const [theme, v] of [['light', 1], ['dark', 0]]) {
+            P.setIntPref('zen.view.window.scheme', v);
+            const switched = await until(() => getComputedStyle(root).colorScheme === theme, 5000); await sleep(400);
+            for (const motion of ['on', 'off', 'reduce']) {
+              P.setBoolPref('glance.bubbles.animations', motion !== 'off');
+              P.setIntPref('ui.prefersReducedMotion', motion === 'reduce' ? 1 : 0);
+              await until(() => matchMedia('(prefers-reduced-motion: reduce)').matches === (motion === 'reduce') && T.layer().hasAttribute('no-motion') === (motion === 'off'), 3000);
+              await sleep(150);
+              out.cases[`${accent} ${theme} motion-${motion}`] = {scheme: getComputedStyle(root).colorScheme, switched,
+                reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, noMotion: T.layer().hasAttribute('no-motion'), ...read()};
+            }
+          }
+        }
+        out.reach.rest = reach();
+        InspectorUtils.addPseudoClassLock(b, ':hover'); await sleep(400);
+        out.reach.hover = reach(); out.reach.hoverScale = getComputedStyle(b).transform;
+        InspectorUtils.removePseudoClassLock(b, ':hover');
+        out.stillLoading = b.hasAttribute('loading');
+        for (const [n, type, v] of saved) { if (type === undefined) P.clearUserPref(n);
+          else if (type === P.PREF_INT) P.setIntPref(n, v); else if (type === P.PREF_BOOL) P.setBoolPref(n, v); else P.setStringPref(n, v); }
+        await T.api().closePage(p); gBrowser.removeTab(h, {skipPermitUnload: true}); await sleep(300);
+        return out;''', BASE + '/arc-home', BASE + '/arc-page?ms=60000')
+    pages = {'dark': (28, 27, 34), 'white': (255, 255, 255), '#808080': (128, 128, 128), '#a0a0a0': (160, 160, 160),
+             '#b8b8b8': (184, 184, 184), '#c8c8c8': (200, 200, 200)}
+    bad, worst = [], {}
+    for name, v in r['cases'].items():
+        theme = name.split()[1]
+        shape = (v['loading'] and v['switched'] and v['scheme'] == theme and v['opacity'] == 1 and v['edge'][:3] == v['fill'][:3]
+                 and v['widths'] == [5.5, 2] and v['dash'][0] == v['dash'][1]
+                 and (v['spin'] == 'glance-bubble-spin') == name.endswith('motion-on')
+                 and (lum(v['core']) > lum(v['edge'])) == (theme == 'dark'))
+        best = {}
+        for page, bg in pages.items():
+            over = lambda c: tuple(c[i] * c[3] * v['opacity'] + bg[i] * (1 - c[3] * v['opacity']) for i in range(3))
+            best[page] = round(max(contrast(over(v['core']), bg), contrast(over(v['edge']), bg)), 2)
+        worst[name] = min(best.values())
+        if not shape or worst[name] < 3:
+            bad.append({name: v, 'best per page': best})
+    check('the loading arc is opaque and two-tone, and shows at least 3:1 on dark, light and grey pages, '
+          'in light and dark Zen, in every motion setting and with a pale accent',
+          not bad and len(r['cases']) == 12 and r['stillLoading'], {'bad': bad, 'worst': worst})
+    check('the loading arc stays within half the gap between bubbles, hovered or not (and the bubble still grows)',
+          0 < r['reach']['rest'] <= 7 and abs(r['reach']['hover'] - r['reach']['rest']) <= 0.25
+          and r['reach']['hoverScale'] != 'none', r['reach'])
 
     errors = js('''return Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
         && /glance-bubbles/.test(m.sourceName + ' ' + m.errorMessage)).map(m => m.errorMessage);''')

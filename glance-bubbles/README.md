@@ -42,10 +42,11 @@ move or hide this button.)
 (In Zen that click closes the Glance; a setting brings that back.)
 
 **Read the bubble.** It shows the page's icon; point at it to see the page's title. While
-the page loads, an arc spins around it. The arc has an edge in the bubble's own colour, so
-it shows on light and dark pages alike: in light Zen it is your theme's accent colour with
-a light edge, in dark Zen a light line with a dark edge. When loading finishes, the bubble
-pulses twice.
+the page loads, an arc spins around it. The arc has two tones: in light Zen a dark line,
+tinted with your accent colour, with a light edge; in dark Zen a light line with a dark
+edge. So it shows on dark, light and grey pages alike, whatever accent colour you use (over
+a busy picture it can be harder to see). With animations off, the arc stands still but
+stays fully visible. When loading finishes, the bubble pulses twice.
 
 **Bring the page back.** Click the bubble and the page opens again as a Glance over the
 same tab. A tab shows one Glance at a time: if another Glance is already open there, the
