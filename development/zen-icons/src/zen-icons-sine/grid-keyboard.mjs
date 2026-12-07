@@ -85,3 +85,12 @@ export function gridKeyAction({
   const lastRowStart = Math.floor((sizes[previous] - 1) / cols) * cols;
   return focus(previous, Math.min(lastRowStart + column, sizes[previous] - 1));
 }
+
+// Keys that, pressed on an icon, mean the user is typing a search: one
+// printable character (Shift for capitals is fine; Space is left to the icon
+// button), or the first key of a dead-key accent or input-method sequence.
+export function startsTyping(key) {
+  const value = String(key ?? "");
+  if (value === "Dead" || value === "Process") return true;
+  return [...value].length === 1 && value !== " ";
+}

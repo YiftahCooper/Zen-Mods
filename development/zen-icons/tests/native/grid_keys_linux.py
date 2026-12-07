@@ -2,23 +2,28 @@
 
 Starts Zen on a private Xvfb screen (development/tools/zenshot.py) with the built package,
 opens the tab, folder and Space pickers and presses real keys with xdotool (Marionette's
-synthetic keys do not exercise the popup's focus handling). Checks that:
+synthetic keys do not exercise the popup's focus handling or input methods). Checks that:
 - the search box has focus when each picker opens;
-- Down goes from the search box to the Default tile, then into the first category;
-- Right/Left move one icon, Up/Down keep the column across categories, Up from the
-  Default tile returns to the search box;
-- typing a letter on an icon goes back to the search box;
-- Enter chooses the focused icon; Tab and Esc keep their usual meaning;
-- a web page still receives arrow keys and Enter when the picker is closed.
+- from the search box, Down highlights the Default tile, then the first icon; the arrows
+  move the highlight (Up/Down keep the column across categories) while focus stays in the
+  search box; Up from the Default tile ends the highlight; Enter chooses the highlighted icon;
+- Down right after fast typing uses the latest search, and the highlight is not lost when
+  the pending search update arrives;
+- with scrollbars that take space, a scrollbar appearing (fewer columns) is followed;
+- typing an accent with a dead key works after moving through icons;
+- on an icon focused with Tab, the arrows move focus and a capital letter starts a search;
+- Tab and Esc keep their usual meaning; a web page still receives arrow keys and Enter
+  when the picker is closed.
 
 Run (WSL; python3 without -I, numpy is in the user site), after npm run build:sine:
 
     ZENSHOT_DISPLAY=127.0.0.1:92 XDOTOOL=<path to xdotool> python3 \\
-        development/zen-icons/tests/native/grid_keys_linux.py
+        development/zen-icons/tests/native/grid_keys_linux.py [package folder]
 
 XDOTOOL may point at an unpacked xdotool (apt-get download xdotool libxdo3; dpkg -x into
-.backup-scratch/xdo/root); its library folder is added to LD_LIBRARY_PATH. Prints one
-line per check and exits non-zero on any failure. Never touches any other profile.
+.backup-scratch/xdo/root); its library folder is added to LD_LIBRARY_PATH. The package
+folder defaults to dist/sine/zen-icons. Prints one line per check and exits non-zero on
+any failure. Never touches any other profile.
 """
 import os, subprocess, sys, time
 from pathlib import Path
@@ -29,17 +34,28 @@ sys.path.insert(0, str(REPO / 'development' / 'zen-icons' / 'scripts'))
 import readme_screenshots as rs  # noqa: E402
 from zenshot import Screen, _env  # noqa: E402
 
-PACKAGE = REPO / 'development' / 'zen-icons' / 'dist' / 'sine' / 'zen-icons'
+PACKAGE = Path(sys.argv[1]) if len(sys.argv) > 1 else \
+    REPO / 'development' / 'zen-icons' / 'dist' / 'sine' / 'zen-icons'
 DISPLAY = os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:98')
 XDOTOOL = Path(os.environ.get('XDOTOOL') or
                REPO / '.backup-scratch' / 'xdo' / 'root' / 'usr' / 'bin' / 'xdotool')
+# Classic scrollbars take space, so a scrollbar appearing can drop a grid column.
+PREFS = {**rs.PREFS, 'widget.gtk.overlay-scrollbars.enabled': False}
 
+# "cur" is the highlighted icon while the search box has focus, else the focused element.
 STATE = r'''
-  const a = document.activeElement, grid = a?.parentNode;
-  return {cls: a?.className ?? '', title: a?.title ?? '', state: T.picker().state,
-    group: a?.closest?.('.zen-icons-group')?.dataset.category ?? null,
-    index: grid ? [...grid.children].indexOf(a) : -1,
-    search: T.root()?.querySelector('.zen-icons-search')?.value ?? null};
+  const a = document.activeElement, root = T.root();
+  const h = root?.querySelector('.zen-icons-result[zen-icons-active]') ?? null;
+  const cur = h && a?.classList?.contains('zen-icons-search') ? h : a;
+  const grid = cur?.parentNode;
+  const g = root?.querySelector('.zen-icons-grid:not([hidden])');
+  return {focus: a?.className ?? '', cls: cur?.className ?? '', title: cur?.title ?? '',
+    highlighted: !!h, state: T.picker().state,
+    group: cur?.closest?.('.zen-icons-group')?.dataset.category ?? null,
+    index: grid ? [...grid.children].indexOf(cur) : -1,
+    columns: g ? getComputedStyle(g).gridTemplateColumns.split(/\s+/).length : 0,
+    first: g?.children[0]?.title ?? '',
+    search: root?.querySelector('.zen-icons-search')?.value ?? null};
 '''
 
 
@@ -58,7 +74,7 @@ def main():
             failures.append(name)
 
     with Screen(size=(1280, 800), scale=1, display=DISPLAY) as s, \
-            s.zen('zen-icons-keys', mods=[PACKAGE], prefs=rs.PREFS) as z:
+            s.zen('zen-icons-keys', mods=[PACKAGE], prefs=PREFS) as z:
         z.ready()
         z.m.sock.settimeout(300)
         z.m.command('WebDriver:SetTimeouts', {'script': 200000})
@@ -66,67 +82,103 @@ def main():
         z.m.chrome(rs.LIB)
         s.fit(z)
 
-        def keys(*names):
-            for name in names:
-                subprocess.run([str(XDOTOOL), 'key', name], env=env, check=True)
-                time.sleep(0.25)
+        def xdo(*args, pause=0.25):
+            subprocess.run([str(XDOTOOL), *args], env=env, check=True)
+            time.sleep(pause)
 
-        def type_text(text):
-            subprocess.run([str(XDOTOOL), 'type', '--delay', '80', text], env=env, check=True)
-            time.sleep(0.6)
-
+        keys = lambda *names: [xdo('key', name) for name in names]
+        type_text = lambda text: xdo('type', '--delay', '80', text, pause=0.6)
         state = lambda: js(STATE)
+        clear = lambda: (xdo('key', 'ctrl+a'), xdo('key', 'BackSpace', pause=0.6))
+        in_search = lambda st: st['focus'] == 'zen-icons-search'
+
         js('''const SP = Services.scriptSecurityManager.getSystemPrincipal();
+          gNavToolbox.style.width = '292px';
           T.tab = gBrowser.addTab('about:blank', {triggeringPrincipal: SP}); gBrowser.selectedTab = T.tab;
           T.folder = gZenFolders.createFolder([T.tab], {label: 'Keys', renameFolder: false});
           await sleep(800); return true;''')
 
-        # Tab picker.
+        # Tab picker: the highlight moves while focus stays in the search box.
         js('''await T.viaMenu(T.tab, 'tabContextMenu', 'context_zen-edit-tab-icon'); return true;''')
-        check('tab picker opens with the search box focused', state()['cls'] == 'zen-icons-search')
+        check('tab picker opens with the search box focused', in_search(state()))
         keys('Down')
-        check('Down from search reaches the Default tile', 'zen-icons-default-choice' in state()['cls'])
-        keys('Down')
-        first = state()
-        check('Down from Default reaches the first icon', first['group'] is not None and first['index'] == 0, first)
-        cols = js('''const g = T.root().querySelector('.zen-icons-grid:not([hidden])');
-          return getComputedStyle(g).gridTemplateColumns.split(/\\s+/).length;''')
-        size = js('''return T.root().querySelector('.zen-icons-grid:not([hidden])').children.length;''')
-        keys('Right')
-        check('Right moves one icon', state()['index'] == 1)
-        keys('Left')
-        check('Left moves back', state()['index'] == 0)
-        if size > cols:
-            keys('Down')
-            check('Down keeps the column', state()['index'] == cols, f'{cols} columns')
-            keys('Up')
-            check('Up keeps the column', state()['index'] == 0)
-        keys('Up')
-        check('Up from the first row reaches Default', 'zen-icons-default-choice' in state()['cls'])
-        keys('Up')
-        check('Up from Default reaches the search box', state()['cls'] == 'zen-icons-search')
-        keys('Down', 'Down')
-        type_text('dog')
         st = state()
-        check('typing on an icon continues the search', st['cls'] == 'zen-icons-search' and st['search'] == 'dog', st)
-        keys('Left', 'Left')
-        type_text('X')
-        check('Left/Right still move the caret in the search box', state()['search'] == 'dXog')
-        keys('BackSpace', 'Tab')
-        check('Tab still moves to the Filter button', 'zen-icons-filter-button' in state()['cls'])
-        keys('shift+Tab', 'Down', 'Down')
-        chosen = state()['title']
+        check('Down from search highlights the Default tile',
+              'zen-icons-default-choice' in st['cls'] and st['highlighted'] and in_search(st), st)
+        keys('Down')
+        st = state()
+        check('Down from Default highlights the first icon', st['group'] is not None and st['index'] == 0, st)
+        cols = st['columns']
+        keys('Right')
+        check('Right moves the highlight one icon', state()['index'] == 1)
+        keys('Left')
+        check('Left moves it back', state()['index'] == 0)
+        keys('Down')
+        check('Down keeps the column', state()['index'] == cols, f'{cols} columns')
+        keys('Up')
+        st = state()
+        check('Up keeps the column, focus still in the search box', st['index'] == 0 and in_search(st), st)
+        keys('Up')
+        check('Up from the first row highlights Default', 'zen-icons-default-choice' in state()['cls'])
+        keys('Up')
+        st = state()
+        check('Up from Default ends the highlight', in_search(st) and not st['highlighted'], st)
+
+        # Review finding 1: Down right after fast typing.
+        xdo('type', '--delay', '15', 'cat', pause=0)
+        xdo('key', '--delay', '10', 'Down', 'Down', pause=0.7)
+        st = state()
+        check('Down right after fast typing highlights the latest search\'s first icon',
+              st['highlighted'] and st['search'] == 'cat' and st['index'] == 0 and st['title'] == st['first'], st)
         keys('Return')
-        time.sleep(0.5)
-        icon = js('return String(T.tab.zenStaticIcon || T.tab.getAttribute("image") || "");')
-        check('Enter chooses the focused icon', bool(icon) and 'dog' in chosen.lower(), chosen)
+        time.sleep(0.4)
+        icon = js('return String(T.tab.zenStaticIcon || "");')
+        check('Enter chooses the highlighted icon', bool(icon), st['title'])
+
+        # Review finding 3: a scrollbar appearing drops a column.
+        clear()
+        type_text('dog')
+        keys('Down', 'Down', 'Right')
+        short = state()
+        keys('Up', 'Up', 'Up')
+        clear()
+        keys('Down', 'Down', 'Down')
+        full = state()
+        if short['columns'] != full['columns']:
+            check(f'Down follows the scrollbar ({short["columns"]} then {full["columns"]} columns)',
+                  full['index'] == full['columns'], full)
+        else:
+            check('scrollbar changes the column count at this width (setup)', False,
+                  f'{short["columns"]} columns both times; adjust the sidebar width')
+
+        # Review finding 2: dead key after moving through icons; capital letter on a focused icon.
+        keys('Up', 'Up', 'Up')
+        clear()
+        keys('Down', 'Down', 'Right')
+        keys('dead_acute', 'e')
+        time.sleep(0.4)
+        st = state()
+        check('a dead-key accent typed after moving through icons lands in the search box',
+              st['search'] == 'é' and in_search(st), st)
+        clear()
+        keys('Tab')
+        check('Tab still moves to the Filter button', 'zen-icons-filter-button' in state()['focus'])
+        keys('Tab', 'Tab')
+        st = state()
+        check('Tab reaches the Default tile itself', 'zen-icons-default-choice' in st['focus'], st)
+        keys('Down', 'Right')
+        st = state()
+        check('on a focused icon the arrows move focus', st['index'] == 1 and not in_search(st), st)
+        type_text('Dog')
+        st = state()
+        check('a capital letter on a focused icon starts the search', st['search'] == 'Dog' and in_search(st), st)
         keys('Escape')
         time.sleep(0.5)
         check('Esc closes the picker', state()['state'] == 'closed')
 
         # Folder and Space pickers.
         js('''await T.closeMenus(); gZenFolders.changeFolderUserIcon(T.folder); await T.settle(); return true;''')
-        check('folder picker opens with the search box focused', state()['cls'] == 'zen-icons-search')
+        check('folder picker opens with the search box focused', in_search(state()))
         type_text('leaf')
         keys('Down', 'Down', 'Return')
         time.sleep(0.6)
@@ -134,7 +186,7 @@ def main():
         check('Enter chooses a folder icon', bool(href))
         keys('Escape')
         js('''await T.closeMenus(); gZenWorkspaces.changeWorkspaceIcon(); await T.settle(); return true;''')
-        check('Space picker opens with the search box focused', state()['cls'] == 'zen-icons-search')
+        check('Space picker opens with the search box focused', in_search(state()))
         keys('Escape')
         time.sleep(0.5)
 

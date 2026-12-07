@@ -47,9 +47,10 @@ it stays usable next to a collapsed sidebar, and never wider than the window. Cl
 icon to use it. The
 picker stays open, so you can try a few; click outside it or press Esc to close it.
 
-You can also use the keyboard. From the search box, press **Down** to reach the icons;
-the **arrow keys** then move from icon to icon and **Enter** chooses the one you are on.
-Start typing to search again. **Tab** and **Esc** work as usual.
+You can also use the keyboard. From the search box, press **Down** to highlight the icons;
+the **arrow keys** then move the highlight and **Enter** chooses the highlighted icon.
+The cursor stays in the search box, so you can keep typing (accents too) to search again.
+**Tab** and **Esc** work as usual.
 
 ### Search
 
