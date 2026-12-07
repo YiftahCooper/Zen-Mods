@@ -305,6 +305,14 @@ original nodes and removes the editor's owned containers and styles.
   browser Fluent ID, created before this editor loads and with no handler in
   the mod's file, would show no tag. A disposable Zen 1.25b survey of all six
   menus found 28 such Zen rows tagged "Source unknown" before and none after.
+  The same holds for a mod's separator inserted between two browser rows
+  before the editor loads, and for a mod row that reuses a Zen Fluent ID while
+  its click handler is delegated (so `handlerSource` finds nothing). A tighter
+  rule (review, December 2026) would accept these fallbacks only for known
+  menu/row IDs: an allowlist of the Zen rows above, broadened whenever a new
+  Zen row is confirmed, keeping the creation and handler checks first. Not done
+  yet: a missed row would show "Source unknown" again, so the list needs a
+  survey of every menu on the current Zen first.
 - **Icon names (0.2.8).** The icon window's names used `overflow-wrap:
   anywhere` in 68 px cells with 8 px padding, so 45 of 295 names broke inside a
   word ("Essentia / l add"). They now wrap only at spaces in cells of at least

@@ -203,6 +203,22 @@ const expectedProfile=arguments[0],sourceURI=arguments[1],done=arguments[argumen
 """
 
 
+def sine_identity(sine_source):
+    """What Sine code this run copies: its path, a hash of the copied files, and
+    whether it is the pinned commit. A git checkout is compared with the pin; the
+    scratch download is named after the pin; anything else is reported as unpinned."""
+    digest = hashlib.sha256()
+    for path in sorted([sine_source / 'engine.json', *[f for d in ('src', 'locales') for f in (sine_source / d).rglob('*') if f.is_file()]]):
+        digest.update(path.relative_to(sine_source).as_posix().encode() + b'\0' + path.read_bytes())
+    pinned = sine_source.name == 'Sine-' + SINE_COMMIT
+    if (sine_source / '.git').exists():
+        paths = ['src', 'engine.json', 'locales']
+        same = subprocess.run(['git', '-C', str(sine_source), 'diff', '--quiet', SINE_COMMIT, '--', *paths], capture_output=True).returncode == 0
+        untracked = subprocess.run(['git', '-C', str(sine_source), 'status', '--porcelain', '--', *paths], capture_output=True, text=True).stdout.strip()
+        pinned = same and not untracked
+    return {'path': str(sine_source), 'contentSha256': digest.hexdigest(), 'matchesPin': pinned}
+
+
 def prepare_profile(profile, source, sine_source, port, vanilla=False, disable_media_sanity=False,
                     define_word_source=None, define_word_first=False, dictionary_fixture=False, with_local_mods=False,
                     workspace=None):
@@ -348,7 +364,9 @@ def main():
     profile_arg='\\\\?\\'+str(profile) if args.extended_profile_path and os.name=='nt' else str(profile)
     argv = [str(ZEN), *(['--headless'] if headless else []), '--no-remote', '--profile', profile_arg,
             '--marionette', '--remote-allow-system-access', 'about:blank']
-    report = {'source':str(source), 'profile':str(profile), 'sineCommit':SINE_COMMIT,
+    sine = sine_identity(sine_source)
+    # sineCommit names the pin only when the copied Sine code really is that commit.
+    report = {'source':str(source), 'profile':str(profile), 'sineCommit':SINE_COMMIT if sine['matchesPin'] else None, 'sine':sine,
         'port':port, 'argv':argv, 'probeSha256':hashlib.sha256(script.encode()).hexdigest(),
         'packageHashes':{name:hashlib.sha256((source/name).read_bytes()).hexdigest()
             for name in ('context-menu-editor.uc.js','style.css','theme.json','preferences.json')},
