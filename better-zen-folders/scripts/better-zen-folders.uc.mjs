@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.31
+// Better Zen Folders 0.3.32
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3447,7 +3447,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.31", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.32", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -3992,6 +3992,7 @@ export const PREFERENCE_DEFINITIONS = Object.freeze({
   dragDestinationDelayMs: preferenceDefinition("drag-destination-delay-ms", "number", 300),
   colourCodeDragDestinations: preferenceDefinition("colour-code-drag-destinations", "boolean", true),
   middleClickDelete: preferenceDefinition("middle-click-delete", "boolean", true),
+  middleClickDeleteConfirm: preferenceDefinition("middle-click-delete-confirm", "boolean", true),
   deleteEmptyRegularFolders: preferenceDefinition(
     "delete-empty-regular-folders",
     "boolean",
@@ -6630,12 +6631,118 @@ export class RestoreMetadataSynchronizer {
   }
 }
 
+// `isSaveable(tab)` says whether Firefox keeps the tab when its group closes.
+// SessionStore drops tabs that only ever showed a blank or new-tab page, and a
+// closed group with no kept tabs cannot be reopened.
+export function folderDeletionQuestion(folder, { mac = false, isSaveable = null } = {}) {
+  const items = Array.isArray(folder?.allItemsRecursive) ? folder.allItemsRecursive : [];
+  const subfolders = items.filter(item => item?.isZenFolder === true).length;
+  // A folder's tabs include those in its subfolders and split views.
+  let tabList;
+  try { tabList = Array.from(folder?.tabs ?? []); } catch { tabList = []; }
+  if (tabList.length === 0) tabList = items.filter(item => item?.localName === "tab");
+  const realTabs = tabList.filter(tab => tab?.hasAttribute?.("zen-empty-tab") !== true);
+  const tabs = realTabs.length;
+  const saveable = typeof isSaveable === "function"
+    ? realTabs.filter(tab => { try { return isSaveable(tab) !== false; } catch { return true; } }).length
+    : tabs;
+  const name = typeof folder?.label === "string" && folder.label.trim() ? folder.label.trim() : "this folder";
+  const what = tabs === 1 ? "its tab" : tabs > 1 ? `its ${tabs} tabs` : "";
+  const reopen = `Reopen Closed Tab (${mac ? "Cmd+Shift+T" : "Ctrl+Shift+T"})`;
+  let text = `Delete \u201c${name}\u201d${what ? ` and ${what}` : ""}?\n\n`;
+  if (tabs === 0) {
+    text += `It\u2019s empty, so ${reopen} can\u2019t bring it back.`;
+  } else if (saveable === 0) {
+    text += `${tabs === 1 ? "Its tab has" : "Its tabs have"} no page to keep, so ${reopen} can\u2019t bring it back.`;
+  } else if (subfolders > 0) {
+    text += `It has ${subfolders === 1 ? "a subfolder" : `${subfolders} subfolders`}, so ${reopen} can\u2019t bring it back as it was.`;
+  } else {
+    text += `${reopen} brings it back`
+      + (saveable < tabs ? `, without the new tabs that have no page yet.` : ".");
+  }
+  return { title: "Delete Folder", text, subfolders, tabs, saveable };
+}
+
+function sessionStoreKeepsTab(host, tab) {
+  const store = host.SessionStore;
+  if (typeof store?.shouldSaveTabsToGroup !== "function") return true;
+  return store.shouldSaveTabsToGroup([tab]) !== false;
+}
+
+// Finds this question in Zen's window-modal dialog box (open or queued) and
+// closes it, so an unloaded mod leaves no question behind.
+function dismissFolderDeletionQuestion(host, question) {
+  const isThisQuestion = args => {
+    try {
+      return args?.getProperty?.("title") === question.title
+        && args.getProperty("text") === question.text;
+    } catch {
+      return false;
+    }
+  };
+  const box = host.gDialogBox;
+  if (!box) return;
+  try {
+    const queued = Array.isArray(box._queued) ? box._queued : [];
+    const index = queued.findIndex(entry => isThisQuestion(entry?.args));
+    if (index >= 0) {
+      const [entry] = queued.splice(index, 1);
+      entry.resolve?.(entry.args);
+    }
+  } catch {}
+  try {
+    const dialog = box.dialog;
+    const frameWindow = dialog?._frame?.contentWindow;
+    if (dialog && isThisQuestion(frameWindow?.arguments?.[0])) dialog.close();
+  } catch {}
+}
+
+export async function confirmFolderDeletion(host, folder, { signal = null } = {}) {
+  const prompt = host.Services?.prompt;
+  if (typeof prompt?.asyncConfirmEx !== "function" || signal?.aborted) return false;
+  const question = folderDeletionQuestion(folder, {
+    mac: host.AppConstants?.platform === "macosx",
+    isSaveable: tab => sessionStoreKeepsTab(host, tab),
+  });
+  // Cancel is the default button, so Enter keeps the folder.
+  const flags = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING
+    + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_CANCEL
+    + prompt.BUTTON_POS_1_DEFAULT;
+  // Zen's own in-window dialog box, which the mod can close again on unload.
+  const modalType = host.gDialogBox && Number.isInteger(prompt.MODAL_TYPE_INTERNAL_WINDOW)
+    ? prompt.MODAL_TYPE_INTERNAL_WINDOW
+    : prompt.MODAL_TYPE_WINDOW;
+  const dismiss = () => dismissFolderDeletionQuestion(host, question);
+  signal?.addEventListener?.("abort", dismiss, { once: true });
+  let result;
+  try {
+    result = await prompt.asyncConfirmEx(
+      host.browsingContext,
+      modalType,
+      question.title,
+      question.text,
+      flags,
+      "Delete Folder",
+      null,
+      null,
+      null,
+      false,
+    );
+  } finally {
+    signal?.removeEventListener?.("abort", dismiss);
+  }
+  if (signal?.aborted) return false;
+  return result?.getProperty?.("buttonNumClicked") === 0;
+}
+
 export class FolderRestoreManager {
   constructor(adapters) {
     this.adapters = adapters;
     this.queue = Promise.resolve();
     this.started = false;
     this.destroyed = false;
+    this.pendingFolderDeleteConfirm = null;
+    this.pendingFolderDeleteAbort = null;
     this.generation = 0;
     this.handledEarlyRestores = new WeakSet();
     this.pendingNativeGroupRestores = new WeakMap();
@@ -6695,6 +6802,9 @@ export class FolderRestoreManager {
     this.destroyed = true;
     this.started = false;
     this.generation++;
+    // Close a deletion question this instance still has open.
+    try { this.pendingFolderDeleteAbort?.abort(); } catch (error) { this.reportError(error); }
+    this.pendingFolderDeleteAbort = null;
     this.closeCommandTarget?.removeEventListener?.("command", this.boundCaptureCloseCommand, true);
     this.closeCommandTarget = null;
     for (const state of [...this.pendingNativeGroupStates]) {
@@ -6963,6 +7073,40 @@ export class FolderRestoreManager {
     if (this.adapters.preferences?.get?.("middleClickDelete") === false) return false;
     const folder = folderFromDirectHeaderTarget(event);
     if (!folder || typeof this.adapters.deleteFolderFromHeader !== "function") return false;
+    if (
+      this.adapters.preferences?.get?.("middleClickDeleteConfirm") !== false
+      && typeof this.adapters.confirmFolderDelete === "function"
+    ) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      // One question at a time: further middle-clicks while it is open do nothing.
+      if (this.pendingFolderDeleteConfirm) return true;
+      const generation = this.generation;
+      const abort = typeof AbortController === "function" ? new AbortController() : null;
+      this.pendingFolderDeleteAbort = abort;
+      // Checked before asking and again after the answer: the mod may have
+      // unloaded, the folder may be gone, or middle-click deletion turned off.
+      const stillWanted = () => !this.destroyed && generation === this.generation
+        && folder.isConnected !== false
+        && this.adapters.preferences?.get?.("middleClickDelete") !== false;
+      const confirmation = this.pendingFolderDeleteConfirm = Promise.resolve()
+        .then(() => stillWanted()
+          ? this.adapters.confirmFolderDelete(folder, { signal: abort?.signal ?? null })
+          : false)
+        .then(accepted => {
+          if (accepted !== true || !stillWanted()) return false;
+          return Promise.resolve(this.adapters.deleteFolderFromHeader(folder)).then(() => true);
+        })
+        .catch(error => {
+          this.reportError(error);
+          return false;
+        })
+        .finally(() => {
+          if (this.pendingFolderDeleteConfirm === confirmation) this.pendingFolderDeleteConfirm = null;
+          if (this.pendingFolderDeleteAbort === abort) this.pendingFolderDeleteAbort = null;
+        });
+      return true;
+    }
     try {
       const deletion = this.adapters.deleteFolderFromHeader(folder);
       event.preventDefault();
@@ -9345,7 +9489,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.31 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.32 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -11454,6 +11598,7 @@ export function createBrowserRestoreAdapters(
       triggeringEvent: event,
     }),
     deleteFolderFromHeader: folder => folder.delete(),
+    confirmFolderDelete: (folder, options) => confirmFolderDeletion(host, folder, options),
     unpinTab: tab => host.gBrowser.unpinTab(tab),
     captureDirectItemPlacement: item => ({
       parent: item?.parentNode ?? null,

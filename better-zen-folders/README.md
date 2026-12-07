@@ -78,7 +78,8 @@ Default Folders**. The tick marks the current colour.
 ![The Folder Colour panel below the Work folder: eight colour swatches with a tick on red, then Custom Colour… and Reset to Default.](screenshots/folder-colour.png)
 
 The colour shows on the folder's icon, on the line down the side of its tabs and on
-the Sticky lines of its tabs. Subfolders keep their own colour. The lines change
+the Sticky lines of its tabs. The icon gets a black outline in light mode and a
+light one in dark mode, so even a very dark colour stays visible. Subfolders keep their own colour. The lines change
 pattern with depth (solid, long dashes, short dashes, dots), so nested folders are
 easy to tell apart.
 
@@ -175,9 +176,13 @@ Essentials aren't affected.
   or click elsewhere. Escape also keeps what you typed (you can change that).
 - **Close a folder tab:** Ctrl+W or a middle-click closes it like an ordinary tab.
   **Reopen Closed Tab** puts it back in its folder.
-- **Delete a folder:** middle-click its name. This deletes the folder and its tabs
-  at once, without asking. Turn it off in the settings if you might do it by
-  accident.
+- **Delete a folder:** middle-click its name. Zen asks first (**Delete Folder** or
+  **Cancel**; Enter and Escape both cancel). You can turn the question off, or
+  turn middle-click deleting off, in the settings. **Reopen Closed Tab**
+  (Ctrl+Shift+T) brings a deleted folder back in one step, in the same place
+  with its colour, icon, tabs and Sticky choices. It can't bring back an empty
+  folder, new tabs that never had a page, or a folder that had subfolders as it
+  was. The question tells you when that's the case.
 - **Empty folders** are deleted when their last tab closes or moves out.
 - **Moving tabs into a folder** (with **Move to Folder**, or by dropping them on a
   folder's name) puts them at the bottom of the folder by default (see **Place
@@ -235,6 +240,7 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 | Folder Title Click Delay (ms) | 300 | Shown while double-click renaming is on. A single click on a folder's name waits this long for a second click before it opens or closes the folder. Longer makes double-clicking easier; shorter makes single clicks feel quicker. |
 | Escape While Renaming a Tab or Folder | Save Name | What Escape does while you rename: **Save Name** or **Cancel Changes**. Clicking elsewhere always saves. |
 | Middle-Click a Folder to Delete It | On | A middle-click on a folder's name deletes the folder and its tabs. |
+| Ask Before Deleting a Folder | On | Shown while middle-click deleting is on. A middle-click first asks **Delete Folder** or **Cancel** (Enter cancels). Off deletes at once. Zen's own **Delete Folder** menu command never asks. |
 | Delete Regular Folders When They Become Empty | On | Deletes a folder when its last tab closes or moves out. Live folders aren't affected. |
 | Show Unload Button on Folder Rows | Off | Shows Zen's minus button when you point at a folder where Zen offers it: a closed folder that still shows a tab you're using. It unloads the folder's tabs to free memory; it doesn't close or reset them. Zen's **Unload All Tabs** command works either way. |
 
@@ -245,7 +251,7 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 | Drag-to-Expand Delay (ms) | 500 | How long you hold a dragged tab over a closed folder before it opens. |
 | Drag Destination Hover Delay (ms) | 300 | How long you wait at a folder's bottom edge, dragging one tab, before the list of drop places appears. |
 | Colour-Code Drag Destinations | On | Shows each folder's colour in that list. Off shows plain icons. |
-| Re-collapse Drag-Opened Folders After Leaving (ms) | 500 | A folder that opened during a drag closes again this long after you move on, unless you dropped a tab inside. |
+| Re-Collapse Drag-Opened Folders After Leaving (ms) | 500 | A folder that opened during a drag closes again this long after you move on, unless you dropped a tab inside. |
 
 ### Appearance
 
@@ -282,10 +288,12 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 
 ## Good to know
 
-- Version 0.3.31. Tested on Zen 1.25.1b (December 2026) in fresh test profiles,
+- Version 0.3.32. Tested on Zen 1.25.1b (December 2026) in fresh test profiles,
   alone and together with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons: the two work alone or
   together.
+- Folder names in Hebrew, Arabic or another right-to-left script read right to
+  left: a long name shows its beginning and is cut at its end, like a tab title.
 - Zen has no official mod interface, so a Zen update can break parts of this mod
   until it's updated.
 - The mod changes how folder tabs are restored and closed. As with any mod that

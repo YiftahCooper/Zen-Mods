@@ -331,6 +331,8 @@ export function makeFolderHeaderMiddleClickFixture({
   liveFolder = false,
   deletionError = null,
   middleClickDelete = true,
+  middleClickDeleteConfirm = undefined,
+  confirmFolderDelete = undefined,
 } = {}) {
   const deleted = [];
   const closedChildren = [];
@@ -392,11 +394,13 @@ export function makeFolderHeaderMiddleClickFixture({
 
   const native = makeFolder("native", { zen: false });
   root.appendChild(native.folder);
+  const preferenceValues = { middleClickDelete, middleClickDeleteConfirm };
 
   const manager = new FolderRestoreManager({
     preferences: {
-      get: name => name === "middleClickDelete" ? middleClickDelete : undefined,
+      get: name => preferenceValues[name],
     },
+    ...(confirmFolderDelete ? { confirmFolderDelete } : {}),
     isSupportedTab: tab => tab?.localName === "tab",
     isEssential: tab => tab?.essential === true,
     isEmptyTab: tab => tab?.empty === true,
@@ -454,6 +458,8 @@ export function makeFolderHeaderMiddleClickFixture({
     },
     deletedFolderIds: () => [...deleted],
     closedChildCount: () => closedChildren.length,
+    setPreference: (name, value) => { preferenceValues[name] = value; },
+    leafFolder: leaf.folder,
   };
 }
 

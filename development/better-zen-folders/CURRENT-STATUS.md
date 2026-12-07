@@ -4,6 +4,44 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.32: owner's Round 2 choices (unreleased, on branch `round2/bzf`)
+
+- **Long right-to-left folder names show their start.** Zen lays the folder
+  label out left to right, so a long Hebrew name lost its first words and got
+  its ellipsis on the wrong side. The label now uses `unicode-bidi: plaintext`
+  (direction from its own first letters), stays aligned to the interface's
+  start side, clips at its content box (the icon sits in the label's padding,
+  where right-to-left overflow used to paint over it) and has an ellipsis on
+  either side. English names are unchanged.
+- **Light folder outline in dark mode** for folders with a chosen colour:
+  `light-dark(#000000, color-mix(in srgb, var(--zen-colors-primary) 15%, #ebebeb))`,
+  Zen's own dark folder stroke and the same value Zen Icons 0.3.0 writes, so
+  a coloured folder looks the same with or without Zen Icons. Near-black colours stay visible,
+  expanded and collapsed. Light mode is unchanged.
+- **Ask Before Deleting a Folder** (new, on by default,
+  `better-zen-folders.middle-click-delete-confirm`): a folder-header
+  middle-click asks Delete Folder / Cancel first (Zen's in-window dialog box,
+  Cancel is the default so Enter and Escape cancel, one at a time). Nothing is
+  deleted if the mod unloads, the folder is gone or middle-click deletion is
+  turned off meanwhile, and unloading closes the open question. The question
+  warns when Reopen Closed Tab can't restore the folder: an empty folder, only
+  new tabs without a page, or subfolders (see reference-guide "Deleting and
+  undoing a folder").
+- Settings labels: "Re-collapse" is now "Re-Collapse" (Title Case everywhere).
+- Checked in disposable Zen 1.25.1b with real mouse and keys (xdotool): the
+  question, Cancel, Delete Folder, setting off (deletes at once, live), and
+  Ctrl+Shift+T restoring a flat folder and a leaf subfolder identically
+  (place, id, name, colour, icon, collapsed state, tab order, URLs, Sticky);
+  a folder with a subfolder is not restored as it was (Firefox/Zen limitation,
+  recorded).
+- After Codex's review (same version): Enter and Escape cancel, a real click on
+  Delete Folder deletes, unloading the mod closes the open question and keeps
+  the folder, turning middle-click deletion off while it is open keeps the
+  folder, an empty folder and a new-tab-only folder get the "can't bring it
+  back" text and are indeed not restored, a mixed folder comes back with only
+  its page, and a subfolder followed by an outer tab reopens the outer folder
+  with the subfolder lost. All in disposable Zen 1.25.1b with real input.
+
 ## 0.3.31: fixes from an independent review (unreleased, on branch `polish/bzf`)
 
 - **macOS submenu icons.** On macOS, a popup with a checkbox gutter gives every

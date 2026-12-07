@@ -169,8 +169,15 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.middle-click-delete",
-      "label": "Middle-Click a Folder to Delete It",
+    "label": "Middle-Click a Folder to Delete It",
     "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "property": "better-zen-folders.middle-click-delete-confirm",
+    "label": "Ask Before Deleting a Folder\nA middle-click asks first. Off deletes the folder and its tabs at once.",
+    "defaultValue": true,
+    "conditions": [{ "if": { "property": "better-zen-folders.middle-click-delete", "value": true } }]
   },
   {
     "type": "checkbox",
@@ -210,7 +217,7 @@
   {
     "type": "string",
     "property": "better-zen-folders.drag-recollapse-delay-ms",
-    "label": "Re-collapse Drag-Opened Folders After Leaving (ms)\nApplies only if the drag opened the folder and no tab was dropped inside. 0 means immediate.",
+    "label": "Re-Collapse Drag-Opened Folders After Leaving (ms)\nApplies only if the drag opened the folder and no tab was dropped inside. 0 means immediate.",
     "defaultValue": 500,
     "value": "num",
     "placeholder": "500"
