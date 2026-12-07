@@ -44,6 +44,22 @@ await G.closeGlance({onTabClose: true}); await sleep(400);
 return out;
 """
 
+ORDER_PROBE = r"""
+const SP = Services.scriptSecurityManager.getSystemPrincipal();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const G = gZenGlanceManager;
+Services.prefs.setStringPref("glance.position.order", arguments[0]);
+await sleep(300);
+await G.openGlance({url: "about:blank", clientX: 200, clientY: 200, width: 40, height: 40, triggeringPrincipal: SP});
+await sleep(1500);
+const c = [...document.querySelectorAll(".zen-glance-sidebar-container")].find(e => e.getBoundingClientRect().width > 0);
+const name = b => b.classList.contains("glance-position-copy-url") ? "copy" : b.classList.contains("zen-glance-sidebar-close") ? "close"
+  : b.classList.contains("zen-glance-sidebar-open") ? "expand" : b.classList.contains("zen-glance-sidebar-split") ? "split" : b.className;
+const out = c ? [...c.children].map(name) : "no visible Glance buttons";
+await G.closeGlance({onTabClose: true}); await sleep(400);
+return out;
+"""
+
 CASES = [
     # (follow, Button Side, sidebar on right?, expected side of the panel)
     (False, "left", False, "left"),
@@ -61,6 +77,7 @@ CASES = [
 def main():
     mod = REPO / "glance-controls"
     fails = 0
+    total = [len(CASES)]
     with Zen("glance-follow-sidebar", mods=[mod]) as z:
         z.ready()
         wrap = "const args = arguments; return (async (arguments) => { %s })(args);"
@@ -70,7 +87,14 @@ def main():
             fails += not ok
             bar = "right" if right else "left"
             print(("PASS" if ok else "FAIL"), f"follow={follow} side={side} sidebar={bar} -> want {want}", "" if ok else got, flush=True)
-    print(f"{len(CASES) - fails}/{len(CASES)} passed")
+        # Button order, including Expand (Zen 1.25 renamed its command to cmd_zenExpand).
+        for order in ("close,expand,split,copy", "copy,split,expand,close"):
+            got = z.m.chrome(wrap % ORDER_PROBE, order)
+            ok = got == order.split(",")
+            fails += not ok
+            total[0] += 1
+            print(("PASS" if ok else "FAIL"), f"order {order}", "" if ok else got, flush=True)
+    print(f"{total[0] - fails}/{total[0]} passed")
     return 1 if fails else 0
 
 

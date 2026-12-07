@@ -109,7 +109,7 @@ function setup({ order = SAVED, openGlance = false } = {}) {
       const lookup = clone.querySelector;
       clone.arrangeCount = 0;
       clone.querySelector = function (selector) {
-        if (selector === '[command="cmd_zenGlanceClose"]') clone.arrangeCount++;
+        if (selector.includes('cmd_zenGlanceClose')) clone.arrangeCount++;
         return lookup.call(this, selector);
       };
       return clone;

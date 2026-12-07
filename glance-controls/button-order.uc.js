@@ -2,9 +2,10 @@
   const keys = ['close', 'expand', 'split', 'copy'];
   const labels = { close: 'Close', expand: 'Expand', split: 'Split', copy: 'Copy URL' };
   const selectors = {
-    close: '[command="cmd_zenGlanceClose"]',
-    expand: '[command="cmd_zenGlanceExpand"]',
-    split: '[command="cmd_zenGlanceSplit"]',
+    // Zen 1.25 renamed Expand's command to cmd_zenExpand; the classes have stayed the same.
+    close: '.zen-glance-sidebar-close, [command="cmd_zenGlanceClose"]',
+    expand: '.zen-glance-sidebar-open, [command="cmd_zenGlanceExpand"], [command="cmd_zenExpand"]',
+    split: '.zen-glance-sidebar-split, [command="cmd_zenGlanceSplit"]',
     copy: '.glance-position-copy-url'
   };
   const preference = 'glance.position.order';
