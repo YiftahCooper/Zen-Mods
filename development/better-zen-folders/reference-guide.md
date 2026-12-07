@@ -689,31 +689,57 @@ keys (0.3.32, December 2026):
   tab saved, in sidebar order. Before 0.3.33, when that tab was inside a
   subfolder, `SessionWindowUI.undoCloseTab` threw `Tab group not found in
   source` and nothing happened; otherwise the outer folder came back with its
-  own tabs and the subfolders' tabs came back loose (checked natively). Two
-  parts fix it:
-  - `planNestedFolderUndo` (a capture listener on the `command` event of
-    `History:RestoreLastClosedTabOrWindowOrSession`, the Ctrl+Shift+T command,
-    and `History:UndoCloseTab`, the History menu): when the last closed group
-    id is not a closed group but is some closed group's tab
-    `closedInTabGroupId`, it reopens that outer group with
-    `SessionStore.undoCloseTabGroup`. For the shortcut it acts only when the
-    window's last close action is a tab of that group, and pops that action
-    first, as Firefox would. Every other case stays native.
-  - `#createTabsForSavedOrClosedTabGroup` passes only the outer group's data,
-    so the subfolders' tabs arrive ungrouped and pending.
-    `restoreNativeGroupTransaction` adopts them (`nativeGroupCompanionEntries`):
-    ungrouped tabs being session-restored whose restore record has the outer
-    folder as an ancestor and whose own folder doesn't exist yet. They join
-    the same transaction, so `ensureFolderPath` rebuilds the subfolders from
-    the records (name, colour, icon, collapsed state, Sticky, Pin URL). A
-    record that conflicts with the outer folder's snapshot is reported and
-    that tab stays loose.
+  own tabs and the subfolders' tabs came back loose (checked natively).
+  The fix (0.3.33, revised after Codex's review):
+  - `planNestedFolderUndo`, a capture listener on the `command` event of
+    `History:RestoreLastClosedTabOrWindowOrSession` (Ctrl+Shift+T) and
+    `History:UndoCloseTab` (the History menu). For the shortcut it finds the
+    closed group holding the newest close action's exact `closedId`
+    (`getWindowForTabClosedId`, looking in private windows only from a private
+    window and never crossing privateness), so a reused subfolder id can't pick
+    the wrong group and a tab closed after the folder doesn't stop the folder
+    coming back whole. The menu command follows the window's pointer (the
+    group itself or a subfolder of it). It leaves to Firefox: a folder without
+    subfolders that the pointer names, a pointer naming something unrelated (for
+    example a saved group), plain closed tabs, windows and other commands.
+  - The plan calls `undoCloseTabGroup(source, outerId, window)` and does not pop
+    the close action itself: SessionStore's `forgetClosedTabGroup` removes the
+    group's actions once its tabs exist, so a failure before reopening leaves the
+    action for the next try. When the pointer still names one of the group's
+    subfolders, it is cleared with `resetLastClosedTabCount`; otherwise the next
+    Ctrl+Shift+T would ask for that missing group and swallow an older undo.
+  - The tabs that reopen (the window's tabs before and after the call) are the
+    batch. If Zen made a native group for the folder's own tabs, its pending
+    conversion takes the batch's loose tabs as companions. If the folder held no
+    tab of its own, Zen makes no group (and `group.select()` throws after the
+    tabs exist): the batch is restored by the same transaction with no native
+    group (`restoreNativeGroupTransaction(null, ...)`, no id release or native
+    removal wait).
+  - A native group reopened another way (History > Recently Closed Tabs) has no
+    batch: at `TabGroupCreate` the closed group is still in SessionStore, so the
+    mod keeps its subfolder tabs' saved records
+    (`closedGroupCompanionRecords`) and adopts only loose restoring tabs whose
+    record string matches one of them, each once. The Recently Closed list
+    offers a folder as a group only when it has a tab of its own; a folder whose
+    tabs are all in subfolders is listed tab by tab there.
+  - Companions are checked one at a time: a record that conflicts with the
+    folder (or a companion taken before it) is reported and only that tab stays
+    loose.
   A subfolder with no tab SessionStore keeps (anywhere inside it) has no record
-  to rebuild from, so it doesn't come back; the question says so. Checked in
-  disposable Zen 1.25.1b (the `command` dispatched as the shortcut does): one
-  and two levels of nesting, the last tab inside or after the subfolders,
-  collapsed subfolders, colours, icons, Sticky tab and Sticky subfolder, Pin
-  URL tabs, and the History menu command: the sidebar matched before and after.
+  to rebuild from, so it doesn't come back; the question says so.
+
+  Checked in disposable Zen 1.25.1b (sidebar compared item by item before
+  deleting and after reopening). With real Ctrl+Shift+T key presses: a folder
+  whose tabs are all in subfolders (one and two levels); an ordinary tab closed
+  before the folder, then two presses (folder, then the tab); a tab closed after
+  the folder (nested and flat), then two presses (tab, then the whole folder); an
+  unrelated pending tab with a record into the folder staying loose; two levels
+  with Pin URL tabs. With the shortcut's command: one and two levels with and
+  without a tab after the subfolders, collapsed subfolders, colours, icons,
+  Sticky tab and subfolder, and the History menu command. Reopening through
+  `undoCloseTabGroup` (what Recently Closed Tabs does) with a planted unrelated
+  pending tab: the folder came back whole and the planted tab stayed loose.
+  Codex's three failures reproduced on b0bc7a0 in the same runs.
 
 For individual folder tabs, the visible X and middle-click use native removal.
 The native Close Tab command (`Ctrl+W`) also closes a folder tab instead of
