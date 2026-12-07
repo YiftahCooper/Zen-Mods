@@ -160,7 +160,7 @@ def main(out):
             park()
             print('editor', s.grab(out / 'editor.png', crop=pad(box)), flush=True)
 
-            # appearance.png: Appearance with "Spacing and style" open.
+            # appearance.png: Appearance with "Spacing and Style" open.
             box = js(EDITOR + '''
                 ed().querySelector('[data-cme-toolbar="appearance"]').click(); await sleep(400);
                 popover().querySelector('.cme-appearance-more').open = true; await sleep(500);

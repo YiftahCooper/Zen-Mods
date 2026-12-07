@@ -2,7 +2,7 @@ import {safeUrl} from './providers/http.mjs';
 import {createPopupResizer} from './resize.mjs';
 import {createPopupPositioner} from './position.mjs';
 import {normalizeTextSize} from './settings.mjs';
-const hosts=['en.wiktionary.org','he.wiktionary.org','dictionaryapi.dev','www.merriam-webster.com','creativecommons.org','lexicala.com','hebrew-academy.org.il','milog.co.il','www.milog.co.il'];
+const hosts=['en.wiktionary.org','he.wiktionary.org','dictionaryapi.dev','www.merriam-webster.com','creativecommons.org','hebrew-academy.org.il','milog.co.il','www.milog.co.il'];
 const wordKey=value=>String(value||'').normalize('NFC').trim().toLocaleLowerCase('en');
 // Keep user and dictionary casing ("DNA", "iPhone"). Display may only capitalise
 // the first letter of an entirely lowercase English word (0.3.6).

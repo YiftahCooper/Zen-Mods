@@ -166,10 +166,29 @@ test('HTTP only permits fixed HTTPS dictionary hosts and sanitizes non-Error fai
 test('keyed requests bypass the HTTP cache and keep the safety options; keyless requests stay cacheable (0.3.6)',async()=>{
   const seen=[];const fetch=async(url,options)=>{seen.push({url,options});return Response.json(url.includes('rapidapi')?{results:[]}:[]);};
   await providers.get('mw-collegiate').lookupWithSuggestions({query:'sense',key:'fixture-only-key',fetch});
-  await providers.get('lexicala-he').lookup({query:'בית',key:'fixture-only-key',fetch});
   await providers.get('free-en').lookup({query:'sense',fetch});
-  const [mw,lexicala,free]=seen;
+  const [mw,free]=seen;
   assert.match(mw.url,/key=fixture-only-key/);
-  for(const {options} of [mw,lexicala]){assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(options.referrerPolicy,'no-referrer');}
+  for(const {options} of [mw]){assert.equal(options.cache,'no-store');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(options.referrerPolicy,'no-referrer');}
   assert.equal(free.options.cache,undefined);
+});
+
+test('0.3.9: Wiktionary requests identify the mod with Api-User-Agent; other dictionaries get no such header',async()=>{
+  const seen=[];const fetch=async(url,options)=>{seen.push({url,headers:options.headers});return Response.json(url.includes('wiktionary')?{query:{pages:[]},parse:{text:''}}:[]);};
+  for(const id of ['wiktionary-en','wiktionary-he','free-en'])await providers.get(id).lookup({query:id.endsWith('he')?'בית':'sense',fetch}).catch(()=>{});
+  const wiki=seen.filter(r=>new URL(r.url).hostname.endsWith('.wiktionary.org')),other=seen.filter(r=>!new URL(r.url).hostname.endsWith('.wiktionary.org'));
+  assert(wiki.length>=2&&other.length>=1);
+  for(const {headers} of wiki)assert.match(headers['Api-User-Agent'],/^DefineWord\/\d+\.\d+\.\d+ \(https:\/\/github\.com\/YiftahCooper\/Zen-Mods\/tree\/main\/define-word\)$/);
+  for(const {headers} of [...wiki,...other])assert(!/@/.test(JSON.stringify(headers)),'never an email address');
+  for(const {headers} of other)assert.equal(headers['Api-User-Agent'],undefined);
+  for(const {headers} of seen)assert.equal(headers['User-Agent'],undefined,'only Milog gets the mod\'s own User-Agent');
+});
+test('0.3.9: Milog requests name the mod in User-Agent instead of carrying the browser\'s, and nothing else changes',async()=>{
+  const seen=[];const fetch=async(url,options)=>{seen.push({url,options});return new Response('<html><body></body></html>',{headers:{'content-type':'text/html'}});};
+  await providers.get('milog-he').lookup({query:'בית',fetch,parseDocument:html=>doc(html)}).catch(()=>{});
+  assert.equal(seen.length,1);const {url,options}=seen[0];
+  assert.equal(new URL(url).hostname,'milog.co.il');
+  assert.match(options.headers['User-Agent'],/^DefineWord\/\d+\.\d+\.\d+ \(https:\/\/github\.com\/YiftahCooper\/Zen-Mods\/tree\/main\/define-word\)$/);
+  assert.equal(options.headers.Accept,'text/html');assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');assert.equal(options.redirect,'error');
+  assert.deepEqual(Object.keys(options.headers).sort(),['Accept','User-Agent'],'no browser-imitating headers');
 });

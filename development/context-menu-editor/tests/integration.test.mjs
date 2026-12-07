@@ -36,3 +36,16 @@ test('browser entry reload leaves one original-node controller and releases obse
  second.unload();await tick();assert.equal(dom.window.__contextMenuEditor,undefined);assert.equal(popup.querySelectorAll('[data-cme-owned]').length,0);
  dom.window.close();
 });
+test('b22: a browser window never rewrites settings saved by an older version',async()=>{
+ const {createState,mergeInventory,serializeState}=await import('../src/model.mjs');
+ const dom=makeDOM('<menupopup id="contentAreaContextMenu"><menuitem id="context-copy" label="Copy"></menuitem><menuitem id="context-paste" label="Paste"></menuitem></menupopup>');
+ dom.reconfigure({url:'chrome://browser/content/browser.xhtml'});
+ const prefs=preferences(),oldRaw=serializeState(mergeInventory(createState(),'contentAreaContextMenu',[{key:'context-copy',kind:'command',label:'Copy',parentKey:null,available:true}]));
+ prefs.setStringPref('extension.context-menu-editor.settings',oldRaw);
+ const owner=entryAPI.startContextMenuEditor(dom.window,{Services:{prefs}});
+ try{
+  dom.window.document.getElementById('contentAreaContextMenu').dispatchEvent(new dom.window.Event('popupshowing',{bubbles:true,cancelable:true}));
+  await new Promise(resolve=>setTimeout(resolve,300));
+  assert.equal(prefs.getStringPref('extension.context-menu-editor.settings'),oldRaw);
+ }finally{owner.unload();dom.window.close();}
+});

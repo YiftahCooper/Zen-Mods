@@ -3,7 +3,7 @@
 Look up an English or Hebrew word without leaving the page. Select the word,
 then press **Ctrl+Alt+D** or right-click and choose **Define**. A small popup
 opens next to the word with its meanings from an online dictionary.
-**Version 0.3.8.**
+**Version 0.3.9.**
 
 ![A page with the word "resilient" selected and the Define Word popup open below it: a dictionary list set to Wiktionary, a search box with the word, suggested related words, and two numbered meanings with an example sentence.](screenshots/popup-english.png)
 
@@ -18,7 +18,7 @@ and Hebrew, tells them apart by the letters of the word, and shows Hebrew
 right to left.
 
 The definitions come from free online dictionaries (listed below). You can
-also connect two services that need your own key.
+also connect Merriam-Webster's two dictionaries, which need your own key.
 
 ## Install
 
@@ -56,8 +56,7 @@ Settings: the gear on the mod's card in **More settings → Sine Mods**.
   dictionary. The dictionary you choose here becomes your default for that
   language.
 - **View dictionary entry** opens the full entry on the dictionary's own
-  website in a new tab. Lexicala has no public entry pages, so it shows only
-  its name.
+  website in a new tab.
 - **Move and resize:** drag the top bar to move the popup, and drag any edge or
   corner to resize it. The size is remembered. With the keyboard, focus the top
   bar or a corner and use the arrow keys; Shift takes bigger steps.
@@ -78,9 +77,8 @@ Settings: the gear on the mod's card in **More settings → Sine Mods**.
 | English | Merriam-Webster Collegiate | Yes, your own key | Free keys are for non-commercial use, with a daily lookup limit ([terms](https://dictionaryapi.com/info/terms-of-service)). |
 | English | Merriam-Webster Learner's | Yes, a second key | Same as Collegiate. |
 | Hebrew | האקדמיה ללשון העברית, the Academy of the Hebrew Language (default) | No | The mod uses the search behind the Academy website's dictionary (מילון ההווה). The Academy publishes no terms for this kind of use. |
-| Hebrew | מילוג (Milog) | No | Its [terms](https://milog.co.il/ראשי/a/תנאי_השימוש_של_מילוג) forbid copying or reorganising its content without written permission, and it currently refuses the mod's requests. |
+| Hebrew | מילוג (Milog) | No | Its [terms](https://milog.co.il/ראשי/a/תנאי_השימוש_של_מילוג) forbid copying or reorganising its content without written permission. |
 | Hebrew | ויקימילון (Hebrew Wiktionary) | No | Free content (CC BY-SA); the popup credits it. |
-| Hebrew | Lexicala Hebrew (test) | Yes, a RapidAPI key | Its [terms](https://api.lexicala.com/sign-up/) require Lexicala's prior written consent before its entries are shown in a dictionary product like this one. A RapidAPI subscription is not that consent. |
 
 Dictionaries differ in what they cover, especially for Hebrew words with a
 prefix or a plural ending (for example הבית or שושנים). When a word has no
@@ -93,31 +91,29 @@ ask for both the Collegiate Dictionary and the Learner's Dictionary, and verify
 your email. Paste each key into its field in the settings, then choose that
 dictionary. The free keys are for non-commercial use only.
 
-**Lexicala:** this is a test connection, not ready for everyday use. Lexicala's
-free plan is meant for trying the service; showing its entries in this popup
-needs Lexicala's written consent first. If you have that, subscribe to
-[Lexicala on RapidAPI](https://rapidapi.com/kdictionaries/api/lexicala1), paste
-its **X-RapidAPI-Key** into the Lexicala field, then choose **Lexicala Hebrew
-(test)**.
+**Lexicala** was removed in version 0.3.9. If it was your Hebrew dictionary,
+the Academy's dictionary is used instead. A Lexicala key you saved is deleted
+soon after the browser starts. If your saved passwords are locked with a
+Primary Password, it is deleted after you next unlock them; the mod never asks
+for that password just for this.
 
 Dictionaries that need a key are asked only when you look up a word, never
 while you type, so typing doesn't use up your quota.
 
 ## Settings
 
-![The Define Word settings window: default dictionaries for English and Hebrew, the menu icon checkbox, popup text size 14, the keyboard shortcut Ctrl+Alt+D with Record, Disable and Save buttons, and three empty API-key fields.](screenshots/settings.png)
+![The Define Word settings window: default dictionaries for English and Hebrew, the menu icon checkbox, popup text size 14, the keyboard shortcut Ctrl+Alt+D with Record, Disable and Save buttons, and two empty Merriam-Webster API-key fields.](screenshots/settings.png)
 
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Default English Dictionary | The dictionary used first for English words. | Wiktionary |
 | Default Hebrew Dictionary | The dictionary used first for Hebrew words. | האקדמיה ללשון העברית |
-| Show an icon next to Define in the right-click menu | Show or hide the open-book icon on the Define row. | On |
-| Popup base text size (px) | Text size in the popup, from 10 to 32. Headings and buttons grow with it. Saved when you leave the box. | 14 |
-| Keyboard shortcut | Click **Record shortcut**, press the keys you want, then **Save shortcut**. **Disable shortcut** then **Save shortcut** turns it off. Keys that Zen already uses are refused, and the message gives Zen's internal name for that command. | Ctrl+Alt+D |
-| Dictionary API keys | One field for each dictionary that needs a key. A key saves when you leave its field; clearing the field removes it. The eye button shows or hides the key. | Empty |
+| Show an Icon Next to Define in the Right-Click Menu | Show or hide the open-book icon on the Define row. | On |
+| Popup Base Text Size (px) | Text size in the popup, from 10 to 32. Headings and buttons grow with it. Saved when you leave the box. | 14 |
+| Keyboard Shortcut | Click **Record shortcut**, press the keys you want, then **Save shortcut**. **Disable shortcut** then **Save shortcut** turns it off. Keys that Zen already uses are refused, and the message gives Zen's internal name for that command. | Ctrl+Alt+D |
+| Dictionary API Keys | One field for each dictionary that needs a key. A key saves when you leave its field; clearing the field removes it. The eye button shows or hides the key. | Empty |
 
-**Get a Merriam-Webster API key** and **Get a Lexicala API key** open the
-sign-up pages in a new tab.
+**Get a Merriam-Webster API key** opens the sign-up page in a new tab.
 
 ## Privacy
 
@@ -130,11 +126,14 @@ sign-up pages in a new tab.
   without it.
 - **Not sent:** cookies, the address of the page you are reading, and the text
   around the word.
+- **How the mod names itself:** Wiktionary asks programs to say what they are,
+  so its requests also carry the mod's name and its GitHub address. Milog gets
+  the mod's name instead of your browser's name and version. Neither gets an
+  email address or anything about you.
 - **API keys** are kept in Firefox's saved-passwords storage, not in the mod's
   files. A Merriam-Webster key is sent only to Merriam-Webster's API
   (dictionaryapi.com), inside the request address, as that service requires.
-  The Lexicala key is sent only to Lexicala's RapidAPI address, in a request
-  header. Removing the mod doesn't delete saved keys; clear the fields first if
+  Removing the mod doesn't delete saved keys; clear the fields first if
   you want them gone.
 - **History:** the mod keeps no lookup history and sends no telemetry. Answers
   from the dictionaries that need no key can sit in Zen's normal web cache, like
@@ -150,11 +149,10 @@ sign-up pages in a new tab.
   how many lookups one computer may make in a short time ("This dictionary's
   request limit has been reached"). Wait a moment, or choose another
   dictionary.
-- Milog currently refuses requests from the mod ("This dictionary refused the
-  request"). Choose another Hebrew dictionary. See also its terms in the table
-  above.
-- The dictionaries that need a key (Merriam-Webster and Lexicala) have not
-  been tested with real keys in this release.
+- If a dictionary says "This dictionary refused the request", it is turning
+  the mod away; choose another dictionary for now.
+- Merriam-Webster, the only dictionary that needs a key, has not been tested
+  with real keys in this release.
 - Tested on Zen 1.25.1b (December 2026), alongside the other mods in this
   collection. Zen has no official interface for mods, so a future Zen update
   can break parts of the mod until it is updated.
@@ -174,7 +172,7 @@ sign-up pages in a new tab.
 ## Credits and licence
 
 Definitions come from Wiktionary, Free Dictionary API, the Academy of the
-Hebrew Language (Milon HaHoveh), Milog, Merriam-Webster and Lexicala. The popup
+Hebrew Language (Milon HaHoveh), Milog and Merriam-Webster. The popup
 names each source and links to the original entry. Dictionary content and
 trademarks retain their owners' rights. [Merriam-Webster attribution](assets/README.md).
 [Mozilla Public License 2.0](LICENSE). [All mods](../README.md).

@@ -156,8 +156,56 @@ test('icon tabs reveal one method at a time and resetting artwork does not chang
   assert.equal(panel('built-in').hidden,false);assert.equal(panel('image').hidden,true);assert.equal(panel('symbol').hidden,true);
   f.el.querySelector('[data-icon-tab="symbol"]').click();assert.equal(panel('symbol').hidden,false);assert.equal(panel('built-in').hidden,true);
   const text=f.el.querySelector('[data-icon-text]');text.value='★';fire(f,text,'input');f.el.querySelector('[data-icon-action="save"]').click();
-  action(f,'copy','icon').click();f.el.querySelector('[data-icon-action="reset"]').click();f.el.querySelector('[data-icon-action="save"]').click();
+  action(f,'copy','icon').click();f.el.querySelector('[data-icon-action="automatic"]').click();f.el.querySelector('[data-icon-action="save"]').click();
   assert.equal(f.state.roots.content.records.copy.name,'My copy');assert.equal(f.state.roots.content.records.copy.icon,undefined);f.ui.destroy();
+});
+test('0.2.11: one Automatic button picks the suggested icon and shows it; the gallery marks the chosen icon',()=>{
+  const f=fixture({realIcons:true});action(f,'copy','icon').click();
+  assert.equal(f.el.querySelector('[data-icon-action="reset"]'),null,'Reset icon merged into Automatic');
+  const chosen=()=>[...f.el.querySelectorAll('[data-icon-asset][aria-pressed="true"]')].map(tile=>`${tile.dataset.iconPack}:${tile.dataset.iconAsset}`);
+  assert.equal(chosen().length,1,'the suggested icon is marked while Automatic is selected');
+  const tiles=[...f.el.querySelectorAll('[data-icon-asset]')],other=tiles.find(tile=>!tile.classList.contains('cme-chosen'));
+  other.click();assert.deepEqual(chosen(),[`${other.dataset.iconPack}:${other.dataset.iconAsset}`]);assert.ok(other.classList.contains('cme-chosen'));
+  f.el.querySelector('[data-icon-show]').checked=false;fire(f,f.el.querySelector('[data-icon-show]'),'change');
+  f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.state.roots.content.records.copy.showIcon,false);
+  action(f,'copy','icon').click();assert.deepEqual(chosen(),[`${other.dataset.iconPack}:${other.dataset.iconAsset}`],'a saved icon is marked when the editor opens again');
+  f.el.querySelector('[data-icon-action="automatic"]').click();assert.equal(f.el.querySelector('[data-icon-show]').checked,true);
+  f.el.querySelector('[data-icon-action="save"]').click();
+  assert.equal(f.state.roots.content?.records.copy.icon,undefined);assert.notEqual(f.state.roots.content?.records.copy.showIcon,false);f.ui.destroy();
+});
+test('0.2.11: the gallery mark and the preview agree, for shared artwork and for a mod-owned icon',()=>{
+  const rows=[{key:'context_closeTab',kind:'command',label:'Close Tab',nativeId:'context_closeTab',parentKey:null,available:true},
+    {key:'owned',kind:'command',label:'Reload Tab',nativeId:'context_reloadTab',iconURL:PNG,parentKey:null,available:true}];
+  let initial=mergeInventory(createState(),'content',rows);initial.options.iconPack='zen';initial.roots.content.records.owned.iconOwner=true;
+  const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);
+  const chosen=()=>[...f.el.querySelectorAll('[data-icon-asset][aria-pressed="true"]')].map(tile=>`${tile.dataset.iconPack}:${tile.dataset.iconAsset}`);
+  const previewSrc=()=>f.el.querySelector('.cme-icon-preview img')?.getAttribute('src');
+  action(f,'context_closeTab','icon').click();
+  assert.deepEqual(chosen(),['zen:close'],'ZenUI Close Tab is "close", not another entry with the same artwork');
+  f.el.querySelector('[data-icon-action="cancel"]').click();
+  action(f,'owned','icon').click();
+  assert.deepEqual(chosen(),[],'a mod-owned icon is not a gallery icon');assert.equal(previewSrc(),PNG,'the preview shows the mod\'s artwork');
+  f.el.querySelector('[data-icon-action="automatic"]').click();
+  const [mark]=chosen();assert.equal(mark,'zen:reload','Automatic marks the suggested icon');
+  const tile=f.el.querySelector(`[data-icon-pack="${mark.split(':')[0]}"][data-icon-asset="${mark.split(':')[1]}"] img`);
+  assert.equal(previewSrc(),tile.getAttribute('src'),'the preview shows the marked icon');
+  f.ui.destroy();
+});
+test('b22: a save does not rewrite a menu saved by 0.2.10 that the action did not touch',()=>{
+  const initial=mergeInventory(createState(),'content',items.filter(item=>item.key!=='paste'));const before=JSON.stringify(initial.roots.content);
+  const f=fixture({initial});
+  f.el.querySelector('[data-cme-toolbar="appearance"]').click();const input=f.el.querySelector('[data-option="showIcons"]');input.checked=false;fire(f,input);
+  assert.equal(f.state.options.showIcons,false);assert.equal(JSON.stringify(f.state.roots.content),before,'the newly seen Paste row is not appended to the saved order');
+  f.ui.destroy();
+});
+test('b22: a save keeps only the menus the user changed; an unedited menu follows the browser',()=>{
+  const f=fixture();
+  f.notifyInventory([{id:'content',label:'Page menu',items},{id:'tabs',label:'Tab menu',items:[{key:'reload',kind:'command',label:'Reload',parentKey:null,available:true},{key:'close',kind:'command',label:'Close',parentKey:null,available:true}]}]);
+  action(f,'copy','remove').click();
+  assert.equal(f.state.roots.content.records.copy.removed,true);assert.equal(f.state.roots.tabs,undefined,'the untouched tab menu is not saved');
+  f.el.querySelector('[data-cme-toolbar="appearance"]').click();const input=f.el.querySelector('[data-option="showIcons"]');input.checked=false;fire(f,input);
+  assert.equal(f.state.options.showIcons,false);assert.equal(f.state.roots.content.records.copy.removed,true,'an option change keeps the edited menu');assert.equal(f.state.roots.tabs,undefined);
+  f.ui.destroy();
 });
 test('commands and foreign submenus show source names and find can match a source without hiding rows',()=>{
  const f=fixture();
@@ -264,7 +312,7 @@ test('a valid symbol or icon choice clears prior draft validation feedback witho
  try{
   const invalid=()=>{input.value='123456789';fire(f,input,'input');assert.match(f.el.querySelector('[data-cme-status]').textContent,/1.8/);};
   invalid();input.value='🌟';fire(f,input,'input');assert.doesNotMatch(f.el.querySelector('[data-cme-status]').textContent,/1.8/);
-  for(const selector of ['[data-icon-action="automatic"]','[data-icon-action="reset"]','[data-icon-asset="copy"]']){invalid();f.el.querySelector(selector).click();assert.doesNotMatch(f.el.querySelector('[data-cme-status]').textContent,/1.8/);}
+  for(const selector of ['[data-icon-action="automatic"]','[data-icon-asset="copy"]']){invalid();f.el.querySelector(selector).click();assert.doesNotMatch(f.el.querySelector('[data-cme-status]').textContent,/1.8/);}
   assert.equal(f.saves,0,'correcting a draft still requires Save icon');
  }finally{f.ui.destroy();f.dom.window.close();}
 });
@@ -332,11 +380,11 @@ test('image clipboard flavors take precedence over accompanying text and remain 
 
 test('unavailable-command controls read imported menu scope and preserve another menus choices',()=>{
  const initial=mergeInventory(createState(),'content',items);initial.roots.content.hideUnavailable=true;initial.roots.tabs={children:[],records:{},hideUnavailable:true};
- const f=fixture({initial});try{menuOption(f,'Hide unavailable commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.roots.tabs.hideUnavailable,true);assert.equal(f.state.options.hideUnavailable,false);}finally{f.ui.destroy();f.dom.window.close();}
+ const f=fixture({initial});try{menuOption(f,'Hide Unavailable Commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.roots.tabs.hideUnavailable,true);assert.equal(f.state.options.hideUnavailable,false);}finally{f.ui.destroy();f.dom.window.close();}
 });
 
 test('an older global unavailable-command setting remains the fallback until this menu is edited',()=>{
- const initial=createState();initial.options.hideUnavailable=true;const f=fixture({initial});try{menuOption(f,'Hide unavailable commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.options.hideUnavailable,true);}finally{f.ui.destroy();f.dom.window.close();}
+ const initial=createState();initial.options.hideUnavailable=true;const f=fixture({initial});try{menuOption(f,'Hide Unavailable Commands');const control=f.el.querySelector('[data-option="hideUnavailable"]');assert.equal(control.checked,true);control.checked=false;fire(f,control);assert.equal(f.state.roots.content.hideUnavailable,false);assert.equal(f.state.options.hideUnavailable,true);}finally{f.ui.destroy();f.dom.window.close();}
 });
 
 test('Reset this menu explicitly clears customization while original order retains it',()=>{

@@ -53,6 +53,17 @@ library (copied Fluent glyphs and Zen references listed above) to rows of the
 address bar, downloads, Zen Library, extension, site panel, tab group and
 Picture-in-Picture menus.
 
+Version 0.2.11 adds twelve more Fluent glyphs the same way, from the same pinned
+revision under the same MIT notice, each the `_20_regular` drawing:
+`dismiss-square-multiple.svg`, `dismiss-square.svg`, `link-edit.svg`,
+`arrow-reset.svg`, `window-new.svg`, `phone.svg`, `scan-text.svg`,
+`line-horizontal-1.svg`, `rss.svg`, `book-open.svg`, `panel-top-contract.svg` and
+`panel-bottom-contract.svg`. Its local mappings use them, and glyphs already in the
+library, to give outline icons to the close and clear rows and different icons
+to neighbouring rows that shared one (tab, bookmark, Better Zen Folders, Glance
+Bubbles and Define Word rows). Glance Bubbles' rows have no IDs, so they are
+matched by the mod's ID and the row's label (`byModLabel` in `assets/catalog.json`).
+
 Fluent SVG context paint is replaced with `#667b91`, and contextual opacity with
 `1`, so it can render in the HTML gallery and native menu decorations.
 `assets/catalog.json` records the source archive checksum, original and adopted

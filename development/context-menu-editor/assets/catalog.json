@@ -1532,6 +1532,200 @@
             "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
             "file": "assets/Highlight/SVG/ic_fluent_highlight_20_regular.svg"
           }
+        },
+        {
+          "id": "dismiss-square-multiple",
+          "label": "Close multiple",
+          "tags": [
+            "dismiss",
+            "square",
+            "multiple"
+          ],
+          "path": "assets/packs/fluent/dismiss-square-multiple.svg",
+          "sha256": "a43777d7fcb5e415104993ac4e781c5675bae0143d05696e1ce359777769ee16",
+          "originalSha256": "98319dcb07acb8755f3fb383f1be13acb6d4f5c63f479f05ea5c4a45414b9fcf",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Dismiss Square Multiple/SVG/ic_fluent_dismiss_square_multiple_20_regular.svg"
+          }
+        },
+        {
+          "id": "dismiss-square",
+          "label": "Close one",
+          "tags": [
+            "dismiss",
+            "square"
+          ],
+          "path": "assets/packs/fluent/dismiss-square.svg",
+          "sha256": "d299390b8bf2a1e869be5c01254a3e26688b2f432087023d343edfd50a1987b7",
+          "originalSha256": "a10d7236f10c914ef5f3a5f9892061fefe443a5ee7dbc6d69cd2b32cadf55b50",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Dismiss Square/SVG/ic_fluent_dismiss_square_20_regular.svg"
+          }
+        },
+        {
+          "id": "link-edit",
+          "label": "Edit link",
+          "tags": [
+            "link",
+            "edit"
+          ],
+          "path": "assets/packs/fluent/link-edit.svg",
+          "sha256": "a26732b876e22ce7d189d21998f437399faeab023ac6b7e92ccc57aa436ef0a6",
+          "originalSha256": "ae34728b8b4ac92f14cf665546cafc0ae8e311c43f17a33ae6c1c33e27a8bf91",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Link Edit/SVG/ic_fluent_link_edit_20_regular.svg"
+          }
+        },
+        {
+          "id": "arrow-reset",
+          "label": "Reset",
+          "tags": [
+            "arrow",
+            "reset"
+          ],
+          "path": "assets/packs/fluent/arrow-reset.svg",
+          "sha256": "0e891c61b6b220d4cc377998eb01b4455ac79d3e328e8333fd6edd848d496864",
+          "originalSha256": "8f7ee75b0194f186e8de8de57272c0237f10fae1c9dcd0d579ec241848324296",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Arrow Reset/SVG/ic_fluent_arrow_reset_20_regular.svg"
+          }
+        },
+        {
+          "id": "window-new",
+          "label": "New window",
+          "tags": [
+            "window",
+            "new"
+          ],
+          "path": "assets/packs/fluent/window-new.svg",
+          "sha256": "fdd41480d347fe5eb991cbd7e831c7cd01716bd1437e1c105cfa33f8ce119c0a",
+          "originalSha256": "5fcced8c614f8d4567fc23c04e249b381d0dfcfe0dd88ec6a8446eb28d16e6b3",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Window New/SVG/ic_fluent_window_new_20_regular.svg"
+          }
+        },
+        {
+          "id": "phone",
+          "label": "Phone",
+          "tags": [
+            "phone"
+          ],
+          "path": "assets/packs/fluent/phone.svg",
+          "sha256": "d3e7950b009bd855b8d41de89b74eb5149addb6803bc4907d3348d6643234db2",
+          "originalSha256": "f8986c14a1f92b5d3f63defe21d0f6467c8f41896ca6d4f569ea2f52a0bc30de",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Phone/SVG/ic_fluent_phone_20_regular.svg"
+          }
+        },
+        {
+          "id": "scan-text",
+          "label": "Text from image",
+          "tags": [
+            "scan",
+            "text"
+          ],
+          "path": "assets/packs/fluent/scan-text.svg",
+          "sha256": "72c9ef6f2430e54145bdd5f9b9376d3a0a803581d01289bbeeb6cdb93bd1b86d",
+          "originalSha256": "1f404973deb35a021f7636b65ae74f1b9b8a16bedc5a0a9a220c23e11fdfe672",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Scan Text/SVG/ic_fluent_scan_text_20_regular.svg"
+          }
+        },
+        {
+          "id": "line-horizontal-1",
+          "label": "Separator line",
+          "tags": [
+            "line",
+            "horizontal",
+            "1"
+          ],
+          "path": "assets/packs/fluent/line-horizontal-1.svg",
+          "sha256": "21dbff2e06df86e0a6b34e5f3b3b7a3512a4fb94da3450fd0291f4d0ddd255c1",
+          "originalSha256": "a2efe091b8f47a4eac4dd3fedc8c43a7c964c60d0feb0bbfe8762f1fd6331bc7",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Line Horizontal 1/SVG/ic_fluent_line_horizontal_1_20_regular.svg"
+          }
+        },
+        {
+          "id": "rss",
+          "label": "Feed",
+          "tags": [
+            "rss"
+          ],
+          "path": "assets/packs/fluent/rss.svg",
+          "sha256": "33d6ec1cd6ab03a522fc36838b7e1a7a526f089ee1ba87b44a0f3170039a5ae0",
+          "originalSha256": "36271764bccc1b2672cfaf4a3fa081fc89cccf336e7acf472e169f9d12266b5b",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/RSS/SVG/ic_fluent_rss_20_regular.svg"
+          }
+        },
+        {
+          "id": "book-open",
+          "label": "Open book",
+          "tags": [
+            "book",
+            "open"
+          ],
+          "path": "assets/packs/fluent/book-open.svg",
+          "sha256": "b8ca3638cf4b5f377019cbc4c1ad15ad2a27755517cfcc26d8b2781113d5ea05",
+          "originalSha256": "902200bc2ca473ed6a3087029fb36638feeca826531e1f92a1d0da2a4a11cb96",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Book Open/SVG/ic_fluent_book_open_20_regular.svg"
+          }
+        },
+        {
+          "id": "panel-top-contract",
+          "label": "Close above",
+          "tags": [
+            "panel",
+            "top",
+            "contract"
+          ],
+          "path": "assets/packs/fluent/panel-top-contract.svg",
+          "sha256": "1ef56b48a423dfc04f37e23a7961a9cac971a14dce7324899bb00d59af96959d",
+          "originalSha256": "978aeeea49221a54faf36e351730e47d83e4a0f171bc93242dab7a7e40642da3",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Panel Top Contract/SVG/ic_fluent_panel_top_contract_20_regular.svg"
+          }
+        },
+        {
+          "id": "panel-bottom-contract",
+          "label": "Close below",
+          "tags": [
+            "panel",
+            "bottom",
+            "contract"
+          ],
+          "path": "assets/packs/fluent/panel-bottom-contract.svg",
+          "sha256": "4e6d1e7a8c2bcee9e742e8a074010569453b8026d8fbad2a6e71cf3e89807d95",
+          "originalSha256": "a988b45bbb2225aa36b7c909b7e87dc4a522d12c5313d97c14033dc5b53ed8a0",
+          "source": {
+            "repository": "https://github.com/microsoft/fluentui-system-icons",
+            "revision": "e15fc0de25fab983e3e42bac8798be69a85c23bf",
+            "file": "assets/Panel Bottom Contract/SVG/ic_fluent_panel_bottom_contract_20_regular.svg"
+          }
         }
       ]
     },
@@ -2967,7 +3161,7 @@
         "context-viewimage": "image-open",
         "context-viewimageinfo": "info",
         "context-saveimage": "image-save",
-        "context-video-saveimage": "image-save",
+        "context-video-saveimage": "camera",
         "context-savevideo": "video-save",
         "context-viewvideo": "video-open",
         "context-saveaudio": "audio-save",
@@ -2978,7 +3172,7 @@
         "context-copy-link-to-highlight": "link",
         "context-copy-clean-link-to-highlight": "link",
         "context-stripOnShareLink": "link",
-        "context-pdfjs-copy": "link",
+        "context-pdfjs-copy": "edit-copy",
         "context-viewframesource": "source-code",
         "context-viewpartialsource-selection": "source-code",
         "context-sendimage": "mail",
@@ -3027,8 +3221,8 @@
         "context_playSelectedTabs": "media-play",
         "context-media-pause": "media-pause",
         "context-media-mute": "media-mute",
-        "context_toggleMuteTab": "media-unmute",
-        "context_toggleMuteSelectedTabs": "media-unmute",
+        "context_toggleMuteTab": "media-mute",
+        "context_toggleMuteSelectedTabs": "media-mute",
         "context-media-unmute": "media-unmute",
         "context-media-playbackrate": "media-speed",
         "request-list-context-perf": "media-speed",
@@ -3072,17 +3266,17 @@
         "context_zenShareFolder": "share",
         "context_zenShareSplitView": "share",
         "context_closeTab": "close",
-        "context_closeDuplicateTabs": "close",
+        "context_closeDuplicateTabs": "dismiss-square",
         "orgClose": "close",
         "sidebar-menu-close": "close",
-        "context_closeTabOptions": "close-all",
+        "context_closeTabOptions": "dismiss-square-multiple",
         "sidebar-switcher-bookmarks": "bookmark-star-on-tray",
         "sidebar-switcher-history": "history",
         "sidebar-switcher-tabs": "send-to-device",
         "zen-toolbar-context-tabs-right": "tab-right",
         "sidebar-reverse-position": "tab-right",
         "context_zen-add-essential": "essential-add",
-        "context_zen-edit-pinned-page": "essential-add",
+        "context_zen-edit-pinned-page": "link-edit",
         "context_zen-remove-essential": "essential-remove",
         "context-zen-change-workspace-tab": "move-tab",
         "context_separateSplitView": "split",
@@ -3091,11 +3285,11 @@
         "zenToolbarThemePicker": "customize",
         "zen-context-menu-compact-mode": "sidebar",
         "zen-context-menu-compact-mode-toggle": "sidebar",
-        "context_zen-reset-pinned-tab": "reload",
+        "context_zen-reset-pinned-tab": "arrow-reset",
         "context_zen-replace-pinned-url-with-current": "reload",
         "zen-context-menu-new-folder": "folder-add",
         "zen-context-menu-new-folder-toolbar": "folder-add",
-        "zen-panel-ui-live-folder-create": "folder-add",
+        "zen-panel-ui-live-folder-create": "rss",
         "context_zenEditWorkspace": "edit",
         "context_zen-edit-tab-title": "edit",
         "context_zenEditWorkspaceIcon": "image-save",
@@ -3159,7 +3353,6 @@
         "placesContext_new:folder": "folder-add",
         "placesContext_showAllBookmarks": "library",
         "context_zenLiveFolderOptions": "settings",
-        "better-zen-folders-sticky-folder": "pin",
         "context_zenManageWorkspaces": "manage",
         "toolbar-context-manage-extension": "extension",
         "toolbar-context-report-extension": "report",
@@ -3195,7 +3388,37 @@
         "saved-tab-group-context-menu_openInThisWindow": "open",
         "saved-tab-group-context-menu_openInNewWindow": "window",
         "saved-tab-group-context-menu_delete": "edit-delete",
-        "context_HidePictureInPictureToggle": "hide"
+        "context_HidePictureInPictureToggle": "hide",
+        "context_closeTabsToTheStart": "panel-top-contract",
+        "context_closeTabsToTheEnd": "panel-bottom-contract",
+        "context_closeOtherTabs": "close",
+        "context_openTabInWindow": "window-new",
+        "context_openTabInMiniWindow": "popup",
+        "context-copyaudiourl": "link",
+        "context-copyemail": "mail",
+        "context-copyphone": "phone",
+        "context-imagetext": "scan-text",
+        "context-openframeintab": "tab",
+        "context-openframe": "window",
+        "context-bookmarkframe": "bookmark-hollow",
+        "context-openlinkinsplitview": "split",
+        "placesContext_open:newtab": "tab",
+        "placesContext_open:newcontainertab": "container-tab",
+        "placesContext_openContainer:tabs": "tab",
+        "placesContext_openLinks:tabs": "tab",
+        "placesContext_open:newwindow": "window",
+        "placesContext_open:newprivatewindow": "private-window",
+        "placesContext_new:bookmark": "bookmark-hollow",
+        "placesContext_new:separator": "line-horizontal-1",
+        "better-zen-folders-folder-colour": "color",
+        "better-zen-folders-move-folder": "folder-open",
+        "better-zen-folders-new-tab-menu": "new-tab",
+        "better-zen-folders-url-pin-menu": "link",
+        "better-zen-folders-pin-url": "pin",
+        "better-zen-folders-reset-url": "arrow-reset",
+        "better-zen-folders-edit-url": "edit",
+        "better-zen-folders-update-url": "reload",
+        "define-word-menu": "book-open"
       },
       "byL10n": {
         "library-media-turn-off": "unloadTab",
@@ -3210,8 +3433,8 @@
         "library-downloads-menu-delete": "edit-delete",
         "downloads-cmd-delete-file": "edit-delete",
         "downloads-cmd-remove-from-history": "forget",
-        "downloads-cmd-clear-list": "close-all",
-        "downloads-cmd-clear-downloads": "close-all",
+        "downloads-cmd-clear-list": "dismiss-square-multiple",
+        "downloads-cmd-clear-downloads": "dismiss-square-multiple",
         "downloads-cmd-copy-download-link": "link",
         "library-downloads-menu-hide": "hide",
         "library-boosts-menu-edit": "edit",
@@ -3251,6 +3474,13 @@
         "library-downloads-menu-clear-preview": "close",
         "picture-in-picture-move-toggle-left": "arrow-left",
         "picture-in-picture-move-toggle-right": "arrow-right"
+      },
+      "byModLabel": {
+        "glance-bubbles": {
+          "Open as Glance": "ext-link",
+          "Open as tab": "tab",
+          "Close page": "close"
+        }
       }
     },
     "zen": {
@@ -3326,7 +3556,7 @@
         "context-viewimage": "image-open",
         "context-viewimageinfo": "info",
         "context-saveimage": "image-save",
-        "context-video-saveimage": "image-save",
+        "context-video-saveimage": "camera",
         "context-savevideo": "video-save",
         "context-viewvideo": "video-open",
         "context-saveaudio": "audio-save",
@@ -3338,7 +3568,7 @@
         "context-copy-clean-link-to-highlight": "link",
         "context-stripOnShareLink": "link",
         "context_zenOpenNewTabWebPanel": "link",
-        "context-pdfjs-copy": "link",
+        "context-pdfjs-copy": "edit-copy",
         "context-openlinkincurrent": "ext-link",
         "context-translate-selection": "translations",
         "appMenu-translate-button": "translations",
@@ -3384,8 +3614,8 @@
         "context_playSelectedTabs": "media-play",
         "context-media-pause": "media-pause",
         "context-media-mute": "media-mute",
-        "context_toggleMuteTab": "media-unmute",
-        "context_toggleMuteSelectedTabs": "media-unmute",
+        "context_toggleMuteTab": "media-mute",
+        "context_toggleMuteSelectedTabs": "media-mute",
         "context_zenToggleMuteWebPanel": "media-unmute",
         "context-media-unmute": "media-unmute",
         "context-media-playbackrate": "media-speed",
@@ -3400,7 +3630,7 @@
         "context_unpinSelectedTabs": "pin",
         "context_zen-replace-pinned-url-with-current": "pin",
         "context_zen-add-essential": "essential-add",
-        "context_zen-edit-pinned-page": "essential-add",
+        "context_zen-edit-pinned-page": "link",
         "context_zen-remove-essential": "essential-remove",
         "context_duplicateTab": "duplicate-tab",
         "context_duplicateTabs": "duplicate-tab",
@@ -3525,7 +3755,6 @@
         "placesContext_new:folder": "folder",
         "placesContext_showAllBookmarks": "library",
         "context_zenLiveFolderOptions": "settings",
-        "better-zen-folders-sticky-folder": "pin",
         "context_zenManageWorkspaces": "manage",
         "toolbar-context-manage-extension": "extension",
         "toolbar-context-report-extension": "report",
@@ -3560,7 +3789,31 @@
         "open-tab-group-context-menu_delete": "edit-delete",
         "saved-tab-group-context-menu_openInThisWindow": "open",
         "saved-tab-group-context-menu_openInNewWindow": "window",
-        "saved-tab-group-context-menu_delete": "edit-delete"
+        "saved-tab-group-context-menu_delete": "edit-delete",
+        "context_closeOtherTabs": "close",
+        "context_openTabInWindow": "window",
+        "context_openTabInMiniWindow": "popup",
+        "context-copyaudiourl": "link",
+        "context-copyemail": "mail",
+        "context-openframeintab": "tab",
+        "context-openframe": "window",
+        "context-bookmarkframe": "bookmark-hollow",
+        "context-openlinkinsplitview": "split",
+        "placesContext_open:newtab": "tab",
+        "placesContext_open:newcontainertab": "container-tab",
+        "placesContext_openContainer:tabs": "tab",
+        "placesContext_openLinks:tabs": "tab",
+        "placesContext_open:newwindow": "window",
+        "placesContext_open:newprivatewindow": "private-window",
+        "placesContext_new:bookmark": "bookmark-hollow",
+        "better-zen-folders-folder-colour": "customize",
+        "better-zen-folders-move-folder": "folder",
+        "better-zen-folders-new-tab-menu": "plus",
+        "better-zen-folders-url-pin-menu": "link",
+        "better-zen-folders-pin-url": "pin",
+        "better-zen-folders-reset-url": "reload",
+        "better-zen-folders-edit-url": "edit",
+        "better-zen-folders-update-url": "reload"
       },
       "byL10n": {
         "text-action-select-all": "edit-select-all",
@@ -3614,6 +3867,13 @@
         "library-downloads-menu-clear-preview": "close",
         "picture-in-picture-move-toggle-left": "arrow-left",
         "picture-in-picture-move-toggle-right": "arrow-right"
+      },
+      "byModLabel": {
+        "glance-bubbles": {
+          "Open as Glance": "ext-link",
+          "Open as tab": "tab",
+          "Close page": "close"
+        }
       }
     }
   },
@@ -3636,9 +3896,21 @@
   },
   "localAdditions": {
     "fluentGlyphs": [
+      "arrow-reset",
+      "book-open",
       "comment",
+      "dismiss-square",
+      "dismiss-square-multiple",
       "highlight",
-      "qr-code"
+      "line-horizontal-1",
+      "link-edit",
+      "panel-bottom-contract",
+      "panel-top-contract",
+      "phone",
+      "qr-code",
+      "rss",
+      "scan-text",
+      "window-new"
     ],
     "zenReferences": [
       "AI-chat",

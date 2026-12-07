@@ -116,8 +116,8 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 .cme-appearance-more { border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); padding-top: 9px; }
 .cme-appearance-more summary { cursor: pointer; font-weight: 600; }
 .cme-icon-preview-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
-/* Preview and "Show this icon" on one line, the two reset buttons together below. */
-.cme-icon-preview-bar label { flex: 1 1 calc(100% - 52px); }
+/* One row: preview, Show this icon, Automatic (0.2.11: one button, so it fits beside them). */
+.cme-icon-preview-bar label { flex: 1 1 auto; }
 .cme-icon-editor label { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin: 7px 0; }
 .cme-icon-preview { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: var(--border-radius-small, 4px); overflow: hidden; }
 .cme-icon-preview img { width: 28px; height: 28px; object-fit: contain; }
@@ -132,6 +132,12 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 .cme-gallery-items button { display: flex; flex-direction: column; align-items: center; justify-content: start; gap: 4px; padding: 8px 3px 6px; font-size: 11px; line-height: 1.25; overflow-wrap: normal; background-color: transparent; }
 .cme-gallery-items button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
 .cme-gallery-items img { width: 20px; height: 20px; object-fit: contain; }
+/* The icon the row will show (0.2.11): an accent ring and a light accent fill. */
+.cme-gallery-items button.cme-chosen, .cme-gallery-items button.cme-chosen:hover {
+  outline: 2px solid var(--color-accent-primary, AccentColor); outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--color-accent-primary, AccentColor) 14%, transparent) !important;
+}
+.cme-gallery-items button.cme-chosen > span { opacity: 1; font-weight: 600; }
 .cme-icon-editor [data-icon-url], .cme-icon-editor [data-icon-text], .cme-icon-editor input[type="file"] { width: 100%; }
 .cme-paste-target { margin: 8px 0; padding: 12px; border: 1px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius: 6px; font-size: 12px; }
 .cme-popover-footer { display: flex; gap: 6px; justify-content: end; padding-top: 10px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
@@ -202,4 +208,9 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 [data-cme-decorated] > :is(menu, menuitem):not([data-cme-item]) > .menu-icon {
   display: revert !important; width: max(20px, var(--cme-icon-size, 16px)); min-width: max(20px, var(--cme-icon-size, 16px));
   height: var(--cme-icon-size, 16px); object-fit: contain; margin-inline: 0 var(--cme-icon-gap, 8px);
+}
+/* Better Zen Folders' Sticky Tab/Folder rows draw their own 12 px mark instead of an icon
+   (0.2.11). Centre it in the editor's icon column so its label lines up with the others. */
+[data-cme-root] [data-cme-item] > .better-zen-folders-sticky-menu-mark {
+  margin-inline: calc((max(20px, var(--cme-icon-size, 16px)) - 12px) / 2) calc((max(20px, var(--cme-icon-size, 16px)) - 12px) / 2 + var(--cme-icon-gap, 8px));
 }

@@ -146,8 +146,8 @@ test('download rows match by exact class and localization ID; check rows stay ba
  assert.equal(glyph('.downloadCopyLocationMenuItem'),FLUENT('link'));
  assert.equal(glyph('.downloadDeleteFileMenuItem'),FLUENT('edit-delete'));
  assert.equal(glyph('.downloadRemoveFromHistoryMenuItem'),FLUENT('forget'));
- assert.equal(glyph('[command="downloadsCmd_clearList"]'),FLUENT('close-all'));
- assert.equal(glyph('[command="downloadsCmd_clearDownloads"]'),FLUENT('close-all'),'hidden rows are ready when the owner shows them');
+ assert.equal(glyph('[command="downloadsCmd_clearList"]'),FLUENT('dismiss-square-multiple'));
+ assert.equal(glyph('[command="downloadsCmd_clearDownloads"]'),FLUENT('dismiss-square-multiple'),'hidden rows are ready when the owner shows them');
  for(const node of [...m.popup.querySelectorAll('[type="checkbox"]'),stranger,noClass,wrongCommand]){
   assert.equal(node.querySelector('.cme-decoration'),null,node.className||node.getAttribute('data-l10n-id'));
  }

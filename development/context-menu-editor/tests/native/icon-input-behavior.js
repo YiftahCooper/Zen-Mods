@@ -78,7 +78,7 @@ await stage('invalidFiles',async()=>{
 
 await stage('validChoiceAfterInvalidImport',async()=>{
  details.recoveredInvalidImports=[];
- for(const choice of ['automatic','reset','built-in']){
+ for(const choice of ['automatic','built-in']){
   openIcon();setSymbol('🔬');save();const before=raw();openIcon();select('image');await loadDiskFile('unsafe-script.svg');
   await waitFor(()=>/active|external/.test(status()),'invalid import before valid '+choice);
   if(choice==='built-in'){select('built-in');settings.querySelector('[data-icon-asset]').click();}else iconAction(choice).click();

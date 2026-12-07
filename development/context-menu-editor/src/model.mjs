@@ -210,6 +210,21 @@ export function pruneUnsavedAbsentRows(state, saved, before, inventory) {
   return validateState(next);
 }
 
+/** The state a settings action saves (b22, 0.2.11): its options, plus each
+ * menu the action changed (`transformed` differs from `merged`, the editable
+ * view) as it is in `next`, plus every other menu exactly as it was in `saved`.
+ * A menu the action did not touch is never added, rewritten or dropped. */
+export function keepOnlyChangedRoots(next, transformed, merged, saved) {
+  const result = validateState(next), before = saved?.roots || {};
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const id of new Set([...Object.keys(result.roots), ...Object.keys(before)])) {
+    if (!same(transformed.roots?.[id], merged.roots?.[id])) continue;
+    if (Object.hasOwn(before, id)) result.roots[id] = jsonCopy(before[id]);
+    else delete result.roots[id];
+  }
+  return validateState(result);
+}
+
 export function parseState(raw) {
   if (raw === null || raw === undefined || raw === '') return createState();
   if (typeof raw !== 'string') fail('Could not read saved settings.');

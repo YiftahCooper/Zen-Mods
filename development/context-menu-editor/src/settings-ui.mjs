@@ -1,5 +1,5 @@
 import {
-  createState, mergeInventory, pruneUnsavedAbsentRows, moveItem, updateItem, addSubmenu, addSeparator,
+  createState, mergeInventory, pruneUnsavedAbsentRows, keepOnlyChangedRoots, moveItem, updateItem, addSubmenu, addSeparator,
   removeItem, restoreItem, resetRoot, restoreOriginalOrder, validatePlacement,
 } from './model.mjs';
 import {textIcon} from './icons.mjs';
@@ -162,13 +162,21 @@ export function createSettingsUI(window, {store, registry, icons}) {
       inventory=registry.getInventory() || [];
       let merged=view;
       for(const root of inventory)merged=mergeInventory(merged,root.id,root.items);
-      let next = transform(merged);
-      // Every save includes the discovered view; guard all inventoried roots,
-      // including structural additions which do not go through moveItem.
+      const transformed = transform(merged);
+      let next = transformed;
+      // Guard all inventoried roots, including structural additions which do
+      // not go through moveItem.
       for (const root of inventory) next = validatePlacement(next, root.id, root.items);
       // Remembered rows that are absent now are shown for editing, but saved
       // only once they carry an edit (B4).
-      next = pruneUnsavedAbsentRows(next, store.read().state, merged, inventory);
+      const saved = store.read().state;
+      next = pruneUnsavedAbsentRows(next, saved, merged, inventory);
+      // Save only the menus this action changed (b22, 0.2.11). Up to 0.2.10
+      // every save stored every menu it knew, which froze untouched menus.
+      // Now a menu this action did not change is written back exactly as it
+      // was saved before (or stays unsaved), so new rows never get appended
+      // to it and nothing already saved is dropped or rewritten.
+      next = keepOnlyChangedRoots(next, transformed, merged, saved);
       store.save(next, raw);
       refresh(true);if(reopen){openTopPanel(reopen);const more=popover?.element.querySelector('.cme-appearance-more');if(more)more.open=Boolean(moreOpen);positionPopover();}announce(message); restoreFocus(focus, fallbackKey);
       return true;
@@ -402,18 +410,37 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const local = draft;
     editor.append(node('p',record.iconOwner?'This icon follows its mod. Save here to change it again.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.',{class:'cme-help'}));
     const preview = node('div',null,{class:'cme-icon-preview','aria-label':'Icon preview'});
-    const draw = () => { preview.replaceChildren();const value=local.value;
+    // The gallery marks the icon this row would show (b19, 0.2.11). The preview
+    // and the mark both come from this one draft record: a mod's own artwork
+    // shows until Automatic or another icon is chosen, because saving any
+    // choice here ends the mod's ownership of the icon.
+    const draftRecord = () => ({...record,icon:local.value,iconOwner:Boolean(record.iconOwner&&!local.touched),showIcon:true});
+    const draftIcon = () => { try { return icons.resolve(descriptors().find(item=>item.key===key) || {}, draftRecord(), {...view.options,showIcons:true}); } catch { return null; } };
+    const chosenAsset = () => {
+      if (local.value?.kind === 'asset') return `${local.value.pack}:${local.value.id}`;
+      if (local.value) return null;
+      const resolved = draftIcon();
+      return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
+    };
+    const markGallery = () => { const chosen=chosenAsset();
+      for (const tile of editor.querySelectorAll('[data-icon-asset]')) {
+        const on = `${tile.dataset.iconPack}:${tile.dataset.iconAsset}` === chosen;
+        tile.classList.toggle('cme-chosen', on);tile.setAttribute('aria-pressed', String(on));
+      }
+    };
+    const draw = () => { markGallery();preview.replaceChildren();const value=local.value;
       if (value?.kind === 'text') appendFittedSymbol(window,preview,value.text,32);
       else if (value?.kind === 'image') preview.append(iconImage(value.data));
       else if (value?.kind === 'asset') {const asset=icons.catalog().find(item=>item.pack===value.pack&&item.id===value.id);if(asset)preview.append(iconImage(asset.src,asset.fallbackSrc));}
-      else decorateIcon(preview,descriptors().find(item=>item.key===key),{...record,icon:undefined});
+      else decorateIcon(preview,descriptors().find(item=>item.key===key),draftRecord());
     };
     const draftButton = (text,action,callback) => button(text,callback,{'data-icon-action':action,'aria-label':`${text} icon for ${label}`});
-    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.value=undefined;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
-    const reset=draftButton('Reset icon','reset',()=>{local.controller?.abort();local.pending=false;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
-    automatic.title='Use the suggested icon; keep visibility.';reset.title='Use the suggested icon and show it.';
+    // One button (b18, 0.2.11): the suggested icon, shown. It replaces Automatic
+    // (suggested icon, visibility kept) and Reset icon (the same, and shown).
+    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
+    automatic.title='Use the icon the editor suggests for this row, and show it.';
     const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;});
-    const showLabel=node('label','Show this icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic,reset);editor.append(previewBar);
+    const showLabel=node('label','Show This Icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic);editor.append(previewBar);
     const tabs=node('div',null,{role:'tablist','aria-label':'Icon source',class:'cme-icon-tabs'}),panels={};
     const selectTab=id=>{for(const [name,panel] of Object.entries(panels)){panel.hidden=name!==id;const tab=tabs.querySelector(`[data-icon-tab="${name}"]`);tab.setAttribute('aria-selected',String(name===id));tab.tabIndex=name===id?0:-1;}positionPopover();};
     for(const [id,title] of [['built-in','Built-in'],['image','Image'],['symbol','Symbol']]){
@@ -426,8 +453,9 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const packFilter=node('select',null,{'aria-label':'Built-in icon pack'});packFilter.append(node('option','All packs',{value:''}),node('option','FluentUI',{value:'fluent'}),node('option','ZenUI',{value:'zen'}));
     const renderGallery=()=>{galleryItems.replaceChildren();const search=gallerySearch.value.toLocaleLowerCase();
       for(const asset of icons.catalog().filter(asset=>(!packFilter.value||asset.pack===packFilter.value)&&`${asset.label} ${(asset.tags||[]).join(' ')}`.toLocaleLowerCase().includes(search))) {
-        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save icon.');},{'data-icon-asset':asset.id,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
+        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save icon.');},{'data-icon-asset':asset.id,'data-icon-pack':asset.pack,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
       }
+      markGallery();
     };gallerySearch.addEventListener('input',renderGallery);packFilter.addEventListener('change',renderGallery);gallery.append(gallerySearch,packFilter,galleryItems);panels['built-in'].append(gallery);renderGallery();
     async function importValue(method,value) {
       if(destroyed || draft!==local)return;
@@ -488,25 +516,25 @@ export function createSettingsUI(window, {store, registry, icons}) {
       panel.append(button('Add submenu',()=>add('submenu'),{'data-cme-add':'submenu'}),button('Add separator',()=>add('separator'),{'data-cme-add':'separator'}),node('p','',{class:'cme-help','data-cme-add-help':''}));updateAddControls();
     }else if(kind==='appearance'){
       panel.append(node('p','Applies to all menus.',{class:'cme-help'}));
-      optionControl(panel,'showIcons','Show icons','Display artwork beside menu items.');
-      optionControl(panel,'iconPack','Automatic icon pack','Used for items without a custom icon.','select',[['fluent','FluentUI'],['zen','ZenUI']]);
-      optionControl(panel,'iconSize','Icon size','Artwork size in pixels.','number',[12,24]);
-      optionControl(panel,'iconAlignment','Icon alignment','Position within the icon column.','select',[['left','Left'],['center','Center'],['right','Right']]);
-      optionControl(panel,'iconGap','Icon spacing','Gap between icon and text, in pixels.','number',[0,16]);
-      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Spacing and style'));
+      optionControl(panel,'showIcons','Show Icons','Display artwork beside menu items.');
+      optionControl(panel,'iconPack','Automatic Icon Pack','Used for items without a custom icon.','select',[['fluent','FluentUI'],['zen','ZenUI']]);
+      optionControl(panel,'iconSize','Icon Size','Artwork size in pixels.','number',[12,24]);
+      optionControl(panel,'iconAlignment','Icon Alignment','Position within the icon column.','select',[['left','Left'],['center','Center'],['right','Right']]);
+      optionControl(panel,'iconGap','Icon Spacing','Gap between icon and text, in pixels.','number',[0,16]);
+      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Spacing and Style'));
       more.addEventListener('toggle',positionPopover);
-      optionControl(more,'rowSpacing','Row spacing','Extra vertical space, in pixels.','number',[0,8]);
-      optionControl(more,'rounded','Rounded corners','Round menu item corners.');
-      optionControl(more,'hoverShade','Hover shading','Shade the item under the pointer.');
-      optionControl(more,'showSeparators','Show separators','Display enabled separators between items.');
-      optionControl(more,'separatorOpacity','Separator strength','0 is invisible; 1 is solid.','number',[0,1,0.05]);
-      optionControl(more,'monochromeExtensions','Monochrome extension icons','Show extension artwork in one color.');panel.append(more);
+      optionControl(more,'rowSpacing','Row Spacing','Extra vertical space, in pixels.','number',[0,8]);
+      optionControl(more,'rounded','Rounded Corners','Round menu item corners.');
+      optionControl(more,'hoverShade','Hover Shading','Shade the item under the pointer.');
+      optionControl(more,'showSeparators','Show Separators','Display enabled separators between items.');
+      optionControl(more,'separatorOpacity','Separator Strength','0 is invisible; 1 is solid.','number',[0,1,0.05]);
+      optionControl(more,'monochromeExtensions','Monochrome Extension Icons','Show extension artwork in one color.');panel.append(more);
     }else if(kind==='options'){
       panel.append(node('p','Unavailable commands and restore actions affect this menu. Other switches apply to all menus.',{class:'cme-help'}));
-      optionControl(panel,'enabled','Enable customization','Use your saved arrangement.');
-      optionControl(panel,'hideUnavailable','Hide unavailable commands','Hide disabled commands in this menu.');
-      optionControl(panel,'preferCleanLinks','Prefer clean links','On page menus, use Copy Clean Link when available.');
-      optionControl(panel,'shiftBypass','Shift shows the original menu','Hold Shift when you right-click.');
+      optionControl(panel,'enabled','Enable Customization','Use your saved arrangement.');
+      optionControl(panel,'hideUnavailable','Hide Unavailable Commands','Hide disabled commands in this menu.');
+      optionControl(panel,'preferCleanLinks','Prefer Clean Links','On page menus, use Copy Clean Link when available.');
+      optionControl(panel,'shiftBypass','Shift Shows the Original Menu','Hold Shift when you right-click.');
       panel.append(button('Restore removed items…',()=>openTopPanel('removed'),{'data-cme-restore-removed':''}));
       const order=button('Restore original order',()=>commit(state=>restoreOriginalOrder(state,currentRoot,descriptors()),'Original order restored.'),{'data-cme-restore-order':''});
       const reset=button('Reset this menu',()=>commit(state=>resetRoot(state,currentRoot),'Menu reset.'),{'data-cme-reset-menu':''});order.disabled=reset.disabled=!view.roots[currentRoot];panel.append(order,reset);

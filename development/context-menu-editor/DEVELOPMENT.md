@@ -366,6 +366,22 @@ original nodes and removes the editor's owned containers and styles.
 - **Owner writes across windows (B5).** A window announces the exact settings
   value it saves for an owner change (`context-menu-editor-owner-write`). Other
   windows treat that write as an owner change, not a user edit.
+- **Only changed menus are saved (b22, 0.2.11).** Up to 0.2.10 every save merged
+  and stored every inventoried menu, so an untouched menu was frozen in its old
+  order and a row a mod added later showed at its end. Now `keepOnlyChangedRoots`
+  (`model.mjs`) decides what a settings action writes: the options, each menu the
+  action changed (its transform result differs from the editable view), and every
+  other menu exactly as it was already saved (never added, rewritten, merged with
+  new rows or dropped). Existing values are **not migrated**: a first version
+  dropped saved menus that looked unedited, with a file backup, but review found
+  it could not be made provably safe (a backup could be partial or skipped by a
+  settings save; a saved order-only edit could match a startup scan and be lost;
+  the write-budget trimming could touch another menu; a late pass could cancel an
+  open draft or Undo). So a menu saved by 0.2.10 stays saved until the user resets
+  it. The README says how. Saving fewer menus makes the setting smaller but does
+  not keep it under Gecko's 4 KiB advisory warning: each saved menu still stores
+  all its rows, and one 50-row menu with a single renamed command came to about
+  5.7 KB in a synthetic fixture. Edits are kept whatever the size.
 - **Browser popups (B6).** A popup from `browser.xhtml` is adopted only for rows a
   mod added to it; listeners do not count. Decisions wait until that markup has
   loaded. Popups the browser markup does not contain keep the earlier rule.

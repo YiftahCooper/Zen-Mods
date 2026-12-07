@@ -276,3 +276,32 @@ test('placement validation refuses reversed or separately parented dependency me
   assert.throws(() => model.validatePlacement(pairedFixture(), 'content',
     pairedInventory.map(d => d.key === 'ordinary' ? { ...d, dependencyGroup: 1 } : d)), /dependency|group|invalid/i);
 });
+
+test('b22: a settings action saves only the menus it changed; other saved menus stay byte for byte', () => {
+  const page = [item('a'), item('b'), item('c')], tabs = [item('t1'), item('t2')];
+  // A 0.2.10 value: the page menu saved untouched as a, c (b was added by a mod later).
+  let saved = mergeInventory(createState(), 'page', page.filter(d => d.key !== 'b'));
+  const savedPage = JSON.stringify(saved.roots.page);
+  let merged = mergeInventory(mergeInventory(saved, 'page', page), 'tabs', tabs);
+  assert.deepEqual(merged.roots.page.children, ['a', 'c', 'b'], 'the editable view appends the late row');
+  // An unrelated option change: no menu is added, rewritten or dropped.
+  let transformed = validateState(merged); transformed.options.iconSize = 20;
+  let next = model.keepOnlyChangedRoots(transformed, transformed, merged, saved);
+  assert.equal(next.options.iconSize, 20);
+  assert.deepEqual(Object.keys(next.roots), ['page']);
+  assert.equal(JSON.stringify(next.roots.page), savedPage, 'the late row is not frozen into the saved order');
+  // An edit to the tab menu saves that menu and leaves the page menu as it was.
+  transformed = updateItem(merged, 'tabs', 't1', { name: 'Mine' });
+  next = model.keepOnlyChangedRoots(transformed, transformed, merged, saved);
+  assert.deepEqual(Object.keys(next.roots).sort(), ['page', 'tabs']);
+  assert.equal(next.roots.tabs.records.t1.name, 'Mine');
+  assert.equal(JSON.stringify(next.roots.page), savedPage);
+  // Reset this menu removes only that menu.
+  transformed = resetRoot(merged, 'page');
+  next = model.keepOnlyChangedRoots(transformed, transformed, merged, saved);
+  assert.deepEqual(Object.keys(next.roots), []);
+  // An edit to the page menu saves the page menu as edited.
+  transformed = updateItem(merged, 'page', 'a', { hidden: true });
+  next = model.keepOnlyChangedRoots(transformed, transformed, merged, saved);
+  assert.equal(next.roots.page.records.a.hidden, true);
+});
