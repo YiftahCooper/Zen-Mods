@@ -20,7 +20,8 @@ function run(args) {
   return JSON.parse(result.stdout);
 }
 
-test("deployment preserves custom icons, updates Sine once, and rolls back", async () => {
+// The deployment script is PowerShell for Windows profiles; elsewhere skip it.
+test("deployment preserves custom icons, updates Sine once, and rolls back", {skip: process.platform !== "win32" && "Windows-only deployment script"}, async () => {
   const root = await scratchDirectory('deploy-');
   const profile = path.join(root, "profile");
   const modsRoot = path.join(profile, "chrome", "sine-mods");

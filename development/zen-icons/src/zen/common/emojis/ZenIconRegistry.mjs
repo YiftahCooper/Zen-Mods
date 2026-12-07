@@ -130,7 +130,11 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
   let score = 0;
   let matchedTerms = 0;
 
-  if (name === normalizedQuery || aliases.includes(normalizedQuery)) {
+  // An icon named exactly what was typed beats one that only has it as a tag
+  // (many emoji are tagged "star" or "heart").
+  if (name === normalizedQuery) {
+    score += 12000;
+  } else if (aliases.includes(normalizedQuery)) {
     score += 10000;
   } else if (
     name.includes(normalizedQuery) ||
@@ -167,6 +171,25 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
   return { score, matchedTerms };
 }
 
+// Emoji variation selectors (text/emoji style) do not change which emoji it is.
+const bareEmoji = (value) => String(value).replace(/[\uFE0E\uFE0F]/g, "");
+
+// A query with no letters or digits, such as a pasted emoji, finds the emoji
+// that contain it, exact matches first, instead of showing every icon.
+function searchBySymbol(records, symbol, providers) {
+  const wanted = bareEmoji(symbol);
+  return records
+    .filter(
+      (record) =>
+        providers.has(record.provider) &&
+        record.kind === "emoji" &&
+        bareEmoji(record.source).includes(wanted),
+    )
+    .map((record, index) => ({ record, index, exact: bareEmoji(record.source) === wanted }))
+    .sort((a, b) => b.exact - a.exact || a.record.order - b.record.order || a.index - b.index)
+    .map((result) => result.record);
+}
+
 export function searchIconRecords(
   records,
   query,
@@ -174,6 +197,10 @@ export function searchIconRecords(
 ) {
   const normalizedQuery = normalizeSearchText(query);
   const queryTerms = tokenizeSearchText(normalizedQuery);
+  const symbol = String(query ?? "").trim();
+  if (!queryTerms.length && symbol) {
+    return searchBySymbol(records, symbol, providers);
+  }
 
   return records
     .filter((record) => providers.has(record.provider))
@@ -197,9 +224,15 @@ export function searchIconRecords(
 }
 
 export function groupIconRecords(records, options = {}) {
-  const filteredRecords = searchIconRecords(records, options.query ?? "", {
+  const query = options.query ?? "";
+  const filteredRecords = searchIconRecords(records, query, {
     providers: options.providers ?? new Set(ICON_PROVIDERS),
   });
+  // Search results arrive best first. A group is created at its best match,
+  // so while searching the groups keep that order and the closest matches
+  // (an icon named exactly what was typed) come first. Without a search the
+  // groups are listed alphabetically.
+  const searching = String(query).trim() !== "";
   const groups = new Map();
 
   for (const record of filteredRecords) {
@@ -210,7 +243,14 @@ export function groupIconRecords(records, options = {}) {
     groups.get(category).push(record);
   }
 
-  return [...groups]
+  const entries = [...groups];
+  if (searching) {
+    return entries.map(([category, groupRecords]) => ({
+      category,
+      records: groupRecords,
+    }));
+  }
+  return entries
     .sort(([left], [right]) =>
       String(left).localeCompare(String(right), "en", {
         sensitivity: "base",

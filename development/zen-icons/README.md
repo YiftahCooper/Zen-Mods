@@ -181,3 +181,31 @@ favicon, and no network icon repository or account is required.
   the old `file://` URL is moved to it on its next refresh (startup included),
   which Zen then saves. Checked in a disposable Zen 1.25b with and without the
   outline and with a Better Zen Folders colour; emoji folders are unchanged.
+
+## Release Candidate 0.3.0-rc.9 (December 2026 polish pass)
+
+Checked in a disposable Zen 1.25.1b (see the polish report for the full list).
+
+- Loading the script twice in one window (Sine #790) gave the picker two sets of
+  controls. The newest copy now disposes the earlier one first (a window-level
+  `Symbol.for("zen-icons-local.instance")`), and `dispose` runs once, so Sine's
+  later unload of the first copy cannot undo the second.
+- A collapsed sidebar (about 60 px) made the picker 60 px wide. The picker is
+  now at least 240 px (and at most the window width minus 16 px).
+- Search: an icon named exactly what was typed ranks above icons that only have
+  it as a tag, and during a search the categories are ordered by their best
+  match instead of alphabetically ("star" used to show the star 70th of 73).
+  A query without letters or digits, such as a pasted emoji, finds that emoji
+  instead of showing everything.
+- A search with no results (or a Filter that hides everything) shows a short
+  message instead of an empty list. The search placeholder is "Search icons" so
+  it fits a narrow sidebar; its accessible label is unchanged. The search box
+  uses `dir="auto"` for Hebrew input.
+- Filter: **Save as Defaults** is styled like **Open Custom Icons Folder**;
+  both get hover and keyboard-focus styles.
+- `tests/icons/sine-deploy.test.mjs` runs only on Windows (it calls
+  PowerShell 7 by its Windows path).
+- README screenshots: `scripts/readme_screenshots.py` (2x, Segoe UI; the
+  folder-colour shot also stages Better Zen Folders). Note for harnesses: closing
+  Zen's own empty start tab (`zen-empty-tab`) makes Zen 1.25.1b hang on quit and
+  lose the session, with or without mods; the script leaves it open.

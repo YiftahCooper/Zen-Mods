@@ -127,12 +127,18 @@ function customRootPath() {
   return customStoragePaths(PathUtils.profileDir,PathUtils.join).root;
 }
 
+// The picker is as wide as the sidebar, but never narrower than this: a
+// collapsed sidebar (icons only) is about 60 px, too narrow for a search box.
+const MIN_PICKER_WIDTH = 240;
+
 function updatePickerWidth(document, panel, anchor) {
   const sidebar =
     anchor?.closest?.("#navigator-toolbox") ??
     document.getElementById("navigator-toolbox");
-  const width = Math.round(sidebar?.getBoundingClientRect().width ?? 0);
-  if (width > 0) {
+  const sidebarWidth = Math.round(sidebar?.getBoundingClientRect().width ?? 0);
+  const windowWidth = document.defaultView?.innerWidth || Infinity;
+  const width = Math.min(Math.max(sidebarWidth, MIN_PICKER_WIDTH), windowWidth - 16);
+  if (sidebarWidth > 0 && width > 0) {
     panel.style.setProperty("--zen-icons-picker-width", `${width}px`);
     panel.setAttribute("width", String(width));
   }
@@ -307,6 +313,28 @@ function createRecordButton(document, record, onSelect) {
   return button;
 }
 
+// Shown instead of an empty list, so a search with no matches (or a Filter
+// that hides everything) does not look like a broken picker.
+function emptyMessage(document, state) {
+  const box = html(document, "div", "zen-icons-empty");
+  box.setAttribute("role", "status");
+  const title = html(document, "p", "zen-icons-empty-title");
+  const hint = html(document, "p", "zen-icons-empty-hint");
+  const filtered =
+    state.enabledProviders.length < state.availableProviders.length ||
+    state.disabledCategories.length > 0;
+  if (state.query) {
+    title.textContent = "No icons found";
+    hint.textContent = "Built-in icons have English names. Try another word"
+      + (filtered ? ", or show more in Filter." : ".");
+  } else {
+    title.textContent = "No icons to show";
+    hint.textContent = "Turn on a provider or category in Filter.";
+  }
+  box.append(title, hint);
+  return box;
+}
+
 function createPickerView({
   document,
   panel,
@@ -326,7 +354,10 @@ function createPickerView({
   const toolbar = html(document, "div", "zen-icons-toolbar");
   const search = html(document, "input", "zen-icons-search");
   search.type = "search";
-  search.placeholder = "Search icons and tags";
+  // Hebrew or Arabic text then starts at the right, as in Zen's other fields.
+  search.dir = "auto";
+  // Short enough to fit a narrow sidebar; the label keeps the full wording.
+  search.placeholder = "Search icons";
   search.setAttribute("aria-label", "Search icons and tags");
   const filterButton = html(document, "button", "zen-icons-filter-button");
   filterButton.type = "button";
@@ -758,6 +789,9 @@ function createPickerView({
       groupElement.append(header, grid);
       groupsContainer.append(groupElement);
     }
+    if (!state.groups.length) {
+      groupsContainer.append(emptyMessage(document, state));
+    }
     deferGridRendering(deferredGrids, generation);
     if (focusedProvider) {
       for (const input of providerSection.querySelectorAll("input")) {
@@ -846,7 +880,17 @@ function createPickerView({
   };
 }
 
+// Sine can load the script twice in one window (CosmoCreeper/Sine#790). The
+// newest copy takes over: it first disposes the copy already running, so the
+// picker never gets two sets of controls.
+const WINDOW_INSTANCE = Symbol.for("zen-icons-local.instance");
+
 export function initializeZenIcons(browserWindow) {
+  try {
+    browserWindow[WINDOW_INSTANCE]?.();
+  } catch (error) {
+    console.error(`${PREFIX} cleanup of an earlier copy failed`, error);
+  }
   let stopped = false;
   const tabIcons = createTabIconController({
     isActive: () => !stopped,
@@ -1437,7 +1481,11 @@ export function initializeZenIcons(browserWindow) {
   };
 
   const dispose = () => {
+    // Runs once: a later call (Sine's own unload after a takeover) must not
+    // undo what a newer copy has set up.
+    if (stopped) return;
     stopped = true;
+    if (browserWindow[WINDOW_INSTANCE] === dispose) delete browserWindow[WINDOW_INSTANCE];
     openGeneration += 1;
     if (interval) {
       browserWindow.clearInterval(interval);
@@ -1501,6 +1549,7 @@ export function initializeZenIcons(browserWindow) {
       throw error;
     }
   };
+  browserWindow[WINDOW_INSTANCE] = dispose;
   if (!safeInitialize()) {
     let attempts = 0;
     interval = browserWindow.setInterval(() => {
