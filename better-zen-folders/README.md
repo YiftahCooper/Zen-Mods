@@ -55,7 +55,9 @@ works when you collapse a Space's pinned tabs. Sticky only changes what you see:
 doesn't move, load or protect the tab.
 
 - **Make a tab Sticky:** right-click it and choose **Sticky Tab**. For a folder,
-  right-click it and choose **Sticky Folder**.
+  right-click it and choose **Sticky Folder**. The command's icon shows whether it
+  is Sticky: a dotted line under the icon when it isn't, a solid line in the
+  folder's colour when it is.
 - **Or click the marker:** point just below a tab's or folder's icon. A faint line
   appears there; click it. If you chose the **Folded Corner** marker in the
   settings, point at the row's top-left corner instead.
@@ -180,9 +182,9 @@ Essentials aren't affected.
   **Cancel**; Enter and Escape both cancel). You can turn the question off, or
   turn middle-click deleting off, in the settings. **Reopen Closed Tab**
   (Ctrl+Shift+T) brings a deleted folder back in one step, in the same place
-  with its colour, icon, tabs and Sticky choices. It can't bring back an empty
-  folder, new tabs that never had a page, or a folder that had subfolders as it
-  was. The question tells you when that's the case.
+  with its subfolders, colours, icons, tabs and Sticky choices. It can't bring
+  back an empty folder or subfolder, or new tabs that never had a page. The
+  question tells you when that's the case.
 - **Empty folders** are deleted when their last tab closes or moves out.
 - **Moving tabs into a folder** (with **Move to Folder**, or by dropping them on a
   folder's name) puts them at the bottom of the folder by default (see **Place
@@ -266,7 +268,7 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Icons on This Mod's Menu Commands | Mod Icons | Icons next to the commands this mod adds: **Off**, **Mod Icons**, or **Context Menu Icons Compatibility** (use this one with the Context Menu Icons mod). Sticky's tick shows either way. |
+| Icons on This Mod's Menu Commands | Mod Icons | Icons next to the commands this mod adds: **Off**, **Mod Icons**, or **Context Menu Icons Compatibility** (use this one with the Context Menu Icons mod). With icons on, Sticky Tab and Sticky Folder show whether they are Sticky in their icon instead of a tick; with **Off**, a tick. |
 | Show Icons and Colours in Move Menus | On | Shows each folder's and Space's icon and colour in **Move to Folder** and **Move to Space**. |
 | Outline-Free Icon Size in Move Menus (%) | 120 | Size, in **Move to Folder**, of folder icons drawn without a folder outline (a Zen Icons option). 100 is their normal size. The sidebar doesn't change. |
 
@@ -288,7 +290,7 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 
 ## Good to know
 
-- Version 0.3.32. Tested on Zen 1.25.1b (December 2026) in fresh test profiles,
+- Version 0.3.33. Tested on Zen 1.25.1b (December 2026) in fresh test profiles,
   alone and together with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons: the two work alone or
   together.

@@ -314,9 +314,20 @@ Both CMI FluentUI and ZenUI mappings were source-inspected;
 live combined acceptance remains manual. BZF also works without CMI. No CMI or
 Sine source files are modified.
 
-Sticky Tab and Sticky Folder keep their native checkbox semantics in every mode.
-Mod Icons and Compatibility show artwork matching **Sticky Marker** beside the label
-whether Sticky is enabled or disabled; Off removes only that artwork. The settings
+Sticky Tab and Sticky Folder keep their native checkbox semantics in every mode
+(`type="checkbox"` and `checked`; screen readers hear a "check menu item", checked
+or not, verified with the accessibility service in disposable Zen 1.25.1b).
+Since 0.3.33 (owner's choice r2-1), Mod Icons and Compatibility show the state in
+the icon instead of a tick: the folder or tab glyph with a dotted line under it when
+it isn't Sticky, and a solid line in the folder's colour when it is
+(`--better-zen-folders-sticky-menu-color`, read from the folder's
+`--better-zen-folders-folder-color`), so the label lines up with the rows above.
+The dotted line is 1.6px with round dots 2.75px apart; at real size it measured
+about 3.3:1 against Zen's light menu and 6:1 against the dark one. Because
+CMI's stylesheet drops a ticked row's start padding, the mod pins the unticked
+padding inline while the item is checked. **Folded Corner** keeps a filled corner
+for Sticky and a dotted outline for not Sticky. Off shows Firefox's tick and no
+artwork. The settings
 selector reserves a stable font-relative width for all three labels and wraps on
 narrow windows, without changing other Sine controls or saving a preference merely
 to measure layout.
@@ -645,7 +656,9 @@ remains available.
 With the middle-click setting enabled, a direct ordinary-folder header calls
 Zen's native `folder.delete()` path; Zen's own context-menu **Delete Folder**
 uses the same native path. Since 0.3.32 the middle-click first asks
-(**Ask Before Deleting a Folder**, on by default). The question is an
+(**Ask Before Deleting a Folder**, on by default). Since 0.3.33 it is worded
+like Zen's own Delete Space dialog: the title is a question ("Delete Folder?")
+and the body is one paragraph. The question is an
 `asyncConfirmEx` with `MODAL_TYPE_INTERNAL_WINDOW` (Zen's `gDialogBox`, falling
 back to a window prompt) and `BUTTON_POS_1_DEFAULT`, so Enter and Escape both
 cancel. Only one question is open at a time. Before asking and again after the
@@ -670,22 +683,37 @@ keys (0.3.32, December 2026):
   the folder back. With a mix, the folder comes back with only its kept tabs.
   The question uses `SessionStore.shouldSaveTabsToGroup([tab])` to word each
   case.
-- **A folder that has subfolders can't be restored as it was.** Firefox records
-  each closed tab with its *direct* group (`closedInTabGroupId`); only the
-  outer folder becomes a closed group, and the window's `lastClosedTabGroupId`
-  comes from the last tab saved, in sidebar order. What happens depends on
-  where that tab is:
-  - The last tab is inside a subfolder: `SessionWindowUI.undoCloseTab` throws
-    `Tab group not found in source` and nothing happens.
-  - A tab of the outer folder comes after the subfolders: Ctrl+Shift+T reopens
-    the outer folder with its own tabs; the subfolders are lost and their tabs
-    come back loose (checked natively, December 2026).
-  Restoring the outer group by hand (`SessionStore.undoCloseTabGroup`) has the
-  second result, because `#createTabsForSavedOrClosedTabGroup` passes only
-  that group's data. The question says Ctrl+Shift+T "can't bring it back as it
-  was". A fix would need the mod to redirect the shortcut to the outer closed
-  group and rebuild subfolders from each tab's restore record; not attempted
-  yet.
+- **A folder that has subfolders** (0.3.33). Firefox records each closed tab
+  with its *direct* group (`closedInTabGroupId`); only the outer folder becomes
+  a closed group, and the window's `lastClosedTabGroupId` comes from the last
+  tab saved, in sidebar order. Before 0.3.33, when that tab was inside a
+  subfolder, `SessionWindowUI.undoCloseTab` threw `Tab group not found in
+  source` and nothing happened; otherwise the outer folder came back with its
+  own tabs and the subfolders' tabs came back loose (checked natively). Two
+  parts fix it:
+  - `planNestedFolderUndo` (a capture listener on the `command` event of
+    `History:RestoreLastClosedTabOrWindowOrSession`, the Ctrl+Shift+T command,
+    and `History:UndoCloseTab`, the History menu): when the last closed group
+    id is not a closed group but is some closed group's tab
+    `closedInTabGroupId`, it reopens that outer group with
+    `SessionStore.undoCloseTabGroup`. For the shortcut it acts only when the
+    window's last close action is a tab of that group, and pops that action
+    first, as Firefox would. Every other case stays native.
+  - `#createTabsForSavedOrClosedTabGroup` passes only the outer group's data,
+    so the subfolders' tabs arrive ungrouped and pending.
+    `restoreNativeGroupTransaction` adopts them (`nativeGroupCompanionEntries`):
+    ungrouped tabs being session-restored whose restore record has the outer
+    folder as an ancestor and whose own folder doesn't exist yet. They join
+    the same transaction, so `ensureFolderPath` rebuilds the subfolders from
+    the records (name, colour, icon, collapsed state, Sticky, Pin URL). A
+    record that conflicts with the outer folder's snapshot is reported and
+    that tab stays loose.
+  A subfolder with no tab SessionStore keeps (anywhere inside it) has no record
+  to rebuild from, so it doesn't come back; the question says so. Checked in
+  disposable Zen 1.25.1b (the `command` dispatched as the shortcut does): one
+  and two levels of nesting, the last tab inside or after the subfolders,
+  collapsed subfolders, colours, icons, Sticky tab and Sticky subfolder, Pin
+  URL tabs, and the History menu command: the sidebar matched before and after.
 
 For individual folder tabs, the visible X and middle-click use native removal.
 The native Close Tab command (`Ctrl+W`) also closes a folder tab instead of

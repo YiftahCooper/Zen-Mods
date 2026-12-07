@@ -141,6 +141,7 @@ for (const kind of ['tab', 'folder']) {
               return item;
             };
             const folder = document.getElementById('folder'), tab = document.getElementById('tab');
+            folder.style.setProperty('--better-zen-folders-folder-color', '#e5484d');
             folder.isZenFolder = true; tab.group = folder;
             const target = kind === 'tab' ? tab : folder;
             window.gBrowser = {isTab: node => node?.localName === 'tab'};
@@ -195,9 +196,12 @@ for (const kind of ['tab', 'folder']) {
                 marks:command.querySelectorAll('.better-zen-folders-sticky-menu-mark').length,
                 markVisible:!!mark && mark.getBoundingClientRect().width > 0 && mark.getBoundingClientRect().height > 0
                   && markStyle.display !== 'none' && markStyle.visibility !== 'hidden' && Number(markStyle.opacity) > 0,
-                markPath:mark?.querySelector('path')?.getAttribute('d'),
+                signPath:mark?.querySelector('.better-zen-folders-sticky-menu-sign')?.getAttribute('d'),
+                signDash:mark ? getComputedStyle(mark.querySelector('.better-zen-folders-sticky-menu-sign')).strokeDasharray : null,
+                signStroke:mark ? getComputedStyle(mark.querySelector('.better-zen-folders-sticky-menu-sign')).stroke : null,
+                stickyState:command.getAttribute('data-bzf-sticky-state'),
+                role:command.getAttribute('type'),
                 marker:mark?.getAttribute('data-bzf-sticky-marker'),
-                linecap:mark?.querySelector('path')?.getAttribute('stroke-linecap'),
                 markNext:mark?.nextElementSibling?.className,
                 markOpacity:markStyle?.opacity, markInset:parseFloat(markStyle?.marginInlineStart ?? 'NaN'),
                 genericMode:command.getAttribute('data-better-zen-folders-command-icon-mode')});
@@ -214,37 +218,42 @@ for (const kind of ['tab', 'folder']) {
             const checked = index >= 3 && index < 6;
             const icons = ['mod','compatibility','off'][index % 3];
             const description = `${mode}, step ${index}, checked=${checked}, icons=${icons}`;
-            assert.equal(state.checked, checked, description);
-            assert.equal(state.slotVisible, checked && mode === 'native', `${description}: native slot`);
-            assert.equal(state.pseudoVisible, checked && mode !== 'native', `${description}: CMI check`);
+            // 0.3.33: with icons on, the Sticky sign is the state (no tick);
+            // with icons off, the native or CMI tick shows as before.
+            const tick = checked && icons === 'off';
+            assert.equal(state.checked, checked, `${description}: real checked state for screen readers`);
+            assert.equal(state.role, 'checkbox', description);
+            assert.equal(state.slotVisible, tick && mode === 'native', `${description}: native slot`);
+            assert.equal(state.pseudoVisible, tick && mode !== 'native', `${description}: CMI check`);
             assert.equal(state.background, 'none', `${description}: no second background glyph`);
-            assert.equal(Number(state.slotVisible) + Number(state.pseudoVisible), checked ? 1 : 0, description);
             assert.equal(state.image, null, `${description}: no icon/checkmark swapping`);
-            if (checked && mode === 'native') assert.ok(state.slotContent.includes(nativeCheck), `${description}: native state tick`);
+            if (tick && mode === 'native') assert.ok(state.slotContent.includes(nativeCheck), `${description}: native state tick`);
             assert.equal(state.copies, 1, `${description}: no duplicated command`);
             assert.equal(state.next, 'appearance-separator', `${description}: appearance-block placement`);
             assert.equal(state.marks,icons === 'off' ? 0 : 1,description);
             assert.equal(state.markVisible,icons !== 'off',description);
             assert.equal(state.genericMode,null,'checkbox must not enter ordinary icon CSS channel');
+            assert.equal(state.stickyState, icons === 'off' ? null : checked ? 'on' : 'off', description);
             const modState = result.states[Math.floor(index/3)*3];
-            assert.deepEqual(state.slot,modState.slot,`${description}: decoration leaves the native checkbox geometry alone`);
             assert.deepEqual(state.accelerator,modState.accelerator,`${description}: accelerator stays at its native edge`);
             if(icons!=='off') {
               const gap = direction === 'ltr' ? state.text.left - state.mark.right : state.mark.left - state.text.right;
-              // The glyph is centred in an icon-sized slot (inset on both sides),
-              // then the usual small gap: an unticked label lines up with others.
-              assert.equal(state.markInset, (19 - 12) / 2, `${description}: glyph centred in the icon slot`);
-              assert.ok(gap >= 3.5 + state.markInset && gap <= 4.5 + state.markInset,
-                `${description}: glyph must sit immediately before the label text (${direction}), gap=${gap}`);
-              assert.equal(state.mark.width,12,`${description}: stable glyph width`);
-              assert.equal(state.mark.height,12,`${description}: stable glyph height`);
+              // The sign fills an icon-sized slot, then the usual small gap,
+              // so the label lines up with other commands, Sticky or not.
+              assert.equal(state.markInset, 0, `${description}: sign fills the icon slot`);
+              assert.ok(gap >= 3.5 && gap <= 4.5,
+                `${description}: sign must sit immediately before the label text (${direction}), gap=${gap}`);
+              assert.equal(state.mark.width,19,`${description}: icon-slot width`);
+              assert.equal(state.mark.height,19,`${description}: icon-slot height`);
               assert.deepEqual(state.label,modState.label,`${description}: Mod/Compatibility share placement`);
-              if (state.slotVisible) assert.ok(direction === 'ltr'
-                ? state.slot.right <= state.mark.left : state.mark.right <= state.slot.left,
-              `${description}: native tick and decoration must not overlap`);
+              const other = result.states[index < 3 ? 3 : 0];
+              const start = box => direction === 'ltr' ? box.left : box.right;
+              assert.equal(start(state.text), start(other.text),
+                `${description}: Sticky and not Sticky start the words in the same place`);
               assert.equal(state.marker,'underline');
-              assert.match(state.markPath,/M18 88H82$/,'default artwork includes the underline');
-              assert.equal(state.linecap,'round');
+              assert.equal(state.signPath,'M2.5 14H13.5','default artwork is the sidebar underline');
+              assert.equal(state.signDash, checked ? 'none' : '0px, 2.75px', `${description}: dotted only when off`);
+              if (checked) assert.equal(state.signStroke, 'rgb(229, 72, 77)', `${description}: on uses the folder colour`);
               assert.equal(state.markNext,'menu-text');assert.equal(state.markOpacity,'1');
             }
           }

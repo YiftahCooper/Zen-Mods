@@ -258,7 +258,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.command-icon-mode",
-    "label": "Icons on This Mod's Menu Commands\nIcons next to the commands this mod adds. Sticky keeps its tick either way. Choose the compatibility option if you use the Context Menu Icons mod.",
+    "label": "Icons on This Mod's Menu Commands\nIcons next to the commands this mod adds. Sticky Tab and Sticky Folder show whether they are Sticky in their icon instead of a tick (a tick when this is Off). Choose the compatibility option if you use the Context Menu Icons mod.",
     "defaultValue": "mod",
     "placeholder": false,
     "options": [

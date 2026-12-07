@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.32
+// Better Zen Folders 0.3.33
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3001,22 +3001,40 @@ export class StickyFolderVisibilityManager {
     command.hidden = !eligible;command._bzfStickyTarget = eligible ? item : null;
     command.setAttribute('label',folderMenu ? 'Sticky Folder' : 'Sticky Tab');
     command.setAttribute('tooltiptext','Keep visible when containing folders are collapsed; original order is preserved.');
-    this.syncStickyMenuCheck(command);
-    // The check uses the native .menu-icon slot even when decorative icons are
-    // off. BZF's generic command class hides that slot without [image]; CMI
-    // instead hides it itself and supplies a [checked]::before checkmark.
+    const color = eligible ? stickyMenuColor(item, this.host) : null;
+    if (color) command.style?.setProperty?.(STICKY_MENU_COLOR, color);
+    else command.style?.removeProperty?.(STICKY_MENU_COLOR);
+    // With icons off the tick uses the native .menu-icon slot. BZF's generic
+    // command class hides that slot without [image]; CMI instead hides it
+    // itself and supplies a [checked]::before checkmark.
     command.classList.remove('better-zen-folders-command-item');
     command.classList.add('menuitem-iconic');
     command.style.setProperty('--menu-image', 'none');
-    // Sticky is a state checkbox, not a decorative command icon. Keep one
-    // meaning in this slot: empty when off, a check when on, in every theme.
+    // Sticky is a state, not a decorative command icon.
     command.removeAttribute('image');
-    setStickyMenuDecoration(command, this.preferences?.get?.('commandIconMode') ?? 'mod', this.host, this.preferences?.get?.('stickyMarker'));
+    this.syncStickyMenuCheck(command);
   }
   syncStickyMenuCheck(command) {
+    const mode = this.preferences?.get?.('commandIconMode') ?? 'mod';
+    const sticky = Boolean(command._bzfStickyTarget && this.isSticky(command._bzfStickyTarget));
+    command.style?.removeProperty?.('padding-inline-start');
     // Both installed Windows menu.css and CMI match presence, not value.
-    if (command._bzfStickyTarget && this.isSticky(command._bzfStickyTarget)) command.setAttribute('checked', 'true');
+    if (sticky && ['mod', 'compatibility'].includes(mode)) {
+      // Context Menu Icons clears a ticked row's leading padding to make room
+      // for its tick. This row shows no tick, so keep the unticked padding
+      // and its words stay in line with the other commands.
+      command.removeAttribute('checked');
+      const padding = this.menuItemPadding(command);
+      command.setAttribute('checked', 'true');
+      if (padding && this.menuItemPadding(command) !== padding) {
+        command.style?.setProperty?.('padding-inline-start', padding, 'important');
+      }
+    } else if (sticky) command.setAttribute('checked', 'true');
     else command.removeAttribute('checked');
+    setStickyMenuDecoration(command, mode, this.host, this.preferences?.get?.('stickyMarker'));
+  }
+  menuItemPadding(item) {
+    try { return this.host.getComputedStyle?.(item)?.paddingInlineStart || null; } catch { return null; }
   }
   handleEvent(event) {
     if (!this.started) return;
@@ -3447,7 +3465,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.32", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.33", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -6636,31 +6654,94 @@ export class RestoreMetadataSynchronizer {
 // closed group with no kept tabs cannot be reopened.
 export function folderDeletionQuestion(folder, { mac = false, isSaveable = null } = {}) {
   const items = Array.isArray(folder?.allItemsRecursive) ? folder.allItemsRecursive : [];
-  const subfolders = items.filter(item => item?.isZenFolder === true).length;
+  const subfolderList = items.filter(item => item?.isZenFolder === true);
+  const subfolders = subfolderList.length;
   // A folder's tabs include those in its subfolders and split views.
-  let tabList;
-  try { tabList = Array.from(folder?.tabs ?? []); } catch { tabList = []; }
-  if (tabList.length === 0) tabList = items.filter(item => item?.localName === "tab");
-  const realTabs = tabList.filter(tab => tab?.hasAttribute?.("zen-empty-tab") !== true);
+  const realTabsOf = (current, fallback) => {
+    let list;
+    try { list = Array.from(current?.tabs ?? []); } catch { list = []; }
+    if (list.length === 0) list = fallback;
+    return list.filter(tab => tab?.hasAttribute?.("zen-empty-tab") !== true);
+  };
+  const keeps = tab => {
+    if (typeof isSaveable !== "function") return true;
+    try { return isSaveable(tab) !== false; } catch { return true; }
+  };
+  const realTabs = realTabsOf(folder, items.filter(item => item?.localName === "tab"));
   const tabs = realTabs.length;
-  const saveable = typeof isSaveable === "function"
-    ? realTabs.filter(tab => { try { return isSaveable(tab) !== false; } catch { return true; } }).length
-    : tabs;
+  const saveable = realTabs.filter(keeps).length;
+  // Reopen Closed Tab rebuilds a subfolder from its tabs' records, so one
+  // with no tab Firefox keeps (anywhere inside it) doesn't come back.
+  const lost = subfolderList.filter(sub => {
+    const inside = Array.isArray(sub?.allItemsRecursive) ? sub.allItemsRecursive : [];
+    return !realTabsOf(sub, inside.filter(item => item?.localName === "tab")).some(keeps);
+  }).length;
   const name = typeof folder?.label === "string" && folder.label.trim() ? folder.label.trim() : "this folder";
   const what = tabs === 1 ? "its tab" : tabs > 1 ? `its ${tabs} tabs` : "";
   const reopen = `Reopen Closed Tab (${mac ? "Cmd+Shift+T" : "Ctrl+Shift+T"})`;
-  let text = `Delete \u201c${name}\u201d${what ? ` and ${what}` : ""}?\n\n`;
+  let text = `Delete \u201c${name}\u201d${what ? ` and ${what}` : ""}? `;
   if (tabs === 0) {
     text += `It\u2019s empty, so ${reopen} can\u2019t bring it back.`;
   } else if (saveable === 0) {
     text += `${tabs === 1 ? "Its tab has" : "Its tabs have"} no page to keep, so ${reopen} can\u2019t bring it back.`;
-  } else if (subfolders > 0) {
-    text += `It has ${subfolders === 1 ? "a subfolder" : `${subfolders} subfolders`}, so ${reopen} can\u2019t bring it back as it was.`;
   } else {
+    const kept = subfolders - lost;
     text += `${reopen} brings it back`
+      + (kept > 0 ? ` with ${kept === 1 ? "its subfolder" : `its ${kept} subfolders`}` : "")
       + (saveable < tabs ? `, without the new tabs that have no page yet.` : ".");
+    if (lost > 0) {
+      text += lost === 1
+        ? ` One subfolder has no page to keep, so it won\u2019t come back.`
+        : ` ${lost} subfolders have no page to keep, so they won\u2019t come back.`;
+    }
   }
-  return { title: "Delete Folder", text, subfolders, tabs, saveable };
+  return { title: "Delete Folder?", text, subfolders, tabs, saveable, lost };
+}
+
+const RESTORE_LAST_CLOSED_COMMAND = "History:RestoreLastClosedTabOrWindowOrSession";
+const UNDO_CLOSE_TAB_COMMAND = "History:UndoCloseTab";
+
+// Returns how to reopen a deleted folder when the window's "last closed group"
+// names one of its subfolders, which Firefox never saves as a group of its
+// own; null leaves the command to Firefox.
+export function planNestedFolderUndo(host, event) {
+  const command = event?.target?.id;
+  if (command !== RESTORE_LAST_CLOSED_COMMAND && command !== UNDO_CLOSE_TAB_COMMAND) return null;
+  const store = host.SessionStore;
+  if (
+    typeof store?.getLastClosedTabGroupId !== "function"
+    || typeof store.getClosedTabGroups !== "function"
+    || typeof store.undoCloseTabGroup !== "function"
+  ) return null;
+  const lastId = store.getLastClosedTabGroupId(host);
+  if (!lastId) return null;
+  const groups = store.getClosedTabGroups({
+    sourceWindow: host,
+    closedTabsFromAllWindows: false,
+    closedTabsFromClosedWindows: false,
+  }) ?? [];
+  if (groups.some(group => group?.id === lastId)) return null;
+  const outer = groups.find(group => Array.isArray(group?.tabs)
+    && group.tabs.some(tab => tab?.closedInTabGroupId === lastId));
+  if (!outer) return null;
+  const popAction = command === RESTORE_LAST_CLOSED_COMMAND;
+  if (popAction) {
+    // The shortcut undoes the last close action; act only when that action
+    // is closing this folder, as Firefox itself would.
+    const last = Array.isArray(store.lastClosedActions) ? store.lastClosedActions.at(-1) : null;
+    if (
+      typeof store.popLastClosedAction !== "function"
+      || last?.type !== store.LAST_ACTION_CLOSED_TAB
+      || !outer.tabs.some(tab => tab?.closedId === last.closedId)
+    ) return null;
+  }
+  return {
+    groupId: outer.id,
+    run: () => {
+      if (popAction) store.popLastClosedAction();
+      store.undoCloseTabGroup(host, outer.id, host);
+    },
+  };
 }
 
 function sessionStoreKeepsTab(host, tab) {
@@ -6758,7 +6839,8 @@ export class FolderRestoreManager {
     this.boundCaptureGroupClose = this.captureGroupClose.bind(this);
     this.boundCaptureNativeGroupCreate = this.captureNativeGroupCreate.bind(this);
     this.boundCaptureMiddleClick = this.captureMiddleClick.bind(this);
-    this.boundCaptureCloseCommand = this.captureCloseCommand.bind(this);
+    this.boundCaptureCloseCommand = event =>
+      this.captureNestedFolderUndo(event) || this.captureCloseCommand(event);
     this.closeCommandTarget = null;
     this.boundRestoreTab = event => { void this.restoreTab(event); };
   }
@@ -7023,6 +7105,57 @@ export class FolderRestoreManager {
     return true;
   }
 
+  // Firefox saves a deleted folder as one closed group, but each closed tab
+  // names only its direct folder, and the window's "last closed group" comes
+  // from the last tab saved. When that tab was in a subfolder, Reopen Closed
+  // Tab looks for a group that was never saved and does nothing. Reopen the
+  // saved outer folder instead; its conversion then rebuilds the subfolders.
+  captureNestedFolderUndo(event) {
+    if (this.destroyed || event?.defaultPrevented) return false;
+    let plan = null;
+    try {
+      plan = this.adapters.planNestedFolderUndo?.(event) ?? null;
+    } catch (error) {
+      this.reportError(error);
+      return false;
+    }
+    if (typeof plan?.run !== "function") return false;
+    event.preventDefault?.();
+    event.stopImmediatePropagation?.();
+    try {
+      plan.run();
+    } catch (error) {
+      this.reportError(error);
+    }
+    return true;
+  }
+
+  // Tabs of a deleted folder's subfolders that Firefox restored ungrouped
+  // beside it. Only lazily restored tabs outside any folder whose own record
+  // places them in a missing folder inside this one qualify.
+  nativeGroupCompanionEntries(originalGroupId, groupTabs, validationOptions) {
+    const own = new Set(groupTabs);
+    const entries = [];
+    for (const tab of this.adapters.listTabs?.() ?? []) {
+      if (own.has(tab) || this.adapters.isSessionRestoreCandidate(tab) !== true) continue;
+      if ((this.adapters.getTabFolder?.(tab) ?? tab?.group ?? null) !== null) continue;
+      let raw;
+      try {
+        raw = this.adapters.sessionStore.getCustomTabValue(tab, RESTORE_KEY);
+      } catch {
+        continue;
+      }
+      if (!raw) continue;
+      const record = validateRestoreRecord(raw, validationOptions);
+      if (!record) continue;
+      const depth = record.folders.findIndex(folder => folder.id === originalGroupId);
+      if (depth < 0 || depth === record.folders.length - 1) continue;
+      if (this.adapters.findZenFolder?.(record.placement.folderId)) continue;
+      entries.push({ tab, raw, record });
+    }
+    return entries;
+  }
+
   captureCloseCommand(event) {
     if (
       this.destroyed || event.defaultPrevented
@@ -7244,7 +7377,18 @@ export class FolderRestoreManager {
         )
       ) return false;
 
-      this.associateNativeGroupTabs(nativeGroupGuard, tabs);
+      const companions = this.nativeGroupCompanionEntries(originalGroupId, tabs, validationOptions);
+      if (companions.length) {
+        // A conflicting record leaves the subfolder tabs loose, as before,
+        // rather than failing the outer folder's own restore.
+        try {
+          canonicalizeFolderSnapshotsById([...entries, ...companions]);
+          entries.push(...companions);
+        } catch (error) {
+          this.reportError(error);
+        }
+      }
+      this.associateNativeGroupTabs(nativeGroupGuard, entries.map(entry => entry.tab));
 
       throwIfRestoreTabCancelled(isCancelled);
       idTransaction = this.adapters.releaseNativeGroupId(group);
@@ -7328,7 +7472,12 @@ export class FolderRestoreManager {
       }
 
       const journals = [...journalByItem.values()].sort((left, right) => left.slot - right.slot);
-      finalJournal = journals.at(-1);
+      // Native removal waits for the group to empty, so the last move must
+      // take a tab out of it; adopted subfolder tabs were never inside it.
+      const groupTabs = new Set(tabs);
+      finalJournal = [...journals].reverse()
+        .find(journal => journal.tabStates.some(state => groupTabs.has(state.tab)))
+        ?? journals.at(-1);
       nativeRemoval = this.adapters.armNativeGroupRemoval(group);
       if (
         typeof nativeRemoval?.cancel !== "function"
@@ -9218,28 +9367,39 @@ const BZF_COMMAND_ICON_STATE = new WeakMap();
 const BZF_COMMAND_ICON_MODE = "data-better-zen-folders-command-icon-mode";
 const BZF_COMMAND_IMAGE = "--better-zen-folders-command-image";
 
+// The Sticky command shows the sidebar's own Sticky sign as its state: a
+// faint dotted line under the icon when off, a solid line in the folder's
+// colour when on (or the folded corner, outlined or filled). There is no tick,
+// so its words line up with the other commands. The item stays a checkbox
+// with a real checked state, which is what screen readers announce. With
+// icons off it keeps the plain native tick instead.
+const STICKY_MENU_ITEM_IDS = ['better-zen-folders-sticky-tab', 'better-zen-folders-sticky-folder'];
+const STICKY_MENU_COLOR = '--better-zen-folders-sticky-menu-color';
+
 export function setStickyMenuDecoration(item, mode, host = item?.ownerDocument?.defaultView, marker = 'underline') {
-  if (!item || !['better-zen-folders-sticky-tab', 'better-zen-folders-sticky-folder'].includes(item.id)) return;
+  if (!item || !STICKY_MENU_ITEM_IDS.includes(item.id)) return;
   const selector = ':scope > .better-zen-folders-sticky-menu-mark';
   if (!['mod', 'compatibility'].includes(mode)) {
     item.querySelector?.(selector)?.remove();
+    item.removeAttribute?.('data-bzf-sticky-state');
     return;
   }
+  const state = item.hasAttribute?.('checked') ? 'on' : 'off';
+  if (item.getAttribute?.('data-bzf-sticky-state') !== state) item.setAttribute('data-bzf-sticky-state', state);
   // Gecko builds these children lazily and clears its initial child content.
   // Render first, then put the decoration between the check slot and labels.
   // The labels flex to fill the row; anything after them lands at the far edge.
   item.render?.();
   const label = item.querySelector?.(':scope > .menu-text, :scope > .menu-highlightable-text');
   if (!label || !host?.document?.createElementNS) return;
+  const svgNamespace = 'http://www.w3.org/2000/svg';
   let mark = item.querySelector(selector);
   if (!mark) {
-    const svgNamespace = 'http://www.w3.org/2000/svg';
     mark = host.document.createElementNS(svgNamespace, 'svg');
     mark.setAttribute('class', 'better-zen-folders-sticky-menu-mark');
-    mark.setAttribute('viewBox', '0 0 100 100');
-    mark.setAttribute('width', '12');
-    mark.setAttribute('height', '12');
-    mark.setAttribute('fill', 'currentColor');
+    mark.setAttribute('viewBox', '0 0 16 16');
+    mark.setAttribute('width', '16');
+    mark.setAttribute('height', '16');
     mark.setAttribute('aria-hidden', 'true');
     mark.setAttribute('focusable', 'false');
     mark.setAttribute('pointer-events', 'none');
@@ -9248,22 +9408,35 @@ export function setStickyMenuDecoration(item, mode, host = item?.ownerDocument?.
   if (mark.getAttribute('data-bzf-sticky-marker') !== style) {
     mark.replaceChildren();
     mark.setAttribute('data-bzf-sticky-marker', style);
-    const path = host.document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const path = (className, d) => {
+      const node = host.document.createElementNS(svgNamespace, 'path');
+      node.setAttribute('class', className);
+      node.setAttribute('d', d);
+      mark.appendChild(node);
+    };
     if (style === 'corner') {
-      path.setAttribute('d', 'M20 0H76Q100 0 83 17L17 83Q0 100 0 76V20Q0 0 20 0Z');
+      path('better-zen-folders-sticky-menu-sign', 'M4.4 2H11.1Q14 2 12 4L4 12Q2 14 2 11.1V4.4Q2 2 4.4 2Z');
     } else {
-      path.setAttribute('d', item.id.endsWith('-folder')
-        ? 'M18 60V18Q18 12 24 12H42L52 24H76Q82 24 82 30V60Q82 66 76 66H24Q18 66 18 60Z M18 88H82'
-        : 'M24 12H76Q82 12 82 18V60Q82 66 76 66H24Q18 66 18 60V18Q18 12 24 12Z M18 88H82');
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', 'currentColor');
-      path.setAttribute('stroke-width', '10');
-      path.setAttribute('stroke-linecap', 'round');
-      path.setAttribute('stroke-linejoin', 'round');
+      path('better-zen-folders-sticky-menu-glyph', item.id.endsWith('-folder')
+        ? 'M2.5 9.5V3.6Q2.5 2.5 3.6 2.5H6.2L7.7 4.2H12.4Q13.5 4.2 13.5 5.3V9.5Q13.5 10.6 12.4 10.6H3.6Q2.5 10.6 2.5 9.5Z'
+        : 'M3.6 2.5H12.4Q13.5 2.5 13.5 3.6V9.5Q13.5 10.6 12.4 10.6H3.6Q2.5 10.6 2.5 9.5V3.6Q2.5 2.5 3.6 2.5Z');
+      path('better-zen-folders-sticky-menu-sign', 'M2.5 14H13.5');
     }
-    mark.appendChild(path);
   }
   if (mark.nextElementSibling !== label) item.insertBefore(mark, label);
+}
+
+// The folder colour the sidebar's Sticky sign uses for this item, or null
+// for the text colour. Read once each time the menu opens.
+export function stickyMenuColor(target, host = target?.ownerDocument?.defaultView) {
+  const element = target?.isZenFolder ? target : target?.localName === 'tab' ? target
+    : target?.querySelector?.('tab') ?? target;
+  try {
+    const value = host?.getComputedStyle?.(element)?.getPropertyValue?.('--better-zen-folders-folder-color')?.trim();
+    return value ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 export function setBzfCommandIcon(item, image, mode, host = item?.ownerDocument?.defaultView) {
@@ -9489,7 +9662,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.32 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.33 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -11598,6 +11771,7 @@ export function createBrowserRestoreAdapters(
       triggeringEvent: event,
     }),
     deleteFolderFromHeader: folder => folder.delete(),
+    planNestedFolderUndo: event => planNestedFolderUndo(host, event),
     confirmFolderDelete: (folder, options) => confirmFolderDeletion(host, folder, options),
     unpinTab: tab => host.gBrowser.unpinTab(tab),
     captureDirectItemPlacement: item => ({

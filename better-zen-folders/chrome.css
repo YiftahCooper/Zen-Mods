@@ -213,24 +213,46 @@ zen-folder[data-bzf-stable-row] > .tab-group-container > .zen-tab-group-start {
   inset-inline-start: var(--better-zen-folders-native-indent, 14px);
   inset-inline-end: auto;
 }
-/* Sticky menu artwork is separate from the native/CMI checkbox slot. It stays
-   the same shape when checked and precedes the label in either direction.
-   Off removes this owned, noninteractive child. */
+/* The Sticky command's icon is its state: the sidebar's Sticky sign, a faint
+   dotted line under the icon when off, solid in the folder's colour when on
+   (Folded Corner: outlined, then filled). It sits in the icon slot, so the
+   words line up with the other commands; the item stays a real checkbox for
+   screen readers. With icons off this element is absent and the tick shows. */
 .better-zen-folders-sticky-menu-mark {
   display: block;
   flex: 0 0 auto;
   align-self: center;
-  inline-size: 12px;
-  block-size: 12px;
-  /* Centre the 12px glyph in a menu icon's slot (16px, or Context Menu Icons'
-     size), so an unticked Sticky label lines up with the other commands. */
-  --better-zen-folders-sticky-mark-inset: calc((var(--fp-contextmenu-menuitem-icon-size, 16px) - 12px) / 2);
-  margin-inline: var(--better-zen-folders-sticky-mark-inset)
-    calc(var(--better-zen-folders-sticky-mark-inset) + var(--space-small, 4px));
-  fill: currentColor;
+  inline-size: var(--fp-contextmenu-menuitem-icon-size, 16px);
+  block-size: var(--fp-contextmenu-menuitem-icon-size, 16px);
+  margin-inline: 0 var(--space-small, 4px);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 :dir(rtl) .better-zen-folders-sticky-menu-mark { transform: scaleX(-1); }
+.better-zen-folders-sticky-menu-glyph { stroke-width: 1.25; }
+.better-zen-folders-sticky-menu-mark[data-bzf-sticky-marker="underline"] > .better-zen-folders-sticky-menu-sign {
+  stroke-width: 2;
+}
+/* Off: round dots of the text colour, 3 px apart, large enough to read at
+   real size in both themes and on the highlighted row. */
+[data-bzf-sticky-state="off"] > .better-zen-folders-sticky-menu-mark > .better-zen-folders-sticky-menu-sign {
+  stroke-width: 1.6;
+  stroke-dasharray: 0 2.75;
+  opacity: 0.85;
+}
+[data-bzf-sticky-state="on"] > .better-zen-folders-sticky-menu-mark > .better-zen-folders-sticky-menu-sign {
+  stroke: var(--better-zen-folders-sticky-menu-color, currentColor);
+}
+[data-bzf-sticky-state="on"] > .better-zen-folders-sticky-menu-mark[data-bzf-sticky-marker="corner"] > .better-zen-folders-sticky-menu-sign {
+  fill: var(--better-zen-folders-sticky-menu-color, currentColor);
+}
+[data-bzf-sticky-state="off"] > .better-zen-folders-sticky-menu-mark[data-bzf-sticky-marker="corner"] > .better-zen-folders-sticky-menu-sign {
+  stroke-width: 1.2;
+  stroke-dasharray: 0 2.4;
+}
 
 #zen-folder-tabs-list[data-bzf-grouped-preview] > .folders-tabs-list-item {
   margin-inline-start: calc(var(--bzf-preview-depth, 0) * 14px);
@@ -588,9 +610,17 @@ zen-folder[data-better-zen-folders-color]
   display: none !important;
 }
 
-/* Sticky has a state check only. Leave native/CMI checked painting intact. */
+/* Sticky has no command icon. With icons off, an unticked item has no slot
+   and a ticked one keeps native/CMI checked painting. With icons on, its
+   Sticky sign replaces the tick (native slot and CMI's ::before alike). */
 :is(#better-zen-folders-sticky-tab, #better-zen-folders-sticky-folder):not([checked]):not([image])
-  > .menu-icon {
+  > .menu-icon,
+:is(#better-zen-folders-sticky-tab, #better-zen-folders-sticky-folder)[data-bzf-sticky-state]
+  > :is(.menu-icon, .menu-iconic-left) {
+  display: none !important;
+}
+:is(#better-zen-folders-sticky-tab, #better-zen-folders-sticky-folder)[data-bzf-sticky-state]::before {
+  content: none !important;
   display: none !important;
 }
 

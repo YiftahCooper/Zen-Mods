@@ -4,6 +4,27 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.33: owner's Round 3 choices (unreleased, on branch `round3/bzf`)
+
+- **Ctrl+Shift+T brings back a folder with its subfolders** (r2-7). The mod
+  redirects Reopen Closed Tab to the outer closed group when Firefox names a
+  subfolder, and rebuilds the subfolders from each tab's restore record (see
+  reference-guide "Deleting and undoing a folder"). Checked in disposable Zen
+  1.25.1b with the shortcut's command: one and two levels, the last tab inside
+  or after the subfolders, a collapsed subfolder, colours, icons, Sticky tab and
+  subfolder, Pin URL tabs, and the History menu command; the sidebar matched
+  before and after. On `main` (0.3.32) the same cases restored nothing, or the
+  outer folder with loose tabs. A subfolder with no page to keep still can't
+  come back, and the question says so.
+- **The delete question reads like Zen's own dialogs** (d-b3): title "Delete
+  Folder?" and one paragraph, as in Zen's Delete Space dialog. It was already
+  Zen's own dialog box (same font, spacing, buttons, radius and colours, checked
+  side by side in light and dark). Cancel stays the default button.
+- **Sticky line in the right-click menu** (r2-1): Sticky Tab and Sticky Folder
+  show the icon with a dotted line when not Sticky and a solid line in the
+  folder's colour when Sticky, with no tick, so the words line up. Screen
+  readers still get a checked/unchecked check menu item.
+
 ## 0.3.32: owner's Round 2 choices (unreleased, on branch `round2/bzf`)
 
 - **Long right-to-left folder names show their start.** Zen lays the folder
