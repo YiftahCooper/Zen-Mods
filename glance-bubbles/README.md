@@ -4,9 +4,9 @@ Glance Bubbles lets you put a Glance aside without closing it. One click shrinks
 Glance into a small round bubble at the edge of your tab, and the page keeps loading
 there while you go on reading. Click the bubble when you're ready and the page comes back
 as a Glance, just as you left it. Handy for links you want to read in a moment, or pages
-that take a while to load.
+that take a while to load. **Version 0.1.12.**
 
-![A tab with two bubbles on the right edge of the page: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
+![A tab with two bubbles on the left edge of the page, next to the tab sidebar: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
 
 ## What Glance is
 
@@ -33,7 +33,7 @@ Mods** in the list on the left.
 
 **Minimise a Glance.** Click **Minimise**, the bottom button beside the Glance (two
 arrows pointing at a line). The Glance shrinks into a circle and lands as a bubble at the
-edge of the page.
+edge of the page. ([Glance Controls](../glance-controls/) can move or hide this button.)
 
 ![The right part of an open Glance and its button column: Close, Expand, Split, and Minimise at the bottom](screenshots/minimise-button.png)
 
@@ -45,13 +45,18 @@ the page loads, an arc in your theme's accent colour spins around it. When loadi
 finishes, the bubble pulses twice.
 
 **Bring the page back.** Click the bubble and the page opens again as a Glance over the
-same tab. If another Glance is already open there, the two swap places: the open one
-becomes a bubble.
+same tab. A tab shows one Glance at a time: if another Glance is already open there, the
+two swap places, and the open one becomes a bubble.
 
 **Move bubbles.** Drag a bubble anywhere. When you let go it snaps to the nearest side
 (left or right), at the height you dropped it. Each bubble keeps its own place, even
-after a restart. New bubbles start where you last dropped one: below any bubbles already
-there, or above them when there's no room below.
+after a restart. New bubbles start near where you last dropped one, in the nearest free
+spot above or below the bubbles already there.
+
+New bubbles keep clear of the Glance's buttons. When the buttons are on the right of the
+Glance (where Zen puts them when your tabs are on the left), a new bubble that would
+start on the right starts on the left instead, at the same height. Bubbles you have
+placed stay where they are.
 
 **Close a page.** Point at its bubble and click the small × on its corner. The page closes
 straight away. Only a page that would ask "Leave this page?" (for example a half-filled
@@ -88,27 +93,27 @@ Every change applies at once.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Bubble size** | 44 px | A slider from 28 to 80 pixels, with a preview of a bubble on a light and a dark page. Open bubbles change size as you drag. |
-| **Click outside a Glance to minimise it instead of closing it** | On | Off: a click beside the Glance closes it, as in Zen. |
-| **Snap bubbles to the nearest edge when you drop them** | On | Off: a bubble stays exactly where you drop it. |
-| **Pulse a bubble when its page finishes loading** | On | Off: no pulse. |
-| **Animate minimising and bubbles** | On | Off: the Glance turns into its bubble at once, the loading arc stands still, and bubbles don't pulse. Turn it off if minimising feels slow on your computer. |
+| **Bubble Size** | 44 px | A slider from 28 to 80 pixels, with a preview of a bubble on a light and a dark page. Open bubbles change size as you drag. |
+| **Click Outside a Glance to Minimise It Instead of Closing It** | On | Off: a click beside the Glance closes it, as in Zen. |
+| **Snap Bubbles to the Nearest Edge When You Drop Them** | On | Off: a bubble stays exactly where you drop it. |
+| **Pulse a Bubble When Its Page Finishes Loading** | On | Off: no pulse. |
+| **Animate Minimising and Bubbles** | On | Off: the Glance turns into its bubble at once, the loading arc stands still, and bubbles don't pulse. Turn it off if minimising feels slow on your computer. |
 
 If the slider can't be added (for example after a change to Sine's settings page), a
-number box labelled **Bubble size (28 to 80 pixels)** appears instead and works the same
+number box labelled **Bubble Size (28 to 80 Pixels)** appears instead and works the same
 way. Your system's "reduce motion" setting has the same effect as turning animations off.
 
 ## Tips, limits and compatibility
 
 - Tested on Zen 1.25.1b (December 2026): tab sidebar on either side, compact mode, Spaces,
   a Glance opened from a tab in split view, light and dark themes, restarts, and next to
-  [Glance Controls](../glance-controls/), which sizes Minimise like its other buttons
-  (Minimise always stays at the bottom).
+  [Glance Controls](../glance-controls/), which sizes Minimise like its other buttons and
+  can move or hide it.
 - Bubbles float over pages and over an open Glance, so you can swap pages, but Zen's
   sidebar and address bar cover them. They hide while a page is full screen (for
   example a video).
-- In a narrow window a bubble at the right edge can cover the Glance's buttons. Drag the
-  bubble to the left edge; new bubbles then appear there.
+- A bubble you drag next to the Glance's buttons can cover them while a Glance is open
+  (bubbles float over the Glance, so you can swap pages). Drag it away from them.
 - In split view, a bubble belongs to the half you opened it from and hides while the other
   half is selected.
 - You can't minimise a page that is using your camera, microphone or screen.
@@ -125,7 +130,7 @@ way. Your system's "reduce motion" setting has the same effect as turning animat
 - **A page I minimised is gone:** look at the tab you opened it from; bubbles only show
   on their own tab.
 - **Clicking beside a Glance doesn't close it any more:** that's the mod; turn off **Click
-  outside a Glance to minimise it** to get Zen's behaviour back.
+  Outside a Glance to Minimise It Instead of Closing It** to get Zen's behaviour back.
 - **Turning the mod off:** about 3 seconds later every minimised page becomes a normal tab
   next to the tab it came from. No page is lost.
 

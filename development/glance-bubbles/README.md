@@ -1,8 +1,8 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-07: version 0.1.9 ([`glance-bubbles/`](../../glance-bubbles/)) is on
-`main`; 0.1.10 and 0.1.11 (split view fix, settings preview alignment, refused hide; see
-"Polish pass") wait on a branch for the owner. Trying 0.1.0-0.1.2 turned up three problems, all
+Status on 2026-12-07: version 0.1.11 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+`main`; 0.1.12 (new bubbles keep clear of the Glance's buttons, Title Case settings; see
+"Round 2") waits on a branch for review. Trying 0.1.0-0.1.2 turned up three problems, all
 fixed (see "Owner feedback"); 0.1.4 was released after a final review. 0.1.5 adds
 the next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that
 (see "Owner requests on 0.1.5"). Two independent reviews and 47 native checks (see "Tests") back it.
@@ -119,8 +119,9 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux), and 50 of 50 on 2026-12-07 (Zen
-1.25.1b, with the split view checks of 0.1.10 and the refused-hide check of 0.1.11).
+passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux), 50 of 50 on 2026-12-07 (Zen
+1.25.1b, with the split view checks of 0.1.10 and the refused-hide check of 0.1.11), and
+56 of 56 with 0.1.12 (Round 2).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -253,6 +254,35 @@ window (both mods load, no errors).
   buttons on the right (Zen's default with the sidebar on the left, or Glance Controls set
   to right) a bubble at the right edge can cover them in narrower windows (seen at 900
   and 1000 px wide, not at 1280 px).
+
+## Round 2 (2026-12-07), in 0.1.12
+
+- **New bubbles keep clear of the Glance's buttons** (owner's choice b13). At Minimise,
+  `newBubbleSide()` reads where the open Glance's button column is (its centre against
+  the panel's centre; geometry, so it works with Zen's own placement, Glance Controls and
+  right-to-left Zen). When the column is on the right and the new-bubble spot
+  (`glance.bubbles.position`, last drop) is on the right half, the new bubble starts at
+  the mirrored place on the left half (`1 - x`; with snapping, the left edge). Bubbles with
+  a saved position never move. This includes the swap: clicking a bubble with a Glance
+  open minimises that Glance first, and its bubble also starts on the left. With Zen's
+  defaults (tabs on the left, buttons on the right) this means new bubbles now start on
+  the left edge.
+- **One Glance per tab** (the owner's question): Zen allows one Glance per tab. Clicking
+  a bubble while a Glance is open on that tab minimises the open one into a bubble and
+  opens the clicked one in its place (native check). Other tabs can each keep their own
+  Glance open, as in Zen. If the open Glance can't be minimised at that moment (still
+  opening, or sharing camera, microphone or screen), the click does nothing.
+- **Glance Controls 0.5.0 can move and hide Minimise.** No change was needed here: the
+  button is still appended at the end of the template and of open columns, and Glance
+  Controls arranges each column when it is inserted. The side-by-side check now runs in
+  both load orders, with Minimise moved to the top.
+- **Title Case** for every setting label (`preferences.json`, and the slider row's
+  label in `glance-bubbles-settings.uc.js`).
+- Native suite: 56 of 56 on Zen 1.25.1b. The drag check now drags to the opposite half
+  from where the bubble started; the settings check waits for Sine to draw the size row
+  before clicking (it could fail on timing).
+- **Loading ring in dark mode** (b12): unchanged, as the owner decided. Pictures of the
+  ring in light and dark Zen on light and dark pages are in the Round 2 report.
 
 ## Owner requests on 0.1.4 (2026-12-04), in 0.1.5
 
