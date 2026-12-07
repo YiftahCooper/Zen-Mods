@@ -199,7 +199,7 @@ for (const kind of ['tab', 'folder']) {
                 marker:mark?.getAttribute('data-bzf-sticky-marker'),
                 linecap:mark?.querySelector('path')?.getAttribute('stroke-linecap'),
                 markNext:mark?.nextElementSibling?.className,
-                markOpacity:markStyle?.opacity,
+                markOpacity:markStyle?.opacity, markInset:parseFloat(markStyle?.marginInlineStart ?? 'NaN'),
                 genericMode:command.getAttribute('data-better-zen-folders-command-icon-mode')});
             }
             return {states,writes};
@@ -231,7 +231,10 @@ for (const kind of ['tab', 'folder']) {
             assert.deepEqual(state.accelerator,modState.accelerator,`${description}: accelerator stays at its native edge`);
             if(icons!=='off') {
               const gap = direction === 'ltr' ? state.text.left - state.mark.right : state.mark.left - state.text.right;
-              assert.ok(gap >= 3.5 && gap <= 4.5,
+              // The glyph is centred in an icon-sized slot (inset on both sides),
+              // then the usual small gap: an unticked label lines up with others.
+              assert.equal(state.markInset, (19 - 12) / 2, `${description}: glyph centred in the icon slot`);
+              assert.ok(gap >= 3.5 + state.markInset && gap <= 4.5 + state.markInset,
                 `${description}: glyph must sit immediately before the label text (${direction}), gap=${gap}`);
               assert.equal(state.mark.width,12,`${description}: stable glyph width`);
               assert.equal(state.mark.height,12,`${description}: stable glyph height`);
