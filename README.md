@@ -23,6 +23,7 @@ These stay in their existing fork repositories so upstream history and contribut
 | --- | --- |
 | [Search Engine Select](https://github.com/YiftahCooper/Search-Engine-Select) | [Vertex-Mods/Search-Engine-Select](https://github.com/Vertex-Mods/Search-Engine-Select) |
 | [Even Better New Tab Button](https://github.com/YiftahCooper/zen-even-better-new-tab-button) | [themaster5209/zen-better-new-tab-button](https://github.com/themaster5209/zen-better-new-tab-button) |
+| [Zen Site Appearance Toggle](https://github.com/YiftahCooper/Zen-Site-Appearance-Toggle) | [ravenothere/Zen-Site-Appearance-Toggle](https://github.com/ravenothere/Zen-Site-Appearance-Toggle) |
 | [Zen Themes](https://github.com/YiftahCooper/Zen-Themes), including [SuperPins](https://github.com/YiftahCooper/Zen-Themes/tree/main/SuperPins) | [CosmoCreeper/Zen-Themes](https://github.com/CosmoCreeper/Zen-Themes) |
 
 ## Installation
