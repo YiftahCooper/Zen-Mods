@@ -104,7 +104,8 @@ def run_checks(z):
     z.m.chrome(LIB)
 
     r = js('return {api: T.api()?.version, tpl: !!document.getElementById("zen-glance-sidebar-template").content.querySelector(".glance-bubbles-minimise")};')
-    check('mod loads and adds Minimise to the Glance template', r['api'] == '0.1.9' and r['tpl'], r)
+    version = json.loads((MOD / 'theme.json').read_text())['version']
+    check('mod loads and adds Minimise to the Glance template', r['api'] == version and r['tpl'], r)
 
     # Glance unchanged when Minimise isn't used.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
@@ -529,6 +530,55 @@ def run_checks(z):
           and r.get('box') == '60' and r.get('samples') == [60, 60], r)
     check('turning the mod off removes the slider; turning it on brings it back',
           r.get('offScript') is False and r.get('offStyle') is False and r.get('onSlider'), r)
+
+    # A Glance opened from a tab in split view (0.1.10): after Minimise both halves of the
+    # split show again; Zen 1.25.1b left the page's panel covering them with a blank page.
+    # Each half must be selected-visible, drawn and the thing a click at its centre reaches,
+    # also after switching to the other half and back.
+    r = js('''const a = await T.home(arguments[0]); const b = await T.home(arguments[1]);
+        gZenViewSplitter.splitTabs([a, b]); await sleep(1200); gBrowser.selectedTab = a; await sleep(400);
+        const p = await T.glance(arguments[2]); await T.clickMinimise(); await sleep(300);
+        const panel = t => t.linkedBrowser.closest('.browserSidebarContainer');
+        const half = t => { const el = panel(t), cs = getComputedStyle(el), r = el.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return {width: Math.round(r.width), visible: cs.visibility === 'visible' && cs.display !== 'none' && +cs.opacity > 0.9,
+                  active: !!t.linkedBrowser.docShellIsActive, hit: !!at && el.contains(at)}; };
+        const ok = h => h.width > 100 && h.visible && h.active && h.hit;
+        const state = () => ({selected: gBrowser.selectedTab === a, split: gZenViewSplitter.currentView >= 0,
+          pageShown: panel(p).classList.contains('deck-selected'), halves: [a, b].map(half)});
+        const out = {hidden: p.hidden, bubble: T.bubbles().length, afterMinimise: state()};
+        gBrowser.selectedTab = b; await sleep(500);
+        out.otherHalf = {...state(), selected: gBrowser.selectedTab === b};
+        gBrowser.selectedTab = a; await sleep(500);
+        out.back = {...state(), bubble: T.bubbles().length, bubbleHit: !!T.bubbles()[0] && T.hit(T.bubbles()[0])};
+        out.ok = [out.afterMinimise, out.otherHalf, out.back].every(s => s.selected && s.split && !s.pageShown && s.halves.every(ok));
+        await T.click(T.bubbles()[0]); await until(() => p.hasAttribute('zen-glance-tab') && !G.animatingOpen); await sleep(300);
+        out.restored = p.hasAttribute('zen-glance-tab');
+        G.closeGlance({}); await until(() => !p.isConnected); await sleep(300);
+        out.splitAfter = gZenViewSplitter.currentView >= 0 && [a, b].map(half).every(ok);
+        await T.closeAll(); return out;''',
+        BASE + '/split-a', BASE + '/split-b', BASE + '/split-glance')
+    check('from a tab in split view, Minimise leaves both halves showing and clickable, also after switching halves',
+          r['hidden'] and r['bubble'] == 1 and r['ok'] and r['back']['bubble'] == 1 and r['back']['bubbleHit'], r)
+    check('in split view, the bubble restores the Glance and the split stays whole after closing it',
+          r['restored'] and r['splitAfter'], r)
+
+    # Firefox can refuse to hide a tab (for example when the page starts sharing the screen
+    # while the Glance shrinks). Minimise must then keep the page as an ordinary tab: no
+    # bubble, no hidden state, no leftover mark, and the page shown.
+    r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]);
+        const hideTab = gBrowser.hideTab;
+        gBrowser.hideTab = function (tab, ...rest) { if (tab === p) return; return hideTab.call(this, tab, ...rest); };
+        let done;
+        try { done = await gGlanceBubbles.minimise(); } finally { gBrowser.hideTab = hideTab; }
+        await sleep(300);
+        const out = {done, bubbles: T.bubbles().length, hidden: p.hidden, connected: p.isConnected, glance: p.hasAttribute('zen-glance-tab'),
+                     mark: p.hasAttribute('glance-bubble'), selected: gBrowser.selectedTab === p, next: gBrowser.tabs.indexOf(p) === gBrowser.tabs.indexOf(h) + 1,
+                     shown: p.linkedBrowser.closest('.browserSidebarContainer').classList.contains('deck-selected')};
+        gBrowser.removeTab(p); await sleep(200); await T.closeAll(); return out;''', BASE + '/refuse-home', BASE + '/refuse-page')
+    check('when Firefox refuses to hide the page, Minimise leaves it as an ordinary tab next to its tab, shown',
+          r['done'] is False and r['bubbles'] == 0 and not r['hidden'] and r['connected'] and not r['glance'] and not r['mark']
+          and r['selected'] and r['next'] and r['shown'], r)
 
     errors = js('''return Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
         && /glance-bubbles/.test(m.sourceName + ' ' + m.errorMessage)).map(m => m.errorMessage);''')

@@ -16,7 +16,8 @@ root are generated from these.
 - [Sports sidebar investigation](sports-sidebar/README.md): diagnosis, later native
   verification and links to the independently published SuperPins repair.
 
-Glance Controls keeps its tests in `glance-controls/development/`.
+- [Glance Controls](glance-controls/README.md): unit tests (jsdom), native checks and the
+  README screenshot script.
 
 These are development materials. Install individual mod folders from the repository
 root through Sine; do not install this directory. No saved browser profiles, private

@@ -1,10 +1,11 @@
 param([Parameter(Mandatory)][string]$SineChromePath, [Parameter(Mandatory)][string]$ZenPath, [Parameter(Mandatory)][string]$LegacyPackageRoot, [switch]$Live, [switch]$Bridge, [ValidateSet('ButtonOrderTest.sys.mjs','GlancePositionTest.sys.mjs','GlanceInUse.sys.mjs')][string]$RuntimeTest='ButtonOrderTest.sys.mjs', [string]$PackageRoot)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $LegacyPackageRoot).Path
-$modRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$collection=Split-Path $modRoot -Parent
+# This file is development/glance-controls/tests/run-migration.ps1; scratch goes to the collection's .backup-scratch.
+$checkout=Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+$collection=$checkout
 if ($PackageRoot) { $collection=(Resolve-Path -LiteralPath $PackageRoot).Path }
-$run=Join-Path $modRoot ('.backup-scratch\migration-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$run=Join-Path $checkout ('.backup-scratch\glance-controls\migration-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 $profile=Join-Path $run 'profile'
 $chrome=Join-Path $profile 'chrome'
 $source=(Resolve-Path -LiteralPath $SineChromePath).Path

@@ -2,8 +2,10 @@ param([Parameter(Mandatory)][string]$SineChromePath, [Parameter(Mandatory)][stri
  [ValidateSet('GlancePositionTest.sys.mjs','ButtonOrderTest.sys.mjs','GlanceInUse.sys.mjs')]
  [string]$TestModule='GlancePositionTest.sys.mjs')
 $ErrorActionPreference = 'Stop'
-$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$run = Join-Path $root ('.backup-scratch\native-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+# This file is development/glance-controls/tests/run.ps1; the mod is glance-controls/ at the collection root.
+$collection = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+$root = Join-Path $collection 'glance-controls'
+$run = Join-Path $collection ('.backup-scratch\glance-controls\native-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 $profile = Join-Path $run 'profile'
 $chrome = Join-Path $profile 'chrome'
 $source = (Resolve-Path -LiteralPath $SineChromePath).Path

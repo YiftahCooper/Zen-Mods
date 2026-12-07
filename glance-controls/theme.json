@@ -3,9 +3,9 @@
   "name": "Glance Controls",
   "description": "Customise Glance’s buttons: side (or follow the sidebar), position, size, order and visibility, plus a Copy URL button.",
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls",
-  "version": "0.4.5",
+  "version": "0.4.7",
   "createdAt": "2026-09-21",
-  "updatedAt": "2026-12-07T12:00:00Z",
+  "updatedAt": "2026-12-07T21:00:00Z",
   "style": {
     "chrome": "chrome.css"
   },

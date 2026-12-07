@@ -1,7 +1,8 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-04: version 0.1.9 ([`glance-bubbles/`](../../glance-bubbles/)) is on
-`main`. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
+Status on 2026-12-07: version 0.1.9 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+`main`; 0.1.10 and 0.1.11 (split view fix, settings preview alignment, refused hide; see
+"Polish pass") wait on a branch for the owner. The owner tried 0.1.0-0.1.2 in his everyday Zen and reported three problems, all
 fixed (see "Owner feedback"); he then asked for a final review and release without
 trying the last fixes himself (0.1.4), and updated his everyday copy to it. 0.1.5 adds
 his next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that
@@ -120,7 +121,8 @@ it again; folder-pinned home tabs (the unpin path is untested); essentials and s
 (`python3 -I development/glance-bubbles/tests/native_bubbles.py`; about 1 minute). It
 runs its own local test pages, then four browser sessions: the main checks, a restart
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
-passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux).
+passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux), and 50 of 50 on 2026-12-07 (Zen
+1.25.1b, with the split view checks of 0.1.10 and the refused-hide check of 0.1.11).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -204,18 +206,55 @@ closed or switched meanwhile, Minimise is called off.
 - Sine's manager is reachable from chrome code as `SineAPI.manager` (`rebuildMods()`,
   `toggleTheme(await SineAPI.utils.getMods(), id)`).
 
-`tools/screenshots.py <folder>` captures the README pictures the same way (headless;
-`settings.png` still comes from it). `tools/readme_screenshots.py` captures
-`minimise-button.png`, `bubbles.png`, `bubble-close.png` and `right-click-menu.png` straight into
-`glance-bubbles/screenshots/`, on a private Xvfb screen so the right-click menu shows
-(see `development/tools/zenshot.py` and the script's docstring for how to run it).
+`tools/readme_screenshots.py` captures all five README pictures (`bubbles.png`,
+`minimise-button.png`, `bubble-close.png`, `right-click-menu.png`, `settings.png`) at double
+resolution straight into `glance-bubbles/screenshots/`, on a private Xvfb screen so the
+right-click menu shows (see `development/tools/zenshot.py` and the script's docstring).
+Only Glance Bubbles is installed for them, so they show Zen's own button column.
 
-Not proven by these tests: the look and feel in a real window on Windows, with real
-pages and the owner's theme; essentials, split view and folder-pinned tabs as the
-source tab; a real "leave page?" dialog and its "Stay on page" answer; dark mode;
-compact mode; a page sharing the camera, microphone or screen (Firefox won't hide it, so
+Not proven by these tests (as written on 2026-12-04; the polish pass below has since
+checked split view, dark mode and compact mode by hand): the look and feel in a real
+window on Windows, with real pages and the owner's theme; essentials, split view and
+folder-pinned tabs as the source tab; a real "leave page?" dialog and its "Stay on page"
+answer; dark mode; compact mode; a page sharing the camera, microphone or screen (Firefox won't hide it, so
 Minimise does nothing then); several windows with Zen's window sync on (other windows
 would get a hidden copy of the page with no bubble).
+
+## Polish pass (2026-12-07), in 0.1.10 and 0.1.11
+
+Checked in a disposable Zen 1.25.1b on a private Xvfb screen (real pointer clicks), with
+Glance Controls installed too: Shift+click opens a Glance; the Minimise button and a click
+beside the Glance (setting on and off); bubbles per tab across tab and Space switches;
+compact mode (the floating sidebar covers bubbles); dark theme and dark pages; a 900 px
+window; every Glance Controls side, height, size, order and hiding setting (Minimise always
+last, same size); both mods turned off and on in Sine with a Glance open; a Little Zen
+window (both mods load, no errors).
+
+- **Split view (fixed).** Minimising a Glance opened from a tab in split view left the
+  page's panel marked `deck-selected`, so a blank white page covered both halves of the
+  split until you switched tabs. Zen's `fullyOpenGlance({forSplit: true})` path doesn't
+  reset it there. `convert()` now removes `deck-selected` from the hidden page's panel.
+  Covered by a new native check that fails without the fix. Restoring the bubble and
+  Expand afterwards work in split view. A bubble belongs to the half it came from, so it
+  hides while the other half is selected.
+- **Refused hide (fixed in 0.1.11, found by review).** Firefox can decline to hide a tab,
+  for example when the page starts sharing the screen during the 320 ms animation (the
+  check before Minimise can't see that). `convert()` used to register a bubble for a tab
+  that was still visible. It now checks `page.hidden` right after `hideTab()`; on refusal
+  it drops the mod's mark and shows the page as an ordinary tab next to its tab, and only
+  then touches `deck-selected` or saves a bubble. Covered by a native check that makes
+  `hideTab()` refuse (0.1.10 fails it: bubble made, page left visible).
+- **Split view check strengthened (0.1.11).** The check now also requires each half to be
+  visible, drawn (`docShellIsActive`) and hit by a click at its centre, after Minimise
+  and after switching to the other half and back.
+- **Settings preview (fixed).** Sine gives every row of its settings dialog `width: 100%`
+  plus side padding; the preview box overflowed the dialog by about 12 px. It is now
+  `border-box` with no padding.
+- **For the owner to decide (not changed):** in Zen's dark theme on a dark page the
+  loading arc (`--zen-primary-color`) is very dark and hard to see; and with the Glance
+  buttons on the right (Zen's default with the sidebar on the left, or Glance Controls set
+  to right) a bubble at the right edge can cover them in narrower windows (seen at 900
+  and 1000 px wide, not at 1280 px).
 
 ## Owner requests on 0.1.4 (2026-12-04), in 0.1.5
 
