@@ -67,10 +67,13 @@ function setup({ order = SAVED, openGlance = false } = {}) {
     }
   };
   window.gBrowser = {};
-  window.Cc = {};
-  window.Ci = {};
-  const unloaders = [];
-  window.addUnloadListener = fn => unloaders.push(fn);
+  const copies = [];
+  window.Cc = { '@mozilla.org/widget/clipboardhelper;1': { getService: () => ({ copyString: url => copies.push(url) }) } };
+  window.Ci = { nsIClipboardHelper: {} };
+  // Like Sine: one unload callback per script and window; a second load replaces the first.
+  const unloaders = new Map();
+  let loading = null;
+  window.addUnloadListener = fn => unloaders.set(loading, fn);
   const measured = new Set();
   window.ResizeObserver = class {
     observe(target) { measured.add(target); }
@@ -94,15 +97,21 @@ function setup({ order = SAVED, openGlance = false } = {}) {
     }
   }
 
-  for (const [name, code] of scripts) window.eval(`${code}\n//# sourceURL=${name}`);
+  const load = () => {
+    for (const [name, code] of scripts) {
+      loading = name;
+      window.eval(`${code}\n//# sourceURL=${name}`);
+    }
+  };
+  load();
 
   const templateContainer = document.getElementById('zen-glance-sidebar-template')
     .content.querySelector(`.${CONTAINER}`);
   return {
-    window, document, tabpanels, templateContainer, measured, wideQueries, counts,
+    window, document, tabpanels, templateContainer, measured, wideQueries, counts, copies, prefObservers, load,
     panel: document.getElementById('panel'),
     setPref: value => window.Services.prefs.setStringPref(PREF, value.join(',')),
-    unload: () => unloaders.forEach(fn => fn()),
+    unload: () => { for (const fn of unloaders.values()) fn(); unloaders.clear(); },
     reset() { wideQueries.length = 0; counts.prefReads = 0; },
     // Clone the template as Glance does and count arrange() passes over the
     // clone: arrange() looks up the Close button exactly once per pass.
@@ -235,4 +244,72 @@ test('a preference change re-orders open Glances and the template; unload restor
   assert.deepEqual(orderOf(clone), DEFAULT.slice(0, 3));
   assert.deepEqual(orderOf(env.templateContainer), DEFAULT.slice(0, 3));
   assert.equal(env.measured.size, 0);
+});
+
+test('loading both scripts twice leaves one copy; the last unload callback removes everything', async () => {
+  const env = setup({ openGlance: true });
+  await flush();
+  env.load();
+  await flush();
+  const open = env.document.getElementById('open');
+  env.panel.querySelector('browser').currentURI = { spec: 'https://example.test/page' };
+  assert.equal(open.querySelectorAll('.glance-position-copy-url').length, 1);
+  assert.deepEqual(orderOf(open), SAVED);
+  assert.equal(env.prefObservers.length, 1, 'one order observer');
+
+  open.querySelector('.glance-position-copy-url').dispatchEvent(new env.window.Event('command', { bubbles: true }));
+  assert.deepEqual(env.copies, ['https://example.test/page'], 'one click copies once');
+
+  const clone = env.cloneGlance();
+  env.panel.append(clone);
+  await flush();
+  assert.equal(clone.querySelectorAll('.glance-position-copy-url').length, 1);
+  assert.equal(clone.arrangeCount, 1, 'only one copy arranges a new Glance');
+
+  env.unload();
+  await flush();
+  assert.equal(env.prefObservers.length, 0, 'no order observer left');
+  assert.equal(env.document.querySelectorAll('.glance-position-copy-url').length, 0);
+  assert.equal(env.measured.size, 0);
+  // Nothing still reacts: a stray button is not handled, a new Glance is not arranged.
+  const stray = env.document.createElement('toolbarbutton');
+  stray.className = 'glance-position-copy-url';
+  env.panel.append(stray);
+  stray.dispatchEvent(new env.window.Event('command', { bubbles: true }));
+  assert.equal(env.copies.length, 1);
+  const late = env.cloneGlance();
+  env.panel.append(late);
+  await flush();
+  assert.equal(late.arrangeCount, 0);
+});
+
+test('settings page: a second load replaces the order list, and unload restores the checkboxes', async () => {
+  const dom = new JSDOM(`<!doctype html><body><div id="dialog"><div id="glance-button-controls"></div>
+    ${DEFAULT.map(key => `<label id="glance-position-show-${key}"><input type="checkbox"> ${key}</label>`).join('')}
+    </div></body>`, { runScripts: 'outside-only' });
+  const { window } = dom;
+  const observers = [];
+  window.Services = { prefs: {
+    getStringPref: (key, fallback) => fallback,
+    setStringPref() {},
+    addObserver: (key, o) => observers.push(o),
+    removeObserver: (key, o) => observers.splice(observers.indexOf(o), 1)
+  } };
+  let last;
+  window.addUnloadListener = fn => { last = fn; };
+  const code = source('button-order.uc.js');
+  window.eval(code);
+  window.eval(code);
+  await flush();
+  const doc = window.document;
+  assert.equal(doc.querySelectorAll('#glance-button-order-list').length, 1);
+  assert.equal(doc.querySelectorAll('#glance-button-order-list button').length, 8, 'two arrows per button, none orphaned');
+  assert.equal(observers.length, 1);
+  last();
+  last();   // cleanup is safe to run again
+  await flush();
+  assert.equal(doc.querySelectorAll('#glance-button-order-list, button').length, 0);
+  assert.equal(observers.length, 0);
+  assert.deepEqual([...doc.getElementById('dialog').children].map(e => e.id),
+    ['glance-button-controls', ...DEFAULT.map(key => `glance-position-show-${key}`)]);
 });

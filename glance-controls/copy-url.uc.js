@@ -1,4 +1,10 @@
+// Glance Controls 0.4.7: Copy URL button and measured centring of the Glance buttons.
 (() => {
+  // Sine can load a script twice in one window and keeps only the last unload callback
+  // (Sine #790). Remove an older copy first, so exactly one copy runs per window.
+  const INSTANCE = '__glanceControlsCopyUrl';
+  try { window[INSTANCE]?.(); } catch (e) { console.error('[Glance Controls]', e); }
+
   const selector = '.glance-position-copy-url';
   const timers = new Map();
   const template = document.getElementById('zen-glance-sidebar-template');
@@ -94,7 +100,11 @@
     childList: true, subtree: true
   });
 
-  window.addUnloadListener(() => {
+  let destroyed = false;
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    if (window[INSTANCE] === destroy) delete window[INSTANCE];
     mutationObserver.disconnect();
     resizeObserver.disconnect();
     for (const group of groups) {
@@ -107,5 +117,7 @@
     timers.clear();
     template?.content.querySelectorAll(selector).forEach(button => button.remove());
     document.querySelectorAll(selector).forEach(button => button.remove());
-  });
+  }
+  window[INSTANCE] = destroy;
+  window.addUnloadListener?.(destroy);
 })();

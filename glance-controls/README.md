@@ -80,8 +80,8 @@ elsewhere to apply what you typed.
 ## Tips, limits and compatibility
 
 - Tested on Zen 1.25.1b (December 2026), with the tab sidebar on the left and on the
-  right, in compact mode, with a Glance opened from a tab in split view, and next to
-  [Glance Bubbles](../glance-bubbles/).
+  right, in compact mode, in a right-to-left layout (as in Hebrew or Arabic), with a
+  Glance opened from a tab in split view, and next to [Glance Bubbles](../glance-bubbles/).
 - **With Glance Bubbles:** its **Minimise** button joins the column, always at the bottom,
   at the same size as the others. This mod can't move or hide Minimise. If you put the
   buttons on the right, a bubble waiting at the right edge can cover them in a narrow
@@ -106,4 +106,4 @@ Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods).
 [Mozilla Public License 2.0](LICENSE). [All mods in this collection](../README.md).
 
 For developers: source layout, tests and screenshot capture are in
-[development/glance-controls](../development/glance-controls/README.md).
+[development/glance-controls](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-controls).

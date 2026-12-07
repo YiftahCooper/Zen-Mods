@@ -1,4 +1,21 @@
+// Glance Controls 0.4.7: applies the button order, and adds the up/down arrows to its settings.
 (() => {
+  // Sine can load a script twice in one window and keeps only the last unload callback
+  // (Sine #790). Remove an older copy first, so exactly one copy runs per window.
+  const INSTANCE = '__glanceControlsButtonOrder';
+  try { window[INSTANCE]?.(); } catch (e) { console.error('[Glance Controls]', e); }
+  let destroyed = false;
+  function own(cleanup) {
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (window[INSTANCE] === destroy) delete window[INSTANCE];
+      cleanup();
+    }
+    window[INSTANCE] = destroy;
+    window.addUnloadListener?.(destroy);
+  }
+
   const keys = ['close', 'expand', 'split', 'copy'];
   const labels = { close: 'Close', expand: 'Expand', split: 'Split', copy: 'Copy URL' };
   const selectors = {
@@ -61,7 +78,7 @@
     domObserver.observe(document.getElementById('tabbrowser-tabpanels'), { childList: true, subtree: true });
     Services.prefs.addObserver(preference, preferenceObserver);
     update();
-    window.addUnloadListener(() => {
+    own(() => {
       domObserver.disconnect();
       Services.prefs.removeObserver(preference, preferenceObserver);
       update(keys);
@@ -136,7 +153,7 @@
   const preferenceObserver = { observe: refreshRows };
   Services.prefs.addObserver(preference, preferenceObserver);
   mount();
-  window.addUnloadListener(() => {
+  own(() => {
     domObserver.disconnect();
     Services.prefs.removeObserver(preference, preferenceObserver);
     if (mounted?.list.isConnected) {

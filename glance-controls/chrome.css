@@ -1,3 +1,5 @@
+/* Glance Controls 0.4.7 */
+
 /* Invalid or empty input falls back to the top; decimals are supported. */
 @property --glance-position-percent {
   syntax: "<number>";
@@ -83,6 +85,28 @@
     :root[zen-right-side="true"] .zen-glance-sidebar-container.zen-glance-sidebar-container {
       left: 100% !important;
       right: auto !important;
+    }
+    /* In a right-to-left Zen (Hebrew, Arabic, ...) the sidebar's "left" and "right"
+       swap sides on screen, except when compact mode floats it, which uses the real
+       sides. Mirror the rules above in that case. */
+    :root:dir(rtl):not([zen-compact-mode="true"]):not([zen-right-side="true"]) .zen-glance-sidebar-container.zen-glance-sidebar-container {
+      left: 100% !important;
+      right: auto !important;
+    }
+    :root:dir(rtl):not([zen-compact-mode="true"])[zen-right-side="true"] .zen-glance-sidebar-container.zen-glance-sidebar-container {
+      left: auto !important;
+      right: 100% !important;
+    }
+  }
+  /* Compact mode that hides only the top toolbar leaves the sidebar in place. */
+  @media (-moz-pref("glance.position.follow-sidebar")) and (not -moz-pref("zen.view.compact.hide-tabbar")) and (not -moz-pref("zen.view.use-single-toolbar")) {
+    :root:dir(rtl)[zen-compact-mode="true"]:not([zen-right-side="true"]) .zen-glance-sidebar-container.zen-glance-sidebar-container {
+      left: 100% !important;
+      right: auto !important;
+    }
+    :root:dir(rtl)[zen-compact-mode="true"][zen-right-side="true"] .zen-glance-sidebar-container.zen-glance-sidebar-container {
+      left: auto !important;
+      right: 100% !important;
     }
   }
 
