@@ -34,7 +34,9 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/better-zen-folders
 ```
 
 The mod runs JavaScript, so turn on Sine's **Enable installing JS from unofficial
-sources** first. Its settings open from the gear on its card in Sine Mods.
+sources** first ([step-by-step install](../README.md#installation)). Its settings
+open from the gear on its card in Sine Mods (in Zen 1.25: **Settings → More
+settings → Sine Mods**).
 
 The first time the mod starts, Zen asks you one question about folder tabs:
 
@@ -55,8 +57,10 @@ doesn't move, load or protect the tab.
 - **Make a tab Sticky:** right-click it and choose **Sticky Tab**. For a folder,
   right-click it and choose **Sticky Folder**.
 - **Or click the marker:** point just below a tab's or folder's icon. A faint line
-  appears there; click it.
-- **How it looks:** a short line under the icon, in the folder's colour.
+  appears there; click it. If you chose the **Folded Corner** marker in the
+  settings, point at the row's top-left corner instead.
+- **How it looks:** a short line under the icon, in the folder's colour (or a small
+  folded corner).
 - **Undo it:** click the line again. It fades for half a second first; click once
   more in that time if you changed your mind.
 
@@ -68,7 +72,8 @@ command still works.
 
 Right-click a folder and choose **Folder Colour…**. Pick one of eight colours,
 **Custom Colour…** for any colour, or **Reset to Default** to go back to the
-Space's colour. The tick marks the current colour.
+default: the Space's colour, or grey if you turned off **Use Space Colour for
+Default Folders**. The tick marks the current colour.
 
 ![The Folder Colour panel below the Work folder: eight colour swatches with a tick on red, then Custom Colour… and Reset to Default.](screenshots/folder-colour.png)
 
@@ -99,7 +104,8 @@ End, Move to New Window) is renamed **Move Elsewhere**.
 
 Point at a folder and click the **+** at the end of its row (or right-click the
 folder and choose **New Tab in Folder**). Type an address as usual: the new tab
-opens inside that folder, at the bottom.
+opens inside that folder, at the bottom by default (the **New Tab Position in
+Folder** setting can make it the top).
 
 ![The Home folder's row with a + button at its right end, above its tabs Recipes and Trip to Lisbon.](screenshots/new-tab-button.png)
 
@@ -123,7 +129,8 @@ Sticky tabs aren't listed, because they're already in view.
 
 At the bottom of a folder, it's hard to say where a dropped tab will land: inside
 the folder or just after it. With nested folders, several folder ends meet in the
-same spot. Drag a tab there and hold it still for a moment: a small list appears
+same spot. Drag one tab there (within the same window and Space, not a Ctrl-drag copy) and
+hold it still for a moment: a small list appears
 with **End of** the innermost folder and **After** each folder around it, up to the
 top level. Drop on the line you want. Each line shows its folder's colour.
 
@@ -141,7 +148,8 @@ article you were halfway through.
 With this mod (if you said yes to the first-run question), folder tabs act like
 ordinary tabs: they stay on the page you left them on. To give a folder tab a
 home address, right-click it and choose **Pinned URL → Pin URL**. A small pin then
-appears before its name. The same submenu has **Reset to Pinned URL**, **Edit
+appears before its name (only while the sidebar is expanded; in the icon-only
+sidebar the pin is hidden, but the menu still works). The same submenu has **Reset to Pinned URL**, **Edit
 Pinned URL…** and **Use Current Page as Pinned URL**. To remove it, choose **Unpin
 URL** or click the pin. Unpinning doesn't move, reload or close the tab.
 
@@ -149,14 +157,17 @@ URL** or click the pin. Unpinning doesn't move, reload or close the tab.
 
 What saying yes changes:
 
-- Tabs already in folders become ordinary tabs, because Zen can't tell which ones
-  you meant to pin. Pin the ones you want again.
-- If Zen's startup reset is on, the mod turns it off, so every tab opens on its
-  last page. You can still reset a tab by hand.
+- Folder tabs that don't have a Pin URL choice yet become ordinary tabs, because
+  Zen can't tell which ones you meant to pin. Pin the ones you want again.
+- If Zen's **Restore pinned tabs to their originally pinned URL on startup**
+  setting is on, the mod turns it off. That setting covers pinned tabs in every
+  Space, so pinned tabs outside folders also stop going back to their address
+  when Zen starts. They keep that address, and you can still reset any tab by hand.
 
 **Not Now** turns the feature off (the **Separate URL Pins in Folders** setting)
-and keeps Zen's behaviour. Private windows always keep Zen's behaviour. Tabs
-outside folders and Zen's Essentials aren't affected.
+and keeps Zen's behaviour. If you turn the feature off later, Zen's startup
+setting stays as it is. Private windows always keep Zen's behaviour, and Zen's
+Essentials aren't affected.
 
 ### Smaller changes
 
@@ -169,7 +180,8 @@ outside folders and Zen's Essentials aren't affected.
   accident.
 - **Empty folders** are deleted when their last tab closes or moves out.
 - **Moving tabs into a folder** (with **Move to Folder**, or by dropping them on a
-  folder's name) puts them at the bottom of the folder.
+  folder's name) puts them at the bottom of the folder by default (see **Place
+  Moved Tabs**).
 
 Your Sticky choices, colours and pinned addresses survive a restart.
 
@@ -193,8 +205,8 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Show Pin Badge on Top-Level Pinned Tabs | Off | Also shows the pin before pinned tabs that aren't in a folder. Clicking it unpins the tab, which moves it down to the ordinary tabs. |
-| Separate URL Pins in Folders | On | Folder tabs keep a pinned address only when you choose **Pin URL**. Off brings back Zen's behaviour and keeps your choices for later. |
+| Show Pin Badge on Top-Level Pinned Tabs | Off | Also shows the pin before pinned tabs that aren't in a folder. Clicking it unpins the tab, which moves it down to the ordinary tabs. Like the folder pin, it shows only while the sidebar is expanded. |
+| Separate URL Pins in Folders | On | Folder tabs keep a pinned address only when you choose **Pin URL**. Off brings back Zen's behaviour and keeps your choices for later; Zen's startup setting stays as it is. |
 | Pin URLs for New Folder Tabs | Off | New tabs in folders get **Pin URL** straight away. Tabs you move or restore keep their own choice. |
 | Delay Before Unpinning a URL (seconds) | 0 | After you click a pin, the time you have to click it again and keep it. 0 unpins at once. |
 
@@ -224,14 +236,14 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 | Escape While Renaming a Tab or Folder | Save Name | What Escape does while you rename: **Save Name** or **Cancel Changes**. Clicking elsewhere always saves. |
 | Middle-Click a Folder to Delete It | On | A middle-click on a folder's name deletes the folder and its tabs. |
 | Delete Regular Folders When They Become Empty | On | Deletes a folder when its last tab closes or moves out. Live folders aren't affected. |
-| Show Unload Button on Folder Rows | Off | Shows Zen's minus button when you point at a folder. It unloads the folder's tabs to free memory; it doesn't close or reset them. Zen's **Unload All Tabs** command works either way. |
+| Show Unload Button on Folder Rows | Off | Shows Zen's minus button when you point at a folder where Zen offers it: a closed folder that still shows a tab you're using. It unloads the folder's tabs to free memory; it doesn't close or reset them. Zen's **Unload All Tabs** command works either way. |
 
 ### Dragging
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Drag-to-Expand Delay (ms) | 500 | How long you hold a dragged tab over a closed folder before it opens. |
-| Drag Destination Hover Delay (ms) | 300 | How long you wait at a folder's bottom edge before the list of drop places appears. |
+| Drag Destination Hover Delay (ms) | 300 | How long you wait at a folder's bottom edge, dragging one tab, before the list of drop places appears. |
 | Colour-Code Drag Destinations | On | Shows each folder's colour in that list. Off shows plain icons. |
 | Re-collapse Drag-Opened Folders After Leaving (ms) | 500 | A folder that opened during a drag closes again this long after you move on, unless you dropped a tab inside. |
 
@@ -270,7 +282,7 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 
 ## Good to know
 
-- Version 0.3.30. Tested on Zen 1.25.1b (December 2026) in fresh test profiles,
+- Version 0.3.31. Tested on Zen 1.25.1b (December 2026) in fresh test profiles,
   alone and together with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons: the two work alone or
   together.
@@ -282,9 +294,12 @@ Times in **ms** are milliseconds: 500 ms is half a second, and 0 means no wait.
 
 ## Troubleshooting
 
-- **A folder tab went back to an old address after a restart.** It has a pinned
-  address (a pin before its name), or you chose **Not Now** at the first-run
-  question. Unpin the tab, or turn on **Separate URL Pins in Folders**.
+- **A tab went back to an old address after a restart.** Zen's **Restore pinned
+  tabs to their originally pinned URL on startup** setting is on: you chose **Not
+  Now** at the first-run question, or turned that setting back on later. Turn on
+  **Separate URL Pins in Folders** and accept the question, or turn Zen's setting
+  off. With it off, a tab returns to its pinned address only when you choose
+  **Reset to Pinned URL**.
 - **A single click on a folder name feels slow.** That's the wait for a possible
   double-click. Lower **Folder Title Click Delay**, or turn off double-click
   renaming.
