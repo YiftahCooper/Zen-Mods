@@ -211,6 +211,43 @@
     }
     return validateState(next);
   }
+  function rootMatchesDefault(state, rootId, descriptors) {
+    const root = state?.roots?.[rootId];
+    if (!root) return true;
+    if (Object.keys(root).some((key) => key !== "children" && key !== "records")) return false;
+    let present;
+    try {
+      present = descriptorsByKey((descriptors || []).filter((item) => item && !item.remembered));
+    } catch {
+      return false;
+    }
+    const order = new Map([...present.keys()].map((key, index) => [key, index]));
+    for (const [key, record] of Object.entries(root.records)) {
+      const item = present.get(key);
+      if (!item || item.kind !== record.kind || record.kind === "submenu" || record.owned) return false;
+      if (record.hidden || record.removed || record.showIcon === false || record.iconOwner) return false;
+      if ("name" in record || "icon" in record) return false;
+    }
+    const nativeOrder = (list, parentKey) => {
+      let last = -1;
+      for (const key of list) {
+        if (present.get(key).parentKey !== parentKey || order.get(key) < last) return false;
+        last = order.get(key);
+      }
+      return true;
+    };
+    if (!nativeOrder(root.children, null)) return false;
+    return Object.entries(root.records).every(([key, record]) => !record.children || nativeOrder(record.children, key));
+  }
+  function dropDefaultRoots(state, inventory) {
+    let next = null;
+    for (const { id: id2, items } of inventory || []) {
+      if (!validKey(id2) || !Object.hasOwn(state?.roots || {}, id2) || !rootMatchesDefault(state, id2, items)) continue;
+      next ??= validateState(state);
+      delete next.roots[id2];
+    }
+    return next ? validateState(next) : state;
+  }
   function parseState(raw) {
     if (raw === null || raw === void 0 || raw === "") return createState();
     if (typeof raw !== "string") fail("Could not read saved settings.");
@@ -508,11 +545,12 @@
     }
     return {
       read,
-      save(next, expectedRaw) {
+      // remember:false writes without an undo step (housekeeping, not a user edit).
+      save(next, expectedRaw, { remember = true } = {}) {
         guard(expectedRaw);
         if (read().error) throw new Error("Reset the invalid saved settings before editing.");
         const encoded = serializeState(next);
-        write(encoded, expectedRaw);
+        write(encoded, expectedRaw, remember);
         return parseState(encoded);
       },
       subscribe(listener) {
@@ -2614,6 +2652,7 @@
         let next = transform(merged);
         for (const root of inventory) next = validatePlacement(next, root.id, root.items);
         next = pruneUnsavedAbsentRows(next, store.read().state, merged, inventory);
+        next = dropDefaultRoots(next, inventory);
         store.save(next, raw);
         refresh(true);
         if (reopen) {
@@ -3820,6 +3859,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
+  var BACKUP_FILE = "context-menu-editor-settings-backup.json";
   var VERSION = true ? "0.2.10" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
@@ -3854,6 +3894,7 @@
     let disposed = false, offStore = () => {
     }, controller = null, bridge = null, sources = null, ownerSettings = null;
     let ownerWrite = false, ownerRaw = null, markup = null, markupState = "pending", stylesheet = null, ownerWriteObserved = false;
+    let tidyTimer = null;
     const store = createStore(services.prefs, { onError: (problem) => window2.console?.warn?.("Context Menu Editor could not refresh settings.", problem) });
     const browserWindow = () => window2.browsingContext?.topChromeWindow || (/^chrome:/.test(window2.location.href) ? window2 : services.wm?.getMostRecentWindow("navigator:browser"));
     const icons = createIconService(window2, { baseURL: BASE, fetch: (...args) => browserWindow().fetch(...args) });
@@ -3882,6 +3923,9 @@
         disposed = true;
         for (const step of [
           () => offStore(),
+          () => {
+            if (tidyTimer !== null) window2.clearTimeout(tidyTimer);
+          },
           () => ownerSettings?.destroy(),
           () => bridge?.destroy(),
           () => controller?.destroy(),
@@ -3951,6 +3995,38 @@
         controller?.refresh();
         void ownerSettings?.refresh();
       };
+      let tidying = false;
+      const scheduleTidy = () => {
+        if (disposed || !started || tidyTimer !== null) return;
+        tidyTimer = window2.setTimeout(() => {
+          tidyTimer = null;
+          void tidySavedMenus();
+        }, 3e3);
+      };
+      async function tidySavedMenus() {
+        if (disposed || tidying || !controller) return;
+        tidying = true;
+        try {
+          const before = store.read();
+          if (before.error) return;
+          const next = dropDefaultRoots(before.state, controller.getInventory());
+          if (next === before.state) return;
+          const path = PathUtils.join(PathUtils.profileDir, BACKUP_FILE);
+          if (!await IOUtils.exists(path)) await IOUtils.writeUTF8(path, before.raw, { mode: "create" });
+          if (disposed || store.read().raw !== before.raw) return;
+          ownerWrite = true;
+          try {
+            services.obs?.notifyObservers(null, OWNER_WRITE_TOPIC, serializeState(next));
+            store.save(next, before.raw, { remember: false });
+          } finally {
+            ownerWrite = false;
+          }
+        } catch (problem) {
+          window2.console?.warn?.("Context Menu Editor left its saved settings as they were.", problem);
+        } finally {
+          tidying = false;
+        }
+      }
       sources = createSourceTracker(window2, {
         loadMods: loadSineMods,
         listenerInfo: (node) => listenerService?.getListenerInfoFor(node) || [],
@@ -3998,7 +4074,10 @@
             ownerWrite = false;
           }
         },
-        onInventory: () => services.obs?.notifyObservers(null, TOPIC)
+        onInventory: () => {
+          services.obs?.notifyObservers(null, TOPIC);
+          scheduleTidy();
+        }
       });
       services.obs?.addObserver(ownerWriteObserver, OWNER_WRITE_TOPIC);
       ownerWriteObserved = true;
@@ -4025,6 +4104,7 @@
       void Promise.allSettled([sources.ready, markupLoaded]).then(() => {
         started = true;
         refreshAll();
+        scheduleTidy();
       });
     }
   }

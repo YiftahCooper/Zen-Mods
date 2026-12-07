@@ -276,3 +276,49 @@ test('placement validation refuses reversed or separately parented dependency me
   assert.throws(() => model.validatePlacement(pairedFixture(), 'content',
     pairedInventory.map(d => d.key === 'ordinary' ? { ...d, dependencyGroup: 1 } : d)), /dependency|group|invalid/i);
 });
+
+test('b22: only menus that match the browser are dropped; every edit keeps its menu as saved', () => {
+  const native = [item('a'), item('b'), item('more', 'native-menu'), item('m1', 'command', 'more'), item('m2', 'command', 'more'), item('sep', 'separator'), item('c')];
+  const saved = mergeInventory(createState(), 'page', native);
+  assert.equal(model.rootMatchesDefault(saved, 'page', native), true, 'a menu saved exactly as the browser has it');
+  assert.equal(model.rootMatchesDefault(createState(), 'page', native), true, 'nothing saved');
+  // Saved by 0.2.10 before a mod added a row: the new row is missing from the save.
+  const withNew = [...native.slice(0, 2), item('fresh'), ...native.slice(2)];
+  assert.equal(model.rootMatchesDefault(saved, 'page', withNew), true, 'a row added since the save');
+  const keeps = (state, descriptors = native) => assert.equal(model.rootMatchesDefault(state, 'page', descriptors), false);
+  keeps(moveItem(saved, 'page', 'c', null, 0, native));
+  keeps(moveItem(saved, 'page', 'm2', 'more', 0, native));
+  const reparented = validateState(saved); reparented.roots.page.children.shift(); reparented.roots.page.records.more.children.unshift('a'); keeps(reparented);
+  keeps(updateItem(saved, 'page', 'a', { name: 'Mine' }));
+  keeps(updateItem(saved, 'page', 'a', { showIcon: false }));
+  keeps(updateItem(saved, 'page', 'a', { icon: { kind: 'text', text: '★' } }));
+  keeps(updateItem(saved, 'page', 'a', { hidden: true }));
+  keeps(removeItem(saved, 'page', 'b'));
+  keeps(addSubmenu(saved, 'page', 'Tools', null, 0, 'cme-menu-tools'));
+  keeps(addSeparator(saved, 'page', null, 1, 'cme-separator-1'));
+  const owned = validateState(saved); owned.roots.page.records.a.iconOwner = true; keeps(owned);
+  const perMenu = validateState(saved); perMenu.roots.page.hideUnavailable = false; keeps(perMenu);
+  // A saved row that is absent now might have been moved by the user: keep.
+  keeps(saved, native.filter(d => d.key !== 'b'));
+  keeps(saved, native.map(d => d.key === 'b' ? { ...d, available: false, remembered: true } : d));
+  // A remembered row is not part of the browser's menu.
+  assert.equal(model.rootMatchesDefault(saved, 'page', [...native, { ...item('gone'), available: false, remembered: true }]), true);
+  // The browser moved a row into another menu since the save: keep, as before.
+  keeps(saved, native.map(d => d.key === 'c' ? { ...d, parentKey: 'more', boundary: 'more' } : d));
+});
+
+test('b22: dropDefaultRoots drops unedited menus, leaves edited and unknown menus byte for byte', () => {
+  const page = [item('a'), item('b')], tabs = [item('t1'), item('t2')], other = [item('x')];
+  let state = mergeInventory(createState(), 'page', page);
+  state = mergeInventory(state, 'tabs', tabs);
+  state = mergeInventory(state, 'other', other);
+  state = updateItem(state, 'tabs', 't2', { name: 'Kept' });
+  state.options.iconSize = 20;
+  const before = JSON.stringify(state);
+  const next = model.dropDefaultRoots(state, [{ id: 'page', items: page }, { id: 'tabs', items: tabs }]);
+  assert.equal(JSON.stringify(state), before, 'the input is not changed');
+  assert.deepEqual(Object.keys(next.roots), ['tabs', 'other'], 'menus not in the inventory are not judged');
+  assert.deepEqual(next.roots.tabs, state.roots.tabs);
+  assert.equal(next.options.iconSize, 20);
+  assert.equal(model.dropDefaultRoots(next, [{ id: 'tabs', items: tabs }]), next, 'nothing to drop returns the same state');
+});

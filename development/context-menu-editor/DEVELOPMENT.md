@@ -366,6 +366,21 @@ original nodes and removes the editor's owned containers and styles.
 - **Owner writes across windows (B5).** A window announces the exact settings
   value it saves for an owner change (`context-menu-editor-owner-write`). Other
   windows treat that write as an owner change, not a user edit.
+- **Only edited menus are saved (b22, 0.2.11).** Up to 0.2.10 every save stored
+  every inventoried menu, so an untouched menu was frozen in its old order and a
+  row a mod added later showed at its end. Now a save drops each menu that
+  matches the browser's own (`rootMatchesDefault` in `model.mjs`): no menu-level
+  setting, no row with a choice (name, icon, icon visibility, hidden, removed,
+  mod icon, own submenu or separator), every saved row present now, and each
+  saved row in its native parent and native order (rows added since may be
+  missing). Anything else keeps the menu exactly as saved.
+  Existing settings: a browser window, 3 s after the menus are known or change,
+  drops such menus as an owner write with no undo step. Before the first such
+  write it copies the whole old value to `context-menu-editor-settings-backup.json`
+  in the profile folder (created once, never overwritten); if that copy fails,
+  nothing is changed. To go back: paste the file's text into the
+  `extension.context-menu-editor.settings` preference with Zen closed (or in
+  about:config).
 - **Browser popups (B6).** A popup from `browser.xhtml` is adopted only for rows a
   mod added to it; listeners do not count. Decisions wait until that markup has
   loaded. Popups the browser markup does not contain keep the earlier rule.

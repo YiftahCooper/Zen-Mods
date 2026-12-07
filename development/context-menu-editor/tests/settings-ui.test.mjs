@@ -134,7 +134,7 @@ test('appearance edits remain open for further changes and every global option i
 test('an explicit global icon change reclaims previously yielded icons',()=>{
  let state=mergeInventory(createState(),'content',items);state.roots.content.records.copy.iconOwner=true;const f=fixture({initial:state});
  f.el.querySelector('[data-cme-toolbar="appearance"]').click();const input=f.el.querySelector('[data-option="showIcons"]');input.checked=false;fire(f,input);
- assert.equal(f.state.options.showIcons,false);assert.equal(f.state.roots.content.records.copy.iconOwner,undefined);f.ui.destroy();
+ assert.equal(f.state.options.showIcons,false);assert.equal(f.state.roots.content,undefined,'the reclaimed menu has no edit left, so it is no longer saved (b22)');f.ui.destroy();
 });
 test('item details receives focus and moving to a collapsed submenu reveals the moved row',()=>{
  let s=mergeInventory(createState(),'content',items);s=addSubmenu(s,'content','Tools',null,1,'custom-tools');const f=fixture({initial:s});
@@ -171,7 +171,16 @@ test('0.2.11: one Automatic button picks the suggested icon and shows it; the ga
   action(f,'copy','icon').click();assert.deepEqual(chosen(),[`${other.dataset.iconPack}:${other.dataset.iconAsset}`],'a saved icon is marked when the editor opens again');
   f.el.querySelector('[data-icon-action="automatic"]').click();assert.equal(f.el.querySelector('[data-icon-show]').checked,true);
   f.el.querySelector('[data-icon-action="save"]').click();
-  assert.equal(f.state.roots.content.records.copy.icon,undefined);assert.equal(f.state.roots.content.records.copy.showIcon,true);f.ui.destroy();
+  assert.equal(f.state.roots.content?.records.copy.icon,undefined);assert.notEqual(f.state.roots.content?.records.copy.showIcon,false);f.ui.destroy();
+});
+test('b22: a save keeps only the menus the user changed; an unedited menu follows the browser',()=>{
+  const f=fixture();
+  f.notifyInventory([{id:'content',label:'Page menu',items},{id:'tabs',label:'Tab menu',items:[{key:'reload',kind:'command',label:'Reload',parentKey:null,available:true},{key:'close',kind:'command',label:'Close',parentKey:null,available:true}]}]);
+  action(f,'copy','remove').click();
+  assert.equal(f.state.roots.content.records.copy.removed,true);assert.equal(f.state.roots.tabs,undefined,'the untouched tab menu is not saved');
+  f.el.querySelector('[data-cme-toolbar="appearance"]').click();const input=f.el.querySelector('[data-option="showIcons"]');input.checked=false;fire(f,input);
+  assert.equal(f.state.options.showIcons,false);assert.equal(f.state.roots.content.records.copy.removed,true,'an option change keeps the edited menu');assert.equal(f.state.roots.tabs,undefined);
+  f.ui.destroy();
 });
 test('commands and foreign submenus show source names and find can match a source without hiding rows',()=>{
  const f=fixture();
@@ -195,7 +204,7 @@ test('checkbox retains ordering, name Enter saves, Escape cancels, reset uses li
 test('remove leaves a tombstone, focuses a remaining row, and restore returns the command',()=>{
   const f=fixture();action(f,'copy','remove').click();assert.equal(row(f,'copy'),null);
   assert.equal(f.state.roots.content.records.copy.removed,true);assert.ok(f.el.contains(f.dom.window.document.activeElement));
-  menuOption(f,'Restore removed items…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content.records.copy.removed,false);f.ui.destroy();
+  menuOption(f,'Restore removed items…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content,undefined,'restoring the only edit leaves nothing to save (b22)');f.ui.destroy();
 });
 test('nested keyboard move preserves the subtree and parent action ungroups one command',()=>{
   let s=mergeInventory(createState(),'content',items);s=addSubmenu(s,'content','Tools',null,1,'custom-tools');

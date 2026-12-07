@@ -1,5 +1,5 @@
 import {
-  createState, mergeInventory, pruneUnsavedAbsentRows, moveItem, updateItem, addSubmenu, addSeparator,
+  createState, mergeInventory, pruneUnsavedAbsentRows, dropDefaultRoots, moveItem, updateItem, addSubmenu, addSeparator,
   removeItem, restoreItem, resetRoot, restoreOriginalOrder, validatePlacement,
 } from './model.mjs';
 import {textIcon} from './icons.mjs';
@@ -169,6 +169,9 @@ export function createSettingsUI(window, {store, registry, icons}) {
       // Remembered rows that are absent now are shown for editing, but saved
       // only once they carry an edit (B4).
       next = pruneUnsavedAbsentRows(next, store.read().state, merged, inventory);
+      // Save only the menus the user changed (b22, 0.2.11): a menu that matches
+      // the browser's own stays unsaved and keeps following it.
+      next = dropDefaultRoots(next, inventory);
       store.save(next, raw);
       refresh(true);if(reopen){openTopPanel(reopen);const more=popover?.element.querySelector('.cme-appearance-more');if(more)more.open=Boolean(moreOpen);positionPopover();}announce(message); restoreFocus(focus, fallbackKey);
       return true;

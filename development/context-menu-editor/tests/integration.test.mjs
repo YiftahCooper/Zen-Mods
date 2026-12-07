@@ -36,3 +36,45 @@ test('browser entry reload leaves one original-node controller and releases obse
  second.unload();await tick();assert.equal(dom.window.__contextMenuEditor,undefined);assert.equal(popup.querySelectorAll('[data-cme-owned]').length,0);
  dom.window.close();
 });
+test('b22 migration: a browser window backs up the old settings, then drops only the unedited menus',async()=>{
+ const {createState,mergeInventory,updateItem,serializeState}=await import('../src/model.mjs');
+ const dom=makeDOM('<menupopup id="contentAreaContextMenu"><menuitem id="context-copy" label="Copy"></menuitem><menuitem id="context-paste" label="Paste"></menuitem></menupopup><menupopup id="tabContextMenu"><menuitem id="context_reloadTab" label="Reload"></menuitem><menuitem id="context_closeTab" label="Close"></menuitem></menupopup>');
+ dom.reconfigure({url:'chrome://browser/content/browser.xhtml'});
+ const row=(key)=>({key,kind:'command',label:key,parentKey:null,available:true});
+ // As 0.2.10 saved it: both menus, only the tab menu edited.
+ let old=mergeInventory(createState(),'contentAreaContextMenu',[row('context-copy'),row('context-paste')]);
+ old=mergeInventory(old,'tabContextMenu',[row('context_reloadTab'),row('context_closeTab')]);
+ old=updateItem(old,'tabContextMenu','context_closeTab',{name:'Close it'});
+ const prefs=preferences(),oldRaw=serializeState(old);prefs.setStringPref('extension.context-menu-editor.settings',oldRaw);
+ const files=new Map(),saved=globalThis.PathUtils,io=globalThis.IOUtils;
+ globalThis.PathUtils={profileDir:'/profile',join:(...parts)=>parts.join('/')};
+ globalThis.IOUtils={exists:async path=>files.has(path),writeUTF8:async(path,text,{mode}={})=>{if(mode==='create'&&files.has(path))throw Error('exists');files.set(path,text);}};
+ try{
+  const owner=entryAPI.startContextMenuEditor(dom.window,{Services:{prefs}});
+  for(const id of ['contentAreaContextMenu','tabContextMenu'])dom.window.document.getElementById(id).dispatchEvent(new dom.window.Event('popupshowing',{bubbles:true,cancelable:true}));
+  await new Promise(resolve=>setTimeout(resolve,3300));
+  const now=JSON.parse(prefs.getStringPref('extension.context-menu-editor.settings'));
+  assert.equal(files.get('/profile/context-menu-editor-settings-backup.json'),oldRaw,'the old value is backed up first');
+  assert.deepEqual(Object.keys(now.roots),['tabContextMenu'],'the unedited page menu is no longer saved');
+  assert.deepEqual(now.roots.tabContextMenu,JSON.parse(oldRaw).roots.tabContextMenu,'the edited tab menu is unchanged');
+  assert.equal(owner.store.canUndo(),false,'the clean-up is not an undo step');
+  owner.unload();
+ }finally{globalThis.PathUtils=saved;globalThis.IOUtils=io;dom.window.close();}
+});
+test('b22 migration: without a backup nothing is changed',async()=>{
+ const {createState,mergeInventory,serializeState}=await import('../src/model.mjs');
+ const dom=makeDOM('<menupopup id="contentAreaContextMenu"><menuitem id="context-copy" label="Copy"></menuitem></menupopup>');
+ dom.reconfigure({url:'chrome://browser/content/browser.xhtml'});
+ const prefs=preferences(),oldRaw=serializeState(mergeInventory(createState(),'contentAreaContextMenu',[{key:'context-copy',kind:'command',label:'Copy',parentKey:null,available:true}]));
+ prefs.setStringPref('extension.context-menu-editor.settings',oldRaw);
+ const saved=globalThis.PathUtils,io=globalThis.IOUtils,warn=dom.window.console.warn;dom.window.console.warn=()=>{};
+ globalThis.PathUtils={profileDir:'/profile',join:(...parts)=>parts.join('/')};
+ globalThis.IOUtils={exists:async()=>false,writeUTF8:async()=>{throw Error('disk full');}};
+ try{
+  const owner=entryAPI.startContextMenuEditor(dom.window,{Services:{prefs}});
+  dom.window.document.getElementById('contentAreaContextMenu').dispatchEvent(new dom.window.Event('popupshowing',{bubbles:true,cancelable:true}));
+  await new Promise(resolve=>setTimeout(resolve,3300));
+  assert.equal(prefs.getStringPref('extension.context-menu-editor.settings'),oldRaw);
+  owner.unload();
+ }finally{globalThis.PathUtils=saved;globalThis.IOUtils=io;dom.window.console.warn=warn;dom.window.close();}
+});
