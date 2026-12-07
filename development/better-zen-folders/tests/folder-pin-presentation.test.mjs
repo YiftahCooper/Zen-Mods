@@ -21,6 +21,8 @@ for(const direction of ['ltr','rtl'])test(`URL pin badge and commands isolate po
  try{
   const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.setContent(`<style>${css}body{font:14px sans-serif}.tab-content{display:flex;align-items:center;width:280px;height:36px}.tab-icon-stack{width:20px;height:20px}.tab-label-container{flex:1}button.favicon{width:20px;height:20px;padding:0}.tabbrowser-tab{display:block}</style><div id="tabs" dir="${direction}"><zen-folder id="f"><tab class="tabbrowser-tab" id="one"><div class="tab-content"><div class="tab-icon-stack"><button class="favicon">F</button><button class="better-zen-folders-sticky-underline">S</button></div><span class="tab-label-container">Page</span><button class="close">X</button></div></tab></zen-folder></div><menupopup id="tabContextMenu"><menuitem id="context_unpinTab"></menuitem><menuitem id="context_pinTab" hidden></menuitem><menuitem id="context_zen-reset-pinned-tab"></menuitem><menuitem id="context_zen-edit-pinned-page"></menuitem></menupopup>`);
+  // Zen marks an expanded sidebar on the root; a collapsed one hides the badge.
+  await page.evaluate(()=>document.documentElement.setAttribute('zen-sidebar-expanded','true'));
   await page.evaluate(async source=>{
    const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));const api=await import(url);URL.revokeObjectURL(url);
    document.createXULElement=name=>{const n=document.createElement(name);n.render=()=>{};return n;};

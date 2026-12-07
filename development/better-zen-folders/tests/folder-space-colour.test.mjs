@@ -7,12 +7,14 @@ const css=await readFile(new URL('../chrome.css',import.meta.url),'utf8');
 const native=await readFile(new URL('../artifacts/native-20260915/zen-folders.css',import.meta.url),'utf8');
 const modulePath=process.env.BZF_PLAYWRIGHT_MODULE;
 
+// #custom is painted inline the way Zen Icons paints a coloured folder (fill and
+// black outline); BZF's own colour rule then stands back.
 for(const scheme of ['light','dark']) test(`default folder Space colour can be disabled without changing explicit colours (${scheme})`,{skip:!modulePath},async()=>{
   const browser=await createRequire(import.meta.url)(modulePath).chromium.launch({headless:true});
   try {
     const page=await browser.newPage();
     await page.setContent(`<style>${native}${css}:root{color-scheme:${scheme};--zen-primary-color:#3366cc;--zen-colors-primary:#3366cc}zen-folder{display:block}.front{background:var(--zen-folder-front-bgcolor)}.back{background:var(--zen-folder-behind-bgcolor)}.stroke{color:var(--zen-folder-stroke)}</style>
-      <zen-folder id="custom" data-better-zen-folders-color="#51c67c" style="--better-zen-folders-custom-color:#51c67c;--zen-folder-front-bgcolor:#51c67c;--zen-folder-behind-bgcolor:#51c67c"><i class="front"></i><i class="back"></i><i class="stroke"></i><zen-folder id="default"><i class="front"></i><i class="back"></i><i class="stroke"></i></zen-folder></zen-folder>`);
+      <zen-folder id="custom" data-better-zen-folders-color="#51c67c" style="--better-zen-folders-custom-color:#51c67c;--zen-folder-front-bgcolor:#51c67c;--zen-folder-behind-bgcolor:#51c67c;--zen-folder-stroke:#000000"><i class="front"></i><i class="back"></i><i class="stroke"></i><zen-folder id="default"><i class="front"></i><i class="back"></i><i class="stroke"></i></zen-folder></zen-folder>`);
     const result=await page.evaluate(async source=>{
       const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'})),api=await import(url);URL.revokeObjectURL(url);
       const root=document.documentElement;let listener;let enabled=true;

@@ -181,7 +181,7 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.show-folder-unload-button",
-    "label": "Show Unload Button on Folder Rows\nShow Zen's minus button on eligible hovered folders. New Tab, chevrons and the Unload All Tabs menu command are independent.",
+    "label": "Show Unload Button on Folder Rows\nWhen you point at a folder, show Zen's minus button. It unloads the folder's tabs to free memory. The Unload All Tabs menu command works either way.",
     "defaultValue": false
   },
   { "type": "separator", "label": "Dragging" },
@@ -204,7 +204,7 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.colour-code-drag-destinations",
-    "label": "Colour-Code Drag Destinations\nShow each receiving folder's colour beside its drag destination. Turn off for neutral icons and no colour strips.",
+    "label": "Colour-Code Drag Destinations\nShow each folder's colour in the list of drop places. Off shows plain icons.",
     "defaultValue": true
   },
   {
@@ -219,13 +219,13 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.show-empty-folder-active-indicator",
-    "label": "Show … on Folders Without an Icon\nMarks visible tabs in a collapsed folder. Does not change its tabs or Sticky behaviour.",
+    "label": "Show … on Folders Without an Icon\nOn a collapsed folder without its own icon, show dots when some of its tabs are still in view.",
     "defaultValue": false
   },
   {
     "type": "string",
     "property": "better-zen-folders.folder-name-size",
-    "label": "Folder Name Font Size (px)\nCSS pixels; decimals such as 14.5 are supported.",
+    "label": "Folder Name Font Size (px)\nText size of folder names only. Decimals such as 14.5 work.",
     "defaultValue": "14",
     "placeholder": "14"
   },
@@ -251,7 +251,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.command-icon-mode",
-    "label": "BZF Menu Command Icons\nIcons for Better Zen Folders commands only. Sticky keeps its checkmark. Compatibility works with Context Menu Icons.",
+    "label": "Icons on This Mod's Menu Commands\nIcons next to the commands this mod adds. Sticky keeps its tick either way. Choose the compatibility option if you use the Context Menu Icons mod.",
     "defaultValue": "mod",
     "placeholder": false,
     "options": [
@@ -269,7 +269,7 @@
   {
     "type": "string",
     "property": "better-zen-folders.menu-icon-size-percent",
-    "label": "Outline-Free Icon Size in Move Menus (%)\nMove to Folder only. 100% uses the original size; outlined and sidebar icons are unchanged.",
+    "label": "Outline-Free Icon Size in Move Menus (%)\nSize of folder icons drawn without a folder outline (a Zen Icons option) in Move to Folder. 100 is their normal size. The sidebar doesn't change.",
     "defaultValue": "120",
     "placeholder": "120",
     "conditions": [{ "if": { "property": "better-zen-folders.decorate-move-to-folder-menu", "value": true } }]

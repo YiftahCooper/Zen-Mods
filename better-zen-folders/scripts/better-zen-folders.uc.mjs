@@ -1884,9 +1884,9 @@ export class FolderPinRuntime {
         const pending = a.coordinator.consentPrompt = new Promise(r=>resolve=r);
         try {
           const prompt = host.Services.prompt;
-          const message = (first ? 'Folder tabs will behave as ordinary tabs unless you choose Pin URL. Zen cannot tell us which existing folder tabs you manually pinned, so those without a saved Better Zen Folders choice will start ordinary. Their old initial URLs will no longer be automatic reset destinations. Existing root pins and saved Sticky choices stay unchanged.\n\n' : '')
-            + (startupReset ? 'To enable this, turn off Zen’s automatic reset to pinned URLs on startup. All tabs will resume their last saved page instead. Manual Reset to Pinned URL remains available. This cannot recover history Zen has already reset.\n\n' : 'Tabs resume their last saved page; manual Reset to Pinned URL remains available.\n\n')
-            + 'Disabling this feature keeps saved choices, but native Zen actions while it is disabled can change pages and cannot be reconstructed afterward.';
+          const message = (first ? 'Better Zen Folders can make tabs in folders work like ordinary tabs: they stay on the page you left them on. Only tabs you mark with Pin URL keep an address to return to.\n\nZen can\u2019t tell which of your current folder tabs you meant to pin, so they all start as ordinary tabs. To pin one again, right-click it and choose Pinned URL \u2192 Pin URL. Sticky choices and pinned tabs outside folders don\u2019t change.\n\n' : '')
+            + (startupReset ? 'This also turns off Zen\u2019s setting that sends pinned tabs back to their pinned address every time Zen starts, so every tab opens on its last page. You can still reset a tab by hand.\n\n' : 'You can still reset a tab to its pinned address by hand.\n\n')
+            + 'Not Now keeps Zen\u2019s own behaviour; you can turn this on later with the Separate URL Pins in Folders setting. If you turn it off later, your Pin URL choices are kept, but pages Zen resets meanwhile can\u2019t be brought back.';
           const flags = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING
             + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_IS_STRING + prompt.BUTTON_POS_1_DEFAULT;
           const accepted = prompt.confirmEx(host,'Folder URL Pins',message,flags,
@@ -3443,7 +3443,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.29", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.30", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -9337,7 +9337,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.29 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.30 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

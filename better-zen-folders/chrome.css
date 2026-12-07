@@ -15,6 +15,9 @@
   background: transparent;
   cursor: pointer;
 }
+/* The collapsed sidebar only has room for the favicon; Pinned URL in the tab
+   menu still works there. */
+:root:not([zen-sidebar-expanded]) .better-zen-folders-url-pin { display: none !important; }
 .better-zen-folders-url-pin > svg { inline-size: 16px; block-size: 16px; fill: currentColor; pointer-events: none; }
 .better-zen-folders-url-pin:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .better-zen-folders-url-pin:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
@@ -219,7 +222,11 @@ zen-folder[data-bzf-stable-row] > .tab-group-container > .zen-tab-group-start {
   align-self: center;
   inline-size: 12px;
   block-size: 12px;
-  margin-inline: 0 var(--space-small, 4px);
+  /* Centre the 12px glyph in a menu icon's slot (16px, or Context Menu Icons'
+     size), so an unticked Sticky label lines up with the other commands. */
+  --better-zen-folders-sticky-mark-inset: calc((var(--fp-contextmenu-menuitem-icon-size, 16px) - 12px) / 2);
+  margin-inline: var(--better-zen-folders-sticky-mark-inset)
+    calc(var(--better-zen-folders-sticky-mark-inset) + var(--space-small, 4px));
   fill: currentColor;
   pointer-events: none;
 }
@@ -646,10 +653,14 @@ zen-folder[data-better-zen-folders-color]
   margin: 0;
   padding: 0.45em 0.5em;
   border: 0;
-  border-block-start: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   border-radius: var(--border-radius-small, 0.35em);
   color: inherit;
-  background: transparent;
+  /* A straight 1px divider above each command. (A border-top would curl at
+     the rounded corners.) Hover only changes the background colour. */
+  background: linear-gradient(
+      color-mix(in srgb, currentColor 18%, transparent),
+      color-mix(in srgb, currentColor 18%, transparent))
+    top / 100% 1px no-repeat transparent;
   font: inherit;
   text-align: start;
 }
@@ -657,13 +668,14 @@ zen-folder[data-better-zen-folders-color]
 .better-zen-folders-colour-command-reset::before {
   content: "";
   flex: 0 0 auto;
-  width: 1.15em;
+  /* Same slot as the Custom Colour circle, so both labels line up. Zen's icon
+     strokes with context-fill, which a mask can't resolve: draw it as an image. */
+  width: max(1.75em, 24px);
   height: 1.15em;
-  background-color: currentColor;
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
-  mask-image: url("chrome://browser/skin/zen-icons/arrow-rotate-anticlockwise.svg");
+  background: url("chrome://browser/skin/zen-icons/arrow-rotate-anticlockwise.svg") center / contain no-repeat;
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
+  fill-opacity: 1;
 }
 
 .better-zen-folders-colour-custom-preview {
@@ -682,7 +694,7 @@ zen-folder[data-better-zen-folders-color]
 }
 
 .better-zen-folders-colour-command:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, currentColor 13%, transparent);
+  background-color: color-mix(in srgb, currentColor 13%, transparent);
 }
 
 .better-zen-folders-colour-command:focus-visible {

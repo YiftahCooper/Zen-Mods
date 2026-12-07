@@ -4,6 +4,38 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.30: polish pass on Zen 1.25.1b (unreleased, on branch `polish/bzf`)
+
+- **Sticky menu command lines up.** The 12px Sticky glyph took the place of a 16px
+  menu icon, so an unticked **Sticky Tab** / **Sticky Folder** label sat 4px left
+  of every other label. The glyph is now centred in an icon-sized slot (16px, or
+  Context Menu Icons' size). The ticked state keeps its deliberate tick + glyph.
+- **Folder Colour panel.** Its dividers were a `border-top` on rounded buttons, so
+  their ends curled; they are now straight 1px lines. The **Reset to Default** icon
+  never painted (Zen's arrow SVG strokes with `context-fill`, which a CSS mask
+  can't resolve), leaving an empty, mis-sized slot; it is now drawn as an image
+  with context properties, in the same slot width as the Custom Colour circle.
+- **Collapsed sidebar.** URL-pin badges pushed folder tabs' favicons off centre
+  when the sidebar was collapsed to icons; the badge now hides there (the
+  Pinned URL menu still works).
+- **First-run Folder URL Pins question** reworded in plain language (same
+  buttons, same default, same behaviour).
+- Clearer descriptions for six settings; "BZF Menu Command Icons" is now "Icons on
+  This Mod's Menu Commands" (same preference).
+- Tests: two Space-colour rendering tests modelled a Zen Icons folder without its
+  inline black outline and failed after 0.3.29; the fixture now matches what Zen
+  Icons writes. With Playwright installed the full suite passes (1,373 pass, 0
+  fail, 6 expected skips); 16 Python checks pass.
+- Checked in disposable Zen 1.25.1b (Linux, Xvfb, real window), alone and with
+  all repository mods: colours with and without Zen Icons (including Lucide inner
+  icons and Reset), Sticky, nested collapse, folder menus, second Space and second
+  window, Sine disable/re-enable and a second module load, double-click rename
+  with Hebrew text, + button with a typed address, Ctrl+W and Reopen Closed Tab,
+  middle-click delete, empty-folder deletion, related-tab placement, collapsed
+  and right-hand sidebar, dark mode. Not proven: the drag destination list (a real
+  XTEST drag on Xvfb fires `dragstart` but Gecko never starts a drag session), Little
+  Zen windows, Windows geometry.
+
 ## 0.3.29: folder colour reaches the icon; submenu icons
 
 - **Folder icon colour without Zen Icons.** Sine loads `chrome.css` as a user
