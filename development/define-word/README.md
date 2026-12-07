@@ -1,16 +1,55 @@
-# Define Word
+# Define Word: developer notes
+
+The user guide is [define-word/README.md](../../define-word/README.md). This page keeps
+release notes, dictionary-adapter details and test records.
+
+## Build, test and package
+
+- `npm test` runs the unit tests; `node build.mjs` rebuilds `define-word.uc.js` and stamps
+  the version from `package.json` into the runtime modules; `node build.mjs --check` fails
+  if anything is stale. `theme.json` must carry the same version. See
+  [tests/README.md](tests/README.md).
+- The installable folder `define-word/` is a copy of this folder's runtime files:
+  `define-word.uc.js`, `theme.json`, `preferences.json`, `style.css`, `LICENSE`, `actors/`,
+  `assets/`, `src/selection.sys.mjs` and `screenshots/`. Copy them after every build and
+  check with `cmp`. The user README lives only in `define-word/`.
+- `tools/readme-screenshots.py` makes the README screenshots in a disposable Zen on a
+  private Xvfb screen (Linux/WSL; see its docstring). It looks words up live, so it needs
+  internet access.
+
+## New in 0.3.8
+
+- Academy: entries are grouped by their pointed spelling compared in Unicode NFC, so the
+  same word with its marks in a different order is one word (no look-alike suggestion).
+  Every distinct sense from rows with that spelling is shown; only repeated senses are
+  dropped. Only verbs get a part-of-speech label: the Academy's other item type
+  (`AcItemShem`) also covers adjectives and adverbs, so 0.3.7's "שם" label is gone.
+- The user README states each dictionary's terms where users choose one, and the privacy
+  section says what each dictionary receives and where API keys go.
+
+## New in 0.3.7
+
+- The Hebrew Academy shows every entry spelled the same way, so a word that is both a verb
+  and a noun (גִּנָּה) shows both instead of only the first one returned.
+- The dictionary list puts the dictionaries that need no key first in each language.
+- A dictionary that needs no key and answers HTTP 403 shows "This dictionary refused the
+  request" instead of asking the user to check an API key they never entered.
+- Configure: shortcut messages appear under the shortcut buttons (they used to appear at
+  the end of the dialog), the text-size box is a small number field, the two API-key
+  sign-up buttons sit side by side, and the key note names every keyless dictionary.
+- The user README is a newcomer's guide with screenshots; these notes moved here.
+
+Checked in a disposable Zen 1.25.1b with Sine and the other mods of this collection
+(December 2026): English Wiktionary and Free Dictionary API, Hebrew Academy and Hebrew
+Wiktionary lookups, a word with no entry, the browser offline and back online, popup
+placement for words in all four corners of the window, the right-click row (and its
+absence on password boxes), the shortcut (default, recorded, conflicting, saved and
+restored, with real key presses), the menu-icon and text-size settings, and the
+missing-key message for Merriam-Webster. Milog answered HTTP 403 to every request from the
+mod. English Wiktionary answered HTTP 429 (retry after 10 s) after about fifteen quick
+lookups from one machine. Merriam-Webster and Lexicala were not tested with real keys.
 
 Look up selected English and Hebrew words in a compact popup. Select a word, right-click **Define**, or press **Ctrl+Alt+D**. Edit the search field and press Enter to look up another word; the language is detected automatically. Change dictionaries with the top-right selector. Hebrew definitions use right-to-left text.
-
-## Install or update
-
-With [Sine](https://github.com/CosmoCreeper/Sine) installed, paste this folder URL into its GitHub installation field:
-
-```text
-https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word
-```
-
-Allow JavaScript mods in Sine. Update an existing installation with Sine's update check. For the old standalone repository, update or switch its source to this folder. **Saved settings and dictionary keys survive mod updates.** Keys are stored in Firefox's credential manager, outside the mod files. Saved keys remain visible as masked text. The inline eye button reveals or hides the value. Edits save when you leave the field; clearing it removes that key.
 
 ## New in 0.3.6
 

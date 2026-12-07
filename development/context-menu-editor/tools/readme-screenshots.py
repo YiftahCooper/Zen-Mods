@@ -2,8 +2,10 @@
 
 Run from the collection checkout on Linux/WSL (numpy is needed, so no -I):
 
-    ZENPROBE_ZEN=<zen binary> ZENSHOT_XVFB=<xvfb root> \
-        python3 development/context-menu-editor/tools/readme-screenshots.py <output folder>
+    python3 development/context-menu-editor/tools/readme-screenshots.py <output folder>
+
+It uses the Zen that development/tools/setup-linux-zen.sh unpacked (or ZENPROBE_ZEN) and
+draws at twice the normal resolution, so text stays sharp on high-density screens.
 
 Writes editor.png, icon-picker.png, appearance.png and menu-result.png. Review them, then
 copy them into development/context-menu-editor/screenshots/ and run `npm run build`.
@@ -13,13 +15,14 @@ with neutral titles. Edits are made through the real editor UI (clicks and key e
 dispatched to its controls), not by writing the saved settings. The private screen is
 127.0.0.1:99 unless ZENSHOT_DISPLAY names another (for example when that one is in use).
 """
-import configparser, http.server, os, shutil, socketserver, sys, threading, time
+import configparser, http.server, os, socketserver, sys, threading, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 MOD = REPO / 'context-menu-editor'
 sys.path.insert(0, str(REPO / 'development' / 'tools'))
 from zenshot import Screen  # noqa: E402
+import zenprobe  # noqa: E402
 
 TABS = ['Project notes', 'Weekly plan', 'Recipes', 'Reading list']
 
@@ -56,6 +59,12 @@ const rect = els => { const rs = els.filter(Boolean).map(e => e.getBoundingClien
   return [win.mozInnerScreenX + x, win.mozInnerScreenY + y, r - x, b - y]; };
 const dialog = () => d.querySelector('[mod-id="context-menu-editor"] dialog');
 const popover = () => ed().querySelector('.cme-popover');
+// Scroll the row list so the row cut by its bottom edge ends exactly there; the row
+// text near the top is then under the icon window, so no visible name is cut.
+const alignRows = () => { const tree = ed().querySelector('[data-cme-tree]'), box = tree.getBoundingClientRect();
+  const bottom = box.top + tree.clientTop + tree.clientHeight;
+  const cut = [...tree.querySelectorAll('[data-cme-key]')].find(r => { const b = r.getBoundingClientRect(); return b.top < bottom && b.bottom > bottom; });
+  if (cut) tree.scrollTop += cut.getBoundingClientRect().bottom - bottom; };
 '''
 
 # A native menu opens when a contextmenu event reaches the tab; it is its own pop-up window.
@@ -75,15 +84,12 @@ def main(out):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     app = configparser.ConfigParser()
-    app.read(Path(os.environ['ZENPROBE_ZEN']).parent / 'application.ini')
+    app.read(Path(zenprobe.ZEN).parent / 'application.ini')
     prefs = {'ui.systemUsesDarkTheme': 0, 'sine.is-cosine': False,
              # Mark this Zen build as seen so no "Update Complete" card covers the sidebar.
              'zen.updates.last-build-id': app['App']['BuildID'], 'zen.updates.last-version': app['App']['Version']}
     try:
-        with Screen(display=os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:99')) as s, s.zen('cme-shots', mods=[MOD], prefs=prefs) as z:
-            # zenprobe stages only a mod's scripts, styles and manifests; the FluentUI pack is
-            # loaded from the mod folder when a menu or the gallery first draws, so add it now.
-            shutil.copytree(MOD / 'assets', z.profile / 'chrome' / 'sine-mods' / MOD.name / 'assets', dirs_exist_ok=True)
+        with Screen(scale=2, display=os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:99')) as s, s.zen('cme-shots', mods=[MOD], prefs=prefs) as z:
             z.ready()
             time.sleep(2)
             js = lambda body, *a: z.m.chrome(WRAP % body, *a)
@@ -128,11 +134,15 @@ def main(out):
                 change(row('context_toggleMuteTab').querySelector('[data-action="enabled"]'), false); await sleep(400);
                 return sub;''')
 
-            # icon-picker.png: the submenu's icon, Built-in tab, a folder icon chosen.
+            # icon-picker.png: the submenu's icon, Built-in tab, "folder" typed in the search box
+            # (a short list, so no icon or name is cut off by the list's scrolling), folder chosen.
             box = js(EDITOR + '''
                 rowByName('Organise').querySelector('[data-action="icon"]').click(); await sleep(800);
+                const find = popover().querySelector('input[type="search"]'); find.value = 'folder';
+                find.dispatchEvent(new win.Event('input', {bubbles: true})); await sleep(600);
                 const pick = [...popover().querySelectorAll('[data-icon-asset]')].find(b => b.dataset.iconAsset === 'folder');
-                pick.click(); await sleep(600); pick.scrollIntoView({block: 'nearest'}); await sleep(300);
+                pick.click(); await sleep(600); alignRows(); await sleep(300);
+                d.activeElement?.blur(); await sleep(200);
                 return rect([dialog(), popover()]);''')
             park()
             print('icon-picker', s.grab(out / 'icon-picker.png', crop=pad(box)), flush=True)

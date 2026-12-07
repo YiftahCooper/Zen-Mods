@@ -47,7 +47,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function records() { return view?.roots[currentRoot]?.records || {}; }
   function labelFor(key) {
     const record = records()[key], descriptor = descriptors().find(item => item.key === key);
-    const raw=descriptor?.label,label=raw===key?raw.replace(/^context[-_]?(?:viewsource[-_])?/i,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' '):raw;
+    const raw=descriptor?.label,label=raw===key?raw.replace(/^context[-_]?(?:viewsource[-_])?/i,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/[_-]+/g,' '):raw;
     return record?.name || (label?label[0].toLocaleUpperCase()+label.slice(1):'') || (record?.kind === 'separator' ? 'Separator' : record?.kind === 'submenu' ? 'Submenu' : 'Unavailable command');
   }
   function parentOf(key) {
@@ -546,7 +546,10 @@ export function createSettingsUI(window, {store, registry, icons}) {
     tree.addEventListener('dragleave',event=>{if(!tree.contains(event.relatedTarget))stopScroll();});tree.addEventListener('drop',stopScroll);
     element.append(tree);renderRows();renderedRoot=currentRoot;
     if(!inventory.length)tree.append(node('p','Open a supported browser menu to discover its items.',{class:'cme-help'}));
-    const footer=node('div',null,{class:'cme-footer'});footer.append(button('Undo',()=>{try{store.undo();refresh(true);announce('Last change undone.');}catch(error){announce(error.message || 'Could not undo.');}},{'data-cme-undo':'','data-focus':'undo'}),node('span','Drag to move · Click a name or icon to edit',{class:'cme-help'}));element.append(footer);
+    const footer=node('div',null,{class:'cme-footer'});const undo=button('Undo',()=>{try{const undone=store.undo()!==false;refresh(true);announce(undone?'Last change undone.':'Nothing to undo.');}catch(error){announce(error.message || 'Could not undo.');}},{'data-cme-undo':'','data-focus':'undo'});
+    // Undo goes back one step; it is greyed out when there is nothing to undo.
+    if(typeof store.canUndo==='function'&&!store.canUndo()){undo.disabled=true;undo.title='Nothing to undo';}
+    footer.append(undo,node('span','Drag to move · Click a name or icon to edit',{class:'cme-help'}));element.append(footer);
     status.textContent=statusMessage;element.append(status);updateExpanded();applyFind(false);
     if(readError)element.querySelectorAll('input,select,button').forEach(control=>{if(control.textContent!=='Reset saved settings')control.disabled=true;});
     fitSymbols();

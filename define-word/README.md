@@ -1,102 +1,183 @@
 # Define Word
 
-Look up selected English and Hebrew words in a compact popup. Select a word, right-click **Define**, or press **Ctrl+Alt+D**. Edit the search field and press Enter to look up another word; the language is detected automatically. Change dictionaries with the top-right selector. Hebrew definitions use right-to-left text.
+Look up an English or Hebrew word without leaving the page. Select the word,
+then press **Ctrl+Alt+D** or right-click and choose **Define**. A small popup
+opens next to the word with its meanings from an online dictionary.
+**Version 0.3.8.**
 
-## Install or update
+![A page with the word "resilient" selected and the Define Word popup open below it: a dictionary list set to Wiktionary, a search box with the word, suggested related words, and two numbered meanings with an example sentence.](screenshots/popup-english.png)
 
-With [Sine](https://github.com/CosmoCreeper/Sine) installed, paste this folder URL into its GitHub installation field:
+*Looking up "resilient" in Wiktionary.*
+
+## Why you might want it
+
+Normally, checking a word means opening a new tab, typing it into a dictionary
+site and coming back. Define Word does that lookup for you and shows the answer
+over the page you are reading, so you don't lose your place. It knows English
+and Hebrew, tells them apart by the letters of the word, and shows Hebrew
+right to left.
+
+The definitions come from free online dictionaries (listed below). You can
+also connect two services that need your own key.
+
+## Install
+
+Paste this folder URL into Sine's install box and click **Install**:
 
 ```text
 https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word
 ```
 
-Allow JavaScript mods in Sine. Update an existing installation with Sine's update check. For the old standalone repository, update or switch its source to this folder. **Saved settings and dictionary keys survive mod updates.** Keys are stored in Firefox's credential manager, outside the mod files. Saved keys remain visible as masked text. The inline eye button reveals or hides the value. Edits save when you leave the field; clearing it removes that key.
+The mod runs JavaScript, so Sine's **Enable installing JS from unofficial
+sources** setting must be on.
+Settings: the gear on the mod's card in **More settings → Sine Mods**.
 
-## New in 0.3.6
+## Look up a word
 
-- **Define** now sits right after the browser's own "Search for …" item instead of at the bottom of the menu. Opening a submenu no longer rewrites or hides it.
-- The popup appears next to the selected word more reliably. Selections with a trailing space (a Windows double-click), line breaks or long text no longer fall back to the mouse position.
-- The search box keeps the casing you typed or selected ("DNA", "iPhone", "may"). Headings only capitalise the first letter of an all-lowercase word.
-- Typing in the search box no longer spends Merriam-Webster or Lexicala quota. Dictionaries that need an API key look up suggestions only when a search runs.
-- The Academy makes one request per lookup, so its matching-entries list no longer changes after it appears.
-- If your primary password is locked, a lookup asks for it once (Gecko's standard prompt). Cancel keeps the "locked" message; typing never prompts.
-- Keyed requests (Merriam-Webster, Lexicala) are no longer stored in the HTTP cache.
-- Unexpected failures (network or parse errors) and a keyboard shortcut that clashes with a browser shortcut are reported in the Browser Console, with no API key in the message. The popup still shows the same message as before.
+- **Keyboard:** select a word and press **Ctrl+Alt+D**. You can change or turn
+  off this shortcut in the settings.
+- **Right-click:** select a word, right-click it and choose **Define "…"**. It
+  sits just below the "Search … for" row.
+- **Text boxes:** this also works for a word selected inside a text box.
+  Selections in password boxes are never looked up.
 
-Native check: in a disposable Zen 1.24.3b profile with Sine, the menu placement, the submenu case, the shortcut warning, and the primary-password prompt (cancel, then unlock after 11 seconds, then no prompt once unlocked) all passed, with network requests blocked. Restart Zen once after updating.
+![The right-click menu on the selected word "resilient". Define "resilient", with an open-book icon, sits just below Search Google for "resilient".](screenshots/context-menu.png)
 
-## New in 0.3.5
+*The Define row in the right-click menu.*
 
-- Each release now loads its own selection and actor modules. Module URLs and the selection actor name come from one build-time version, so an in-session Sine update no longer reuses cached 0.3.1-era modules. Older actor registrations stay available to windows that have not reloaded yet and are removed once no window runs older code.
-- A Merriam-Webster lookup makes one keyed request and reads the stored key once. Its definition, matching headwords and spelling suggestions come from the same response. Typing in the search field still requests suggestions after a short pause.
-- With the popup closed, window resizes and tab switches no longer do popup work.
-- The popup stays open for same-page address changes, such as single-page-app navigation and `#` links, and for unrelated frame loads. Real page navigation still closes it.
-- Only shortcut, menu-icon and text-size changes refresh open windows. Saving the popup size or a dictionary choice no longer rescans browser shortcuts in every window.
+## In the popup
 
-These changes have automated source tests only; native Zen verification of 0.3.5 is pending. Until the in-session update has been checked natively, restart Zen once after updating.
+- **Search box:** the selected word is already filled in. Type another word
+  and press Enter (or click **Search**) to look it up. English or Hebrew is
+  detected automatically.
+- **Suggestions:** the buttons under the search box offer matching entries or
+  spellings. Click one, or use the arrow keys and Enter, to look it up.
+- **Dictionary list:** the list at the top looks the same word up in another
+  dictionary. The dictionary you choose here becomes your default for that
+  language.
+- **View dictionary entry** opens the full entry on the dictionary's own
+  website in a new tab. Lexicala has no public entry pages, so it shows only
+  its name.
+- **Move and resize:** drag the top bar to move the popup, and drag any edge or
+  corner to resize it. The size is remembered. With the keyboard, focus the top
+  bar or a corner and use the arrow keys; Shift takes bigger steps.
+- **Close:** press Escape or click **×**. Switching tabs or going to another
+  page also closes it.
+- You can select and copy text in the popup.
 
-## New in 0.3.4
+![The popup for the Hebrew word שולחן, written right to left, showing the Hebrew Academy's entry with its pointed spelling, two meanings and related entries as buttons.](screenshots/popup-hebrew.png)
 
-- Restore selected-word capture on Gecko 157 by declaring the bounded selection actor safe for web content processes.
-- Preserve popup clearance after shrinking a window, using current content dimensions while the native popup widget catches up.
-- Keep headings visibly larger than definitions under Zen’s chrome styles, and remove Sine’s extra checkbox margin from this mod’s Configure dialog.
-
-Update through Sine, then restart Zen once to load the updated selection module. Settings, popup dimensions and credential identities are unchanged.
+*A Hebrew word in the Academy of the Hebrew Language's dictionary.*
 
 ## Dictionaries
 
-| Language | Dictionary | Setup |
+| Language | Dictionary | Needs a key? | Terms to know |
+| --- | --- | --- | --- |
+| English | Wiktionary (default) | No | Free content (CC BY-SA); the popup credits it. |
+| English | Free Dictionary API | No | A free community service; it can be slow or down. |
+| English | Merriam-Webster Collegiate | Yes, your own key | Free keys are for non-commercial use, with a daily lookup limit ([terms](https://dictionaryapi.com/info/terms-of-service)). |
+| English | Merriam-Webster Learner's | Yes, a second key | Same as Collegiate. |
+| Hebrew | האקדמיה ללשון העברית, the Academy of the Hebrew Language (default) | No | The mod uses the search behind the Academy website's dictionary (מילון ההווה). The Academy publishes no terms for this kind of use. |
+| Hebrew | מילוג (Milog) | No | Its [terms](https://milog.co.il/ראשי/a/תנאי_השימוש_של_מילוג) forbid copying or reorganising its content without written permission, and it currently refuses the mod's requests. |
+| Hebrew | ויקימילון (Hebrew Wiktionary) | No | Free content (CC BY-SA); the popup credits it. |
+| Hebrew | Lexicala Hebrew (test) | Yes, a RapidAPI key | Its [terms](https://api.lexicala.com/sign-up/) require Lexicala's prior written consent before its entries are shown in a dictionary product like this one. A RapidAPI subscription is not that consent. |
+
+Dictionaries differ in what they cover, especially for Hebrew words with a
+prefix or a plural ending (for example הבית or שושנים). When a word has no
+entry, the popup says so and offers similar words; try the base form, or choose
+another dictionary from the list. A failed lookup never switches dictionary
+on its own.
+
+**Merriam-Webster:** [register for API keys](https://dictionaryapi.com/register/index),
+ask for both the Collegiate Dictionary and the Learner's Dictionary, and verify
+your email. Paste each key into its field in the settings, then choose that
+dictionary. The free keys are for non-commercial use only.
+
+**Lexicala:** this is a test connection, not ready for everyday use. Lexicala's
+free plan is meant for trying the service; showing its entries in this popup
+needs Lexicala's written consent first. If you have that, subscribe to
+[Lexicala on RapidAPI](https://rapidapi.com/kdictionaries/api/lexicala1), paste
+its **X-RapidAPI-Key** into the Lexicala field, then choose **Lexicala Hebrew
+(test)**.
+
+Dictionaries that need a key are asked only when you look up a word, never
+while you type, so typing doesn't use up your quota.
+
+## Settings
+
+![The Define Word settings window: default dictionaries for English and Hebrew, the menu icon checkbox, popup text size 14, the keyboard shortcut Ctrl+Alt+D with Record, Disable and Save buttons, and three empty API-key fields.](screenshots/settings.png)
+
+| Setting | What it does | Default |
 | --- | --- | --- |
-| English | Wiktionary (default) | No key |
-| English | Free Dictionary API | No key |
-| English | Merriam-Webster Collegiate | Personal API key |
-| English | Merriam-Webster Learner's | Separate personal API key |
-| Hebrew | האקדמיה ללשון העברית (default for new settings) | No key |
-| Hebrew | מילוג | No key; public-page adapter |
-| Hebrew | ויקימילון | No key |
-| Hebrew | Lexicala Hebrew (test) | Approved API access and RapidAPI key |
+| Default English Dictionary | The dictionary used first for English words. | Wiktionary |
+| Default Hebrew Dictionary | The dictionary used first for Hebrew words. | האקדמיה ללשון העברית |
+| Show an icon next to Define in the right-click menu | Show or hide the open-book icon on the Define row. | On |
+| Popup base text size (px) | Text size in the popup, from 10 to 32. Headings and buttons grow with it. Saved when you leave the box. | 14 |
+| Keyboard shortcut | Click **Record shortcut**, press the keys you want, then **Save shortcut**. **Disable shortcut** then **Save shortcut** turns it off. Keys that Zen already uses are refused, and the message gives Zen's internal name for that command. | Ctrl+Alt+D |
+| Dictionary API keys | One field for each dictionary that needs a key. A key saves when you leave its field; clearing the field removes it. The eye button shows or hides the key. | Empty |
 
-Set defaults in **Sine → Define Word → Configure**. A failed lookup does not switch providers. Dictionary coverage varies, especially for Hebrew inflections. Wiktionary can retry without niqqud; English searches can retry lowercase. The popup labels a different dictionary headword. Requests time out after ten seconds and show an error instead of loading indefinitely. If a provider is unavailable, retry or choose another dictionary; the mod does not silently substitute a different source.
-
-**Merriam-Webster:** [register for API keys](https://dictionaryapi.com/register/index), request Collegiate Dictionary and Learner’s Dictionary, and complete the required verification. Paste each key into its matching masked field under **Configure → Dictionary API keys**. Then select that dictionary. The two products use separate keys.
-
-**Lexicala test:** obtain access through [Lexicala on RapidAPI](https://rapidapi.com/kdictionaries/api/lexicala1); provider approval may be required. Save its **X-RapidAPI-Key** in the Lexicala field, then select **Lexicala Hebrew (test)**. Try familiar words such as `מדריך`, `הבית`, `מחשב` and `טלפון` and check the displayed headword and meaning. These examples are test inputs, not verified coverage claims.
-
-Lexicala uses its Global Hebrew monolingual resource. Each explicit lookup makes one request; typing makes none, as for every dictionary that needs an API key, Merriam-Webster included. Matching words come from that response, and selecting one costs another request. The candidate examines the first ten returned entries and shows up to eight alternatives. Broad morphology/stem matching may return related words or phrases; the displayed headword identifies the result. Definitions are not cached. [The advertised free plan](https://api.lexicala.com/plans/) allows 200 requests/month; confirm current limits and terms before subscribing. Published terms require prior consent for dictionary-product use or entry display. A free subscription alone does not establish that permission.
-
-The Academy adapter uses its public keyless dictionary interface, preserves vocalized headwords and explicit inflection mappings, and displays alternative entries. It does not silently treat a prefix suggestion as an exact definition. Academy content is based on Milon HaHoveh; its [terms](https://hebrew-academy.org.il/תנאי-שימוש/) permit study/research with attribution and restrict commercial use. The endpoint has no published third-party quota or stability guarantee.
-
-Milog lookups read the requested public word page without executing site scripts. Definitions and examples remain separate; no remote autocomplete requests are made. This adapter depends on the site's HTML structure. Milog's [terms](https://milog.co.il/ראשי/a/תנאי_השימוש_של_מילוג) restrict copying and reorganization without written consent; inclusion of this local test adapter does not claim provider approval. Source attribution and entry links are preserved.
-
-Existing valid default dictionary preferences are preserved on update. Select the Academy or Milog in Configure or in the popup to try them.
-
-## Settings and popup
-
-- **Search:** edit the prefilled word and press Enter or Search. Wiktionary and the Academy offer autocomplete; Merriam-Webster offers matching headwords and spelling suggestions when a search runs. English Wiktionary suggestions are checked for English entries and can propose spelling corrections. Milog, Free Dictionary API, Merriam-Webster and this Lexicala test do not request suggestions while typing; dictionaries that need an API key never do, so typing spends none of their request quota. Use arrow keys and Enter to select a match.
-- **Text size:** type a base size from 10–32 px in Configure. Headings, definitions and controls scale proportionally.
-- **Resize:** drag any edge or corner. There is no triangle icon; the resize cursor appears on hover. Width and height are remembered across sessions. On opening, the displayed size is limited to the available space so it does not cover the selected word. With the corner focused, arrow keys resize, Shift makes larger steps, and Home or double-click resets.
-- **Position:** opens near the selected word, below or above it as space allows. Drag the top header to move it, or focus the header and use arrow keys. Definition text can be selected and copied. Each new selection gets a fresh position. When selection geometry is unavailable for a context-menu lookup, its click location is used. Keyboard invocation without geometry falls back beside the content area.
-- **Shortcut:** Record shortcut, press your combination, then Save shortcut. Disable shortcut followed by Save disables it. Some browser or OS shortcuts may conflict.
-- **Menu icon:** toggle the outlined open-book icon in Configure.
-- **Settings:** open **Sine → Define Word → Configure**. There is no settings link in the popup. Configure is capped at 800 CSS pixels and fits narrower windows.
-- **Close:** Escape, Close, changing tabs or navigating to another page cancels pending lookups. Same-page address changes and unrelated frame loads keep the popup open; if the frame that held the selection is replaced, the popup closes. Colors follow the browser theme.
-
-Version **0.3.3** uses lowercase request URLs for Free Dictionary API, matching the provider's own case-insensitive lookup. This avoids separate capitalized cache misses: the live `Account` request timed out while `account` worked, and the repaired adapter resolved `Account` successfully. Original search/display text and other dictionaries' capitalization rules are preserved.
-
-The preceding popup repairs preserve selection clearance after window resizing or size reset, a short popup's height during horizontal resizing, and automatic sizing after a stationary resize click. Unrelated pointer releases cannot terminate an active drag. Firefox's own password reveal control is hidden in the key fields to prevent a second eye button.
-
-Academy requests remove niqqud from the search parameter while retaining the original pointed word when choosing a headword. Merriam-Webster keeps different returned headwords separate, prioritizes the requested capitalization, and retains divided senses, substitute senses, examples and cross-reference text. The search field shows and sends the exact selected or typed spelling, so `DNA` and `iPhone` keep their casing and repeating `may` cannot change its meaning to the month `May`. Only the heading and match list capitalise the first letter of an all-lowercase English word.
-
-Verification: **180 automated tests** pass, including release-version consistency, Gecko-matching selection trimming, primary-password unlock, keyed-request cache bypass, one Merriam-Webster request per lookup, request deadlines and successful retry after a stalled request, provider parsing, credentials, controller cancellation, repeat-opening geometry, all eight resize boundaries and settings behavior. A disposable Chromium run passed **36 production-HTML/CSS input/layout checks**, including 30 stable reopens, real header dragging and eight resize directions, text selection, 10–32 px scaling, RTL/niqqud, keyboard suggestions and masked-key settings with synthetic credentials. Its native XUL panel and Firefox credential manager were simulated, so this does not establish native Zen acceptance.
-
-Live keyless checks on 2026-10-15 resolved words through Wiktionary, the Academy and Milog; the English spelling query `snese` suggested `sense` first. Hebrew Wiktionary lacks some tested words. The Academy and Milog can return ambiguous readings of unpointed spelling; the pointed headword and alternative matches identify the available meanings. Explicitly pointed Milog searches preserved the intended reading. Free Dictionary API previously resolved `Hello` and `Account` after URL normalization, but a later Windows check resolved only `Hello` while `Account`, `Browser`, `Computer` and `Define` hit the ten-second deadline. Separate earlier diagnostics received Cloudflare HTTP 522, an origin timeout. Requests remain bounded, failures are not presented as missing words, and retry can recover without reopening the popup; the mod cannot guarantee the external service's availability. The provider's [lookup implementation](https://github.com/meetDeveloper/freeDictionaryAPI/blob/master/app.js) and [outage reports](https://github.com/meetDeveloper/freeDictionaryAPI/issues/253) document the relevant behavior. Actual Merriam-Webster and Lexicala authentication were not tested with personal keys.
-
-Disposable headless Linux and Windows 11 Zen **1.23.2b / Gecko 157.0.1**, with pinned real Sine, verify the selection actor and trusted shortcut/context command, zoom and frame coordinates, popup drag/resize/text selection, window-shrink clearance, heading scaling, actual credential-manager save/replace/clear and process-restart persistence. Windows also passed the native password-eye paint check, with one visible custom eye and the synthetic key masked for capture. Synthetic provider transport verifies cancellation, retries, real ten-second stalled-header/body deadlines, MW capitalization and Hebrew rendering without personal keys. The supplied compatibility set did not move the visible New Tab button during the tested DW lifecycle. These controlled results do not establish universal compatibility, personal-key authentication or ordinary-profile acceptance. The everyday profile and desktop were not accessed.
+**Get a Merriam-Webster API key** and **Get a Lexicala API key** open the
+sign-up pages in a new tab.
 
 ## Privacy
 
-Define and explicit searches send the word to the selected dictionary. Keyless providers with autocomplete also receive edited queries after a short pause. Requests omit cookies and page URL/context, reject redirects, and time out. Password selections are excluded. No persistent lookup history or telemetry is added.
+- **Lookups:** the word you look up (or a short phrase, up to 100 characters)
+  goes only to the dictionary you chose.
+- **Suggestions while you type:** Wiktionary and the Academy also receive the
+  words you type in the search box. English Wiktionary then gets a second
+  request with the list of suggested words, to check which are English. For a
+  Hebrew word starting with ה, Hebrew Wiktionary is also asked about the word
+  without it.
+- **Not sent:** cookies, the address of the page you are reading, and the text
+  around the word.
+- **API keys** are kept in Firefox's saved-passwords storage, not in the mod's
+  files. A Merriam-Webster key is sent only to Merriam-Webster's API
+  (dictionaryapi.com), inside the request address, as that service requires.
+  The Lexicala key is sent only to Lexicala's RapidAPI address, in a request
+  header. Removing the mod doesn't delete saved keys; clear the fields first if
+  you want them gone.
+- **History:** the mod keeps no lookup history and sends no telemetry. Answers
+  from the dictionaries that need no key can sit in Zen's normal web cache, like
+  any page you visit, and each dictionary keeps its own records under its own
+  privacy policy.
 
-Keys remain in Firefox credential storage. Merriam-Webster keys go only to its API; the Lexicala key goes in a header only to its RapidAPI search endpoint. Clearing a key field in Configure deletes that dictionary's saved credential. Uninstalling the mod does not automatically erase keys.
+## Tips and limits
 
-Definitions render as text. **View dictionary entry** opens the original page when a safe entry URL is available; Lexicala currently provides an attribution link only. Dictionary content and trademarks retain their owners' rights. [Merriam-Webster attribution](assets/README.md). [Mozilla Public License 2.0](LICENSE). [All mods](../README.md).
+- The mod needs internet access. Each lookup waits at most ten seconds for the
+  dictionary (not counting time spent typing a Primary Password), then shows
+  an error; press Enter to try again.
+- Free dictionaries can be slow, busy or briefly unavailable, and some limit
+  how many lookups one computer may make in a short time ("This dictionary's
+  request limit has been reached"). Wait a moment, or choose another
+  dictionary.
+- Milog currently refuses requests from the mod ("This dictionary refused the
+  request"). Choose another Hebrew dictionary. See also its terms in the table
+  above.
+- The dictionaries that need a key (Merriam-Webster and Lexicala) have not
+  been tested with real keys in this release.
+- Tested on Zen 1.25.1b (December 2026), alongside the other mods in this
+  collection. Zen has no official interface for mods, so a future Zen update
+  can break parts of the mod until it is updated.
+
+## Troubleshooting
+
+- **Nothing happens when I press the shortcut:** check that a word is
+  selected, then open the settings. If another command took the same keys, the
+  shortcut section says the shortcut is inactive; record a different one.
+- **"Add your dictionary API key"**: you chose a dictionary that needs a key.
+  Add it in the settings, or pick a dictionary that needs none.
+- **"The dictionary rejected the API key"**: check the key in the settings.
+  Merriam-Webster's two dictionaries each need their own key.
+- **"Credential storage is unavailable or locked"**: if you use a Primary
+  Password in Zen, unlock it when asked, then look up the word again.
+
+## Credits and licence
+
+Definitions come from Wiktionary, Free Dictionary API, the Academy of the
+Hebrew Language (Milon HaHoveh), Milog, Merriam-Webster and Lexicala. The popup
+names each source and links to the original entry. Dictionary content and
+trademarks retain their owners' rights. [Merriam-Webster attribution](assets/README.md).
+[Mozilla Public License 2.0](LICENSE). [All mods](../README.md).
+
+Developer notes, release history and test records are in
+[development/define-word](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/define-word).

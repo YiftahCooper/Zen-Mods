@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.8 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.10 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -497,8 +497,14 @@
     function write(value, expected, remember = true) {
       guard(expected);
       if (value === expected) return;
-      prefs.setStringPref(SETTINGS_PREF, value);
-      if (remember) lastUndo = { before: expected, after: value };
+      const previous = lastUndo;
+      lastUndo = remember ? { before: expected, after: value } : null;
+      try {
+        prefs.setStringPref(SETTINGS_PREF, value);
+      } catch (problem) {
+        lastUndo = previous;
+        throw problem;
+      }
     }
     return {
       read,
@@ -515,12 +521,17 @@
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
+      // One step only, and only while the saved value is still the one that step
+      // wrote: after a save in another window there is nothing safe to undo here.
+      canUndo() {
+        return Boolean(lastUndo) && !disposed && raw() === lastUndo.after;
+      },
       undo() {
-        if (!lastUndo) return;
+        if (!lastUndo) return false;
         const previous = lastUndo;
         guard(previous.after);
         write(previous.before, previous.after, false);
-        lastUndo = null;
+        return true;
       },
       resetInvalid(expectedRaw) {
         guard(expectedRaw);
@@ -544,6 +555,8 @@
 
   // project:src/icon-catalog.mjs
   var DEFAULT_ICON_BASE = "chrome://sine/content/context-menu-editor/";
+  var NAME_FIXES = [[/\bAi\b/u, "AI"], [/\bXr\b/u, "XR"], [/\bMidi\b/u, "MIDI"], [/^Ext link$/u, "External link"], [/^Unloadtab$/u, "Unload tab"], [/^Geo\b/u, "Location"]];
+  var displayName = (label) => NAME_FIXES.reduce((text, [pattern, value]) => text.replace(pattern, value), String(label));
   function createIconCatalog(baseURL = DEFAULT_ICON_BASE) {
     const base = String(baseURL).replace(/\/?$/u, "/");
     const localFluent = new Map(catalog_default.packs.find((pack) => pack.id === "fluent").icons.map((icon) => [icon.id, base + icon.path]));
@@ -552,7 +565,7 @@
       return Object.freeze({
         pack: pack.id,
         id: icon.id,
-        label: icon.label,
+        label: displayName(icon.label),
         src: icon.browserPath || base + icon.path,
         ...icon.browserPath ? { fallbackSrc: localFluent.get(icon.id) || localFluent.get("info") } : {},
         tags: Object.freeze([...icon.tags])
@@ -2434,7 +2447,7 @@
     }
     function labelFor(key) {
       const record = records()[key], descriptor = descriptors().find((item) => item.key === key);
-      const raw = descriptor?.label, label = raw === key ? raw.replace(/^context[-_]?(?:viewsource[-_])?/i, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ") : raw;
+      const raw = descriptor?.label, label = raw === key ? raw.replace(/^context[-_]?(?:viewsource[-_])?/i, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").replace(/[_-]+/g, " ") : raw;
       return record?.name || (label ? label[0].toLocaleUpperCase() + label.slice(1) : "") || (record?.kind === "separator" ? "Separator" : record?.kind === "submenu" ? "Submenu" : "Unavailable command");
     }
     function parentOf(key) {
@@ -3331,15 +3344,20 @@
       renderedRoot = currentRoot;
       if (!inventory.length) tree.append(node("p", "Open a supported browser menu to discover its items.", { class: "cme-help" }));
       const footer = node("div", null, { class: "cme-footer" });
-      footer.append(button("Undo", () => {
+      const undo = button("Undo", () => {
         try {
-          store.undo();
+          const undone = store.undo() !== false;
           refresh(true);
-          announce("Last change undone.");
+          announce(undone ? "Last change undone." : "Nothing to undo.");
         } catch (error) {
           announce(error.message || "Could not undo.");
         }
-      }, { "data-cme-undo": "", "data-focus": "undo" }), node("span", "Drag to move · Click a name or icon to edit", { class: "cme-help" }));
+      }, { "data-cme-undo": "", "data-focus": "undo" });
+      if (typeof store.canUndo === "function" && !store.canUndo()) {
+        undo.disabled = true;
+        undo.title = "Nothing to undo";
+      }
+      footer.append(undo, node("span", "Drag to move · Click a name or icon to edit", { class: "cme-help" }));
       element.append(footer);
       status.textContent = statusMessage;
       element.append(status);
@@ -3788,7 +3806,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.8" : "dev";
+  var VERSION = true ? "0.2.10" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {

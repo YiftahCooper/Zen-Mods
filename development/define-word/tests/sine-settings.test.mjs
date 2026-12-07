@@ -152,3 +152,12 @@ test('credential inputs suppress the native eye while retaining password masking
   }
   assert.equal(h.window.document.querySelector('#dw-key-mw-collegiate').value,'synthetic-persisted-key');
 });
+
+test('shortcut messages sit right under the shortcut buttons, before the API keys',t=>{
+  const h=fixture();t.after(()=>h.dom.window.close());h.addCard();
+  const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());
+  const root=h.window.document.querySelector('[data-define-word-settings]'),status=root.querySelector('[data-shortcut-status]');
+  const shortcutRow=[...root.querySelectorAll('button')].find(b=>b.textContent==='Save shortcut').closest('.dw-setting-row');
+  assert.equal(shortcutRow.nextElementSibling,status);
+  assert(status.compareDocumentPosition(root.querySelector('#dw-key-mw-collegiate'))&h.window.Node.DOCUMENT_POSITION_FOLLOWING);
+});

@@ -62,6 +62,8 @@ export function createPopup(window,callbacks){
       setTextSize(textSize);chooseProviders(term,providerId,providers);
       result.dir=term.language==='he'?'rtl':'ltr';result.lang=term.language||'en';word.textContent=displayWord(term.original,term.language)||'Define';clearResult();
       status.textContent=messages[outcome.status]||'';status.dir='ltr';status.lang='en';
+      // A dictionary without a key can still refuse a request; don't blame a key.
+      if(outcome.status==='access-denied'&&!providers.find(p=>p.id===providerId)?.keyRequired)status.textContent='This dictionary refused the request. Try again later, or choose another dictionary.';
       if(outcome.status==='no-result'){
         const label=providers.find(p=>p.id===providerId)?.label||'This dictionary';
         status.textContent=term.language==='he'?`לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו מילה מההצעות או חפשו את צורת הבסיס.`:`No entry for “${term.original}” in ${label}. Try a matching word or edit your search.`;

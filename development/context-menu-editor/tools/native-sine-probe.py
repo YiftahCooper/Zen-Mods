@@ -23,8 +23,25 @@ import time
 import threading
 import uuid
 
-ZEN = Path(r"C:\Program Files\Zen Browser\zen.exe")
 PACKAGE = Path(__file__).resolve().parents[1]
+
+
+def _linux_defaults():
+    """On Linux/WSL, reuse the collection's shared Zen build and Sine checkout (zenprobe)."""
+    try:
+        sys.path.insert(0, str(PACKAGE.parent / 'tools'))
+        import zenprobe
+        return zenprobe.ZEN, zenprobe.SINE
+    except Exception:
+        return Path('zen'), None
+    finally:
+        sys.path.pop(0)
+
+
+# CME_ZEN / CME_SINE_SOURCE override; on Windows the installed Zen and pinned scratch Sine.
+_LINUX = _linux_defaults() if os.name != 'nt' else (None, None)
+ZEN = Path(os.environ.get('CME_ZEN') or (r"C:\Program Files\Zen Browser\zen.exe" if os.name == 'nt' else _LINUX[0]))
+DEFAULT_SINE = Path(os.environ['CME_SINE_SOURCE']) if os.environ.get('CME_SINE_SOURCE') else _LINUX[1]
 # The published runtime folder that build.mjs produces from this development folder.
 RUNTIME = PACKAGE.parents[1] / 'context-menu-editor'
 # Disposable instances use only this small, fixed Marionette port range.
@@ -186,6 +203,22 @@ const expectedProfile=arguments[0],sourceURI=arguments[1],done=arguments[argumen
 """
 
 
+def sine_identity(sine_source):
+    """What Sine code this run copies: its path, a hash of the copied files, and
+    whether it is the pinned commit. A git checkout is compared with the pin; the
+    scratch download is named after the pin; anything else is reported as unpinned."""
+    digest = hashlib.sha256()
+    for path in sorted([sine_source / 'engine.json', *[f for d in ('src', 'locales') for f in (sine_source / d).rglob('*') if f.is_file()]]):
+        digest.update(path.relative_to(sine_source).as_posix().encode() + b'\0' + path.read_bytes())
+    pinned = sine_source.name == 'Sine-' + SINE_COMMIT
+    if (sine_source / '.git').exists():
+        paths = ['src', 'engine.json', 'locales']
+        same = subprocess.run(['git', '-C', str(sine_source), 'diff', '--quiet', SINE_COMMIT, '--', *paths], capture_output=True).returncode == 0
+        untracked = subprocess.run(['git', '-C', str(sine_source), 'status', '--porcelain', '--', *paths], capture_output=True, text=True).stdout.strip()
+        pinned = same and not untracked
+    return {'path': str(sine_source), 'contentSha256': digest.hexdigest(), 'matchesPin': pinned}
+
+
 def prepare_profile(profile, source, sine_source, port, vanilla=False, disable_media_sanity=False,
                     define_word_source=None, define_word_first=False, dictionary_fixture=False, with_local_mods=False,
                     workspace=None):
@@ -306,7 +339,7 @@ def main():
     # paths and explicit existence checks; no destructive operation uses them.
     source = Path(os.path.abspath(args.source))
     scratch = PACKAGE / '.backup-scratch' / 'native'
-    sine_source = Path(os.path.abspath(args.sine_source or scratch / 'upstream' / ('Sine-' + SINE_COMMIT)))
+    sine_source = Path(os.path.abspath(args.sine_source or DEFAULT_SINE or scratch / 'upstream' / ('Sine-' + SINE_COMMIT)))
     script = args.script.read_text(encoding='utf-8')
     for name in ('context-menu-editor.uc.js', 'theme.json', 'preferences.json', 'style.css'):
         if not (source / name).is_file():
@@ -331,7 +364,9 @@ def main():
     profile_arg='\\\\?\\'+str(profile) if args.extended_profile_path and os.name=='nt' else str(profile)
     argv = [str(ZEN), *(['--headless'] if headless else []), '--no-remote', '--profile', profile_arg,
             '--marionette', '--remote-allow-system-access', 'about:blank']
-    report = {'source':str(source), 'profile':str(profile), 'sineCommit':SINE_COMMIT,
+    sine = sine_identity(sine_source)
+    # sineCommit names the pin only when the copied Sine code really is that commit.
+    report = {'source':str(source), 'profile':str(profile), 'sineCommit':SINE_COMMIT if sine['matchesPin'] else None, 'sine':sine,
         'port':port, 'argv':argv, 'probeSha256':hashlib.sha256(script.encode()).hexdigest(),
         'packageHashes':{name:hashlib.sha256((source/name).read_bytes()).hexdigest()
             for name in ('context-menu-editor.uc.js','style.css','theme.json','preferences.json')},

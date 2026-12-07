@@ -119,3 +119,14 @@ test('search box and query keep user and dictionary casing; display only capital
   const options=[...w.document.querySelectorAll('[role=option]')];assert.deepEqual(options.map(n=>n.textContent),['DNA','iOS']);
   options[1].click();assert.equal(input.value,'iOS');assert.equal(searches.at(-1),'iOS');
 });
+
+test('a refused request names the API key only for dictionaries that use one',t=>{
+  const dom=new JSDOM(''),w=dom.window;w.document.createXULElement=tag=>w.document.createElement(tag);
+  const popup=createPopup(w,{});t.after(()=>{popup.destroy();dom.window.close();});
+  const status=()=>w.document.querySelector('[data-result] > p:not([data-headword])').textContent;
+  const term={original:'גינה',language:'he'};
+  popup.render({term,providerId:'milog-he',providers:[{id:'milog-he',language:'he',label:'מילוג',keyRequired:false}],outcome:{status:'access-denied'}});
+  assert.match(status(),/refused/);assert.doesNotMatch(status(),/key/i);
+  popup.render({term,providerId:'lexicala-he',providers:[{id:'lexicala-he',language:'he',label:'Lexicala',keyRequired:true}],outcome:{status:'access-denied'}});
+  assert.match(status(),/key/);
+});

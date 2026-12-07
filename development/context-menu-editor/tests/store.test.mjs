@@ -37,3 +37,25 @@ test('undo checks the latest saved value and notifications are shared',()=>{
   assert.throws(()=>a.undo(),/changed/i);assert.equal(a.read().state.options.iconGap,12);
   off();a.destroy();b.destroy();
 });
+test('undo is one step and reports whether anything was undone',()=>{
+  assert.ok(api);const p=prefs(),store=api.createStore(p);
+  assert.equal(store.canUndo(),false);assert.equal(store.undo(),false);
+  const next=createState();next.options.iconSize=20;store.save(next,'');
+  assert.equal(store.canUndo(),true);assert.equal(store.undo(),true);
+  assert.equal(store.canUndo(),false);assert.equal(store.undo(),false);
+  store.destroy();
+});
+test('Undo turns off in a window once another window saves, and editors hear the new state',()=>{
+  const p=prefs(),a=api.createStore(p),b=api.createStore(p),heard=[];
+  a.subscribe(()=>heard.push(['a',a.canUndo()]));b.subscribe(()=>heard.push(['b',b.canUndo()]));
+  const first=createState();first.options.showIcons=false;a.save(first,'');
+  assert.deepEqual(heard,[['a',true],['b',false]]);
+  const second=createState();second.options.iconGap=12;b.save(second,b.read().raw);
+  assert.equal(a.canUndo(),false);assert.equal(b.canUndo(),true);
+  assert.deepEqual(heard.slice(2),[['a',false],['b',true]]);
+  assert.throws(()=>a.undo(),/changed/i);
+  heard.length=0;assert.equal(b.undo(),true);
+  // B's undo brings back exactly what A wrote, so A's own step is valid again.
+  assert.deepEqual(heard,[['a',true],['b',false]]);assert.equal(b.read().raw,a.read().raw);
+  a.destroy();b.destroy();
+});

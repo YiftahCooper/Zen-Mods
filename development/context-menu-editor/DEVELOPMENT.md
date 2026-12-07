@@ -98,6 +98,19 @@ starts with its own fresh profile; the restart stage deliberately reuses only
 its own newly created profile across two processes. The harness verifies exact
 profile identity before mutating it and only closes its own Zen.
 
+On Linux or WSL the probe uses the Zen and Sine that
+`development/tools/setup-linux-zen.sh` and `zenprobe.py` set up (override with
+`CME_ZEN` and `CME_SINE_SOURCE`). In December 2026 on Zen 1.25.1b, 13 of its
+stages passed there. Not available on Linux: the local-mods stages (they need
+the sibling mod checkouts at their Windows paths), process-restart and
+legacy-import (Windows-only process control) and the launcher checks. The
+pointer-behavior stage fails on Linux both for 0.2.8 and later builds, because
+synthesized mouse input on a bare Xvfb screen does not start a Gecko drag
+session; drag-to-move is only proven on Windows.
+
+`tools/readme-screenshots.py` remakes the README screenshots on Linux/WSL at
+double resolution (see its docstring).
+
 Version 0.2.0 was qualified with Zen 1.24.1b / Gecko 159 and Sine revision
 `fb0bd4ca6af888f10648e126947f7d1f82228433`. Development uses Node 24.18.0,
 Python 3.14.3, jsdom 26.1.0 and esbuild 0.25.10. Native stages use Marionette
@@ -292,6 +305,14 @@ original nodes and removes the editor's owned containers and styles.
   browser Fluent ID, created before this editor loads and with no handler in
   the mod's file, would show no tag. A disposable Zen 1.25b survey of all six
   menus found 28 such Zen rows tagged "Source unknown" before and none after.
+  The same holds for a mod's separator inserted between two browser rows
+  before the editor loads, and for a mod row that reuses a Zen Fluent ID while
+  its click handler is delegated (so `handlerSource` finds nothing). A tighter
+  rule (review, December 2026) would accept these fallbacks only for known
+  menu/row IDs: an allowlist of the Zen rows above, broadened whenever a new
+  Zen row is confirmed, keeping the creation and handler checks first. Not done
+  yet: a missed row would show "Source unknown" again, so the list needs a
+  survey of every menu on the current Zen first.
 - **Icon names (0.2.8).** The icon window's names used `overflow-wrap:
   anywhere` in 68 px cells with 8 px padding, so 45 of 295 names broke inside a
   word ("Essentia / l add"). They now wrap only at spaces in cells of at least

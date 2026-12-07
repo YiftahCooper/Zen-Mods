@@ -1,4 +1,4 @@
-// Define Word 0.3.6 - generated from src/entry.js; run node build.mjs.
+// Define Word 0.3.8 - generated from src/entry.js; run node build.mjs.
 // Local candidate; native Zen verification required.
 (() => {
   // project:src/providers/http.mjs
@@ -302,12 +302,21 @@
   // project:src/providers/academy.mjs
   var unpointed2 = (value) => text(value).normalize("NFD").replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu, "");
   var displayWord = (value) => text(value).replace(/_פועל$/u, "");
+  var wordKey = (value) => displayWord(value).normalize("NFC");
   function rows(data) {
     if (!Array.isArray(data)) throw failure("unavailable");
     return data.filter((row) => row && /[א-ת]/u.test(displayWord(row.keyword))).slice(0, 100).sort((a, b) => (Number.isFinite(b.score) ? b.score : 0) - (Number.isFinite(a.score) ? a.score : 0) || (Number.isFinite(a.order) ? a.order : 100) - (Number.isFinite(b.order) ? b.order : 100));
   }
   function candidates(entries, except = "") {
-    return [...new Set(entries.map((row) => displayWord(row.keyword)))].filter((word) => word && word !== except).slice(0, 8).map((word) => ({ word, language: "he" }));
+    const seen = /* @__PURE__ */ new Set([text(except).normalize("NFC")]), words = [];
+    for (const row of entries) {
+      const word = displayWord(row.keyword), key = word.normalize("NFC");
+      if (word && !seen.has(key)) {
+        seen.add(key);
+        words.push(word);
+      }
+    }
+    return words.slice(0, 8).map((word) => ({ word, language: "he" }));
   }
   function sourceMatches(row, query) {
     const wanted = unpointed2(query);
@@ -322,12 +331,20 @@
     document2.querySelectorAll("script,style,iframe,object,template").forEach((node) => node.remove());
     return text(document2.body.textContent);
   }
+  var isVerb = (row) => /Poal/u.test(row.ItemTypeName || "") || /_פועל$/u.test(text(row.keyword));
   function parseAcademyHebrew(data, query, parseDocument) {
-    const entries = rows(data), defined = entries.map((row) => ({ row, senses: (Array.isArray(row.hagdarot) ? row.hagdarot : []).filter((value) => typeof value === "string").flatMap((value) => value.split("|")).map((value) => definitionText(value, parseDocument)).filter(Boolean).slice(0, 20).map((value) => ({ partOfSpeech: /Poal/u.test(row.ItemTypeName || "") ? "פועל" : "", text: value, examples: [] })) })).filter((entry) => entry.senses.length && sourceMatches(entry.row, query));
-    const selected = defined.find((entry) => displayWord(entry.row.keyword).normalize("NFC") === text(query).normalize("NFC")) || defined[0];
+    const entries = rows(data), defined = entries.map((row) => ({ row, senses: (Array.isArray(row.hagdarot) ? row.hagdarot : []).filter((value) => typeof value === "string").flatMap((value) => value.split("|")).map((value) => definitionText(value, parseDocument)).filter(Boolean).slice(0, 20).map((value) => ({ partOfSpeech: isVerb(row) ? "פועל" : "", text: value, examples: [] })) })).filter((entry) => entry.senses.length && sourceMatches(entry.row, query));
+    const selected = defined.find((entry) => wordKey(entry.row.keyword) === text(query).normalize("NFC")) || defined[0];
     if (!selected) return null;
     const headword = displayWord(selected.row.keyword), sourceUrl = `https://hebrew-academy.org.il/דף-מילה/${encodeURIComponent(selected.row.keyword)}/`;
-    return { headword, language: "he", senses: selected.senses, matches: candidates(entries, headword), sourceUrl, attribution: { label: "האקדמיה ללשון העברית · מילון ההווה", url: sourceUrl } };
+    const headKey = wordKey(selected.row.keyword), seen = /* @__PURE__ */ new Set();
+    const senses = defined.filter((entry) => wordKey(entry.row.keyword) === headKey).flatMap((entry) => entry.senses).filter((sense) => {
+      const key = sense.text.normalize("NFC");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 20);
+    return { headword, language: "he", senses, matches: candidates(entries, headword), sourceUrl, attribution: { label: "האקדמיה ללשון העברית · מילון ההווה", url: sourceUrl } };
   }
   async function search(options) {
     return requestJson(`https://kalanit.hebrew-academy.org.il/api/Ac/?${new URLSearchParams({ SearchString: unpointed2(options.query) })}`, options);
@@ -392,7 +409,7 @@
   } };
 
   // project:src/providers/registry.mjs
-  var providers = new Map([freeDictionary, wiktionary("en"), wiktionary("he"), merriamWebster("collegiate"), merriamWebster("learners"), lexicalaHebrew, academyHebrew, milogHebrew].map((p) => [p.id, p]));
+  var providers = new Map([wiktionary("en"), freeDictionary, merriamWebster("collegiate"), merriamWebster("learners"), academyHebrew, milogHebrew, wiktionary("he"), lexicalaHebrew].map((p) => [p.id, p]));
 
   // project:src/lookup.mjs
   function suggestionsFor(candidates2, term) {
@@ -963,6 +980,8 @@
     for (const button of [record, disable, save]) button.type = "button";
     actions.append(record, disable, save);
     shortcutRow.append(actions);
+    error.dataset.shortcutStatus = "";
+    root.append(error);
     record.addEventListener("click", () => {
       recording = true;
       field.value = "Press a shortcut…";
@@ -1006,7 +1025,7 @@
         error.textContent = problem.message;
       }
     });
-    root.append(el("h3", "Dictionary API keys"), el("p", "Wiktionary and Free Dictionary API need no key. For Merriam-Webster, register below, request Collegiate and Learner’s Dictionary keys, and verify your email. Each dictionary needs its own key. Keys are saved in Firefox credential storage."));
+    root.append(el("h3", "Dictionary API keys"), el("p", "Wiktionary, Free Dictionary API, the Hebrew Academy and Milog need no key. Merriam-Webster and Lexicala need your own key: Merriam-Webster gives a separate key for each of its two dictionaries. Keys are saved in Firefox credential storage."));
     const keyControls = [];
     for (const id of ["mw-collegiate", "mw-learners", "lexicala-he"]) {
       let conceal = function() {
@@ -1121,13 +1140,15 @@
     info.type = "button";
     info.className = "dw-key-help";
     info.addEventListener("click", () => browserWindow().openTrustedLinkIn("https://dictionaryapi.com/register/index", "tab"));
-    root.append(info, error);
     const lexicalaInfo = el("button", "Get a Lexicala API key");
     lexicalaInfo.type = "button";
     lexicalaInfo.className = "dw-key-help";
     lexicalaInfo.addEventListener("click", () => browserWindow().openTrustedLinkIn("https://rapidapi.com/kdictionaries/api/lexicala1", "tab"));
-    root.insertBefore(lexicalaInfo, error);
-    root.insertBefore(el("p", "Lexicala Hebrew is a test integration. Subscribe to Lexicala on RapidAPI, save its X-RapidAPI-Key above, then select it as your Hebrew dictionary. It searches only when you submit a word; typing uses no quota. Check the provider’s current plan limits and display terms."), error);
+    const keyLinks = el("div");
+    keyLinks.className = "dw-actions";
+    keyLinks.append(info, lexicalaInfo);
+    root.append(keyLinks);
+    root.append(el("p", "Lexicala Hebrew is a test integration. Subscribe to Lexicala on RapidAPI, save its X-RapidAPI-Key above, then select it as your Hebrew dictionary. It searches only when you submit a word; typing uses no quota. Check the provider’s current plan limits and display terms."));
     function reset() {
       for (const control of keyControls) void control.refresh();
       recording = false;
@@ -1154,7 +1175,7 @@
 
   // project:src/popup.mjs
   var hosts = ["en.wiktionary.org", "he.wiktionary.org", "dictionaryapi.dev", "www.merriam-webster.com", "creativecommons.org", "lexicala.com", "hebrew-academy.org.il", "milog.co.il", "www.milog.co.il"];
-  var wordKey = (value) => String(value || "").normalize("NFC").trim().toLocaleLowerCase("en");
+  var wordKey2 = (value) => String(value || "").normalize("NFC").trim().toLocaleLowerCase("en");
   var displayWord2 = (value, language) => {
     const text2 = String(value || "");
     return language === "en" && text2 === text2.toLocaleLowerCase("en") ? text2.replace(new RegExp("^\\p{L}", "u"), (letter) => letter.toLocaleUpperCase("en")) : text2;
@@ -1379,7 +1400,7 @@
         if (outcome.status !== "ok") return;
         const seen = /* @__PURE__ */ new Set();
         candidates2 = (outcome.suggestions || []).filter((item) => {
-          const key = wordKey(item.word);
+          const key = wordKey2(item.word);
           if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
@@ -1416,6 +1437,7 @@
         status.textContent = messages[outcome.status] || "";
         status.dir = "ltr";
         status.lang = "en";
+        if (outcome.status === "access-denied" && !providers2.find((p) => p.id === providerId)?.keyRequired) status.textContent = "This dictionary refused the request. Try again later, or choose another dictionary.";
         if (outcome.status === "no-result") {
           const label = providers2.find((p) => p.id === providerId)?.label || "This dictionary";
           status.textContent = term.language === "he" ? `לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו מילה מההצעות או חפשו את צורת הבסיס.` : `No entry for “${term.original}” in ${label}. Try a matching word or edit your search.`;
@@ -1427,7 +1449,7 @@
           const d = outcome.definition;
           result.dir = d.language === "he" ? "rtl" : "ltr";
           result.lang = d.language;
-          if (d.headword && wordKey(d.headword) !== wordKey(term.original)) {
+          if (d.headword && wordKey2(d.headword) !== wordKey2(term.original)) {
             headword.hidden = false;
             headword.textContent = (d.language === "he" ? "ערך במילון: " : "Dictionary entry: ") + displayWord2(d.headword, d.language);
           }
@@ -1674,7 +1696,7 @@
   }
 
   // project:src/version.mjs
-  var VERSION = "0.3.6";
+  var VERSION = "0.3.8";
 
   // project:src/sine-settings.mjs
   function createSineSettingsBridge(window2, options) {

@@ -1,7 +1,7 @@
 const BASE = 'chrome://sine/content/define-word/';
 // Stamped from package.json by build.mjs. Gecko caches modules by URL for the
 // session, so module URLs and the actor name change with every release.
-export const VERSION='0.3.6';
+export const VERSION='0.3.8';
 export const ACTOR_NAME=`DefineWordV${VERSION.replace(/\./g,'_')}`;
 // Actor names of earlier releases. Later releases record theirs in REGISTERED.
 const LEGACY_ACTOR_NAMES=['DefineWord','DefineWordV030','DefineWordV031'];
