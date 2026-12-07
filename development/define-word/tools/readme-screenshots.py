@@ -26,11 +26,10 @@ import zenprobe  # noqa: E402
 
 PAGE = '''<!doctype html><html><head><meta charset="utf-8"><title>Garden notes</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2310b981'/%3E%3C/svg%3E">
-<style>body{font:18px/1.7 'Segoe UI',sans-serif;margin:0;background:#fafaf8;color:#222}main{max-width:720px;margin:40px 64px}
+<style>body{font:18px/1.7 'Segoe UI',sans-serif;margin:0;background:#fafaf8;color:#222}main{width:max-content;margin:40px 64px}p{white-space:nowrap}
 h1{font-weight:600}</style></head><body><main>
 <h1>Garden notes</h1>
-<p id="en">The committee chose a <span id="w-en">resilient</span> hedge for the windy corner,
-and planted a row of flat stones along the path to the shed.</p>
+<p id="en">The committee chose a <span id="w-en">resilient</span> hedge for the windy corner.</p>
 <p id="he" dir="rtl" lang="he">בערב הוצאנו <span id="w-he">שולחן</span> קטן לגינה, ליד הבית.</p>
 </main></body></html>'''
 
@@ -102,12 +101,13 @@ def main(out):
                 time.sleep(0.4)
 
             def select(word_id):
-                # Select one word and return its screen box.
+                # Select one word and return the screen box of its one-line paragraph.
                 return content('''const w = document.getElementById(arguments[0]), r = document.createRange();
                     r.selectNodeContents(w); getSelection().removeAllRanges(); getSelection().addRange(r);
                     // Show only this word's paragraph, so the other language does not peek into the crop.
                     for (const p of document.querySelectorAll('main p')) p.style.visibility = p.contains(w) ? '' : 'hidden';
-                    const b = w.getBoundingClientRect();
+                    // Each example is one short line; crop around the whole line so no text is cut.
+                    const b = w.parentNode.getBoundingClientRect();
                     return [mozInnerScreenX + b.x, mozInnerScreenY + b.y, b.width, b.height];''', word_id)
 
             js('window.moveTo(0, 0); window.resizeTo(1280, 900); await sleep(800);'
@@ -121,8 +121,9 @@ def main(out):
                 js('document.getElementById("define-word-panel").hidePopup(); await sleep(500); return 1;')
 
             # context-menu.png: right-click the selected word; Define sits under "Search ... for".
+            # Click at the word's lower edge so the menu opens below the sentence, not over it.
             para = select('w-en')
-            spot = content('''const b = document.getElementById('w-en').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2];''')
+            spot = content('''const b = document.getElementById('w-en').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height - 2];''')
             z.m.command('Marionette:SetContext', {'value': 'content'})
             z.m.command('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'm', 'parameters': {'pointerType': 'mouse'},
                 'actions': [{'type': 'pointerMove', 'duration': 0, 'origin': 'viewport', 'x': int(spot[0]), 'y': int(spot[1])},
@@ -132,9 +133,7 @@ def main(out):
             menu = js('''const m = document.getElementById('contentAreaContextMenu'); await until(() => m.state === 'open'); await sleep(800);
                 const item = document.getElementById('define-word-menu'); item.setAttribute('_moz-menuactive', 'true');
                 await sleep(300); const r = m.getOuterScreenRect(); return [r.x, r.y, r.width, r.height];''')
-            # Start the crop at the paragraph's left edge so the sentence reads from its first word.
-            line = content('''const p = document.getElementById('en').getBoundingClientRect(); return [mozInnerScreenX + p.x, mozInnerScreenY + p.y, 1, 1];''')
-            print('context-menu', s.grab(out / 'context-menu.png', crop=union(para, menu, line)), flush=True)
+            print('context-menu', s.grab(out / 'context-menu.png', crop=union(para, menu)), flush=True)
             js('document.getElementById("contentAreaContextMenu").hidePopup(); await sleep(500); return 1;')
 
             # settings.png: Settings -> Sine Mods -> the gear on Define Word's card.

@@ -59,6 +59,12 @@ const rect = els => { const rs = els.filter(Boolean).map(e => e.getBoundingClien
   return [win.mozInnerScreenX + x, win.mozInnerScreenY + y, r - x, b - y]; };
 const dialog = () => d.querySelector('[mod-id="context-menu-editor"] dialog');
 const popover = () => ed().querySelector('.cme-popover');
+// Scroll the row list so the row cut by its bottom edge ends exactly there; the row
+// text near the top is then under the icon window, so no visible name is cut.
+const alignRows = () => { const tree = ed().querySelector('[data-cme-tree]'), box = tree.getBoundingClientRect();
+  const bottom = box.top + tree.clientTop + tree.clientHeight;
+  const cut = [...tree.querySelectorAll('[data-cme-key]')].find(r => { const b = r.getBoundingClientRect(); return b.top < bottom && b.bottom > bottom; });
+  if (cut) tree.scrollTop += cut.getBoundingClientRect().bottom - bottom; };
 '''
 
 # A native menu opens when a contextmenu event reaches the tab; it is its own pop-up window.
@@ -128,11 +134,14 @@ def main(out):
                 change(row('context_toggleMuteTab').querySelector('[data-action="enabled"]'), false); await sleep(400);
                 return sub;''')
 
-            # icon-picker.png: the submenu's icon, Built-in tab, a folder icon chosen.
+            # icon-picker.png: the submenu's icon, Built-in tab, "folder" typed in the search box
+            # (a short list, so no icon or name is cut off by the list's scrolling), folder chosen.
             box = js(EDITOR + '''
                 rowByName('Organise').querySelector('[data-action="icon"]').click(); await sleep(800);
+                const find = popover().querySelector('input[type="search"]'); find.value = 'folder';
+                find.dispatchEvent(new win.Event('input', {bubbles: true})); await sleep(600);
                 const pick = [...popover().querySelectorAll('[data-icon-asset]')].find(b => b.dataset.iconAsset === 'folder');
-                pick.click(); await sleep(600); pick.scrollIntoView({block: 'center'}); await sleep(300);
+                pick.click(); await sleep(600); alignRows(); await sleep(300);
                 d.activeElement?.blur(); await sleep(200);
                 return rect([dialog(), popover()]);''')
             park()
