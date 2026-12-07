@@ -56,9 +56,13 @@ Each run creates a fresh profile under `.backup-scratch/glance-controls/`, disab
 python3 -I development/glance-controls/tests/native_follow_sidebar.py
 ```
 
-On 2026-12-07 it passed 9 of 9 cases on Zen 1.25b with the pinned Sine fixture. It measures where the buttons sit; it does not prove how they look.
+It also checks the button order, including Expand (Zen 1.25 renamed its command to `cmd_zenExpand`; buttons are found by class). On 2026-12-07 it passed 11 of 11 on Zen 1.25.1b with the pinned Sine fixture. It measures where the buttons sit; it does not prove how they look.
 
-On Linux/WSL, `tests/screenshots_linux.py <folder>` captures all three README images (including `follow-sidebar.png`) from a disposable Zen on a private Xvfb screen, using `development/tools/zenshot.py`. The 2026-12-07 images came from it, on Zen 1.25b.
+On Linux/WSL, `tests/screenshots_linux.py [folder]` captures the four README images (`left-centred.png`, `right-compact.png`, `follow-sidebar.png`, `settings.png`) at double resolution from a disposable Zen on a private Xvfb screen, using `development/tools/zenshot.py`; without a folder it writes straight into `glance-controls/screenshots/`. Test pages have small coloured favicons and their text sits on the side the crop shows. The 2026-12-07 images came from it, on Zen 1.25.1b.
+
+### Checked by hand on Zen 1.25.1b (2026-12-07, polish pass)
+
+In a disposable profile on a private Xvfb screen, with Glance Bubbles installed too: every side/Follow/sidebar combination, heights 0, 37.5, 50, 100 and invalid text, sizes 0.25 to 5 and invalid text, all buttons hidden, reordering; real pointer clicks on the buttons and Copy URL; compact mode; a Glance from a tab in split view; a 900 px window; dark theme; Sine's settings dialog (dropdown, number boxes, arrows and checkboxes all apply live); the mod turned off and on in Sine with a Glance open; both scripts loaded twice (one Copy URL button, no errors); a Little Zen window (no errors). The settings dialog's arrows used to sit 10 px past the fields above them (Sine gives every row `width: 100%` plus padding); 0.4.6 adds `box-sizing: border-box` to the list.
 
 ## Installation and migration tests
 

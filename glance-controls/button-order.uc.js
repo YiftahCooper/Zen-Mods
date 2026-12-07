@@ -92,7 +92,9 @@
     list.id = 'glance-button-order-list';
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'Buttons, top to bottom');
-    list.style.cssText = 'display:grid;gap:4px;width:100%;';
+    // Sine gives each row of the dialog `width: 100%` plus side padding; border-box keeps
+    // the arrows in line with the fields above instead of 10px past them.
+    list.style.cssText = 'display:grid;gap:4px;width:100%;box-sizing:border-box;';
     const rows = new Map();
     keys.forEach((key, i) => {
       const row = document.createElement('div');
