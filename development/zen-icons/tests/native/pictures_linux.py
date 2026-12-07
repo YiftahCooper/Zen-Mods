@@ -13,7 +13,12 @@ picture and removal:
   nothing.
 - Addresses: this computer and local networks are refused, also when a redirect leads
   there, before any request; a redirect to file: or data: is refused; an address with a
-  user name and password is refused; a site that asks for an HTTP login gets none.
+  user name and password is refused; a site that asks for an HTTP login gets none. The
+  second check, on the address actually connected to, is called directly: a response from
+  127.0.0.1 is refused before any of it is used, and through an HTTP proxy (the test
+  server acting as one) a response is refused as unverified. With
+  ZEN_ICONS_TEST_PUBLIC_URL set (needs the internet), a real public picture is also
+  downloaded with every check on.
   Because the test server is on 127.0.0.1, the test sets ZEN_ICONS_TEST_DOWNLOAD_ORIGIN
   to its exact origin (the only exception the mod allows, and only from the environment).
 - One task at a time: closing and reopening the picker during a slow download shows it
@@ -457,6 +462,45 @@ def main():
                           words in (r['status'] or '') and r['state'] == 'error' and r['files'] == before, r)
                 sneaked = [q['full'] for q in REQUESTS if 'via=' in q['full']]
                 check('no request reached a refused address', sneaked == [], sneaked)
+
+                # The second check, on the address actually connected to, when the response starts.
+                # The transport is called directly (no test allowance), so the earlier name check
+                # can't stop it first: the request reaches 127.0.0.1, and its response is refused
+                # before any of it is used. A proxy hides the address, so the response is refused too.
+                peer_js = '''const {channelTransport} = ChromeUtils.importESModule(
+                    'chrome://sine/content/zen-icons-local/modules/src/zen-icons-sine/picture-network.mjs');
+                  const got = {start: null, data: 0};
+                  try {
+                    await channelTransport({})(new URL(arguments[0]), {signal: new AbortController().signal,
+                      onStart: s => { got.start = s; }, onData: c => { got.data += c.length; }});
+                    return {code: null, got};
+                  } catch (e) { return {code: e.code ?? String(e), got}; }'''
+                r = js(peer_js, base + '/img/Plum.png?peer=direct')
+                check('the address connected to is checked when the response starts: 127.0.0.1 is refused, nothing used',
+                      r['code'] == 'blocked-address' and r['got'] == {'start': None, 'data': 0}
+                      and any('peer=direct' in q['full'] for q in REQUESTS), r)
+                js('''for (const [k, v] of [['network.proxy.type', 1], ['network.proxy.http_port', arguments[0]]])
+                    Services.prefs.setIntPref(k, v);
+                  Services.prefs.setStringPref('network.proxy.http', '127.0.0.1');
+                  Services.prefs.setStringPref('network.proxy.no_proxies_on', '');
+                  Services.prefs.setBoolPref('network.proxy.allow_hijacking_localhost', true);
+                  return true;''', port)
+                r = js(peer_js, 'http://example.com/img/Plum.png?peer=proxy')
+                js('''for (const k of ['network.proxy.type', 'network.proxy.http_port', 'network.proxy.http',
+                    'network.proxy.no_proxies_on', 'network.proxy.allow_hijacking_localhost']) Services.prefs.clearUserPref(k);
+                  return true;''')
+                check('through a proxy the address can\'t be checked, so the response is refused ("unverified")',
+                      r['code'] == 'unverified' and r['got'] == {'start': None, 'data': 0}
+                      and any(q['full'].startswith('http://example.com/') for q in REQUESTS), r)
+
+                # Optional, needs the internet: a real public picture downloads with all the checks on
+                # (no test allowance), so the connected address is known and public.
+                public_url = os.environ.get('ZEN_ICONS_TEST_PUBLIC_URL')
+                if public_url:
+                    r = js('return await T.download(arguments[0]);', public_url)
+                    check('a real public picture downloads with every check on (ZEN_ICONS_TEST_PUBLIC_URL)',
+                          r['state'] != 'error' and len(r['files']) == len(before) + 1, r)
+                    before = r['files']
 
                 # A site that asks for an HTTP login: Zen has the login saved, the download sends none.
                 js('''const am = Cc['@mozilla.org/network/http-auth-manager;1'].getService(Ci.nsIHttpAuthManager);

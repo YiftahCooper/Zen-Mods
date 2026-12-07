@@ -13,17 +13,31 @@
 // download is stopped: its network layer reads ahead. Nothing beyond the limit
 // is kept.
 
-import { PictureError, isPublicAddress } from "./picture-import.mjs";
+import { PictureError, checkConnectedPeer } from "./picture-import.mjs";
 
 const ACCEPT = "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8";
 
 // The addresses a host name resolves to, with Firefox's own resolver (the one
-// the request itself will use, including DNS over HTTPS when that is on).
-export function resolveHost(host) {
+// the request itself will use, including DNS over HTTPS when that is on). The
+// lookup is cancelled when `signal` aborts (time limit, picker or mod closed).
+export function resolveHost(host, { signal = null } = {}) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new PictureError("cancelled"));
+      return;
+    }
+    let lookup = null;
+    const onAbort = () => {
+      try {
+        lookup?.cancel(Cr.NS_ERROR_ABORT);
+      } catch {}
+      reject(new PictureError("cancelled"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     const listener = {
       QueryInterface: ChromeUtils.generateQI(["nsIDNSListener"]),
       onLookupComplete(request, record, status) {
+        signal?.removeEventListener("abort", onAbort);
         if (!Components.isSuccessCode(status)) {
           reject(new PictureError("network"));
           return;
@@ -40,7 +54,7 @@ export function resolveHost(host) {
       },
     };
     try {
-      Services.dns.asyncResolve(
+      lookup = Services.dns.asyncResolve(
         host,
         Ci.nsIDNSService.RESOLVE_TYPE_DEFAULT,
         0,
@@ -50,15 +64,22 @@ export function resolveHost(host) {
         {},
       );
     } catch {
+      signal?.removeEventListener("abort", onAbort);
       reject(new PictureError("network"));
     }
   });
 }
 
-// One request, as picture-import.mjs's downloadPicture expects. After the
-// connection is made, the address actually connected to is checked again
-// (unless a proxy is used): a name that resolved to a public address a moment
-// ago could now point to a local one.
+// One request, as picture-import.mjs's downloadPicture expects. When the
+// response starts, before any of it is read or used, the address actually
+// connected to is checked again (checkConnectedPeer): a name that resolved to
+// a public address a moment ago could now point to a local one. If the address
+// can't be known (a proxy, or none reported), the response is refused.
+//
+// Limit (see development/zen-icons/README.md): the check runs when the
+// response starts, so the request itself has already been sent by then. The
+// connection is not pinned to the address checked before; Gecko offers no
+// simple per-request way to do that.
 export function channelTransport({ allowOrigin = null } = {}) {
   const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
   return (url, { signal, onStart, onData }) =>
@@ -115,16 +136,17 @@ export function channelTransport({ allowOrigin = null } = {}) {
           if (failed) return;
           try {
             const response = request.QueryInterface(Ci.nsIHttpChannel);
-            let proxied = false;
+            // Gecko reports a "direct" proxy info when the proxy settings
+            // chose no proxy: that is not a proxy.
+            let proxyType = null;
             try {
-              proxied = Boolean(request.QueryInterface(Ci.nsIProxiedChannel).proxyInfo);
+              proxyType = request.QueryInterface(Ci.nsIProxiedChannel).proxyInfo?.type ?? null;
             } catch {}
             let remote = null;
             try {
               remote = request.QueryInterface(Ci.nsIHttpChannelInternal).remoteAddress;
             } catch {}
-            if (!proxied && remote && url.origin !== allowOrigin && !isPublicAddress(remote))
-              throw new PictureError("blocked-address");
+            checkConnectedPeer({ remote, proxyType, allowed: Boolean(allowOrigin) && url.origin === allowOrigin });
             let status = 0;
             try {
               status = response.responseStatus;

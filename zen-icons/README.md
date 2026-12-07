@@ -140,7 +140,8 @@ Click **Add Your Own Picture**, the picture-with-a-plus button beside the search
   The picture is downloaded once, saved on your computer and used from that copy; the
   address isn't used again. The download sends no cookies or logins. Only public websites
   work: addresses on your computer or local network (such as a router) are refused, also
-  when a website redirects there.
+  when a website redirects there. With a proxy, web addresses can't be used, because Zen
+  Icons can't see where the picture comes from.
 
 The picture appears under **Added Pictures**, highlighted: click it or press Enter to use it.
 
@@ -249,7 +250,12 @@ already chosen.
 - **Adding from a web address fails.** Some websites refuse downloads without cookies or
   from outside their pages. Copy the picture on the website and use **Paste Picture**, or save
   it and use **From a File…**. Addresses on your computer or local network are always
-  refused; save such a picture and use **From a File…**.
+  refused, and so is every address when Zen uses a proxy; save such a picture and use
+  **From a File…**.
+- **Pictures I added can't be removed in the picker any more.** Zen Icons's list of added
+  pictures (`zen-icons-added-pictures.json` in your Zen profile) was damaged. Zen Icons kept
+  it as `zen-icons-added-pictures.json.damaged-<date>` and started a new list. The pictures
+  still show under their names; remove the older ones from the Added Pictures folder.
 - **A tab or Space shows a plain picture instead of my image.** The image was renamed,
   moved or deleted. Put it back, or choose it again.
 - Only if you used an unpublished test build from before 0.3.0-rc.4: read

@@ -127,7 +127,12 @@ export function buildCustomIconCatalog({ files, manifests = new Map(), categoryI
       !Array.isArray(manifest[relativeWithinPack])
         ? manifest[relativeWithinPack]
         : {};
-    const label = pack === ADDED_PICTURES_PACK ? addedPictureLabels.get(relativeWithinPack) : null;
+    // A picture added in the picker: its recorded name, or, if the record is
+    // missing, its file name without the tag ("Heart (hrt2star).png" → "Heart").
+    const label = pack === ADDED_PICTURES_PACK
+      ? addedPictureLabels.get(relativeWithinPack) ??
+        (segments.length === 2 ? /^(.+) \([a-km-z2-9]{8}\)\.png$/.exec(filename)?.[1] : null)
+      : null;
     const inferredName = typeof label === "string" && label.trim()
       ? label.trim()
       : humanizeFilename(filename) || filename;

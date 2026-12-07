@@ -79,3 +79,7 @@ docstring for the command. Build the package first (`npm run build:sine`).
 The mod refuses downloads from this computer, so the test sets
 `ZEN_ICONS_TEST_DOWNLOAD_ORIGIN` to its server's exact origin before starting Zen. The mod
 reads that only from the environment (never from a setting), and allows only that origin.
+The test also calls the network part directly, without that allowance, to check that a
+response from 127.0.0.1, or through a proxy, is refused when it starts. Set
+`ZEN_ICONS_TEST_PUBLIC_URL` to a small public picture (needs the internet) to also
+download it with every check on.

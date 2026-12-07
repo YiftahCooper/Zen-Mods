@@ -6,7 +6,9 @@ import {
   LEDGER_FILENAME,
   MAX_PICTURE_BYTES,
   PictureError,
+  checkConnectedPeer,
   cleanPictureName,
+  fitLabelToFileName,
   createAddressCheck,
   downloadPicture,
   isPublicAddress,
@@ -14,6 +16,7 @@ import {
   ownsPicture,
   readLedger,
   redirectTarget,
+  sha256Hex,
   nameFromAddress,
   parseWebAddress,
   pasteWantsPicture,
@@ -106,9 +109,14 @@ test("names are safe file names on every system", () => {
 test("only public addresses are allowed: not this computer or a local network", async () => {
   for (const address of ["127.0.0.1", "127.8.8.8", "10.0.0.1", "172.16.5.4", "192.168.1.1", "169.254.169.254",
     "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "::", "fe80::1", "fd12:3456::1", "fc00::1", "::ffff:192.168.0.1",
-    "64:ff9b::a00:1", "ff02::1", "not an address"])
+    "64:ff9b::a00:1", "ff02::1", "not an address",
+    // The rest of IANA's special-purpose ranges that are not globally reachable.
+    "192.0.0.8", "192.0.2.1", "198.51.100.7", "203.0.113.9", "192.88.99.1", "198.18.0.1", "240.0.0.1",
+    "255.255.255.255", "2001:db8::1", "2001::1", "2001:2::1", "2001:10::1", "2002:c000:204::1", "3fff::1",
+    "100::1", "5f00::1", "64:ff9b:1::a00:1", "::ffff:203.0.113.1", "fec0::1", "4000::1"])
     assert.equal(isPublicAddress(address), false, address);
-  for (const address of ["8.8.8.8", "93.184.215.14", "172.32.0.1", "2606:4700::1111", "::ffff:8.8.8.8"])
+  for (const address of ["8.8.8.8", "93.184.215.14", "172.32.0.1", "2606:4700::1111", "::ffff:8.8.8.8",
+    "2001:4860:4860::8888", "2a00:1450:4001::1", "64:ff9b::808:808", "192.0.1.1", "203.0.114.1"])
     assert.equal(isPublicAddress(address), true, address);
 
   const lookups = { "example.com": ["93.184.215.14"], "intranet.example": ["10.0.0.5"], "mixed.example": ["8.8.8.8", "192.168.0.2"] };
@@ -125,6 +133,20 @@ test("only public addresses are allowed: not this computer or a local network", 
   const test = createAddressCheck({ resolve: async () => ["127.0.0.1"], allowOrigin: "http://127.0.0.1:4000" });
   assert.equal(await asyncCode(test(new URL("http://127.0.0.1:4000/a.png"))), null, "the test-only origin");
   assert.equal(await asyncCode(test(new URL("http://127.0.0.1:4001/a.png"))), "blocked-address", "only that exact origin");
+});
+
+test("the address actually connected to is checked; one that can't be known is refused", () => {
+  assert.equal(code(() => checkConnectedPeer({ remote: "93.184.215.14" })), null);
+  assert.equal(code(() => checkConnectedPeer({ remote: "2606:4700::1111", proxyType: "direct" })), null,
+    "Gecko's \"direct\" proxy info means no proxy");
+  assert.equal(code(() => checkConnectedPeer({ remote: "192.168.1.1", proxyType: "direct" })), "blocked-address");
+  assert.equal(code(() => checkConnectedPeer({ remote: "127.0.0.1" })), "blocked-address");
+  for (const proxyType of ["http", "https", "socks", "socks4"])
+    assert.equal(code(() => checkConnectedPeer({ remote: "93.184.215.14", proxyType })), "unverified", proxyType);
+  for (const remote of [null, "", undefined])
+    assert.equal(code(() => checkConnectedPeer({ remote })), "unverified", `no address: ${remote}`);
+  assert.equal(code(() => checkConnectedPeer({ remote: null, allowed: true })), null, "the test-only origin");
+  assert.match(pictureErrorMessage(new PictureError("unverified")), /proxy/);
 });
 
 test("a redirect may only go to another http or https address without a password", () => {
@@ -265,6 +287,32 @@ test("a download stops at 5 MB, on errors, after the time limit and when cancell
   assert.equal(await asyncCode(downloadPicture("file:///home/a.png", { ...timers().options, checkAddress: allowAll })), "bad-address");
 });
 
+test("a name lookup that never answers is stopped by the time limit and by a cancel", async () => {
+  const signals = [];
+  const stalled = createAddressCheck({ resolve: (host, { signal }) => { signals.push(signal); return new Promise(() => {}); } });
+  const t = timers();
+  const requests = [];
+  const slow = downloadPicture("https://example.com/a.png", {
+    ...t.options, checkAddress: stalled, transport: fakeTransport(() => ({ chunks: [PNG] }), { log: requests }),
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  t.list[0].fn();
+  assert.equal(await asyncCode(slow), "timeout");
+  assert.equal(signals[0].aborted, true, "the lookup is told to stop");
+  assert.deepEqual(requests, [], "nothing was requested");
+
+  const controller = new AbortController();
+  const cancelled = downloadPicture("https://example.com/a.png", {
+    ...timers().options, signal: controller.signal, checkAddress: stalled, transport: fakeTransport(() => ({ chunks: [PNG] })),
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  controller.abort();
+  assert.equal(await asyncCode(cancelled), "cancelled");
+  assert.equal(signals[1].aborted, true);
+});
+
+// File names longer than 255 bytes fail, as on Linux.
+const nameTooLong = (path) => path.split("/").some((part) => new TextEncoder().encode(part).length > 255);
 function memoryFiles() {
   const files = new Map();
   const dirs = new Set();
@@ -275,13 +323,19 @@ function memoryFiles() {
     async makeDirectory(path) { dirs.add(path); },
     async exists(path) { return files.has(path) || dirs.has(path); },
     async write(path, data, { mode }) {
+      if (nameTooLong(path)) throw Error("name too long");
       if (mode === "create" && files.has(path)) throw Error("exists");
       files.set(path, data);
+    },
+    async getChildren(path) {
+      return [...files.keys()].filter((k) => k.startsWith(`${path}/`) && !k.slice(path.length + 1).includes("/"));
     },
     async writeUTF8(path, text) { files.set(path, text); },
     async readUTF8(path) { if (!files.has(path)) throw Error("missing"); return files.get(path); },
     async read(path) { if (!files.has(path)) throw Error("missing"); return files.get(path); },
     async move(from, to, { noOverwrite }) {
+      if (!files.has(from)) throw Error("missing");
+      if (nameTooLong(to)) throw Error("name too long");
       if (noOverwrite && files.has(to)) throw Error("exists");
       files.set(to, files.get(from));
       files.delete(from);
@@ -323,7 +377,25 @@ test("each saved picture gets a file name that is never used again, and is recor
   const dog = await savePicture({ ...base, name: "Dog", token: tokens("cccc3333", "dddd4444") });
   assert.equal(dog.filename, "Dog (dddd4444).png");
   assert.deepEqual([...m.files.get(`${FOLDER}/Dog (cccc3333).png`)], [1], "the other file is kept");
-  assert.equal([...m.files.keys()].some((k) => k.includes("partial")), false);
+  assert.equal([...m.files.keys()].some((k) => k.endsWith(".tmp")), false, "no temporary file is left");
+});
+
+test("file names fit in 255 bytes, and the temporary name is short", async () => {
+  const m = memoryFiles();
+  const base = { bytes: PNG, profileDir: "/p", pathUtils: m.pathUtils, ioUtils: m.ioUtils };
+  // 60 four-byte characters: the final name is exactly 255 bytes.
+  const wide = await savePicture({ ...base, name: "𝒜".repeat(80), token: tokens("hhhh8888") });
+  assert.equal(new TextEncoder().encode(wide.filename).length, 255);
+  assert.equal(wide.name, "𝒜".repeat(60));
+  // Hangul syllables take three times the bytes when decomposed (as macOS may
+  // store them): the label is cut so both forms fit.
+  const hangul = await savePicture({ ...base, name: "한".repeat(60), token: tokens("jjjj9999") });
+  const nfd = new TextEncoder().encode(hangul.filename.normalize("NFD")).length;
+  assert.ok(nfd <= 255, `decomposed name is ${nfd} bytes`);
+  assert.ok(hangul.name.length < 60 && /^한+$/.test(hangul.name), hangul.name);
+  assert.equal(ledgerOf(m).pictures[hangul.filename].label, hangul.name, "the recorded name is the one on disk");
+  assert.equal(fitLabelToFileName("Cat"), "Cat");
+  assert.equal(fitLabelToFileName("ab. ".repeat(80)).endsWith("."), false, "no trailing dot after cutting");
 });
 
 test("a failed save leaves no temporary file and no unrecorded picture", async () => {
@@ -356,6 +428,16 @@ test("a failed save leaves no temporary file and no unrecorded picture", async (
   controller.abort();
   assert.equal(await asyncCode(savePicture({ ...base, pathUtils: m5.pathUtils, ioUtils: m5.ioUtils, signal: controller.signal })), "cancelled");
   assert.equal(m5.files.size, 0);
+
+  // Cancelled (mod unloaded) while the temporary file was being written: the
+  // picture is not moved into place or recorded.
+  const m6 = memoryFiles();
+  const late = new AbortController();
+  const write = m6.ioUtils.write;
+  m6.ioUtils.write = async (...args) => { await write(...args); late.abort(); };
+  assert.equal(await asyncCode(savePicture({ ...base, pathUtils: m6.pathUtils, ioUtils: m6.ioUtils, signal: late.signal })), "cancelled");
+  assert.deepEqual(pictureFilesIn(m6), []);
+  assert.equal(m6.files.has(`/p/${LEDGER_FILENAME}`), false);
 });
 
 test("only pictures this picker added can be removed, and only while unchanged", async () => {
@@ -391,6 +473,82 @@ test("only pictures this picker added can be removed, and only while unchanged",
   // A second, stale prompt (another window) finds nothing to remove and changes nothing.
   assert.equal(await asyncCode(removePicture({ ...base, record })), "not-removable");
   assert.ok(m.files.has(`${FOLDER}/Manual.png`));
+});
+
+test("removal moves the file aside first, so a replacement is never deleted and a failure puts it back", async () => {
+  const m = memoryFiles();
+  const base = { profileDir: "/p", pathUtils: m.pathUtils, ioUtils: m.ioUtils };
+  const saved = await savePicture({ ...base, bytes: PNG, name: "Fox", token: tokens("kkkk2222") });
+  const record = { provider: "custom", pack: ADDED_PICTURES_PACK, path: saved.filename };
+  const other = bytes([...PNG, 9, 9]);
+
+  // Someone writes a new file at the same name while the moved file is checked.
+  const digest = async (data) => { m.files.set(saved.path, other); return sha256Hex(data); };
+  assert.deepEqual(await removePicture({ ...base, record, digest }), { label: "Fox" });
+  assert.deepEqual([...m.files.get(saved.path)], [...other], "the new file is kept");
+  assert.deepEqual(pictureFilesIn(m), [saved.filename], "the removed copy is gone, nothing hidden is left");
+
+  // The ledger can't be updated: the picture is put back, still owned.
+  const m2 = memoryFiles();
+  const base2 = { profileDir: "/p", pathUtils: m2.pathUtils, ioUtils: m2.ioUtils };
+  const kept = await savePicture({ ...base2, bytes: PNG, name: "Elk", token: tokens("mmmm3333") });
+  const record2 = { provider: "custom", pack: ADDED_PICTURES_PACK, path: kept.filename };
+  const writeUTF8 = m2.ioUtils.writeUTF8;
+  m2.ioUtils.writeUTF8 = async () => { throw Error("read-only"); };
+  assert.equal(await asyncCode(removePicture({ ...base2, record: record2 })), "remove-failed");
+  assert.deepEqual([...m2.files.get(kept.path)], [...PNG], "the picture is back in place");
+  assert.deepEqual(pictureFilesIn(m2), [kept.filename]);
+  m2.ioUtils.writeUTF8 = writeUTF8;
+  assert.equal(ownsPicture(await readLedger(base2), record2), true);
+});
+
+test("a damaged list of added pictures is kept aside and rebuilt safely, never silently replaced", async () => {
+  const m = memoryFiles();
+  const base = { profileDir: "/p", pathUtils: m.pathUtils, ioUtils: m.ioUtils };
+  const ledgerFile = `/p/${LEDGER_FILENAME}`;
+  const cat = await savePicture({ ...base, bytes: PNG, name: "Cat", token: tokens("nnnn4444") });
+  m.files.set(`${FOLDER}/Manual.png`, PNG);
+  const catRecord = { provider: "custom", pack: ADDED_PICTURES_PACK, path: cat.filename };
+
+  for (const damaged of ["{not json", JSON.stringify({ version: 2, pictures: {}, removed: [] }),
+    JSON.stringify({ version: 1, pictures: { "a.png": { label: "A", size: "1", sha256: "x" } }, removed: [] }),
+    JSON.stringify({ version: 1, pictures: {}, removed: ["../x"] }), JSON.stringify([])]) {
+    m.files.set(ledgerFile, damaged);
+    const read = await readLedger(base);
+    assert.equal(read.problem, "damaged", damaged);
+    assert.equal(ownsPicture(read, catRecord), false, "a damaged list owns nothing");
+  }
+
+  // The next add keeps the damaged file aside and starts a safe minimum.
+  const now = () => new Date("2026-12-07T21:00:00.000Z");
+  const dog = await savePicture({ ...base, bytes: PNG, name: "Dog", token: tokens("pppp5555"), now });
+  const aside = `${ledgerFile}.damaged-2026-12-07T21-00-00-000Z`;
+  assert.equal(m.files.get(aside), JSON.stringify([]), "the damaged file is kept as it was");
+  const rebuilt = ledgerOf(m);
+  assert.deepEqual(Object.keys(rebuilt.pictures), [dog.filename], "only the new picture is owned");
+  assert.deepEqual(rebuilt.removed, [cat.filename], "tag-shaped names stay reserved; hand-placed files are not listed");
+  assert.equal(await asyncCode(removePicture({ ...base, record: catRecord })), "not-removable",
+    "an earlier picture can't be removed any more, rather than risk the wrong file");
+  assert.ok(m.files.has(cat.path));
+  const again = await savePicture({ ...base, bytes: PNG, name: "Cat", token: tokens("nnnn4444", "qqqq6666") });
+  assert.equal(again.filename, "Cat (qqqq6666).png", "a reserved name is not reused");
+
+  // Can't be read at all, or can't be set aside: adding and removing stop with a message.
+  const m2 = memoryFiles();
+  const base2 = { profileDir: "/p", pathUtils: m2.pathUtils, ioUtils: m2.ioUtils };
+  m2.files.set(ledgerFile, "{not json");
+  m2.ioUtils.move = async () => { throw Error("read-only folder"); };
+  const error = await savePicture({ ...base2, bytes: PNG, name: "X", token: tokens("rrrr7777") }).catch((e) => e);
+  assert.equal(error.code, "ledger-unreadable");
+  assert.match(pictureErrorMessage(error), /zen-icons-added-pictures\.json/);
+  assert.equal(m2.files.get(ledgerFile), "{not json", "left as it was");
+  assert.deepEqual(pictureFilesIn(m2), []);
+  const m3 = memoryFiles();
+  const base3 = { profileDir: "/p", pathUtils: m3.pathUtils, ioUtils: m3.ioUtils };
+  m3.ioUtils.exists = async () => { throw Error("permission denied"); };
+  assert.equal((await readLedger(base3)).problem, "unreadable");
+  assert.equal(await asyncCode(savePicture({ ...base3, bytes: PNG, name: "X" })), "ledger-unreadable");
+  assert.equal(await asyncCode(removePicture({ ...base3, record: catRecord })), "ledger-unreadable");
 });
 
 test("a picture already removed in another window leaves the ledger quietly", async () => {
@@ -429,5 +587,11 @@ test("pictures added here form their own category", () => {
   });
   assert.deepEqual(labelled.records.map((r) => r.name), ["Red Apple", "Red Apple (k3j9x2a8)"],
     "the label is used for pictures added here only");
+  const unrecorded = buildCustomIconCatalog({
+    files: [{ relativePath: "Added Pictures/Red Apple (k3j9x2a8).png", size: 10, source: "a" },
+      { relativePath: "Added Pictures/Notes (draft).png", size: 10, source: "b" }],
+  });
+  assert.deepEqual(unrecorded.records.map((r) => r.name).sort(), ["Notes (draft)", "Red Apple"],
+    "without a record, a tagged name loses its tag; other names are left as they are");
   assert.equal(catalog.categoryMetadata["Added Pictures"].icon, "🖼️");
 });

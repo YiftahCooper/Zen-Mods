@@ -67,6 +67,9 @@ const MESSAGES = {
   credentials: "Web addresses with a user name or password can't be used.",
   "blocked-address":
     "That address is on this computer or your local network. Only public websites can be used.",
+  unverified:
+    "Zen Icons couldn't confirm that the address is a public website (for example because a proxy is in use), " +
+    "so nothing was downloaded. Save the picture and add it with From a File… instead.",
   "bad-redirect": "The website sent the download on to an address Zen Icons doesn't follow. Nothing was saved.",
   http: (status) => `The website answered with an error (${status}). Nothing was saved.`,
   timeout: `The website took longer than ${DOWNLOAD_TIMEOUT_MS / 1000} seconds. Nothing was saved.`,
@@ -79,6 +82,9 @@ const MESSAGES = {
   "not-removable": "Only pictures you added here can be removed here. Remove others from the folder.",
   changed: "That picture's file was changed after it was added, so it wasn't removed. Remove it from the folder instead.",
   "remove-failed": "The picture couldn't be removed.",
+  "ledger-unreadable":
+    "Zen Icons couldn't read or set aside its list of added pictures (zen-icons-added-pictures.json in your " +
+    "Zen profile), so it can't add or remove pictures now. Check that the file and the profile folder can be written.",
 };
 
 export function pictureErrorMessage(error) {
@@ -170,6 +176,8 @@ function ipv4Parts(text) {
   return parts.every((part) => part <= 255) ? parts : null;
 }
 
+// Every IPv4 range IANA's special-purpose registry lists as not globally
+// reachable, plus multicast.
 function publicIPv4([a, b, c]) {
   return !(
     a === 0 || // "this network"
@@ -179,9 +187,13 @@ function publicIPv4([a, b, c]) {
     (a === 169 && b === 254) || // link-local
     (a === 172 && b >= 16 && b <= 31) || // private
     (a === 192 && b === 0 && c === 0) || // protocol assignments
+    (a === 192 && b === 0 && c === 2) || // documentation (TEST-NET-1)
+    (a === 192 && b === 88 && c === 99) || // old 6to4 relays
     (a === 192 && b === 168) || // private
     (a === 198 && (b === 18 || b === 19)) || // benchmarking
-    a >= 224 // multicast and reserved
+    (a === 198 && b === 51 && c === 100) || // documentation (TEST-NET-2)
+    (a === 203 && b === 0 && c === 113) || // documentation (TEST-NET-3)
+    a >= 224 // multicast, reserved and broadcast
   );
 }
 
@@ -223,14 +235,18 @@ export function isPublicAddress(address) {
   // IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible addresses: judge the IPv4 part.
   if (g.slice(0, 5).every((x) => x === 0) && (g[5] === 0xffff || g[5] === 0))
     return publicIPv4([g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255]);
-  // NAT64 (64:ff9b::/96) carries an IPv4 address too.
+  // NAT64 (64:ff9b::/96) carries an IPv4 address too; the local-use NAT64
+  // prefix 64:ff9b:1::/48 is not global (left out below, outside 2000::/3).
   if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0))
     return publicIPv4([g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255]);
-  if ((g[0] & 0xfe00) === 0xfc00) return false; // unique local fc00::/7
-  if ((g[0] & 0xffc0) === 0xfe80) return false; // link-local fe80::/10
-  if ((g[0] & 0xffc0) === 0xfec0) return false; // old site-local fec0::/10
-  if ((g[0] & 0xff00) === 0xff00) return false; // multicast
+  // Only global unicast (2000::/3) is public. This leaves out unique-local,
+  // link-local, site-local, multicast, discard-only (100::/64), SRv6 (5f00::/16)
+  // and the rest of the unassigned space.
+  if ((g[0] & 0xe000) !== 0x2000) return false;
+  if (g[0] === 0x2001 && g[1] < 0x0200) return false; // IETF protocol assignments 2001::/23 (Teredo, benchmarking, ORCHID)
   if (g[0] === 0x2001 && g[1] === 0x0db8) return false; // documentation
+  if (g[0] === 0x2002) return false; // 6to4
+  if ((g[0] & 0xfff0) === 0x3ff0) return false; // documentation 3fff::/20
   return true;
 }
 
@@ -239,19 +255,31 @@ export function isPublicAddress(address) {
 // returns the host's addresses; `allowOrigin` is for tests only (see the
 // runtime: it comes from an environment variable, never from a setting).
 export function createAddressCheck({ resolve, allowOrigin = null }) {
-  return async (url) => {
+  return async (url, { signal = null } = {}) => {
     if (allowOrigin && url.origin === allowOrigin) return;
     const host = url.hostname.replace(/^\[|\]$/g, "");
     if (isLocalHostName(host)) throw new PictureError("blocked-address");
     let addresses;
     try {
-      addresses = await resolve(host);
-    } catch {
+      addresses = await resolve(host, { signal });
+    } catch (error) {
+      if (error instanceof PictureError && error.code === "cancelled") throw error;
       throw new PictureError("network");
     }
     if (!addresses?.length) throw new PictureError("network");
     if (!addresses.every(isPublicAddress)) throw new PictureError("blocked-address");
   };
+}
+
+// After connecting, before any of the response is used: the address actually
+// connected to must be public too. If it can't be known (a proxy other than
+// "direct" was used, or Firefox gives no address), the download is refused
+// rather than trusted. `allowed` is the test-only origin (see above).
+export function checkConnectedPeer({ remote, proxyType = null, allowed = false }) {
+  if (allowed) return;
+  if (proxyType && proxyType !== "direct") throw new PictureError("unverified");
+  if (!remote) throw new PictureError("unverified");
+  if (!isPublicAddress(remote)) throw new PictureError("blocked-address");
 }
 
 // "https://example.com/img/Red-Apple.png?x=1" gives "Red-Apple".
@@ -351,7 +379,16 @@ export async function downloadPicture(
   };
   try {
     for (let hop = 0; ; hop += 1) {
-      await checkAddress(url).catch((error) => {
+      // A stalled name lookup must not outlive the time limit or a cancel:
+      // the check gets the signal (the resolver cancels its lookup), and the
+      // wait itself ends when the signal aborts.
+      await Promise.race([
+        checkAddress(url, { signal: controller.signal }),
+        new Promise((resolve, reject) => {
+          if (controller.signal.aborted) reject(new PictureError("cancelled"));
+          controller.signal.addEventListener("abort", () => reject(new PictureError("cancelled")), { once: true });
+        }),
+      ]).catch((error) => {
         throw failure(error);
       });
       if (reason) throw new PictureError(reason);
@@ -466,46 +503,104 @@ export async function preparePicture(win, bytes, { maxBytes = MAX_PICTURE_BYTES 
 // --- The ledger: which files were added here ---------------------------------
 
 const emptyLedger = () => ({ version: 1, pictures: {}, removed: [] });
+const isPlainObject = (value) =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const isFilename = (name) => typeof name === "string" && name.length > 0 && !/[\\/]/.test(name);
 
 export function ledgerPath(profileDir, pathUtils) {
   return pathUtils.join(profileDir, LEDGER_FILENAME);
 }
 
-function normalizeLedger(value) {
+// The ledger as written by this mod, or null if anything about it is off. Only
+// this mod writes the file, so a ledger that doesn't match exactly is treated
+// as damaged as a whole, never trusted in part.
+export function validLedger(value) {
+  if (!isPlainObject(value) || value.version !== 1) return null;
+  if (!isPlainObject(value.pictures) || !Array.isArray(value.removed)) return null;
   const ledger = emptyLedger();
-  if (!value || typeof value !== "object") return ledger;
-  for (const [filename, entry] of Object.entries(value.pictures ?? {})) {
+  for (const [filename, entry] of Object.entries(value.pictures)) {
     if (
-      typeof filename === "string" && filename && !/[\\/]/.test(filename) &&
-      entry && typeof entry === "object" &&
-      typeof entry.label === "string" && Number.isFinite(entry.size) &&
-      typeof entry.sha256 === "string"
+      !isFilename(filename) || !isPlainObject(entry) ||
+      typeof entry.label !== "string" || !Number.isSafeInteger(entry.size) || entry.size < 0 ||
+      typeof entry.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(entry.sha256) ||
+      (entry.added != null && typeof entry.added !== "string")
     )
-      ledger.pictures[filename] = {
-        label: entry.label, size: entry.size, sha256: entry.sha256,
-        added: typeof entry.added === "string" ? entry.added : null,
-      };
+      return null;
+    ledger.pictures[filename] = {
+      label: entry.label, size: entry.size, sha256: entry.sha256, added: entry.added ?? null,
+    };
   }
-  if (Array.isArray(value.removed))
-    ledger.removed = value.removed.filter((name) => typeof name === "string");
+  if (!value.removed.every(isFilename)) return null;
+  ledger.removed = [...value.removed];
   return ledger;
 }
 
+// Reads the ledger. No file is a new, empty ledger. A file that can't be read
+// or isn't a valid ledger comes back empty with `problem` set ("unreadable" or
+// "damaged"): it owns nothing, so nothing can be removed, and it is never
+// written over (see ledgerForChange).
 export async function readLedger({ profileDir, pathUtils, ioUtils }) {
   const path = ledgerPath(profileDir, pathUtils);
+  let text;
   try {
     if (!(await ioUtils.exists(path))) return emptyLedger();
-    return normalizeLedger(JSON.parse(await ioUtils.readUTF8(path)));
   } catch {
-    // An unreadable ledger only means the pictures can't be removed from the
-    // picker any more; they still show. It is replaced on the next save.
-    return emptyLedger();
+    return { ...emptyLedger(), problem: "unreadable" };
   }
+  try {
+    text = await ioUtils.readUTF8(path);
+  } catch {
+    return { ...emptyLedger(), problem: "damaged" };
+  }
+  let ledger = null;
+  try {
+    ledger = validLedger(JSON.parse(text));
+  } catch {}
+  return ledger ?? { ...emptyLedger(), problem: "damaged" };
 }
 
 async function writeLedger(ledger, { profileDir, pathUtils, ioUtils }) {
   const path = ledgerPath(profileDir, pathUtils);
-  await ioUtils.writeUTF8(path, JSON.stringify(ledger, null, 1), { tmpPath: `${path}.tmp` });
+  const { problem, ...clean } = ledger;
+  await ioUtils.writeUTF8(path, JSON.stringify(clean, null, 1), { tmpPath: `${path}.tmp` });
+}
+
+// A file name this mod gives a saved picture: "<label> (<8-letter tag>).png".
+export const ADDED_PICTURE_NAME = /^(.+) \(([a-km-z2-9]{8})\)\.png$/;
+
+// The ledger, ready to be changed (only inside withLedger). A damaged ledger is
+// kept beside it as "<name>.damaged-<time>" and replaced by a safe minimum
+// rebuilt from the folder: every file with a tag-shaped name keeps its name
+// reserved (never reused), but none is marked as added here, so none can be
+// removed from the picker. A ledger that can't be read or set aside stops the
+// change with a plain message.
+async function ledgerForChange(files, { now = () => new Date() } = {}) {
+  const ledger = await readLedger(files);
+  if (!ledger.problem) return ledger;
+  if (ledger.problem !== "damaged") throw new PictureError("ledger-unreadable");
+  const { profileDir, pathUtils, ioUtils } = files;
+  const path = ledgerPath(profileDir, pathUtils);
+  const stamp = now().toISOString().replace(/[:.]/g, "-");
+  try {
+    await ioUtils.move(path, `${path}.damaged-${stamp}`, { noOverwrite: true });
+  } catch {
+    throw new PictureError("ledger-unreadable");
+  }
+  const rebuilt = emptyLedger();
+  try {
+    const folder = addedPicturesFolder(profileDir, pathUtils);
+    if (await ioUtils.exists(folder)) {
+      for (const child of await ioUtils.getChildren(folder)) {
+        const name = child.split(/[\\/]/).at(-1);
+        if (ADDED_PICTURE_NAME.test(name)) rebuilt.removed.push(name);
+      }
+    }
+    await writeLedger(rebuilt, files);
+  } catch {
+    throw new PictureError("ledger-unreadable");
+  }
+  console.warn(`Zen Icons: the list of added pictures was damaged; it was kept as ${LEDGER_FILENAME}.damaged-${stamp} and a new one was started.`);
+  return rebuilt;
 }
 
 // Saves and removals in this window run one after another.
@@ -537,11 +632,26 @@ export async function sha256Hex(bytes, cryptoImpl = globalThis.crypto) {
 
 const cancelledError = () => new PictureError("cancelled");
 
+// File names are limited to 255 bytes on Linux and macOS. The label is cut
+// (whole characters) so "<label> (<tag>).png" fits, in both the composed form
+// and the decomposed form macOS may store.
+const MAX_FILENAME_BYTES = 255;
+const TAG_SUFFIX_BYTES = " (12345678).png".length;
+const utf8Length = (text) => new TextEncoder().encode(text).length;
+export function fitLabelToFileName(label, reservedBytes = TAG_SUFFIX_BYTES) {
+  const fits = (text) =>
+    Math.max(utf8Length(text), utf8Length(text.normalize("NFD"))) + reservedBytes <= MAX_FILENAME_BYTES;
+  const chars = [...label];
+  while (chars.length > 1 && !fits(chars.join(""))) chars.pop();
+  return chars.join("").replace(/[.\s]+$/, "") || "Picture";
+}
+
 // Saves under a new file name, "<name> (<token>).png", that has never been used
 // (not on disk, not in the ledger, not removed before), and records it in the
-// ledger. The bytes are written to a temporary name the scanner ignores and
-// moved into place, so a half-written picture never shows; on any failure
-// the temporary file and the picture are removed again.
+// ledger. The bytes are written to a short temporary name the scanner ignores
+// and moved into place, so a half-written picture never shows; on any failure
+// the temporary file and the picture are removed again. A cancel (window or
+// mod closed) stops it up to the final move.
 export async function savePicture({
   bytes,
   name,
@@ -557,11 +667,11 @@ export async function savePicture({
   const files = { profileDir, pathUtils, ioUtils };
   const root = pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME);
   const folder = addedPicturesFolder(profileDir, pathUtils);
-  const label = cleanPictureName(name);
+  const label = fitLabelToFileName(cleanPictureName(name));
   const sha256 = await digest(bytes);
   return withLedger(async () => {
     if (signal?.aborted) throw cancelledError();
-    const ledger = await readLedger(files);
+    const ledger = await ledgerForChange(files, { now });
     const used = new Set([...Object.keys(ledger.pictures), ...ledger.removed].map((n) => n.toLowerCase()));
     let pending = null;
     let target = null;
@@ -578,8 +688,9 @@ export async function savePicture({
         if (await ioUtils.exists(candidate)) continue;
         if (signal?.aborted) throw cancelledError();
         target = candidate;
-        pending = `${candidate}.zen-icons-partial-${id}`;
+        pending = pathUtils.join(folder, `.adding-${id}.tmp`);
         await ioUtils.write(pending, bytes, { mode: "create" });
+        if (signal?.aborted) throw cancelledError();
         await ioUtils.move(pending, target, { noOverwrite: true });
         moved = true;
         pending = null;
@@ -624,10 +735,14 @@ export function ownsPicture(ledger, record) {
   return isRemovablePicture(record) && Object.hasOwn(ledger?.pictures ?? {}, record.path);
 }
 
-// Removes a picture added here. At the moment of removal the ledger is read
-// again and the file must still be the one that was saved (same size and
-// SHA-256); a file changed by hand is left alone. A file already gone (removed
-// in another window) only leaves the ledger.
+// Removes a picture added here. The ledger is read again, the file is first
+// moved to a hidden name in the same folder (one atomic rename), and only that
+// moved file is checked: it must be the one that was saved (same size and
+// SHA-256). Then the ledger is updated and the moved file deleted. If the check
+// or the ledger update fails, the file is moved back. So a file someone puts
+// in its place during the check is never deleted, and a failure never leaves
+// the picture gone. A file already gone (removed in another window) only
+// leaves the ledger.
 export async function removePicture({
   record,
   profileDir,
@@ -635,32 +750,52 @@ export async function removePicture({
   ioUtils,
   isSymlinkFor = () => false,
   digest = (data) => sha256Hex(data),
+  token = () => randomToken(),
 }) {
   if (!isRemovablePicture(record)) throw new PictureError("not-removable");
   const files = { profileDir, pathUtils, ioUtils };
   return withLedger(async () => {
-    const ledger = await readLedger(files);
+    const ledger = await ledgerForChange(files);
     const entry = ledger.pictures[record.path];
     if (!entry) throw new PictureError("not-removable");
     const root = pathUtils.join(profileDir, CUSTOM_ICON_DIRECTORY_NAME);
     const folder = addedPicturesFolder(profileDir, pathUtils);
     const target = pathUtils.join(folder, record.path);
+    const staged = pathUtils.join(folder, `.removing-${token()}.tmp`);
+    let isStaged = false;
+    const putBack = async () => {
+      if (!isStaged) return;
+      try {
+        await ioUtils.move(staged, target, { noOverwrite: true });
+        isStaged = false;
+      } catch {}
+    };
     try {
       refuseLinks([root, folder, target], isSymlinkFor);
       if (await ioUtils.exists(target)) {
-        const stat = await ioUtils.stat(target);
+        await ioUtils.move(target, staged, { noOverwrite: true });
+        isStaged = true;
+        refuseLinks([staged], isSymlinkFor);
+        const stat = await ioUtils.stat(staged);
         if (stat.type !== "regular" || stat.size !== entry.size) throw new PictureError("changed");
-        if ((await digest(await ioUtils.read(target))) !== entry.sha256) throw new PictureError("changed");
-        await ioUtils.remove(target);
+        if ((await digest(await ioUtils.read(staged))) !== entry.sha256) throw new PictureError("changed");
       }
       delete ledger.pictures[record.path];
       if (!ledger.removed.includes(record.path)) ledger.removed.push(record.path);
       await writeLedger(ledger, files);
-      return { label: entry.label };
     } catch (error) {
+      await putBack();
       if (error instanceof PictureError) throw error;
       throw new PictureError("remove-failed");
     }
+    // Recorded as removed: delete the hidden copy. If that fails, the file
+    // stays hidden (the scanner ignores it) and the picture is still gone.
+    if (isStaged) {
+      try {
+        await ioUtils.remove(staged);
+      } catch {}
+    }
+    return { label: entry.label };
   });
 }
 

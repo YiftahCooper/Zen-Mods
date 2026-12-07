@@ -25,7 +25,10 @@ fingerprint of each file. Pictures directly in **Added Pictures** are shown
 under a category of the same name (not **Other**). Only pictures listed in
 that file, and unchanged since, can be removed from the picker (right-click,
 **Remove**); a file you put in **Added Pictures** yourself is listed but is
-removed in the folder. Folders you make inside it become categories, as in any
+removed in the folder. If that file is damaged, Zen Icons keeps it beside the
+new one as `zen-icons-added-pictures.json.damaged-<date>`; pictures added before
+keep their names (the tag is dropped) but are then removed in the folder.
+Folders you make inside it become categories, as in any
 pack. Files you copy into a pack yourself are used as they are.
 
 ## Where packs go

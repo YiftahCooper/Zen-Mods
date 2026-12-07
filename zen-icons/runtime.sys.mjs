@@ -1807,6 +1807,7 @@ export function initializeZenIcons(browserWindow) {
     ioUtils: IOUtils,
     isSymlinkFor,
     digest: (data) => sha256Hex(data, browserWindow.crypto),
+    token: () => randomToken(browserWindow.crypto),
   });
   const currentRecords = () => {
     const liveNativeValues = [
@@ -1871,7 +1872,6 @@ export function initializeZenIcons(browserWindow) {
       bytes: prepared.bytes,
       name,
       ...pictureFiles(),
-      token: () => randomToken(browserWindow.crypto),
       signal,
     });
     await rescanCustomCatalog();
