@@ -49,6 +49,7 @@
   const positions = new Map();      // page tab -> [x, y], 0..1 across the content area
   const closingPages = new WeakSet();
   let incoming = null;              // { page, home, bubble } while Minimise animates
+  let swapping = null;              // the page a swap is about to open; its spot is free
   let layer = null, menu = null, menuPage = null;
   let shownHome = null, frame = 0, closing = false, destroyed = false, started = false, minimising = false;
   const ownShows = new WeakSet();   // pages this mod is un-hiding itself
@@ -170,32 +171,40 @@
     return Number.isFinite(x) && Number.isFinite(y) ? [clamp(x), clamp(y)] : null;
   }
   // A free spot for a new bubble on this tab: where you last dropped a bubble (on side fx),
-  // or the nearest spot below (then above) it that no other bubble covers.
-  function freeSpot(home, rect, fx = prefs.x) {
+  // or else the nearest height on that side that no other bubble covers: just below or just
+  // above a bubble already there, or the top or bottom of the edge. `except` is a bubble
+  // about to open as a Glance (a swap), whose spot counts as free.
+  function freeSpot(home, rect, fx = prefs.x, except = null) {
     const size = prefs.size;
     const [, sy] = spans(rect);
-    const taken = [...pages].filter(([p, h]) => h === home && positions.has(p))
-      .map(([p]) => toPixels(rect, positions.get(p)));
-    const step = (size + GAP) / sy;
-    for (const dir of [1, -1]) {
-      for (let fy = prefs.y; fy >= 0 && fy <= 1; fy += dir * step) {
-        const [x, y] = toPixels(rect, [fx, fy]);
-        if (!taken.some(([tx, ty]) => Math.abs(tx - x) < size && Math.abs(ty - y) < size)) return [fx, fy];
-      }
+    const [x, y] = toPixels(rect, [fx, prefs.y]);
+    const top = rect.top + MARGIN;
+    const taken = [...pages].filter(([p, h]) => h === home && p !== except && positions.has(p))
+      .map(([p]) => toPixels(rect, positions.get(p)))
+      .filter(([tx]) => Math.abs(tx - x) < size);
+    const free = ty => !taken.some(([, ty2]) => Math.abs(ty2 - ty) < size);
+    if (free(y)) return [fx, prefs.y];
+    // Prefer the usual gap between bubbles; touching is better than covering one.
+    for (const gap of [GAP, 0]) {
+      const best = [top, top + sy, ...taken.flatMap(([, ty]) => [ty + size + gap, ty - size - gap])]
+        .filter(ty => ty >= top - 0.5 && ty <= top + sy + 0.5 && free(ty))
+        .sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0];
+      if (best !== undefined) return [fx, clamp((best - top) / sy)];
     }
     return [fx, prefs.y];
   }
   // A new bubble must not cover the Glance's own buttons: when they are on the right of the
   // Glance (Zen's default with the sidebar on the left, or Glance Controls set so), a bubble
-  // that would start on the right half starts at the same place on the left half instead.
-  // Bubbles already placed, and bubbles you move, stay where they are.
+  // that would start on the right half starts on the left edge instead, at the same height.
+  // A start on the left half stays where you last dropped a bubble. Bubbles already placed,
+  // and bubbles you move, stay where they are.
   function newBubbleSide() {
     if (prefs.x <= 0.5) return prefs.x;
     const wrapper = G.browserWrapper;
     const column = wrapper?.querySelector(`.${CONTAINER}`);
     if (!column || ![...column.children].some(b => b.getBoundingClientRect().width > 0)) return prefs.x;
     const c = column.getBoundingClientRect(), w = wrapper.getBoundingClientRect();
-    return c.left + c.width / 2 > w.left + w.width / 2 ? 1 - prefs.x : prefs.x;
+    return c.left + c.width / 2 > w.left + w.width / 2 ? 0 : prefs.x;
   }
   // After the size changed: if this bubble now overlaps one already placed, move it to the
   // nearest free spot just above or below one of them (same side, so it stays in its column).
@@ -312,7 +321,7 @@
       layer.style.setProperty('--glance-bubble-size', `${prefs.size}px`);
       layer.hidden = false;
       const rect = area();
-      const spot = freeSpot(home, rect, newBubbleSide());
+      const spot = freeSpot(home, rect, newBubbleSide(), swapping);
       bubble = makeBubble(page);
       incoming = { page, home, bubble };
       layer.append(bubble);
@@ -397,7 +406,14 @@
     if (selected !== home) {
       // A Glance is open over the home tab: swap it with this bubble.
       if (!(selected.hasAttribute('zen-glance-tab') && G.getTabOrGlanceParent(selected) === home)) return null;
-      if (!(await minimise())) return null;
+      swapping = page;
+      let minimised;
+      try {
+        minimised = await minimise();
+      } finally {
+        swapping = null;
+      }
+      if (!minimised) return null;
       if (!pages.has(page)) return null; // closed meanwhile
     }
     const data = contentPoint(from);

@@ -121,7 +121,7 @@ runs its own local test pages, then four browser sessions: the main checks, a re
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
 passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux), 50 of 50 on 2026-12-07 (Zen
 1.25.1b, with the split view checks of 0.1.10 and the refused-hide check of 0.1.11), and
-56 of 56 with 0.1.12 (Round 2).
+60 of 60 with 0.1.12 (Round 2, after its review).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -262,7 +262,7 @@ window (both mods load, no errors).
   the panel's centre; geometry, so it works with Zen's own placement, Glance Controls and
   right-to-left Zen). When the column is on the right and the new-bubble spot
   (`glance.bubbles.position`, last drop) is on the right half, the new bubble starts at
-  the mirrored place on the left half (`1 - x`; with snapping, the left edge). Bubbles with
+  the left edge (`x = 0`, same height). A start on the left half is kept. Bubbles with
   a saved position never move. This includes the swap: clicking a bubble with a Glance
   open minimises that Glance first, and its bubble also starts on the left. With Zen's
   defaults (tabs on the left, buttons on the right) this means new bubbles now start on
@@ -283,6 +283,29 @@ window (both mods load, no errors).
   before clicking (it could fail on timing).
 - **Loading ring in dark mode** (b12): unchanged, as the owner decided. Pictures of the
   ring in light and dark Zen on light and dark pages are in the Round 2 report.
+
+### Review of 0.1.12 (Codex, 2026-12-07), fixed before release
+
+Each was reproduced in a disposable Zen 1.25.1b first, and has a native check.
+- **A free drop just right of the middle started the next bubble in the middle.** The first
+  version mirrored the start (`1 - x`): with snapping off, a drop at 51% across gave 49%.
+  A start on the right half now goes to the left edge (`x = 0`). A drop on the left half
+  is still where the next bubble starts: it is clear of the buttons, and the README
+  promises new bubbles start near where you last dropped one (the review asked for the
+  left edge there too; kept on purpose).
+- **The free-spot search could cover a bubble while a spot was free.** It stepped one
+  bubble-and-gap at a time from the start height, so a gap off that grid was missed and it
+  fell back to the start, on top of a bubble (reproduced with three 80 px bubbles placed
+  by dragging: the fourth landed on the first). `freeSpot()` now tries the start, then
+  every height just above or below a bubble in that column and the top and bottom of the
+  edge, nearest first: with the usual 8 px gap, else touching.
+- **Swap:** the Glance being minimised by a swap ignores the clicked bubble's spot, so it
+  lands where that bubble was (`swapping`, set around `minimise()` in `restore()`).
+- README: Minimise is found by its icon (it starts at the bottom, Glance Controls can move
+  it), and "same height" became "about the same height".
+- Native suite: 60 of 60 (four new checks: drop at 51% starts at the left edge; drop at 30%
+  kept; the swap lands in the clicked bubble's place; no covering with three placed 80 px
+  bubbles).
 
 ## Owner requests on 0.1.4 (2026-12-04), in 0.1.5
 

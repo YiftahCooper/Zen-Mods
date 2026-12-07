@@ -623,6 +623,58 @@ def run_checks(z):
           r['buttons3'] == 'right' and r['swap']['open'] and r['swap']['p3hidden'] and (r['swap']['p3'] or '').startswith('0,')
           and r['swap']['glances'] == 1 and r['swap']['bubbles'] == 'p1,p3', r)
 
+    # Where new bubbles start (review of 0.1.12): a free drop just right of the middle starts
+    # the next bubble on the left edge, not mirrored into the middle; a drop on the left half
+    # is kept. The search for a free spot finds a gap off its usual spacing instead of
+    # covering a bubble. A swap puts the minimised Glance in the clicked bubble's place.
+    r = js('''const P = Services.prefs;
+        const where = p => SessionStore.getCustomTabValue(p, 'glance-bubbles-position');
+        const out = {};
+        const h = await T.home(arguments[0]);
+        P.setBoolPref('glance.bubbles.snap', false);
+        P.setStringPref('glance.bubbles.position', '0.51,0.3');
+        const p1 = await T.glance(arguments[1]); await T.clickMinimise(); await sleep(200); out.justRight = where(p1);
+        P.setStringPref('glance.bubbles.position', '0.3,0.6');
+        const p2 = await T.glance(arguments[2]); await T.clickMinimise(); await sleep(200); out.leftHalf = where(p2);
+        P.clearUserPref('glance.bubbles.snap');
+        for (const p of [p1, p2]) await gGlanceBubbles.closePage(p);
+        // Swap in place: the open Glance becomes a bubble where the clicked one was.
+        P.setStringPref('glance.bubbles.position', '0,0.3');
+        const p3 = await T.glance(arguments[3]); await T.clickMinimise(); await sleep(200); out.clicked = where(p3);
+        const p4 = await T.glance(arguments[4]);
+        await T.click(T.bubbles().find(b => b._page === p3));
+        await until(() => p3.hasAttribute('zen-glance-tab') && !G._animating && !G.animatingOpen); await sleep(300);
+        out.swapped = where(p4);
+        G.closeGlance({}); await sleep(500);
+        await gGlanceBubbles.closePage(p4);
+        // 80 px bubbles placed so the only free spot on the left edge is off the usual spacing.
+        const [w0, h0] = [outerWidth, outerHeight];
+        window.resizeTo(1000, 480); await sleep(900);
+        P.setIntPref('glance.bubbles.bubble-size', 80); P.setStringPref('glance.bubbles.position', '0,0.5'); await sleep(200);
+        const area = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect(), top0 = area.top + 12;
+        const tops = () => T.bubbles().map(b => b.getBoundingClientRect().top - top0);
+        const ps = [];
+        for (const n of [5, 6, 7]) { ps.push(await T.glance(arguments[n])); await T.clickMinimise(); await sleep(200); }
+        const [, b, c] = ps.map(p => T.bubbles().find(x => x._page === p));
+        await T.drag(b, 0, 300 - (b.getBoundingClientRect().top - top0)); await sleep(300);
+        await T.drag(c, 0, 20 - (c.getBoundingClientRect().top - top0)); await sleep(300);
+        P.setStringPref('glance.bubbles.position', '0,0.5');
+        ps.push(await T.glance(arguments[8])); await T.clickMinimise(); await sleep(300);
+        const t = tops(), last = T.bubbles().findIndex(x => x._page === ps[3]);
+        out.tops = t.map(Math.round);
+        out.covers = t.some((y, i) => i !== last && Math.abs(y - t[last]) < 79.5);
+        for (const p of ps) await gGlanceBubbles.closePage(p);
+        P.clearUserPref('glance.bubbles.bubble-size'); P.clearUserPref('glance.bubbles.position');
+        window.resizeTo(w0, h0); await sleep(600);
+        await T.closeAll(); return out;''',
+        *[BASE + f'/start-{i}' for i in range(9)])
+    check('a free drop just right of the middle starts the next bubble on the left edge, not in the middle',
+          (r['justRight'] or '').startswith('0,'), r)
+    check('a free drop on the left half is where the next bubble starts', (r['leftHalf'] or '').startswith('0.3,'), r)
+    check('a swap puts the minimised Glance in the clicked bubble\'s place', r['swapped'] == r['clicked'] and r['clicked'], r)
+    check('a new bubble finds a free spot off the usual spacing instead of covering another',
+          len(r['tops']) == 4 and not r['covers'], r)
+
     errors = js('''return Services.console.getMessageArray().filter(m => m instanceof Ci.nsIScriptError && !(m.flags & 1)
         && /glance-bubbles/.test(m.sourceName + ' ' + m.errorMessage)).map(m => m.errorMessage);''')
     check('no errors from the mod in the Browser Console', not errors, errors)

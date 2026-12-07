@@ -31,9 +31,10 @@ Mods** in the list on the left.
 
 ## Using it
 
-**Minimise a Glance.** Click **Minimise**, the bottom button beside the Glance (two
-arrows pointing at a line). The Glance shrinks into a circle and lands as a bubble at the
-edge of the page. ([Glance Controls](../glance-controls/) can move or hide this button.)
+**Minimise a Glance.** Click **Minimise**, the button with two arrows pointing at a line
+beside the Glance; it starts at the bottom of the column. The Glance shrinks into a circle
+and lands as a bubble at the edge of the page. ([Glance Controls](../glance-controls/) can
+move or hide this button.)
 
 ![The right part of an open Glance and its button column: Close, Expand, Split, and Minimise at the bottom](screenshots/minimise-button.png)
 
@@ -46,7 +47,7 @@ finishes, the bubble pulses twice.
 
 **Bring the page back.** Click the bubble and the page opens again as a Glance over the
 same tab. A tab shows one Glance at a time: if another Glance is already open there, the
-two swap places, and the open one becomes a bubble.
+two swap places: the open one becomes a bubble where the one you clicked was.
 
 **Move bubbles.** Drag a bubble anywhere. When you let go it snaps to the nearest side
 (left or right), at the height you dropped it. Each bubble keeps its own place, even
@@ -55,8 +56,9 @@ spot above or below the bubbles already there.
 
 New bubbles keep clear of the Glance's buttons. When the buttons are on the right of the
 Glance (where Zen puts them when your tabs are on the left), a new bubble that would
-start on the right starts on the left instead, at the same height. Bubbles you have
-placed stay where they are.
+start on the right half starts at the left edge instead, at about the same height (a
+little higher or lower if another bubble is there). Bubbles you have placed stay where
+they are.
 
 **Close a page.** Point at its bubble and click the small × on its corner. The page closes
 straight away. Only a page that would ask "Leave this page?" (for example a half-filled
