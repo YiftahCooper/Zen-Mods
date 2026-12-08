@@ -74,4 +74,3 @@ export function initializeLegacySettings(prefs){
  prefs.setStringPref(SETTINGS_PREF,encoded);
  return {imported:true};
 }
-
