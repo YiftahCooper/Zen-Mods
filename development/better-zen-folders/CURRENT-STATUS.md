@@ -4,6 +4,51 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.36: undo brings subfolders back (unreleased, on branch `bzf/nested-undo-v3`)
+
+- **Ctrl+Shift+T brings a deleted folder back with its subfolders**, built on 0.3.35.
+  Firefox's recording of the delete is left exactly as in 0.3.35: one closed group
+  with every tab of the subtree, each tab filed under its direct folder. On undo
+  Firefox rebuilds only the outer group and reopens the subfolder tabs loose and
+  unloaded, so the mod never saw them. Now, when the mod turns the restored group
+  back into a folder, it also takes the loose tabs Firefox opened in the same
+  synchronous step (`TabOpen` before the group's `TabGroupCreate`) whose folder notes
+  place them below that folder, and rebuilds their subfolders from the notes
+  (`nestedRestoreEntries`). All or none: any doubt about one of them (loaded, in a
+  group or split view, a duplicate, an unreadable note, another place for the folder,
+  a live subfolder, notes that disagree about which folder it is) leaves them all
+  loose, as in 0.3.35.
+- Why this design, and what was tried before (the 0.3.34 collector override, held
+  after three Codex rounds): `NESTED-UNDO-OPTIONS.md`.
+- **Limits, as in 0.3.35:** if the folder's last kept tab sat in a subfolder,
+  Ctrl+Shift+T reopens nothing (Firefox asks for the subfolder's group, which it never
+  recorded); the question then names History › Recently Closed Tabs, which works.
+  With other synced windows open, Zen's sync clears Firefox's last-closed group, so
+  Ctrl+Shift+T reopens one tab, and it leaves empty copies of the folder in Recently
+  Closed: with two windows the first Outer entry brought the tree back (`sync2`,
+  `menu2`), with three windows or a re-delete it reopened nothing (`three`,
+  `redelete`; 0.3.35 gives exactly the same). So with other windows the question
+  promises no single step and the README advises deleting with one window open.
+  Split views inside: Ctrl+Shift+T brings back nothing, as on 0.3.35.
+- **"Leave page?" tabs no longer break the restore** (carried over from 0.3.34): when
+  notes disagree only about a folder's look or place, the snapshot most tabs carry
+  wins and every tab keeps its own path. Needed here because a subfolder tab's note
+  holds an older copy of the outer folder's neighbours.
+- Native checks: `tools/nested_undo_native.py` (it compares Firefox's records with
+  `main`'s field by field, including Codex's re-entrant listener and read-only
+  results).
+- **Left as it was (pre-existing since 0.3.19):** `browserSynchronizedWindows`
+  requires `__SSi`, which Zen 1.25 windows don't have, so it only ever returns the
+  current window. The saved address of a folder tab is not affected: it goes through
+  Zen's `gZenWindowSync.setPinnedInitialState`, which writes it in every synced
+  window. Read from the code, not tested: with two or more synced windows, what the
+  helper misses is the other windows' copies for Folder URL Pins' own intent records
+  (Pin URL or Unpin URL is recorded on this window's tab only), its "conflicting
+  choice" check, the cleanup of a duplicated tab's state, and the folder-id check
+  when the mod rebuilds a folder (only this window is searched for an id in use).
+  Fixing it means switching on multi-window code that hasn't run on Zen 1.25, which
+  needs its own tests.
+
 ## 0.3.35: one control per feature (unreleased, on branch `round4/bzf-main`)
 
 - Built on 0.3.33 from `main`, without 0.3.34: Ctrl+Shift+T and the delete question

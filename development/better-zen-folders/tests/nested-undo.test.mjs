@@ -1,0 +1,373 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  browserOtherSynchronizedWindowCount,
+  canonicalizeFolderSnapshotsById,
+  folderDeletionQuestion,
+  nestedUndoEligibility,
+  nestedUndoWouldRestore,
+} from "../scripts/better-zen-folders.uc.mjs";
+import { makeLazyDeletedGroupRestoreFixture } from "./fakes.mjs";
+
+// Nested-folder undo, restore side (0.3.36): Firefox's recording of the delete
+// is left alone; the rebuild of the restored group also takes the loose
+// subfolder tabs Firefox reopened in the same step.
+
+
+// --- A small fake sidebar: folders hold tabs and folders; `tabs` is recursive, as in Zen.
+
+function makeTab(label, { attrs = [], pinned = true, ...rest } = {}) {
+  return { localName: "tab", label, pinned, group: null, hasAttribute: name => attrs.includes(name), ...rest };
+}
+
+function makeFolder(id, children = [], extra = {}) {
+  const folder = {
+    id, label: id, isZenFolder: true, isConnected: true, group: null, children, ...extra,
+    get tabs() {
+      return this.children.flatMap(item => item.isZenFolder ? item.tabs : [item]);
+    },
+    get allItemsRecursive() {
+      return this.children.flatMap(item => item.isZenFolder ? [item, ...item.allItemsRecursive] : [item]);
+    },
+  };
+  for (const child of children) child.group = folder;
+  return folder;
+}
+
+// Outer{A, Sub{B, Deep{C}, D}, E}
+function deepTree() {
+  const tabs = Object.fromEntries(["A", "B", "C", "D", "E"].map(label => [label, makeTab(label)]));
+  const deep = makeFolder("deep", [tabs.C]);
+  const sub = makeFolder("sub", [tabs.B, deep, tabs.D]);
+  const outer = makeFolder("outer", [tabs.A, sub, tabs.E]);
+  return { outer, sub, deep, tabs };
+}
+
+
+// --- Eligibility (used by the question): anything unusual is not promised.
+
+test("0.3.36: nested undo acts only on a plain nested folder of pinned folder tabs", () => {
+  const { outer, sub } = deepTree();
+  const plan = nestedUndoEligibility(outer, {});
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.nested.map(({ tab }) => tab.label), ["B", "C", "D"]);
+  assert.deepEqual(plan.subfolders.map(folder => folder.id), ["sub", "deep"]);
+  assert.equal(nestedUndoEligibility(sub, {}).ok, true, "a subfolder with its own subfolder qualifies too");
+
+  const cases = [
+    ["not a folder", () => ({ ...deepTree().outer, isZenFolder: false })],
+    ["live folder", () => Object.assign(deepTree().outer, { isLiveFolder: true })],
+    ["no subfolders", () => makeFolder("flat", [makeTab("A")])],
+    ["live subfolder", () => { const t = deepTree(); t.deep.isLiveFolder = true; return t.outer; }],
+    ["split view", () => { const t = deepTree(); t.sub.children.push(Object.assign(makeTab("W"), { isSplitViewWrapper: true })); return t.outer; }],
+    ["split view", () => { const t = deepTree(); t.tabs.B.splitview = {}; return t.outer; }],
+    ["split view", () => {
+      // Zen 1.25: the split is a tab group (not a folder) inside the subfolder.
+      const t = deepTree();
+      const split = { localName: "tab-group", isZenFolder: false, group: t.sub, hasAttribute: name => name === "split-view-group" };
+      t.tabs.B.group = split;
+      t.sub.children[0] = Object.assign(split, { tabs: [t.tabs.B] });
+      return t.outer;
+    }],
+    ["tab kind", () => { const t = deepTree(); t.tabs.C.pinned = false; return t.outer; }],
+    ["tab kind", () => { const t = deepTree(); t.tabs.D.hasAttribute = name => name === "zen-essential"; return t.outer; }],
+    ["tab kind", () => { const t = deepTree(); t.tabs.B.hasAttribute = name => name === "zen-glance-tab"; return t.outer; }],
+    ["tab kind", () => { const t = deepTree(); t.tabs.A.closing = true; return t.outer; }],
+    ["no tabs in subfolders", () => {
+      const empty = makeTab("blank", { attrs: ["zen-empty-tab"] });
+      return makeFolder("outer", [makeTab("A"), makeFolder("sub", [empty])]);
+    }],
+  ];
+  for (const [reason, build] of cases) {
+    assert.equal(nestedUndoEligibility(build(), { isSplitViewWrapper: item => item?.isSplitViewWrapper === true }).reason, reason);
+  }
+  assert.equal(nestedUndoEligibility(outer, { isSavedGroup: id => id === "outer" }).reason, "saved group");
+  assert.equal(nestedUndoEligibility({ get isZenFolder() { throw new Error("gone"); } }).reason, "unreadable");
+});
+
+test("0.3.36: the question's promise also needs Firefox's undo list", () => {
+  const { outer } = deepTree();
+  assert.equal(nestedUndoWouldRestore(outer, {}), true);
+  assert.equal(nestedUndoWouldRestore(outer, { undoEnabled: () => false }), false);
+  assert.equal(nestedUndoWouldRestore(outer, { undoEnabled: () => { throw new Error("gone"); } }), false);
+  assert.equal(nestedUndoWouldRestore(makeFolder("flat", [makeTab("A")]), {}), false);
+});
+
+
+// --- The restore step.
+
+// Firefox's undo, as the mod sees it: every tab is announced (TabOpen) in one
+// synchronous step, then the group is created; the rebuild runs later.
+async function undoStep(fixture, { opened = [...fixture.tabs, ...fixture.looseTabs] } = {}) {
+  for (const tab of opened) fixture.manager.noteOpenedTab({ target: tab });
+  fixture.manager.captureNativeGroupCreate({ target: fixture.nativeGroup });
+  await Promise.resolve();
+  fixture.flushDeferred();
+  await fixture.manager.queue;
+}
+
+const subTabIds = fixture => fixture.directTabIds("folder-sub");
+const looseIds = fixture => fixture.looseRoot.items.map(tab => tab.id);
+const setNote = (fixture, tab, mutate) => {
+  const record = JSON.parse(fixture.adapters.sessionStore.getCustomTabValue(tab, "betterZenFolders.restore.v1"));
+  mutate(record);
+  fixture.adapters.sessionStore.setCustomTabValue(tab, "betterZenFolders.restore.v1", JSON.stringify(record));
+};
+
+test("0.3.36: undo rebuilds the subfolder from the loose tabs reopened with the folder", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  await undoStep(fixture);
+  assert.deepEqual(fixture.realFolderIds(), ["folder-project", "folder-sub"]);
+  assert.deepEqual(fixture.directTabIds("folder-project"), ["restored-1", "restored-2"]);
+  assert.deepEqual(subTabIds(fixture), ["loose-1", "loose-2"]);
+  assert.deepEqual(looseIds(fixture), []);
+  assert.equal(fixture.folderCollapsed("folder-sub"), true);
+  for (const tab of fixture.looseTabs) {
+    assert.equal(tab.group.parentFolder.id, "folder-project");
+    assert.equal(JSON.parse(fixture.restoreValue(tab)).placement.folderId, "folder-sub", "note refreshed");
+    assert.equal(fixture.manager.handledEarlyRestores.has(tab), true, "their later SSTabRestoring is ignored");
+  }
+  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: loose tabs not opened in the same step are left alone", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  // Opened in an earlier task (e.g. left loose by an earlier undo).
+  for (const tab of fixture.looseTabs) fixture.manager.noteOpenedTab({ target: tab });
+  await Promise.resolve();
+  await undoStep(fixture, { opened: fixture.tabs });
+  assert.deepEqual(fixture.realFolderIds(), ["folder-project"]);
+  assert.deepEqual(looseIds(fixture), ["loose-1", "loose-2"]);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: any doubt about one subfolder tab leaves them all loose, and the folder comes back as before", async () => {
+  const doubts = {
+    "already loaded": (fixture, tab) => { tab.sessionRestoring = false; },
+    "in a group": (fixture, tab) => { tab.group = { id: "other" }; },
+    "in a split view": (fixture, tab) => { tab.splitview = {}; },
+    "closing": (fixture, tab) => { tab.closing = true; },
+    "a duplicate": (fixture, tab) => { fixture.adapters.isDuplicateTab = candidate => candidate === tab; },
+    "a broken note": (fixture, tab) => {
+      fixture.adapters.sessionStore.setCustomTabValue(tab, "betterZenFolders.restore.v1", "{\"folder-project\":1}");
+    },
+    "another place for the folder": (fixture, tab) => setNote(fixture, tab, note => {
+      note.folders.unshift({ ...note.folders[0], id: "folder-elsewhere", parentId: null });
+      note.folders[1].parentId = "folder-elsewhere";
+    }),
+    "directly in the folder but loose": (fixture, tab) => setNote(fixture, tab, note => {
+      note.folders.pop();
+      note.placement.folderId = "folder-project";
+    }),
+    "a live subfolder": (fixture, tab) => setNote(fixture, tab, note => {
+      note.folders[1].type = "live";
+      note.folders[1].live = { providerType: "rss", serializedState: "{\"state\":{}}" };
+    }),
+    "the folder disagrees about where it lives": (fixture, tab) => setNote(fixture, tab, note => {
+      note.folders[0].workspaceId = "workspace-other";
+    }),
+  };
+  for (const [label, doubt] of Object.entries(doubts)) {
+    const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+    doubt(fixture, fixture.looseTabs[1]);
+    await undoStep(fixture);
+    assert.deepEqual(fixture.realFolderIds(), ["folder-project"], label);
+    assert.deepEqual(fixture.directTabIds("folder-project"), ["restored-1", "restored-2"], label);
+    assert.equal(fixture.looseTabs.every(tab => tab.group?.id !== "folder-sub"), true, label);
+    assert.equal(fixture.looseTabs.filter(tab => tab.parentNode === fixture.looseRoot).length, 2,
+      `${label}: both still where Firefox reopened them`);
+  }
+});
+
+test("0.3.36: a tab whose note names another folder is not taken", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  setNote(fixture, fixture.looseTabs[1], note => {
+    note.folders = [{ ...note.folders[0], id: "folder-other" }];
+    note.placement.folderId = "folder-other";
+  });
+  await undoStep(fixture);
+  assert.deepEqual(subTabIds(fixture), ["loose-1"]);
+  assert.deepEqual(looseIds(fixture), ["loose-2"]);
+});
+
+test("0.3.36: a failed move puts every tab back where Firefox reopened it", async () => {
+  // Moves: restored-1 (not last), then loose-1, then loose-2 fails.
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2, failMoveAt: 3 });
+  await undoStep(fixture);
+  assert.deepEqual(fixture.realFolderIds(), []);
+  assert.deepEqual(fixture.nativeTabIds(), ["restored-1", "restored-2"]);
+  assert.deepEqual(looseIds(fixture).sort(), ["loose-1", "loose-2"]);
+  assert.equal(fixture.nativeGroup.id, "folder-project");
+});
+
+test("0.3.36: the group's own tab moves last, so its removal is still awaited", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 1, looseNested: 2 });
+  // The subfolder tabs' slots sort after the group's tab.
+  await undoStep(fixture);
+  assert.deepEqual(fixture.realFolderIds(), ["folder-project", "folder-sub"]);
+  assert.equal(fixture.tabGroupRemovedCount(), 1);
+  assert.equal(fixture.nativeGroup.isConnected, true, "removal animation still to finish");
+  assert.deepEqual(subTabIds(fixture), ["loose-1", "loose-2"]);
+});
+
+test("0.3.36: an unloaded mod stops noting opened tabs", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 1, looseNested: 1 });
+  fixture.manager.destroy();
+  fixture.manager.noteOpenedTab({ target: fixture.looseTabs[0] });
+  assert.equal(fixture.manager.openedTabs, null);
+});
+
+// --- Notes taken at different moments.
+
+const snapshot = (id, extra = {}) => ({ id, parentId: null, slot: 0, previousId: null, nextId: null,
+  workspaceId: "space", name: id, iconUrl: null, collapsed: false, saved: true, type: "regular", ...extra });
+const entry = folders => ({ record: { version: 1, placement: { folderId: folders.at(-1).id, slot: 0, previousId: null, nextId: null }, folders } });
+
+test("0.3.36: the snapshot most tabs carry wins, and each tab keeps its own path", () => {
+  const outer = snapshot("outer");
+  const fresh = snapshot("sub", { parentId: "outer", slot: 1, previousId: "a", nextId: "e", collapsed: true });
+  const stale = snapshot("sub", { parentId: "outer", slot: 0, name: "old name" });
+  const deep = snapshot("deep", { parentId: "sub", slot: 1 });
+  // Firefox saved the "Leave page?" tab last, from an older copy of its note.
+  const entries = [entry([outer]), entry([outer, fresh, deep]), entry([outer, { ...fresh }]), entry([outer]), entry([outer, stale])];
+  const chosen = canonicalizeFolderSnapshotsById(entries);
+  assert.deepEqual(chosen.get("sub"), fresh);
+  assert.deepEqual(entries.map(({ record }) => record.folders.map(folder => folder.id)),
+    [["outer"], ["outer", "sub", "deep"], ["outer", "sub"], ["outer"], ["outer", "sub"]], "paths unchanged");
+  assert.equal(entries[4].record.folders[1].name, "sub", "the late tab gets the shared metadata");
+  assert.equal(entries[4].record.placement.folderId, "sub", "and stays in its own folder");
+});
+
+test("0.3.36: with no majority the first-saved tab's snapshot wins", () => {
+  const first = snapshot("outer", { name: "Work" });
+  const second = snapshot("outer", { name: "Old work", color: "blue" });
+  const entries = [entry([first]), entry([second])];
+  assert.equal(canonicalizeFolderSnapshotsById(entries).get("outer").name, "Work");
+  const reversed = [entry([second]), entry([first])];
+  assert.equal(canonicalizeFolderSnapshotsById(reversed).get("outer").name, "Old work");
+});
+
+test("0.3.36: identical notes are left as they were", () => {
+  const entries = [entry([snapshot("outer")]), entry([snapshot("outer")])];
+  const records = entries.map(item => item.record);
+  canonicalizeFolderSnapshotsById(entries);
+  assert.equal(entries[0].record, records[0]);
+  assert.equal(entries[1].record, records[1]);
+});
+
+test("0.3.36: conflicts about which folder it is still refuse", () => {
+  const cases = [
+    { parentId: "elsewhere" },
+    { workspaceId: "other-space" },
+    { type: "live", live: { providerType: "rss", serializedState: "{}" } },
+  ];
+  for (const change of cases) {
+    assert.throws(() => canonicalizeFolderSnapshotsById([entry([snapshot("sub")]), entry([snapshot("sub", change)])]),
+      /conflicting restored folder snapshots: sub/);
+  }
+  const live = snapshot("feed", { type: "live", live: { providerType: "rss", serializedState: "{\"state\":{}}" } });
+  assert.throws(() => canonicalizeFolderSnapshotsById([entry([live]), entry([{ ...live, name: "renamed" }])]),
+    /conflicting restored folder snapshots: feed/, "live folders keep the strict rule");
+});
+
+
+// --- The question.
+
+const qTab = (group, empty = false) => ({ localName: "tab", group, hasAttribute: name => empty && name === "zen-empty-tab" });
+// Work{Sub{b}, a}: the last tab sits directly in the folder.
+function qTree({ lastInSub = false } = {}) {
+  const work = { label: "Work", isZenFolder: true };
+  const sub = { isZenFolder: true, group: work };
+  const a = qTab(work);
+  const b = qTab(sub);
+  sub.tabs = [b];
+  work.tabs = lastInSub ? [a, b] : [b, a];
+  work.allItemsRecursive = lastInSub ? [a, sub, b] : [sub, b, a];
+  return { work, sub, a, b };
+}
+
+test("0.3.36: the question promises subfolders only when undo will bring them back", () => {
+  const { work } = qTree();
+  let q = folderDeletionQuestion(work, { nestedUndo: () => true });
+  assert.equal(q.text, "Delete “Work” and its 2 tabs? Right after deleting, Reopen Closed Tab (Ctrl+Shift+T) in this window brings it back with its subfolders.");
+  q = folderDeletionQuestion(work, { nestedUndo: () => false });
+  assert.match(q.text, /It has a subfolder, so Reopen Closed Tab \(Ctrl\+Shift\+T\) can’t bring it back as it was\.$/);
+  q = folderDeletionQuestion(work, { nestedUndo: () => { throw new Error("gone"); } });
+  assert.match(q.text, /can’t bring it back as it was/);
+
+  // Work{Sub{b}, EmptySub{blank}, a}
+  const two = qTree();
+  const blank = qTab(null);
+  const emptySub = { isZenFolder: true, group: two.work, tabs: [blank] };
+  blank.group = emptySub;
+  two.work.tabs = [two.b, blank, two.a];
+  two.work.allItemsRecursive = [two.sub, two.b, emptySub, blank, two.a];
+  const isSaveable = tab => tab !== blank;
+  q = folderDeletionQuestion(two.work, { nestedUndo: () => true, isSaveable });
+  assert.match(q.text, /Ctrl\+Shift\+T\) in this window brings it back with its subfolders, without its empty subfolder or the new tabs that have no page yet\.$/);
+  // Work{EmptySub{blank}, a}
+  const only = { label: "Work", isZenFolder: true };
+  const a = qTab(only);
+  const onlySub = { isZenFolder: true, group: only, tabs: [blank] };
+  only.tabs = [blank, a];
+  only.allItemsRecursive = [onlySub, blank, a];
+  q = folderDeletionQuestion(only, { nestedUndo: () => true, isSaveable });
+  assert.match(q.text, /\? Reopen Closed Tab \(Ctrl\+Shift\+T\) brings it back, but not its subfolders: their tabs have no page to keep\.$/);
+  q = folderDeletionQuestion(only, { nestedUndo: () => true, isSaveable, otherWindows: 1 });
+  assert.match(q.text, /\? With other Zen windows open, Reopen Closed Tab \(Ctrl\+Shift\+T\) may bring back only part of it\./);
+});
+
+test("0.3.36: when the folder's last kept tab sits in a subfolder, the question names Recently Closed", () => {
+  // Ctrl+Shift+T then asks Firefox for the subfolder's group, which it never
+  // recorded, and reopens nothing.
+  const { work, a } = qTree({ lastInSub: true });
+  const expected = "Delete “Work” and its 2 tabs? Right after deleting, its entry under History › Recently Closed Tabs brings it back with its subfolders.";
+  assert.equal(folderDeletionQuestion(work, { nestedUndo: () => true }).text, expected);
+  // A blank last tab isn't kept, so the last *kept* tab decides.
+  const tail = qTab(work);
+  work.tabs = [...work.tabs.slice(0, 1), work.tabs[1], tail];
+  work.allItemsRecursive = [...work.allItemsRecursive, tail];
+  assert.match(folderDeletionQuestion(work, { nestedUndo: () => true, isSaveable: tab => tab !== tail }).text,
+    /its entry under History › Recently Closed Tabs brings it back with its subfolders, without the new tabs/);
+  assert.ok(a);
+});
+
+test("0.3.36: with other synced windows open the question promises no single step", () => {
+  // Zen's sync leaves empty copies in Recently Closed; which entry works varies.
+  const { work } = qTree();
+  for (const otherWindows of [1, 2]) {
+    const q = folderDeletionQuestion(work, { nestedUndo: () => true, otherWindows });
+    assert.equal(q.text, "Delete “Work” and its 2 tabs? With other Zen windows open, Reopen Closed Tab (Ctrl+Shift+T) may bring back only part of it. Its tabs stay under History › Recently Closed Tabs.");
+  }
+  assert.match(folderDeletionQuestion(work, { nestedUndo: () => false, otherWindows: 1 }).text,
+    /can’t bring it back as it was\.$/, "the warning is unchanged");
+  const flat = { label: "Flat", isZenFolder: true, allItemsRecursive: [] };
+  flat.tabs = [qTab(flat)];
+  assert.match(folderDeletionQuestion(flat, { otherWindows: 1 }).text, /Reopen Closed Tab \(Ctrl\+Shift\+T\) brings it back\.$/,
+    "flat folders keep main's wording");
+});
+
+test("0.3.36: other synced windows are counted without SessionStore's window marker", () => {
+  const sync = {};
+  const host = { gZenWindowSync: sync, gZenWorkspaces: { privateWindowOrDisabled: false } };
+  const peer = { gZenWindowSync: sync, gZenWorkspaces: { privateWindowOrDisabled: false } };
+  const unsynced = { gZenWorkspaces: { privateWindowOrDisabled: false } };
+  const privateWin = { gZenWindowSync: sync, gZenWorkspaces: { privateWindowOrDisabled: true } };
+  const closed = { gZenWindowSync: sync, closed: true };
+  let windows = [host];
+  host.Services = { wm: { getEnumerator: () => windows[Symbol.iterator]() } };
+  assert.equal(browserOtherSynchronizedWindowCount(host), 0);
+  windows = [host, peer, unsynced, privateWin, closed];
+  assert.equal(browserOtherSynchronizedWindowCount(host), 1);
+  host.PrivateBrowsingUtils = { isWindowPrivate: win => win === host };
+  assert.equal(browserOtherSynchronizedWindowCount(host), 0);
+  delete host.PrivateBrowsingUtils;
+  let syncOn = false;
+  host.Services.prefs = { getBoolPref: (name, fallback) => name === "zen.window-sync.enabled" ? syncOn : fallback };
+  assert.equal(browserOtherSynchronizedWindowCount(host), 0, "window sync turned off: no peers");
+  syncOn = true;
+  assert.equal(browserOtherSynchronizedWindowCount(host), 1);
+  host.Services.wm.getEnumerator = () => { throw new Error("gone"); };
+  assert.equal(browserOtherSynchronizedWindowCount(host), 1);
+});

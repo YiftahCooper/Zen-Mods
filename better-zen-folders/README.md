@@ -167,16 +167,25 @@ Folder Name** can make it delete at once (**Deletes at Once**) or do nothing (**
 Nothing**). Zen's own **Delete Folder** command never asks.
 
 Reopen Closed Tab (Ctrl+Shift+T) brings a deleted folder back in one step, in the
-same place, with its colour, icon, tabs and Sticky choices. It can't bring back an
-empty folder or new tabs that never had a page. A folder with subfolders can't come
-back as it was: the subfolders' tabs may come back outside the folder, and if the
-last tab saved was inside a subfolder, Ctrl+Shift+T may bring back nothing. The
-question tells you when a folder has subfolders.
+same place, with its colour, icon, tabs, subfolders and Sticky choices. It can't
+bring back an empty folder, an empty subfolder or new tabs that never had a page.
 
-With more than one Zen window open, if Ctrl+Shift+T brings nothing back, open Zen's
-menu, then **History** › **Recently Closed Tabs**, point at the folder's name and
-choose **Reopen tab group**. Your other windows may then show an empty copy of the
-folder. Don't delete it: that can close the tabs you brought back.
+If the folder's last tab is inside a subfolder, Ctrl+Shift+T brings back nothing.
+Open Zen's menu, then **History** › **Recently Closed Tabs**, point at the folder's
+name and choose **Reopen tab group**. The question tells you when to do this.
+
+With more than one Zen window open (Zen keeps windows in sync by default), getting a
+folder back is less reliable, as in earlier versions of this mod. Ctrl+Shift+T may
+bring back only one of its tabs, and Recently Closed Tabs may list the folder several
+times, some of them empty. The folder's tabs stay listed there, so you can reopen
+them. Your other windows may show an empty copy of the folder. Don't delete it: that
+can close the tabs you brought back. To be safe, delete a folder with subfolders while
+only one Zen window is open.
+
+Some folders can't come back as they were, as in earlier versions of this mod. With a
+live folder inside, the folder comes back without its subfolders, and their tabs come
+back outside it. With a split view inside, Ctrl+Shift+T brings back nothing; the tabs
+stay under Recently Closed Tabs. The question warns you about both.
 
 Ctrl+W or a middle-click on a folder tab closes it like an ordinary tab, and Reopen
 Closed Tab puts it back in its folder. A folder is deleted when its last tab closes or
@@ -315,7 +324,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.35, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
+- Version 0.3.36, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
   Version 0.3.32 was also tested with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons; the two work alone or
   together. Later versions were tested with this mod alone.

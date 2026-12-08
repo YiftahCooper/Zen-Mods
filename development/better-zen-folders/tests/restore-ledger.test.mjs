@@ -262,12 +262,23 @@ function assertNoNativeAdmissionMutations(fixture, expectedNativeIds = ["restore
   assert.equal(fixture.nativeGroup.isConnected, true);
 }
 
-test("repeated folder IDs reject structural and presentation conflicts before admission", async t => {
+test("repeated folder IDs reject a Space conflict before admission", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2 });
+  fixture.mutateRestoreRecord(1, record => { record.folders[0].workspaceId = "workspace-other"; });
+
+  assert.equal(await fixture.restoreNativeGroup(), false);
+  assertNoNativeAdmissionMutations(fixture);
+  assert.match(fixture.errors[0]?.message ?? "", /conflicting.*folder/i);
+});
+
+// 0.3.36: notes taken at different moments (a tab that asked "Leave page?" is
+// saved late, from an older copy) no longer flatten the restore. The first-
+// saved tab's snapshot wins a tie; every tab stays in the folder its note names.
+test("repeated folder IDs with different presentation or place restore with the first-saved snapshot", async t => {
   const cases = [
     ["folder slot", folder => { folder.slot = 2; }],
     ["previous sibling", folder => { folder.previousId = "different-before"; }],
     ["next sibling", folder => { folder.nextId = "different-after"; }],
-    ["workspace", folder => { folder.workspaceId = "workspace-other"; }],
     ["name", folder => { folder.name = "Different project"; }],
     ["icon", folder => { folder.iconUrl = "chrome://icons/different.svg"; }],
     ["collapse", folder => { folder.collapsed = !folder.collapsed; }],
@@ -277,13 +288,37 @@ test("repeated folder IDs reject structural and presentation conflicts before ad
   for (const [name, mutate] of cases) {
     await t.test(name, async () => {
       const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2 });
+      const before = JSON.parse(fixture.restoreValue(fixture.tabs[0])).folders[0];
       fixture.mutateRestoreRecord(1, record => mutate(record.folders[0]));
 
-      assert.equal(await fixture.restoreNativeGroup(), false);
-      assertNoNativeAdmissionMutations(fixture);
-      assert.match(fixture.errors[0]?.message ?? "", /conflicting.*folder/i);
+      assert.equal(await fixture.restoreNativeGroup(), true);
+      assert.deepEqual(fixture.errors, []);
+      assert.deepEqual(fixture.realFolderIds(), ["folder-project"]);
+      assert.deepEqual(fixture.directTabIds("folder-project"), ["restored-1", "restored-2"]);
+      assert.equal(fixture.folderCollapsed("folder-project"), before.collapsed);
     });
   }
+});
+
+test("repeated folder IDs: the snapshot most tabs carry wins over the first-saved one", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 3 });
+  const original = JSON.parse(fixture.restoreValue(fixture.tabs[0])).folders[0];
+  fixture.mutateRestoreRecord(0, record => { record.folders[0].collapsed = !original.collapsed; });
+
+  assert.equal(await fixture.restoreNativeGroup(), true);
+  assert.deepEqual(fixture.realFolderIds(), ["folder-project"]);
+  assert.deepEqual(fixture.directTabIds("folder-project"), ["restored-1", "restored-2", "restored-3"]);
+  assert.equal(fixture.folderCollapsed("folder-project"), original.collapsed);
+});
+
+test("repeated nested folder IDs keep every tab on its own path when a parent's metadata differs", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, nestedFolders: true });
+  const leaf = JSON.parse(fixture.restoreValue(fixture.tabs[0])).folders.at(-1).id;
+  fixture.mutateRestoreRecord(1, record => { record.folders[0].name = "Older name"; });
+
+  assert.equal(await fixture.restoreNativeGroup(), true);
+  assert.deepEqual(fixture.errors, []);
+  assert.deepEqual(fixture.directTabIds(leaf), ["restored-1", "restored-2"]);
 });
 
 test("repeated folder IDs reject conflicting parents before admission", async () => {
@@ -2456,6 +2491,8 @@ test("listeners are capture-phase, signal-owned, and registered on the supplied 
     "click",
     "command",
     "SSTabRestoring",
+    // 0.3.36: tabs opened in one step, for nested-folder undo.
+    "TabOpen",
   ]);
   assert.equal(calls.every(call => call.options.capture === true), true);
   assert.equal(calls.every(call => call.options.signal === controller.signal), true);
