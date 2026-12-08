@@ -196,7 +196,13 @@ function indexedRecord(record) {
       .flatMap(tokenizeSearchText)
       .map(spelling),
     searchTokens: record.searchTokens.map(spelling),
-    id: normalizeSearchText(record.id),
+    // An uncatalogued native icon's id holds its whole URL (0.4.4); only its
+    // file name should be searchable, not words from the folders around it.
+    id: normalizeSearchText(
+      /^zen:native-/.test(record.id)
+        ? `native ${String(record.id).split("/").pop().replace(/\.[^.]*$/, "")}`
+        : record.id,
+    ),
     pack: normalizeSearchText(record.pack),
     path: normalizeSearchText(record.path),
   };
@@ -410,7 +416,7 @@ function rankIconRecords(
         // change between runs; while searching, equal ones go by their stable
         // id (pack and path) instead.
         (queryTerms.length && a.record.provider === "custom" && b.record.provider === "custom"
-          ? a.record.id.localeCompare(b.record.id)
+          ? (a.record.id < b.record.id ? -1 : a.record.id > b.record.id ? 1 : 0)
           : 0) ||
         a.record.order - b.record.order ||
         a.index - b.index ||
