@@ -5,6 +5,7 @@ import {
   DEFAULT_MAX_FOLDER_DEPTH,
   FolderRestoreManager,
   NativeRestoreArtifactReconciler,
+  DELETION_KEY,
   RESTORE_KEY,
   bootstrapBrowserWindow,
   buildRestoreRecord,
@@ -262,12 +263,23 @@ function assertNoNativeAdmissionMutations(fixture, expectedNativeIds = ["restore
   assert.equal(fixture.nativeGroup.isConnected, true);
 }
 
-test("repeated folder IDs reject structural and presentation conflicts before admission", async t => {
+test("repeated folder IDs reject a Space conflict before admission", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2 });
+  fixture.mutateRestoreRecord(1, record => { record.folders[0].workspaceId = "workspace-other"; });
+
+  assert.equal(await fixture.restoreNativeGroup(), false);
+  assertNoNativeAdmissionMutations(fixture);
+  assert.match(fixture.errors[0]?.message ?? "", /conflicting.*folder/i);
+});
+
+// 0.3.36: notes taken at different moments (a tab that asked "Leave page?" is
+// saved late, from an older copy) no longer flatten the restore. The first-
+// saved tab's snapshot wins a tie; every tab stays in the folder its note names.
+test("repeated folder IDs with different presentation or place restore with the first-saved snapshot", async t => {
   const cases = [
     ["folder slot", folder => { folder.slot = 2; }],
     ["previous sibling", folder => { folder.previousId = "different-before"; }],
     ["next sibling", folder => { folder.nextId = "different-after"; }],
-    ["workspace", folder => { folder.workspaceId = "workspace-other"; }],
     ["name", folder => { folder.name = "Different project"; }],
     ["icon", folder => { folder.iconUrl = "chrome://icons/different.svg"; }],
     ["collapse", folder => { folder.collapsed = !folder.collapsed; }],
@@ -277,13 +289,37 @@ test("repeated folder IDs reject structural and presentation conflicts before ad
   for (const [name, mutate] of cases) {
     await t.test(name, async () => {
       const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2 });
+      const before = JSON.parse(fixture.restoreValue(fixture.tabs[0])).folders[0];
       fixture.mutateRestoreRecord(1, record => mutate(record.folders[0]));
 
-      assert.equal(await fixture.restoreNativeGroup(), false);
-      assertNoNativeAdmissionMutations(fixture);
-      assert.match(fixture.errors[0]?.message ?? "", /conflicting.*folder/i);
+      assert.equal(await fixture.restoreNativeGroup(), true);
+      assert.deepEqual(fixture.errors, []);
+      assert.deepEqual(fixture.realFolderIds(), ["folder-project"]);
+      assert.deepEqual(fixture.directTabIds("folder-project"), ["restored-1", "restored-2"]);
+      assert.equal(fixture.folderCollapsed("folder-project"), before.collapsed);
     });
   }
+});
+
+test("repeated folder IDs: the snapshot most tabs carry wins over the first-saved one", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 3 });
+  const original = JSON.parse(fixture.restoreValue(fixture.tabs[0])).folders[0];
+  fixture.mutateRestoreRecord(0, record => { record.folders[0].collapsed = !original.collapsed; });
+
+  assert.equal(await fixture.restoreNativeGroup(), true);
+  assert.deepEqual(fixture.realFolderIds(), ["folder-project"]);
+  assert.deepEqual(fixture.directTabIds("folder-project"), ["restored-1", "restored-2", "restored-3"]);
+  assert.equal(fixture.folderCollapsed("folder-project"), original.collapsed);
+});
+
+test("repeated nested folder IDs keep every tab on its own path when a parent's metadata differs", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, nestedFolders: true });
+  const leaf = JSON.parse(fixture.restoreValue(fixture.tabs[0])).folders.at(-1).id;
+  fixture.mutateRestoreRecord(1, record => { record.folders[0].name = "Older name"; });
+
+  assert.equal(await fixture.restoreNativeGroup(), true);
+  assert.deepEqual(fixture.errors, []);
+  assert.deepEqual(fixture.directTabIds(leaf), ["restored-1", "restored-2"]);
 });
 
 test("repeated folder IDs reject conflicting parents before admission", async () => {
@@ -733,8 +769,10 @@ function makeFourTabGroupCloseFixture() {
     ...tabs,
   ];
   const values = new Map();
+  const tokens = new Map();
   const eventTarget = new FakeEventTarget();
   const errors = [];
+  let nonces = 0;
   const adapters = {
     ...nested.adapters,
     eventTarget: () => eventTarget,
@@ -745,13 +783,17 @@ function makeFourTabGroupCloseFixture() {
     isSupportedSplitWrapper: () => false,
     getDirectItem: tab => tab,
     getGroupTabsForClose: folder => folder.allItems,
+    newDeletionNonce: () => `nonce-${String(++nonces).padStart(4, "0")}`,
     sessionStore: {
-      getCustomTabValue: (tab, key) => key === RESTORE_KEY ? values.get(tab) ?? "" : "",
+      getCustomTabValue: (tab, key) => key === RESTORE_KEY ? values.get(tab) ?? ""
+        : key === DELETION_KEY ? tokens.get(tab) ?? "" : "",
       setCustomTabValue: (tab, key, value) => {
         if (key === RESTORE_KEY) values.set(tab, value);
+        if (key === DELETION_KEY) tokens.set(tab, value);
       },
       deleteCustomTabValue: (tab, key) => {
         if (key === RESTORE_KEY) values.delete(tab);
+        if (key === DELETION_KEY) tokens.delete(tab);
       },
     },
     clearRestoreValue: tab => values.delete(tab),
@@ -763,6 +805,8 @@ function makeFourTabGroupCloseFixture() {
     event: { target: nested.leaf, detail: {} },
     tabs,
     values,
+    tokens,
+    adapters,
     errors,
   };
 }
@@ -1161,6 +1205,30 @@ test("group removal capture annotates every tab before SessionStore records the 
     "tabContainer:bubble",
     "window:bubble",
   ]);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: deleting a folder gives each saved tab this deletion's token, kept through its own close", () => {
+  const fixture = makeFourTabGroupCloseFixture();
+  fixture.manager.captureGroupClose(fixture.event);
+  // The empty tab (index 0) is not saved and gets none.
+  assert.deepEqual(fixture.tabs.map(tab => fixture.tokens.get(tab)),
+    ["nonce-0001:1", "nonce-0001:2", "nonce-0001:3", "nonce-0001:4"]);
+  // The tabs then close as part of the deletion: the token stays.
+  fixture.manager.captureClose({ target: fixture.tabs[0], detail: {} });
+  assert.equal(fixture.tokens.get(fixture.tabs[0]), "nonce-0001:1");
+  // A later ordinary close of the same tab (the deletion was called off) drops it.
+  fixture.manager.captureClose({ target: fixture.tabs[0], detail: {} });
+  assert.equal(fixture.tokens.has(fixture.tabs[0]), false);
+  // A second deletion gets a new token.
+  fixture.manager.captureGroupClose(fixture.event);
+  assert.equal(fixture.tokens.get(fixture.tabs[1]), "nonce-0002:2");
+  // Without a usable nonce no token is written, and the notes still are.
+  fixture.adapters.newDeletionNonce = () => "x";
+  fixture.tokens.clear();
+  fixture.manager.captureGroupClose(fixture.event);
+  assert.equal(fixture.tokens.size, 0);
+  assert.equal(fixture.tabs.every(tab => fixture.values.has(tab)), true);
   assert.deepEqual(fixture.errors, []);
 });
 
@@ -2456,6 +2524,8 @@ test("listeners are capture-phase, signal-owned, and registered on the supplied 
     "click",
     "command",
     "SSTabRestoring",
+    // 0.3.36: tabs opened in one step, for nested-folder undo.
+    "TabOpen",
   ]);
   assert.equal(calls.every(call => call.options.capture === true), true);
   assert.equal(calls.every(call => call.options.signal === controller.signal), true);
