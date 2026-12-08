@@ -201,17 +201,77 @@ const assertAllLoose = (fixture, label, loose = ["loose-1", "loose-2"]) => {
   assert.deepEqual(looseIds(fixture), loose, label);
 };
 
-test("0.3.36: a tab from a separate restore in the same step is never taken (Codex 1)", async () => {
+test("0.3.36: a separate restore in the same step is never taken, and stops the step (Codex 1)", async () => {
   // loose-3 is restored separately in the same call: its note names Sub too,
   // but Firefox's record of this deletion doesn't list it and it has no token.
+  // It could be a recorded tab whose token went elsewhere, so nothing moves.
   const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 3 });
   const stranger = fixture.looseTabs[2];
   fixture.closedRecord(list => list.slice(0, -1));
   fixture.tokens.delete(stranger);
   await undoStep(fixture);
+  assertAllLoose(fixture, "separate restore", ["loose-1", "loose-2", "loose-3"]);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: a copy carrying a recorded tab's token and note never stands in for it (Codex, 8411f55)", async () => {
+  // loose-3 (L) is a separately restored copy with loose-2's token and note;
+  // loose-2 itself lost its token. 8411f55 moved L into Sub and left loose-2.
+  for (const samePage of [false, true]) {
+    const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 3 });
+    const [, real, copy] = fixture.looseTabs;
+    const store = fixture.adapters.sessionStore;
+    const token = fixture.tokens.get(real);
+    const note = store.getCustomTabValue(real, "betterZenFolders.restore.v1");
+    fixture.closedRecord(list => list.slice(0, -1).map((item, index) => index === 3 ? { ...item, token } : item));
+    fixture.tokens.set(copy, token);
+    fixture.tokens.delete(real);
+    store.setCustomTabValue(copy, "betterZenFolders.restore.v1", note);
+    // With the same page, only the token-less recorded tab gives it away.
+    if (samePage) fixture.urls.set(copy, "https://example.test/loose-2");
+    await undoStep(fixture);
+    assertAllLoose(fixture, `same page: ${samePage}`, ["loose-1", "loose-2", "loose-3"]);
+  }
+});
+
+test("0.3.36: another tab in the window with a recorded token stops the step", async () => {
+  // loose-3 wasn't reopened in this step but carries loose-1's token.
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 3 });
+  fixture.closedRecord(list => list.slice(0, -1));
+  fixture.tokens.set(fixture.looseTabs[2], fixture.tokens.get(fixture.looseTabs[0]));
+  await undoStep(fixture, { opened: [...fixture.tabs, ...fixture.looseTabs.slice(0, 2)] });
+  assertAllLoose(fixture, "token elsewhere", ["loose-1", "loose-2", "loose-3"]);
+});
+
+test("0.3.36: a tab of this deletion reopened on its own earlier doesn't stop the step", async () => {
+  // As with Ctrl+Shift+T reopening one tab first (synced windows): Firefox took
+  // loose-3 out of the record, and it kept its token.
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 3 });
+  fixture.closedRecord(list => list.slice(0, -1));
+  await undoStep(fixture, { opened: [...fixture.tabs, ...fixture.looseTabs.slice(0, 2)] });
   assert.deepEqual(subTabIds(fixture), ["loose-1", "loose-2"]);
   assert.deepEqual(looseIds(fixture), ["loose-3"]);
-  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: two undos of the same folder id in one step don't erase each other's tokens (Codex, 8411f55)", async () => {
+  // loose-3 and loose-4 belong to a second record with the same id (another
+  // window's copy, undone in the same step): its own deletion and tokens.
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 4 });
+  const store = fixture.adapters.sessionStore;
+  const [, , third, fourth] = fixture.looseTabs;
+  fixture.tokens.set(third, "deletion-nonce-2:0");
+  fixture.tokens.set(fourth, "deletion-nonce-2:1");
+  fixture.closedRecord(list => list.slice(0, 4));
+  fixture.otherRecords([[third, fourth].map((tab, index) => ({
+    groupId: "folder-sub", url: `https://example.test/${tab.id}`,
+    note: store.getCustomTabValue(tab, "betterZenFolders.restore.v1"), token: `deletion-nonce-2:${index}`,
+  }))]);
+  await undoStep(fixture);
+  assert.deepEqual(subTabIds(fixture), ["loose-1", "loose-2"]);
+  assert.deepEqual(looseIds(fixture), ["loose-3", "loose-4"]);
+  assert.equal(fixture.tokens.get(third), "deletion-nonce-2:0", "the second undo's tokens are left alone");
+  assert.equal(fixture.tokens.get(fourth), "deletion-nonce-2:1");
+  assert.equal(fixture.tokens.has(fixture.looseTabs[0]), false, "this undo's own tokens are removed");
 });
 
 test("0.3.36: a stranger carrying this deletion's token stops the whole step", async () => {
@@ -239,11 +299,15 @@ test("0.3.36: anything missing from Firefox's record or the tabs moves nothing (
       [...list, { groupId: "folder-sub", note: list[2].note, token: "deletion-nonce-1:9" }]),
     "a tab's note changed since it was recorded": fixture => fixture.closedRecord(list =>
       list.map((item, index) => index === 2 ? { ...item, note: item.note.replace("\"Sub\"", "\"Sub2\"") } : item)),
+    "a recorded page that differs from the tab's": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 2 ? { ...item, url: "https://example.test/elsewhere" } : item)),
+    "a recorded tab without a page": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 2 ? { ...item, url: null } : item)),
     "a tab filed in the folder that came back loose": fixture => fixture.closedRecord(list =>
       list.map((item, index) => index === 2 ? { ...item, groupId: "folder-project" } : item)),
     "a subfolder tab filed under another folder": fixture => fixture.closedRecord(list =>
       list.map((item, index) => index === 2 ? { ...item, groupId: "folder-elsewhere" } : item)),
-    "no record (none, or several with this id)": fixture => fixture.closedRecord(() => null),
+    "no record": fixture => fixture.closedRecord(() => null),
     "a reader that fails": fixture => fixture.closedRecord(() => { throw new Error("gone"); }),
   };
   for (const [label, change] of Object.entries(cases)) {
@@ -275,20 +339,14 @@ test("0.3.36: two records that both match leave the subfolder tabs loose", async
   assertAllLoose(fixture, "two matching records");
 });
 
-test("0.3.36: the deletion tokens are removed once the step is over, whatever its result", async () => {
+test("0.3.36: a matched step removes its tokens; a refused one leaves them (no record carries them any more)", async () => {
   for (const fail of [false, true]) {
     const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
-    if (fail) fixture.closedRecord(() => null);
+    if (fail) fixture.closedRecord(list => list.map((item, index) => index === 2 ? { ...item, note: null } : item));
     await undoStep(fixture);
-    // With no record the step never learns the token; then they stay, unused.
     const left = [...fixture.tabs, ...fixture.looseTabs].filter(tab => fixture.tokens.has(tab)).length;
     assert.equal(left, fail ? 4 : 0, `fail=${fail}`);
   }
-  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
-  fixture.closedRecord(list => list.map((item, index) => index === 2 ? { ...item, note: null } : item));
-  await undoStep(fixture);
-  assert.equal([...fixture.tabs, ...fixture.looseTabs].some(tab => fixture.tokens.has(tab)), false,
-    "a refused step still removes the token it read");
 });
 
 test("0.3.36: a failed move puts every tab back where Firefox reopened it", async () => {

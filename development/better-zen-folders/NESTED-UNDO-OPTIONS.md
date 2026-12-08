@@ -29,6 +29,23 @@ its proof, ship E.
 
 ## Result: C built and proven (0.3.36, `bzf/nested-undo-v3`, on 0.3.35)
 
+### Revision 3 (after Codex held `8411f55`)
+
+- **A copy can't stand in for a recorded tab.** Each record entry now pairs with one
+  tab by token, note and page; no other tab in the window may carry a recorded token;
+  and any other tab opened in the step whose note names the folder must be another
+  record's own tab (two undos of one id), or the step stops. Codex's substitution case
+  (a copy with B's page, note and token while B lost its token) moves nothing, in a unit
+  test that fails on `8411f55` and natively (`substitute`). A separate restore in the
+  same call with a note naming the folder now stops the step too (`separate`).
+- **Two undos don't interfere.** Only the matched record's tabs lose their tokens (unit
+  test failing on `8411f55`; natively `twoundo`, see `CURRENT-STATUS.md`).
+- **Closed windows** are read too: SessionStore clones their data before returning it
+  (the earlier reason for skipping them was wrong).
+- **The downgrade checks now run 0.3.35.** The harness re-stages the package on a
+  restart and logs the running build. True 0.3.35 leaves the subfolder tabs loose after
+  a restart; revision 2's "0.3.35 also rebuilds the tree" was wrong.
+
 ### Revision 2 (after Codex held `af1660a`): the step knows its tabs
 
 The first build took every tab opened in the same synchronous step whose note named the
@@ -42,7 +59,8 @@ The step now knows which tabs belong to this undo:
   (`SessionStore.getClosedTabGroups`, public; Firefox forgets the record only after the
   group's tabs exist; each synced window keeps its own copy, so exactly one must match). It adopts only if the record's tabs, the tabs carrying this
   deletion's token and the group's own tabs match exactly, every note included.
-  Otherwise nothing moves. Tabs without the token are ignored.
+  Otherwise nothing moves. Tabs without the token are ignored (revision 3: a tab
+  whose note names the folder without the token stops the step).
 - After the step the tokens are removed. The adopted tabs' notes and saved folder
   membership are refreshed, as for any restored folder tab.
 
@@ -55,7 +73,7 @@ Native, Zen 1.25.1b, real keys and clicks (`.backup-scratch/nested-undo-native/v
   tree comes back both times, each tab once, with no tokens left. `startup`: the tree survives a
   restart after undo; tabs left loose by a refused step stay loose after a restart (as on
   0.3.35). `roundtrip`: deleted on 0.3.36, undone on 0.3.35 after a restart, back on 0.3.36,
-  deleted and undone again. `allsub`: every tab in a subfolder, so nothing comes back
+  deleted and undone again (revision 3 found this never ran 0.3.35; see above). `allsub`: every tab in a subfolder, so nothing comes back
   as a folder (also on 0.3.35); the question now says so.
 - The earlier cases were run again: see `CURRENT-STATUS.md`.
 

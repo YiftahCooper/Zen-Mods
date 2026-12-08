@@ -1277,6 +1277,7 @@ export function makeLazyDeletedGroupRestoreFixture({
   const moveCounts = new Map();
   const values = new Map();
   const tokens = new Map();
+  const urls = new Map();
   let editClosedRecord = list => list;
   let otherRecords = [];
   const validRestoreValues = new Map();
@@ -1585,9 +1586,11 @@ export function makeLazyDeletedGroupRestoreFixture({
     getMaxFolderDepth: () => 5,
     queueMicrotask: callback => queueMicrotask(callback),
     ...(looseNested > 0 ? {
+      getRestoredTabUrl: tab => urls.get(tab) ?? `https://example.test/${tab.id}`,
       readClosedGroupRecords: group => {
         const own = editClosedRecord([...tabs, ...looseTabs].map(tab => ({
           groupId: looseTabs.includes(tab) ? "folder-sub" : group.id,
+          url: urls.get(tab) ?? `https://example.test/${tab.id}`,
           note: values.get(tab) ?? null,
           token: tokens.get(tab) ?? null,
         })));
@@ -1801,6 +1804,7 @@ export function makeLazyDeletedGroupRestoreFixture({
     looseTabs,
     looseRoot,
     tokens,
+    urls,
     closedRecord(edit) { editClosedRecord = edit; },
     otherRecords(list) { otherRecords = list; },
     errors,

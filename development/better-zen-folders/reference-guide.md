@@ -728,13 +728,17 @@ keys (0.3.32, December 2026):
   Firefox has not yet forgotten the closed group (`undoCloseTabGroup` calls
   `forgetClosedTabGroup` after `#createTabsForSavedOrClosedTabGroup`), so the
   guard also keeps copies of the records with that id (`browserClosedGroupRecords`:
-  the public `getClosedTabGroups`, open windows only; synced windows each record
-  their own copy, with their own tokens, and exactly one must match). `restoreNativeGroupTransaction` then adds, via
-  `nestedRestoreEntries`, the recorded subfolder tabs, if and only if the
-  recorded tabs, the opened tabs carrying this deletion's token and the group's
-  own tabs match exactly, notes included; the existing per-path rebuild
-  (`ensureFolderPath`) recreates the subfolders. Otherwise every subfolder tab
-  stays loose (the 0.3.35 result). Tokens are removed when the step settles.
+  the public `getClosedTabGroups`, open and closed windows, both cloned by
+  SessionStore; synced windows each record their own copy, with their own
+  tokens, and exactly one must match). `restoreNativeGroupTransaction` then
+  adds, via `nestedRestoreEntries`/`nestedRestoreMatch`, the recorded subfolder
+  tabs, if and only if each record entry pairs with one opened tab by token,
+  note and page, no other tab in the window carries a recorded token, every
+  other opened tab whose note names the folder is another record's own tab, and
+  the group's own tabs are exactly the recorded direct ones; the existing
+  per-path rebuild (`ensureFolderPath`) recreates the subfolders. Otherwise every
+  subfolder tab stays loose (the 0.3.35 result). The matched tabs' tokens are
+  removed when the step settles.
   The group's own last tab still moves last, so the native group's removal is
   awaited as before. Firefox's records are compared with `main`'s by
   `tools/nested_undo_native.py records-*`.

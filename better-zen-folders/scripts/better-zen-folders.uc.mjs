@@ -7197,21 +7197,36 @@ function dismissFolderDeletionQuestion(host, question) {
   } catch {}
 }
 
-// What Firefox recorded for closed groups with this `id` in this window or
-// another open one, as copies: per record, each tab's direct group and the
-// mod's two values. Synced windows each record their own copy of a deleted
-// folder under the same id, so there can be several. Closed windows are
-// skipped: SessionStore writes into their data while listing it.
+// The page a session-store tab state shows (its current history entry).
+function sessionStateUrl(state) {
+  const entries = Array.isArray(state?.entries) ? state.entries : [];
+  const index = Number.isInteger(state?.index) ? state.index : entries.length;
+  const url = entries[index - 1]?.url;
+  return typeof url === "string" ? url : null;
+}
+
+// What Firefox recorded for closed groups with this `id`, as copies: per
+// record, each tab's direct group, page and the mod's two values. Synced
+// windows each record their own copy of a deleted folder under the same id,
+// so there can be several. SessionStore clones open and closed windows' data
+// before returning it, so this reads without writing.
 function browserClosedGroupRecords(host, id) {
   const store = host.SessionStore;
   if (!isNonEmptyString(id) || typeof store?.getClosedTabGroups !== "function") return null;
-  return (store.getClosedTabGroups({ sourceWindow: host, closedTabsFromClosedWindows: false }) ?? [])
+  return (store.getClosedTabGroups({ sourceWindow: host, closedTabsFromClosedWindows: true }) ?? [])
     .filter(closed => closed?.id === id && Array.isArray(closed.tabs) && closed.tabs.length > 0)
     .map(closed => closed.tabs.map(tab => ({
       groupId: tab?.state?.groupId ?? null,
+      url: sessionStateUrl(tab?.state),
       note: tab?.state?.extData?.[RESTORE_KEY] ?? null,
       token: tab?.state?.extData?.[DELETION_KEY] ?? null,
     })));
+}
+
+// The page SessionStore holds for a reopened (still unloaded) tab.
+function browserRestoredTabUrl(host, tab) {
+  const raw = host.SessionStore?.getTabState?.(tab);
+  return sessionStateUrl(typeof raw === "string" ? JSON.parse(raw) : raw);
 }
 
 // Other open windows that mirror this one's folders. Zen 1.25 windows carry
@@ -7635,39 +7650,43 @@ export class FolderRestoreManager {
   nestedRestoreEntries(state, group, entries, validationOptions) {
     const records = state?.closedRecords;
     if (!Array.isArray(records)) return [];
-    state.deletionNonces = new Set();
     // Each synced window records its own copy under the same id, each copy with
     // its own deletion's tokens: exactly one record must match.
     let found = null;
     for (const record of records) {
-      const nested = this.nestedRestoreMatch(state, group, entries, record, validationOptions);
-      if (!nested) continue;
+      const match = this.nestedRestoreMatch(state, group, entries, record, records, validationOptions);
+      if (!match) continue;
       if (found) return [];
-      found = nested;
+      found = match;
     }
-    return found ?? [];
+    if (!found) return [];
+    state.deletionTokenTabs = found.tabs;
+    state.deletionNonce = found.nonce;
+    return found.nested;
   }
 
-  // One closed record against the tabs opened in this step: the subfolder
-  // entries if everything matches, else null.
-  nestedRestoreMatch(state, group, entries, expected, validationOptions) {
+  // One closed record against the tabs opened in this step: its subfolder
+  // entries, nonce and tabs if everything matches, else null.
+  nestedRestoreMatch(state, group, entries, expected, records, validationOptions) {
     const opened = state?.openedWith;
+    const urlOf = this.adapters.getRestoredTabUrl;
     if (!(opened instanceof Set) || !Array.isArray(expected) || expected.length === 0
-      || entries.length === 0) return null;
+      || entries.length === 0 || typeof urlOf !== "function"
+      || typeof this.adapters.listTabs !== "function") return null;
     const id = group?.id;
     if (!isNonEmptyString(id)) return null;
     const nonce = DELETION_TOKEN.exec(expected[0]?.token ?? "")?.[1];
     if (!nonce) return null;
-    state.deletionNonces.add(nonce);
-    // Every tab in Firefox's record: this deletion's token, once each, and a note.
+    // Every tab in Firefox's record: this deletion's token, once each, a note
+    // and a page.
     const expectedByToken = new Map();
     for (const item of expected) {
-      if (DELETION_TOKEN.exec(item?.token ?? "")?.[1] !== nonce
-        || expectedByToken.has(item.token) || typeof item.note !== "string") return null;
+      if (DELETION_TOKEN.exec(item?.token ?? "")?.[1] !== nonce || expectedByToken.has(item.token)
+        || typeof item.note !== "string" || !isNonEmptyString(item.url)) return null;
       expectedByToken.set(item.token, item);
     }
-    // The tabs opened in this step that carry this deletion's token are exactly
-    // those, each with its note unchanged.
+    // Each record entry pairs with exactly one tab opened in this step: the
+    // same token, note and page.
     const store = this.adapters.sessionStore;
     const matched = new Map();
     for (const tab of opened) {
@@ -7675,10 +7694,33 @@ export class FolderRestoreManager {
       if (typeof token !== "string" || !token.startsWith(`${nonce}:`)) continue;
       const item = expectedByToken.get(token);
       if (!item || matched.has(token)) return null;
-      if (store.getCustomTabValue(tab, RESTORE_KEY) !== item.note) return null;
+      if (store.getCustomTabValue(tab, RESTORE_KEY) !== item.note || urlOf(tab) !== item.url) return null;
       matched.set(token, tab);
     }
     if (matched.size !== expectedByToken.size) return null;
+    const tabs = new Set(matched.values());
+    // No other tab in this window carries a recorded token. (A tab of this
+    // deletion reopened on its own earlier keeps its token, but Firefox took it
+    // out of the record then.)
+    for (const tab of this.adapters.listTabs()) {
+      if (tabs.has(tab)) continue;
+      if (expectedByToken.has(store.getCustomTabValue(tab, DELETION_KEY))) return null;
+    }
+    // Any other tab opened in this step with a note naming this folder must be
+    // another record's own tab (another undo of the same id in the same step);
+    // one without a token, or with an unknown one, could be a recorded tab whose
+    // token went elsewhere.
+    const quotedId = JSON.stringify(id);
+    for (const tab of opened) {
+      if (tabs.has(tab)) continue;
+      const raw = store.getCustomTabValue(tab, RESTORE_KEY);
+      if (typeof raw !== "string" || !raw.includes(quotedId)) continue;
+      const token = store.getCustomTabValue(tab, DELETION_KEY);
+      const known = typeof token === "string" && !token.startsWith(`${nonce}:`) && records.some(record =>
+        record !== expected && Array.isArray(record)
+        && record.some(item => item?.token === token && item.note === raw));
+      if (!known) return null;
+    }
     const pathTo = record => {
       const index = record.folders.findIndex(folder => folder.id === id);
       return index < 0 ? null : JSON.stringify(record.folders.slice(0, index + 1).map(folder => folder.id));
@@ -7709,19 +7751,19 @@ export class FolderRestoreManager {
       nested.push({ tab, raw: item.note, record, nested: true });
     }
     if (direct !== own.size) return null;
-    return nested;
+    return { nested, nonce, tabs: [...tabs] };
   }
 
   // Once Firefox has forgotten the closed group, its deletion tokens mean
-  // nothing: remove them from the tabs this step reopened.
+  // nothing: remove them from the tabs of the record this step matched. Tokens
+  // of a refused step stay; no record carries them any more.
   clearDeletionTokens(state) {
-    const nonces = state.deletionNonces;
-    const opened = state.openedWith;
-    if (!(nonces instanceof Set) || nonces.size === 0 || !(opened instanceof Set)) return;
-    for (const tab of opened) {
+    const nonce = state.deletionNonce;
+    if (!nonce || !Array.isArray(state.deletionTokenTabs)) return;
+    for (const tab of state.deletionTokenTabs) {
       try {
         const token = this.adapters.sessionStore.getCustomTabValue(tab, DELETION_KEY);
-        if (typeof token === "string" && nonces.has(token.split(":")[0])) this.clearDeletionToken(tab);
+        if (typeof token === "string" && token.startsWith(`${nonce}:`)) this.clearDeletionToken(tab);
       } catch (error) {
         this.reportError(error);
       }
@@ -7750,6 +7792,7 @@ export class FolderRestoreManager {
     this.clearDeletionTokens(state);
     state.openedWith = null;
     state.closedRecords = null;
+    state.deletionTokenTabs = null;
     this.pendingNativeGroupStates.delete(state);
     this.clearNativeGroupTabAssociations(state);
     if (
@@ -12149,6 +12192,7 @@ export function createBrowserRestoreAdapters(
     queueMicrotask: callback => host.queueMicrotask(callback),
     newDeletionNonce: () => host.crypto.randomUUID(),
     readClosedGroupRecords: group => browserClosedGroupRecords(host, group?.id),
+    getRestoredTabUrl: tab => browserRestoredTabUrl(host, tab),
     tabContainer: () => host.gBrowser?.tabContainer ?? null,
     listTabs: () => Array.from(host.gBrowser?.tabs ?? []),
     createMutationObserver: callback => typeof host.MutationObserver === "function"

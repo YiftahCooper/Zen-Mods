@@ -12,10 +12,12 @@ and the Recently Closed menu. Never point this at an everyday profile.
 Cases: outer sub lastsub restart leave badnote records-plain records-reentrant records-sync
 sync2 three menu1 menu2 state lifetime removal between private excluded regress split-sub
 split-outer live-inside live-self redelete separate separate-token nonote allsub redelete1
-startup roundtrip. Without names, all run. records-* run both the build and main themselves
+startup roundtrip substitute twoundo. Without names, all run. records-* run both the build and main themselves
 and compare what Firefox records (every field but the mod's own custom values). A case prints
 PASS or FAIL for the build, or INFO when it only records what happens (three, redelete, regress,
-split-*, live-*, allsub); with --main it also prints main's result (no verdict). The live-* cases serve an RSS
+split-*, live-*, allsub, twoundo); with --main it also prints main's result (no verdict).
+A restart into another package re-stages it into the profile; each case that switches
+reports the build running in the window. The live-* cases serve an RSS
 feed on 127.0.0.1 (Zen's live-folder fetch needs HTTP); nothing leaves the machine.
 Environment: ZENSHOT_DISPLAY (default 127.0.0.1:91), XDOTOOL.
 """
@@ -230,10 +232,21 @@ def main_package():
     return dest / 'better-zen-folders'
 
 
+# The build actually running in the window: the mod's diagnostics recorder reports the
+# version compiled into the loaded script (0.3.35 and 0.3.36 both have it).
+LOADED_BUILD = r"""const seen = new Set();
+function find(o, d) { if (!o || typeof o !== 'object' || seen.has(o) || d > 4) return null; seen.add(o);
+  if (typeof o.snapshot === 'function' && 'droppedEvents' in o) return o;
+  for (const k of Object.keys(o)) { try { const r = find(o[k], d + 1); if (r) return r; } catch {} } return null; }
+const recorder = find(window.__betterZenFoldersController, 0);
+try { return recorder ? recorder.snapshot().diagnosticBuild : null; } catch (e) { return 'error: ' + e; }"""
+
+
 class Case:
     def __init__(self, screen, name, package, prefs=None, profile=None, mods=None, sine=True):
         p = dict(PREFS); p.update(prefs or {})
         self.screen, self.name, self.sine = screen, name, sine
+        self.package = package
         self.z = screen.zen(name, mods=[package] if mods is None else mods, prefs=p, profile=profile, sine=sine)
         assert self.z.ready()
         self.m = self.z.m
@@ -246,6 +259,7 @@ class Case:
         screen.fit(self.z)
         self.m.chrome(JS_HELPERS)
         self.w = Windows(self.m)
+        self.loaded = self.m.chrome(LOADED_BUILD) if mods is None or mods else None
 
     def build(self):
         self.m.chrome(DEEP); time.sleep(2.5)
@@ -265,6 +279,14 @@ class Case:
     def restart(self, package, prefs=None, mods=None):
         profile = self.z.profile
         self.z.close(graceful=True); time.sleep(1)
+        if mods is None and Path(package).resolve() != Path(self.package).resolve():
+            # zenprobe installs mods only into a fresh profile: stage the other package
+            # into this one, as a Sine update would, and drop the startup cache so the
+            # new script is compiled.
+            target = Path(profile) / 'chrome' / 'sine-mods'
+            shutil.rmtree(target)
+            zenprobe.install_mods(target, [package])
+            shutil.rmtree(Path(profile) / 'startupCache', ignore_errors=True)
         p = dict(prefs or {}); p.setdefault('browser.startup.page', 3)
         return Case(self.screen, self.name, package, p, profile=profile, mods=mods, sine=self.sine)
 
@@ -668,8 +690,10 @@ def case_removal(s, pkg, variant):
         c = Case(s, f'nu-removal-{mode}-{variant}', pkg, {'browser.startup.page': 3})
         try:
             c.build(); c.delete()
+            builds = [c.loaded]
             if mode == 'downgrade':
                 c = c.restart(main_package())
+                builds.append(c.loaded)
             else:
                 mods = Path(c.z.profile) / 'chrome' / 'sine-mods'
                 profile = c.z.profile
@@ -680,12 +704,13 @@ def case_removal(s, pkg, variant):
             time.sleep(3)
             real_undo(c.m, wait=4)
             after = tree(c.m)
-            # Firefox's records are main's. After a restart 0.3.35 also rebuilds the tree
-            # (its per-tab restore runs); without the mod Firefox's plain group stays.
-            good = after.startswith(FULL if mode == 'downgrade' else 'Outer[G]{') and \
-                sorted(labels(c.m)) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
+            # Downgrade: whatever 0.3.35 makes of it, every tab back once (the tree is
+            # reported); the loaded builds prove the switch. Without the mod Firefox's
+            # plain group stays.
+            whole = sorted(labels(c.m)) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
+            good = whole and (builds == ['0.3.36', '0.3.35'] if mode == 'downgrade' else after.startswith('Outer[G]{'))
             ok = ok and good
-            out.append(f'{mode}: {after}')
+            out.append(f'{mode}: loaded {builds}; after Ctrl+Shift+T: {after}')
         finally:
             c.close()
     return verdict(ok, '; '.join(out))
@@ -958,8 +983,8 @@ return 1"""
 
 def case_separate(s, pkg, variant, copy_token):
     """Codex: a separate restore in the same JavaScript call as the undo brings back a loose tab
-    whose note names Sub. It must never be adopted. With B's token copied too, the step can't
-    tell which tab is B, so nothing moves (main's result)."""
+    whose note names Sub, without or with B's token. It must never be adopted, and nothing
+    moves (main's result)."""
     c = Case(s, f'nu-separate-{variant}', pkg)
     try:
         c.build(); c.m.chrome(REFIND)
@@ -967,11 +992,11 @@ def case_separate(s, pkg, variant, copy_token):
         c.delete()
         c.m.chrome(SEPARATE, oid, copy_token); time.sleep(4)
         after = tree(c.m); where = c.m.chrome(WHERE); tokens = c.m.chrome(TOKENS)
-        if copy_token:
-            ok = where.get('L') == 'loose' and all(where.get(t) == 'loose' for t in 'BCD') \
-                and where.get('A') == where.get('E') == 'Outer'
-        else:
-            ok = after.startswith(FULL) and where.get('L') == 'loose'
+        # Either way nothing moves: L's note names the folder without this deletion's
+        # token (it could be a recorded tab whose token went elsewhere), or it carries a
+        # recorded token on the wrong tab.
+        ok = where.get('L') == 'loose' and all(where.get(t) == 'loose' for t in 'BCD') \
+            and where.get('A') == where.get('E') == 'Outer'
         ok = ok and sorted(where) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2', 'L'] \
             and all(',' not in v for v in where.values())
         return verdict(ok, f'after: {after}\n  where each tab is: {where}; tabs still carrying a token: {tokens}')
@@ -1097,22 +1122,99 @@ def case_startup(s, pkg, variant):
 
 
 def case_roundtrip(s, pkg, variant):
-    """0.3.36 -> 0.3.35 -> 0.3.36 in one profile: delete on this build, undo after the restart into
-    main; then back on this build, delete and undo again."""
+    """0.3.36 -> 0.3.35 -> 0.3.36 in one profile, each switch re-staging the package and
+    proven by the build running in the window: delete on this build, undo on 0.3.35 after a
+    restart; then back on this build, delete and undo again."""
     c = Case(s, f'nu-roundtrip-{variant}', pkg, {'browser.startup.page': 3})
     try:
+        builds = [c.loaded]
         c.build(); c.delete()
         c = c.restart(main_package()); time.sleep(3)
+        builds.append(c.loaded)
         real_undo(c.m, wait=4)
-        down = tree(c.m)
+        down = tree(c.m); down_where = c.m.chrome(WHERE)
         c = c.restart(pkg); time.sleep(3)
+        builds.append(c.loaded)
         up = tree(c.m)
         c.m.chrome(REFIND); c.delete(); real_undo(c.m, wait=4)
         again = tree(c.m)
-        ok = down.startswith(FULL) and up.startswith(FULL) and again.startswith(FULL) \
-            and labels(c.m) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
-        return verdict(ok, f'deleted on this build, undone on main after a restart: {down}\n'
+        whole = labels(c.m) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
+        # 0.3.35's undo leaves the subfolder tabs loose, so the last undo can only bring
+        # back what was there before that delete.
+        ok = builds == ['0.3.36', '0.3.35', '0.3.36'] and whole and again == up
+        return verdict(ok, f'loaded builds {builds}\n  deleted on this build, undone on 0.3.35 after a restart: {down}; where {down_where}\n'
                            f'  back on this build after a restart: {up}\n  deleted and undone again: {again}')
+    finally:
+        c.close()
+
+
+SUBSTITUTE = r"""const id = arguments[0];
+const closed = SessionStore.getClosedTabGroups({sourceWindow: window}).find(g => g.id === id);
+const b = closed.tabs.find(t => t.title === 'B');
+const st = JSON.parse(JSON.stringify(b.state)); delete st.groupId;
+// Same page as B, its note and its token; only the title differs.
+st.entries = [{...st.entries[st.entries.length - 1], title: 'L'}]; st.index = 1;
+SessionStore.setWindowState(window, {windows: [{tabs: [st]}]}, false);
+SessionStore.undoCloseTabGroup(window, id);
+const B = [...gBrowser.tabs].find(t => t.label === 'B');
+SessionStore.deleteCustomTabValue(B, 'betterZenFolders.deletion.v1');
+return 1"""
+
+
+def case_substitute(s, pkg, variant):
+    """Codex on 8411f55: in one call a separately restored copy L carries B's page, note and
+    token, and B itself loses its token. L must never stand in for B: nothing moves."""
+    c = Case(s, f'nu-substitute-{variant}', pkg)
+    try:
+        c.build(); c.m.chrome(REFIND)
+        oid = c.m.chrome(OUTER_ID)
+        c.delete()
+        c.m.chrome(SUBSTITUTE, oid); time.sleep(4)
+        after = tree(c.m); where = c.m.chrome(WHERE)
+        ok = all(where.get(t) == 'loose' for t in 'BCDL') and where.get('A') == where.get('E') == 'Outer' \
+            and sorted(where) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2', 'L']
+        return verdict(ok, f'after: {after}\n  where each tab is: {where}')
+    finally:
+        c.close()
+
+
+# Test setup only: each window holds empty echo records with the same id ahead of its real
+# one, and undoCloseTabGroup takes the first (it throws on an empty one, with or without the
+# mod), so those are forgotten first.
+TWO_UNDOS = r"""const [id, other] = [arguments[0], window.__peer];
+const state = w => { const s = SessionStore.getWindowState(w); return typeof s === 'string' ? JSON.parse(s) : s; };
+for (const w of [window, other]) for (let i = 0; i < 10; i++) {
+  const g = (state(w).windows[0].closedGroups || []).find(g => g.id === id);
+  if (!g || g.tabs.length) break;
+  SessionStore.forgetClosedTabGroup(w, id);
+}
+SessionStore.undoCloseTabGroup(window, id);
+SessionStore.undoCloseTabGroup(other, id, other);
+return 1"""
+PEERS = "window.__peer = [...Services.wm.getEnumerator('navigator:browser')].find(w => w !== window); return !!window.__peer"
+
+
+def case_twoundo(s, pkg, variant):
+    """Two synced windows each record their own copy of the deleted folder, with the same id
+    and their own tokens. One call undoes both, each into its own window. Reported, with
+    each window's tree and tab counts; compare --main."""
+    c = Case(s, f'nu-twoundo-{variant}', pkg)
+    try:
+        h1 = c.w.handles[0]
+        c.build(); time.sleep(1)
+        h2 = c.w.open(); time.sleep(2)
+        c.w.on(h1); c.m.chrome(JS_HELPERS); c.m.chrome(REFIND)
+        oid = c.m.chrome(OUTER_ID)
+        c.delete(); time.sleep(1)
+        mine = c.m.chrome(CLOSED)
+        c.m.chrome(PEERS)
+        c.w.on(h2); theirs = c.m.chrome(CLOSED); c.w.on(h1)
+        c.m.chrome(TWO_UNDOS, oid); time.sleep(5)
+        first = tree(c.m); counts1 = c.m.chrome(WHERE)
+        c.w.on(h2); c.m.chrome(JS_HELPERS)
+        second = tree(c.m); counts2 = c.m.chrome(WHERE)
+        return None, (f'records: first window {mine}, second window {theirs}\n'
+                      f'  first window {first}; where {counts1}\n  second window {second}; where {counts2}')
     finally:
         c.close()
 
@@ -1130,7 +1232,7 @@ CASES = {
     'redelete': case_redelete,
     'separate': lambda s, p, v: case_separate(s, p, v, False), 'separate-token': lambda s, p, v: case_separate(s, p, v, True),
     'nonote': case_nonote, 'allsub': case_allsub, 'redelete1': case_redelete1, 'startup': case_startup,
-    'roundtrip': case_roundtrip,
+    'roundtrip': case_roundtrip, 'substitute': case_substitute, 'twoundo': case_twoundo,
 }
 
 
