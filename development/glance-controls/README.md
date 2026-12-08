@@ -22,7 +22,7 @@ The percentage positions the centre of the visible stack along the Glance panel,
 
 `tests/observers.test.mjs` runs both scripts in jsdom with stubbed `Services.prefs`, `ResizeObserver` and unload hook. It needs Node 20+ and no browser. It checks that unrelated tab-panel mutations trigger no document-wide search and that each new Glance container is arranged exactly once; loading twice; the settings list (the Minimise row only with Glance Bubbles installed, arrows that skip hidden rows); the 0.4.7 Follow the Sidebar checkbox carried over; Glance Bubbles' Minimise button in the saved order in either load order; and the arithmetic that keeps large buttons inside the window (with stubbed sizes). It proves nothing about native geometry or Sine. 14 tests on 2026-12-07.
 
-`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), and the drawing hiding while the sliders keep working when the browser window can't be read. 24 tests in all on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
+`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), the drawing hiding while the sliders keep working when the browser window can't be read, Minimise drawn only while Glance Bubbles' button exists, heights and sizes parsed as CSS parses them, the preview hidden with no browser window, and the drawing following the browser window (resize, a Space's theme, the toolbar's colour scheme). 27 tests in all on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
 
 ```powershell
 npm install --prefix .backup-scratch/glance-controls/unit-deps --no-audit --no-fund --ignore-scripts jsdom@26.1.0
@@ -152,7 +152,30 @@ Each layout finding was reproduced in a disposable Zen 1.25.1b first, and has a 
   within 1.5 px, actual-size widths, saved values. It then compares the actual-size buttons
   with the real ones pixel by pixel (light and dark, sizes 1 and 1.5; identical on
   2026-12-08), and turns the mod off and on in Sine. All passed on Zen 1.25.1b.
-- Native suite: 71 of 71. Unit tests: 24 of 24.
+- **Review fixes (Codex, 2026-12-08), before release:**
+  - *Stale drawing.* It now also follows the browser window (resize, screen scale via a
+    re-armed `(resolution: Ndppx)` media query, a MutationObserver on the root's `style`,
+    theme attributes, `zen-right-side` and `zen-compact-mode`) and `zen.view.window.scheme`,
+    coalesced to one redraw per frame, attached only while the drawing exists.
+  - *Colours.* Zen's button colour is `light-dark()`, resolved in the column's
+    `color-scheme: var(--toolbar-color-scheme)` (zen-glance.css), which a Space's theme can
+    set apart from the settings page. The drawing copies `--toolbar-color-scheme` and uses it
+    on its buttons; variables are read on `#tabbrowser-tabbox`, where the real column lives.
+  - *Minimise.* Drawn only when Glance Bubbles' button is really in Zen's Glance template
+    (`#zen-glance-sidebar-template`), not whenever Sine lists the mod: turned off, Bubbles
+    removes it, and the column is one button shorter (so the fitted size changes too).
+  - *Height and Size as CSS reads them.* Sine puts the text into a `<number>` property, so
+    "37.5px" is invalid there and the column goes to the top. The drawing now accepts only a
+    plain CSS number (`37.5`, `.5`, `+2`, `1e1`; not `5.` or `37.5px`), else the default.
+  - *No browser window:* the whole preview hides (it used to unhide with a stale drawing).
+- Native: `tests/preview_check.py` now also checks a height typed as "37.5px", Glance
+  Bubbles turned off and on again, the browser window resized with nothing else changed,
+  and a Space's dark toolbar in light Zen (pixel-identical). 22 checks; the reviewed script
+  fails three (the "37.5px" height by 163 px, the four-button column, the Space colours).
+  The resize check passes on both: with the settings in a tab of that window, the page
+  resizes too, which the old script already followed; the unit test covers the browser
+  window's own resize, for settings shown in another window.
+- Native suite: 71 of 71. Unit tests: 27 of 27.
 
 ## Installation and migration tests
 

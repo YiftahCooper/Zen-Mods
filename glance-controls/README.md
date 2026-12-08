@@ -54,8 +54,8 @@ lower down and smaller, with Copy URL first and Split hidden:
 
 The settings draw your window as it is when you open them, scaled down, with the buttons
 where they will sit, and below it the buttons themselves at their actual size, colours and
-order. The drawing changes as you move a slider, pick a side, reorder or hide a button, or
-move your sidebar. It is measured against real Glances: each drawn button lands within
+order. The drawing changes as you move a slider, pick a side, reorder or hide a button, move
+your sidebar, resize the window or switch a Space's colours. It is measured against real Glances: each drawn button lands within
 about a pixel of where Zen draws it.
 
 ### Copy URL
@@ -109,6 +109,13 @@ typed.
   mode, a right-to-left layout (as in Hebrew or Arabic), split view, narrow and short
   windows, and with [Glance Bubbles](../glance-bubbles/).
 
+## Credits and licence
+
+Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods).
+[Mozilla Public License 2.0](LICENSE). [All mods in this collection](../README.md).
+Source layout, tests and screenshot scripts:
+[development/glance-controls](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-controls).
+
 ## Install
 
 In Sine, install from this folder URL:
@@ -120,10 +127,3 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls
 The mod needs Sine's **Enable installing JS from unofficial sources**. See
 [Installation](../README.md#installation) for the rest, including where to find the
 settings in Zen 1.25.
-
-## Credits and licence
-
-Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods).
-[Mozilla Public License 2.0](LICENSE). [All mods in this collection](../README.md).
-Source layout, tests and screenshot scripts:
-[development/glance-controls](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-controls).

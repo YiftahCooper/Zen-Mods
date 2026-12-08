@@ -17,8 +17,14 @@
   // height; the column has 12px padding and gaps, and chrome.css keeps it 15px from the
   // page's top and bottom.
   const PAGE_WIDTH = 0.8, PAD = 12, EDGE = 15;
-  // Colours and sizes of the real buttons, read from the browser window.
-  const VARS = ['--zen-glance-button-background-base', '--zen-glance-button-shadow', '--zen-primary-color', '--size-item-large'];
+  // Colours and sizes of the real buttons, read from the browser window. The real column
+  // takes the toolbar's colour scheme (zen-glance.css), which a Space's theme can set
+  // apart from the settings page's; it decides Zen's light-dark() button colour.
+  const VARS = ['--zen-glance-button-background-base', '--zen-glance-button-shadow', '--zen-primary-color', '--size-item-large',
+    '--toolbar-color-scheme'];
+  // Changes in the browser window that move or recolour the buttons: a Space's theme (Zen
+  // sets the toolbar colours on the root's style), the sidebar's side and compact mode.
+  const ROOT_ATTRIBUTES = ['style', 'zen-should-be-dark-mode', 'zen-default-theme', 'lwtheme', 'zen-right-side', 'zen-compact-mode'];
 
   const SLIDERS = {
     percent: { row: 'glance-position-percent', label: 'Height', min: 0, max: 100, step: 1, fallback: 0,
@@ -26,12 +32,18 @@
     scale: { row: 'glance-position-scale', label: 'Size', min: 0.25, max: 3, step: 0.05, fallback: 1,
       text: v => v === 1 ? '100% (Zen\'s size)' : `${Math.round(v * 100)}%` },
   };
-  // Same reading as chrome.css: anything that isn't a number is the default; out of range
-  // is held to the range.
+  // Same reading as chrome.css, where Sine's value lands in a <number> property: a plain
+  // CSS number (37.5, .5, +2, 1e1) counts, anything else ("37.5px", "abc", "") is the
+  // default; out of range is held to the range.
+  const CSS_NUMBER = /^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
+  function parse(text, s) {
+    const t = String(text).trim();
+    const n = CSS_NUMBER.test(t) ? Number(t) : NaN;
+    return Number.isFinite(n) ? Math.min(s.max, Math.max(s.min, n)) : s.fallback;
+  }
   function value(key) {
-    const s = SLIDERS[key], pref = `glance.position.${key}`;
-    const raw = P.getPrefType(pref) === P.PREF_STRING ? parseFloat(P.getStringPref(pref)) : NaN;
-    return Number.isFinite(raw) ? Math.min(s.max, Math.max(s.min, raw)) : s.fallback;
+    const pref = `glance.position.${key}`;
+    return parse(P.getPrefType(pref) === P.PREF_STRING ? P.getStringPref(pref) : '', SLIDERS[key]);
   }
   const live = {};   // slider values while dragging, before Sine saves them
 
@@ -61,6 +73,7 @@
     #${PREVIEW_ID} .gcp-area { background: light-dark(#a1a1aa, #18181b); border-radius: 3px; }
     #${PREVIEW_ID} .gcp-page { background: light-dark(#ffffff, #3f3f46); border-radius: 3px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
     #${PREVIEW_ID} .gcp-button, #${PREVIEW_ID} .gcp-actual > span {
+      color-scheme: var(--toolbar-color-scheme);
       box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center;
       background: color-mix(in srgb, var(--zen-glance-button-background-base) 96%, var(--zen-primary-color));
       box-shadow: var(--zen-glance-button-shadow); }
@@ -73,6 +86,56 @@
 
   function browserWindow() {
     return Services.wm.getMostRecentWindow('navigator:browser');
+  }
+  // The real buttons sit in the content area: read their inherited values there.
+  function buttonHome(doc) {
+    return doc.getElementById('tabbrowser-tabbox') || doc.documentElement;
+  }
+  // Glance Bubbles' Minimise is drawn only when that mod has really added it (installed
+  // in Sine but turned off, it has removed it, and the column is one button shorter).
+  function minimiseShown(win) {
+    const template = win.document.getElementById?.('zen-glance-sidebar-template');
+    if (template?.content) return !!template.content.querySelector('.glance-bubbles-minimise');
+    return !!win.gGlanceBubbles;
+  }
+
+  // Follow the browser window while the drawing shows: its size, its screen's scale, a
+  // Space's theme, the sidebar. Redraws once per frame at most.
+  function watchBrowser(onChange) {
+    let win = null, observer = null, resolution = null, frame = 0;
+    const fire = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(onChange); };
+    const onResolution = () => { arm(); fire(); };
+    function arm() {
+      resolution?.removeEventListener('change', onResolution);
+      resolution = win?.matchMedia?.(`(resolution: ${win.devicePixelRatio}dppx)`) || null;
+      resolution?.addEventListener('change', onResolution);
+    }
+    function detach() {
+      if (!win) return;
+      try {
+        win.removeEventListener('resize', fire);
+        win.removeEventListener('unload', detach);
+        resolution?.removeEventListener('change', onResolution);
+        observer?.disconnect();
+      } catch {}
+      win = observer = resolution = null;
+      cancelAnimationFrame(frame);
+    }
+    function attach() {
+      const w = browserWindow();
+      if (w === win || w === window) return;
+      detach();
+      if (!w?.document?.documentElement) return;
+      win = w;
+      try {
+        win.addEventListener('resize', fire, { passive: true });
+        win.addEventListener('unload', detach);
+        arm();
+        observer = new win.MutationObserver(fire);
+        observer.observe(win.document.documentElement, { attributes: true, attributeFilter: ROOT_ATTRIBUTES });
+      } catch (e) { console.error('[Glance Controls]', e); }
+    }
+    return { attach, detach };
   }
 
   // Where the column sits in the browser window, in its CSS pixels: the same arithmetic
@@ -102,8 +165,8 @@
     }
 
     const order = [...new Set([...P.getStringPref('glance.position.order', '').split(',').filter(k => KEYS.includes(k)), ...KEYS])];
-    const shown = order.filter(k => P.getBoolPref(`glance.position.show.${k}`, true) && (k !== 'minimise' || bubblesInstalled()));
-    const item = parseFloat(win.getComputedStyle(root).getPropertyValue('--size-item-large')) || 32;
+    const shown = order.filter(k => P.getBoolPref(`glance.position.show.${k}`, true) && (k !== 'minimise' || minimiseShown(win)));
+    const item = parseFloat(win.getComputedStyle(buttonHome(doc)).getPropertyValue('--size-item-large')) || 32;
     const n = Math.max(1, shown.length);
     const unitHeight = 2 * PAD + n * item + (n - 1) * PAD, unitWidth = 2 * PAD + item;
     const wanted = live.scale ?? value('scale');
@@ -119,12 +182,6 @@
     return { W, H, area, sidebar, page, column, buttons, scale, shown };
   }
 
-  // Glance Bubbles' Minimise shows only when that mod is installed (as button-order.uc.js).
-  function bubblesInstalled() {
-    const list = document.getElementById('sineModsList');
-    return !list?.querySelector('.sineItem') || !!list.querySelector('.sineItem[mod-id="glance-bubbles"]');
-  }
-
   function icon(key, parent) {
     const img = el('img', '', parent);
     img.src = `chrome://browser/skin/zen-icons/${ICONS[key]}.svg`;
@@ -132,14 +189,16 @@
     return img;
   }
 
-  // Redraw the preview from the browser window and the current settings.
+  // Redraw the preview from the browser window and the current settings. Returns false
+  // when there is nothing true to draw (no browser window).
   function drawNow(preview) {
     const win = browserWindow();
-    if (!win?.document?.documentElement || !preview.isConnected) return;
-    const style = win.getComputedStyle(win.document.documentElement);
+    if (!win?.document?.documentElement) return false;
+    const style = win.getComputedStyle(buttonHome(win.document));
     for (const name of VARS) {
       const v = style.getPropertyValue(name).trim();
       if (v) preview.style.setProperty(name, v);
+      else preview.style.removeProperty(name);
     }
     const L = layout(win);
     // The drawing: the whole window, scaled to fit the dialog.
@@ -178,7 +237,8 @@
       Object.assign(img.style, { width: `${16 * L.scale}px`, height: `${16 * L.scale}px` });
     }
     cancelAnimationFrame(preview._frame);
-    preview._frame = requestAnimationFrame(() => snap(actual));
+    preview._frame = requestAnimationFrame(() => { try { snap(actual); } catch {} });
+    return true;
   }
 
   // Real buttons sit on whole screen pixels; nudge the samples there too (a layout
@@ -243,9 +303,9 @@
   // Zen has no official API: if its window changes so that the drawing can't be made,
   // hide the drawing and keep the sliders.
   function draw(preview) {
+    if (!preview.isConnected) return;
     try {
-      drawNow(preview);
-      preview.hidden = false;
+      preview.hidden = !drawNow(preview);
     } catch (e) {
       preview.hidden = true;
       console.error('[Glance Controls] settings drawing', e);
@@ -273,10 +333,12 @@
     slider('percent', preview);
     slider('scale', preview);
     mounted = { preview };
+    browser.attach();
     draw(preview);
   }
   function refresh() {
     if (!mounted?.preview.isConnected) return;
+    browser.attach();
     for (const key of Object.keys(SLIDERS)) document.getElementById(SLIDERS[key].row)?._glanceControls?.show();
     draw(mounted.preview);
   }
@@ -286,8 +348,10 @@
   function onClick(event) {
     if (event.target.closest?.('.sineItemConfigureButton')) { mount(); refresh(); }
   }
+  const browser = watchBrowser(refresh);
   const prefObserver = { observe: refresh };
-  const watched = ['glance.position.', 'zen.tabs.vertical.right-side', 'zen.view.compact.'];
+  // zen.view.window.scheme: Zen's light or dark, which changes the button colours.
+  const watched = ['glance.position.', 'zen.tabs.vertical.right-side', 'zen.view.compact.', 'zen.view.window.scheme'];
   document.addEventListener('click', onClick, true);
   window.addEventListener('resize', refresh, { passive: true });
   for (const p of watched) P.addObserver(p, prefObserver);
@@ -298,6 +362,7 @@
     document.removeEventListener('click', onClick, true);
     window.removeEventListener('resize', refresh);
     for (const p of watched) P.removeObserver(p, prefObserver);
+    browser.detach();
     for (const key of Object.keys(SLIDERS)) document.getElementById(SLIDERS[key].row)?._glanceControls?.undo();
     mounted?.preview.remove();
     mounted = null;

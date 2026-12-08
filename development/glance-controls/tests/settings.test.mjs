@@ -40,18 +40,38 @@ function fakePrefs(initial) {
   return { api, prefs, observers };
 }
 
-// The browser window the drawing reads: its size, the sidebar and the content area.
-function browserWindow({ width = 1280, height = 800, rightSide = false } = {}) {
-  const sidebar = rightSide ? { left: width - 186, top: 0, width: 186, height } : { left: 0, top: 0, width: 186, height };
-  const area = { left: rightSide ? 8 : 186, top: 8, width: width - 194, height: height - 16 };
-  const rects = { 'navigator-toolbox': sidebar, 'tabbrowser-tabbox': area };
-  const root = { getAttribute: name => name === 'zen-right-side' && rightSide ? 'true' : null, matches: () => false };
-  return {
-    innerWidth: width, innerHeight: height, devicePixelRatio: 1,
-    document: { documentElement: root, getElementById: id => rects[id] ? { getBoundingClientRect: () => rects[id] } : null },
-    getComputedStyle: () => ({ getPropertyValue: name => ({ '--size-item-large': '32px', '--zen-primary-color': 'rgb(27, 127, 255)' })[name] || '' }),
+// The browser window the drawing reads: its size, the sidebar and the content area, the
+// Glance template (with Glance Bubbles' Minimise while that mod runs), its CSS variables,
+// and the events the drawing follows (resize, and changes to the root, counted here).
+function browserWindow({ width = 1280, height = 800, rightSide = false, bubbles = true } = {}) {
+  const win = {
+    devicePixelRatio: 1, bubbles, listeners: {}, observers: [],
+    vars: { '--size-item-large': '32px', '--zen-primary-color': 'rgb(27, 127, 255)', '--toolbar-color-scheme': 'dark' },
+    resize(w, h) {
+      win.innerWidth = w; win.innerHeight = h;
+      const sidebar = rightSide ? { left: w - 186, top: 0, width: 186, height: h } : { left: 0, top: 0, width: 186, height: h };
+      const area = { left: rightSide ? 8 : 186, top: 8, width: w - 194, height: h - 16 };
+      win.rects = { 'navigator-toolbox': sidebar, 'tabbrowser-tabbox': area };
+    },
+    getComputedStyle: () => ({ getPropertyValue: name => win.vars[name] || '' }),
+    addEventListener(type, fn) { (win.listeners[type] ||= new Set()).add(fn); },
+    removeEventListener(type, fn) { win.listeners[type]?.delete(fn); },
+    dispatch(type) { for (const fn of [...(win.listeners[type] || [])]) fn(); },
+    matchMedia: () => ({ addEventListener() {}, removeEventListener() {} }),
+    MutationObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(node, options) { this.options = options; win.observers.push(this); }
+      disconnect() { const i = win.observers.indexOf(this); if (i >= 0) win.observers.splice(i, 1); }
+    },
   };
+  win.resize(width, height);
+  const root = { getAttribute: name => name === 'zen-right-side' && rightSide ? 'true' : null, matches: () => false };
+  const template = { content: { querySelector: sel => win.bubbles && sel === '.glance-bubbles-minimise' ? {} : null } };
+  win.document = { documentElement: root, getElementById: id => id === 'zen-glance-sidebar-template' ? template
+    : win.rects[id] ? { getBoundingClientRect: () => win.rects[id] } : null };
+  return win;
 }
+const frameOf = page => new Promise(r => page.window.requestAnimationFrame(() => page.window.requestAnimationFrame(r)));
 
 // Sine's dialog for this mod: Height and Size are text boxes that save on "change".
 function settingsPage(prefsInit = {}, win = browserWindow()) {
@@ -162,12 +182,17 @@ test('hidden buttons leave no gap and the saved order is drawn (measured)', () =
   page.unload();
 });
 
-test('Minimise is left out of the drawing when Glance Bubbles is not installed', () => {
-  const page = settingsPage();
-  page.doc.querySelector('.sineItem[mod-id="glance-bubbles"]').remove();
-  page.run();
-  assert.deepEqual(page.buttons().map(x => x.icon), ['close.svg', 'fullscreen.svg', 'split.svg', 'link.svg']);
-  page.unload();
+test('Minimise is drawn only when Glance Bubbles has really added it (installed but turned off: left out)', () => {
+  const on = settingsPage();
+  on.run();
+  assert.deepEqual(on.buttons().map(x => x.icon), ['close.svg', 'fullscreen.svg', 'split.svg', 'link.svg', 'arrows-collapse.svg']);
+  on.unload();
+  // Glance Bubbles is still listed in Sine, but turned off: it removed its button.
+  const off = settingsPage({}, browserWindow({ bubbles: false }));
+  assert.ok(off.doc.querySelector('.sineItem[mod-id="glance-bubbles"]'));
+  off.run();
+  assert.deepEqual(off.buttons().map(x => x.icon), ['close.svg', 'fullscreen.svg', 'split.svg', 'link.svg']);
+  off.unload();
 });
 
 test('a narrow window: large buttons move in over the Glance, as in Zen (measured at 900 x 700)', () => {
@@ -196,4 +221,58 @@ test('if Zen\'s window can\'t be read, the drawing hides and the sliders still s
   slider.dispatchEvent(new page.window.Event('change'));
   assert.equal(page.prefs.get('glance.position.scale'), '1.5');
   page.unload();
+});
+
+test('a height or size CSS can\'t read as a plain number is drawn as chrome.css uses it (the default)', () => {
+  const cases = [['37.5px', 'Top'], ['37.5', '37.5%'], [' 50 ', 'Middle'], ['1e1', '10%'], ['.5', '0.5%'], ['5.', 'Top'], ['', 'Top'], ['150', 'Bottom']];
+  for (const [saved, shown] of cases) {
+    const page = settingsPage({ 'glance.position.percent': saved });
+    page.run();
+    assert.equal(page.doc.querySelector('#glance-position-percent output').value, shown, `saved "${saved}"`);
+    assert.equal(page.prefs.get('glance.position.percent'), saved, 'left as saved');
+    page.unload();
+  }
+  const page = settingsPage({ 'glance.position.scale': '1.5x' });
+  page.run();
+  assert.equal(page.doc.querySelector('#glance-position-scale output').value, '100% (Zen\'s size)');
+  page.unload();
+});
+
+test('with no browser window the drawing hides, caption included; it comes back with one', () => {
+  let win = null;
+  const page = settingsPage({}, browserWindow());
+  page.window.Services.wm.getMostRecentWindow = () => win;
+  page.run();
+  assert.equal(page.doc.getElementById('glance-controls-preview').hidden, true);
+  win = browserWindow();
+  page.api.setStringPref('glance.position.percent', '50');
+  assert.equal(page.doc.getElementById('glance-controls-preview').hidden, false);
+  page.unload();
+});
+
+test('the drawing follows the browser window: its size, a Space\'s theme, and the toolbar\'s colour scheme', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  const preview = page.doc.getElementById('glance-controls-preview');
+  const frame = () => preview.querySelector('.gcp-window').style;
+  assert.equal(preview.style.getPropertyValue('--toolbar-color-scheme'), 'dark', 'buttons take the toolbar\'s scheme');
+  assert.ok(page.window.document.getElementById('glance-controls-settings-style').textContent.includes('color-scheme: var(--toolbar-color-scheme)'));
+  const wide = frame().width;
+  win.resize(900, 800);
+  win.dispatch('resize');
+  await frameOf(page);
+  assert.notEqual(frame().width, wide, 'redrawn after the browser window was resized');
+  // A Space's theme: Zen sets the toolbar colours on the root's style.
+  assert.equal(win.observers.length, 1);
+  assert.ok(win.observers[0].options.attributeFilter.includes('style'));
+  win.vars['--zen-primary-color'] = 'rgb(200, 0, 0)';
+  win.vars['--toolbar-color-scheme'] = 'light';
+  win.observers[0].callback();
+  await frameOf(page);
+  assert.equal(preview.style.getPropertyValue('--zen-primary-color'), 'rgb(200, 0, 0)');
+  assert.equal(preview.style.getPropertyValue('--toolbar-color-scheme'), 'light');
+  page.unload();
+  assert.equal(win.observers.length, 0, 'stops watching on unload');
+  assert.equal([...(win.listeners.resize || [])].length, 0);
 });

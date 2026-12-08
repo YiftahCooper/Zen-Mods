@@ -10,6 +10,12 @@ window, the sidebar on the right):
   drawn button, scaled back up to the window, lands within 1.5 px of the real one;
 - checks the row of actual-size buttons is as wide as the real buttons on screen.
 
+Three more layouts: a height typed into Sine's box as "37.5px" (CSS can't read it, so the
+column is at the top), and Glance Bubbles turned off (no Minimise, a shorter column) and
+on again. Then the browser window is resized with nothing else changed, and the drawing
+must take its shape. (With the settings in a tab of that window the page resizes too, so
+this passes on 0.6.0 as reviewed; the unit tests cover a separate settings window.)
+
 At the end it turns the mod off in Sine (the sliders and drawing must go) and on again
 (they must come back).
 
@@ -17,17 +23,21 @@ Then, in light and dark and at size 1 and 1.5, it grabs the first and fourth act
 button and the real one and compares them pixel by pixel inside the circle (worst pixel
 at most 24 of 765, the sum of R, G and B). The circle's outermost pixel is left out: it
 blends with whatever is behind the button (the dimmed page behind a Glance, the dialog
-behind the preview), so it differs by up to 65 although the buttons are the same.
+behind the preview), so it differs by up to 65 although the buttons are the same. One more
+pixel case applies a Space's dark toolbar (`--toolbar-color-scheme: dark` on the browser
+window's root style, as Zen does) in light Zen, changing nothing else: the real buttons
+turn light grey and the preview must follow.
 
 On 2026-12-08 (Zen 1.25.1b) the worst position error was 1.13 px (in a 1280 x 420 window,
-where one drawn pixel is 2.9 window pixels) and the buttons were identical (worst pixel 0).
+where one drawn pixel is 2.9 window pixels) and the buttons were identical (worst pixel 0),
+22 checks in all; 0.6.0 as reviewed failed three (typed height, Bubbles off, Space colours).
 
 Run (WSL; numpy needed, so no -I):
     python3 development/glance-controls/tests/preview_check.py [--keep]
 --keep saves the crops and 8x side-by-sides (real | preview | difference) in
 .backup-scratch/gc-preview-check/. ZENSHOT_DISPLAY picks the screen (default 127.0.0.1:93).
 """
-import importlib.util, os, socketserver, sys, threading, time
+import importlib.util, math, os, socketserver, sys, threading, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -62,6 +72,11 @@ return !!d.querySelector('#glance-controls-preview .gcp-window');'''
 SET = r'''
 const [base, c] = arguments, P = Services.prefs, {home, prefs} = window.__check;
 if (c.win) { window.resizeTo(c.win[0], c.win[1]); await sleep(800); }
+if ('bubbles' in c) {
+  // Glance Bubbles turned off or on in Sine (it stays installed and listed).
+  const mods = await SineAPI.utils.getMods();
+  if (!!mods['glance-bubbles']?.enabled !== c.bubbles) { await SineAPI.manager.toggleTheme(mods, 'glance-bubbles'); await sleep(2500); }
+}
 gBrowser.selectedTab = prefs; await sleep(500);
 P.setBoolPref('zen.tabs.vertical.right-side', !!c.rightSidebar); await sleep(300);
 P.setStringPref('glance.position.side', c.side);
@@ -69,6 +84,12 @@ P.setStringPref('glance.position.order', c.order || '');
 for (const k of ['close', 'expand', 'split', 'copy', 'minimise']) P.setBoolPref('glance.position.show.' + k, !(c.hide || []).includes(k));
 const w = prefs.linkedBrowser.contentWindow, d = w.document;
 for (const [key, v] of [['percent', c.percent], ['scale', c.scale]]) {
+  if (c.typed?.[key] !== undefined) {
+    // Typed into Sine's own box (as with Sine's JS off, or from an older version).
+    const box = d.querySelector('#glance-position-' + key + ' input:not([type=range])');
+    box.value = c.typed[key]; box.dispatchEvent(new w.Event('change'));
+    continue;
+  }
   const s = d.querySelector('#glance-position-' + key + ' input[type=range]');
   s.value = v; s.dispatchEvent(new w.Event('input')); s.dispatchEvent(new w.Event('change'));
 }
@@ -90,11 +111,14 @@ return {saved, k, drawn, real, actual};'''
 
 # Puts actual-size button idx and the real one at the same settings; returns both centres.
 PIXELS = r'''
-const [base, scheme, scale, idx] = arguments, P = Services.prefs, {home, prefs} = window.__check;
-gBrowser.selectedTab = prefs; P.setIntPref('zen.view.window.scheme', scheme); P.setStringPref('glance.position.side', 'right'); await sleep(400);
+const [base, scheme, scale, idx, touch] = arguments, P = Services.prefs, {home, prefs} = window.__check;
+gBrowser.selectedTab = prefs;
 const w = prefs.linkedBrowser.contentWindow, d = w.document;
-const s = d.querySelector('#glance-position-scale input[type=range]');
-s.value = scale; s.dispatchEvent(new w.Event('input')); s.dispatchEvent(new w.Event('change'));
+if (touch) {
+  P.setIntPref('zen.view.window.scheme', scheme); P.setStringPref('glance.position.side', 'right'); await sleep(400);
+  const s = d.querySelector('#glance-position-scale input[type=range]');
+  s.value = scale; s.dispatchEvent(new w.Event('input')); s.dispatchEvent(new w.Event('change'));
+}
 await sleep(1500);
 const o = prefs.linkedBrowser.getBoundingClientRect(), k = w.devicePixelRatio / devicePixelRatio;
 const b = d.querySelectorAll('#glance-controls-preview .gcp-actual > span')[idx].getBoundingClientRect();
@@ -117,6 +141,19 @@ await until(() => item()?.querySelector('#glance-position-scale input[type=range
 item().querySelector('.sineItemConfigureButton').click(); await sleep(800);
 out.on = {drawing: !!d.querySelector('#glance-controls-preview .gcp-window'), sliders: d.querySelectorAll('.glance-controls-slider').length};
 return out;'''
+# A Space's theme, as Zen applies one: a property on the browser window's root style.
+THEME = '''
+const [base, name, value] = arguments, root = document.documentElement;
+if (value === null) root.style.removeProperty(name); else root.style.setProperty(name, value);
+await sleep(300); return true;'''
+# The browser window resized while the settings stay open, nothing else changed: the
+# drawing must take the window's new shape.
+RESIZE = '''
+const [base, width, height] = arguments, {prefs} = window.__check;
+window.resizeTo(width, height); await sleep(1000);
+gBrowser.selectedTab = prefs; await sleep(800);
+const f = prefs.linkedBrowser.contentWindow.document.querySelector('#glance-controls-preview .gcp-window').getBoundingClientRect();
+return [f.width, f.height, innerWidth, innerHeight];'''
 SHOW_PREFS = 'gBrowser.selectedTab = window.__check.prefs; await sleep(1200); return true;'
 SHOW_HOME = 'gBrowser.selectedTab = window.__check.home; await sleep(1200); return true;'
 
@@ -130,6 +167,11 @@ CONFIGS = [
          order='minimise,copy,split,expand,close', hide=['split']),
     dict(name='narrow window', side='follow', percent=50, scale=3, win=[900, 700]),
     dict(name='short window', side='right', percent=50, scale=3, win=[1280, 420]),
+    # A height typed with a unit: chrome.css can't read it, so the column is at the top.
+    dict(name='height typed as "37.5px"', side='right', percent='37.5px', scale=1, win=[1280, 800], typed={'percent': '37.5px'}),
+    # Glance Bubbles installed but turned off: no Minimise, a shorter column.
+    dict(name='Glance Bubbles turned off', side='left', percent=100, scale=3, bubbles=False),
+    dict(name='Glance Bubbles back on', side='left', percent=100, scale=3, bubbles=True),
 ]
 
 
@@ -151,6 +193,22 @@ def main():
             js = lambda body, *a: z.m.chrome(WRAP % body, base, *a)
             assert js(SETUP), 'the drawing did not appear in the settings'
 
+            def pixels(name, label, scheme, scale, idx, touch):
+                r = js(PIXELS, scheme, scale, idx, touch)
+                half = int(r['real'][2] / 2) + 8
+                # Half up, not Python's half to even, so both crops round the same way.
+                crop = lambda c: (math.floor(c[0] - half + 0.5), math.floor(c[1] - half + 0.5), 2 * half, 2 * half)
+                js(SHOW_HOME)
+                s.grab(OUT / f'real-{name}.png', crop=crop(r['real']))
+                js(SHOW_PREFS)
+                s.grab(OUT / f'preview-{name}.png', crop=crop(r['prev']))
+                worst, mean = compare(load_png(OUT / f'real-{name}.png'), load_png(OUT / f'preview-{name}.png'),
+                                      r['real'][2] - 8, OUT / f'compare-{name}.png' if keep else None)
+                ok = worst <= LIMIT_PIXEL and abs(r['real'][2] - r['prev'][2]) < 0.1
+                print(f'{"ok  " if ok else "FAIL"} {label}: real {r["real"][2]:.2f} px, '
+                      f'preview {r["prev"][2]:.2f} px, worst pixel {worst}/765, mean {mean}', flush=True)
+                return ok
+
             for c in CONFIGS:
                 r = js(SET, c)
                 icons_ok = [a[0] for a in r['real']] == [b[0] for b in r['drawn']] and r['real']
@@ -165,26 +223,23 @@ def main():
                       f'saved {r["saved"]}', flush=True)
                 if not ok:
                     print('     real ', r['real'], '\n     drawn', r['drawn'], '\n     actual', r['actual'])
-            z.m.chrome('window.resizeTo(1280, 800);')
-            time.sleep(1)
+            fw, fh, ww, wh = js(RESIZE, 1000, 700)
+            ok = abs(fw / fh - ww / wh) < 0.02
+            failures += not ok
+            print(f'{"ok  " if ok else "FAIL"} browser window resized to {ww} x {wh}, settings untouched: drawing {fw:.0f} x {fh:.0f} '
+                  f'(shape {fw / fh:.3f}, window {ww / wh:.3f})', flush=True)
+            js(RESIZE, 1280, 800)
 
             for scheme, theme in ((1, 'light'), (0, 'dark')):
                 for scale in (1, 1.5):
                     for idx in (0, 3):
-                        r = js(PIXELS, scheme, scale, idx)
-                        half = int(r['real'][2] / 2) + 8
-                        name = f'{theme}-{scale}-{idx}'
-                        crop = lambda c: (round(c[0] - half), round(c[1] - half), 2 * half, 2 * half)
-                        js(SHOW_HOME)
-                        s.grab(OUT / f'real-{name}.png', crop=crop(r['real']))
-                        js(SHOW_PREFS)
-                        s.grab(OUT / f'preview-{name}.png', crop=crop(r['prev']))
-                        worst, mean = compare(load_png(OUT / f'real-{name}.png'), load_png(OUT / f'preview-{name}.png'),
-                                              r['real'][2] - 8, OUT / f'compare-{name}.png' if keep else None)
-                        ok = worst <= LIMIT_PIXEL and abs(r['real'][2] - r['prev'][2]) < 0.1
-                        failures += not ok
-                        print(f'{"ok  " if ok else "FAIL"} {theme}, size {scale}, button {idx + 1}: real {r["real"][2]:.2f} px, '
-                              f'preview {r["prev"][2]:.2f} px, worst pixel {worst}/765, mean {mean}', flush=True)
+                        failures += not pixels(f'{theme}-{scale}-{idx}', f'{theme}, size {scale}, button {idx + 1}', scheme, scale, idx, True)
+            # A Space's theme that makes the toolbar dark in light Zen: the real buttons take
+            # the toolbar's scheme. Only the theme changes here (no setting is touched).
+            pixels('light-1-0-before', 'light, size 1 (settle)', 1, 1, 0, True)
+            js(THEME, '--toolbar-color-scheme', 'dark')
+            failures += not pixels('light-1-0-space-dark', 'light Zen, dark Space toolbar, button 1', 1, 1, 0, False)
+            js(THEME, '--toolbar-color-scheme', None)
 
             r = js(TOGGLE)
             ok = r['off'] == {'script': False, 'style': False, 'drawing': False, 'sliders': 0} and r['on']['drawing'] and r['on']['sliders'] == 2
