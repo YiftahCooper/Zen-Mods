@@ -150,7 +150,6 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
     tags: ["money", "cash", "currency", "savings"],
   }),
   icon("construct.svg", "Tools", {
-    lucideTwins: ["construction"],
     name: "Construction",
     tags: ["work", "maintenance", "hammer", "wrench", "repair", "build", "tools"],
   }),
@@ -364,7 +363,6 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
     tags: ["meal", "restaurant", "slice"],
   }),
   icon("planet.svg", "Science", {
-    lucideTwins: ["orbit"],
     aliases: ["space", "saturn"],
     tags: ["astronomy", "world", "ringed"],
   }),

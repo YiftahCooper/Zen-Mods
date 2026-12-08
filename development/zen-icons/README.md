@@ -430,12 +430,13 @@ colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
     later group "<Category>: More Matches | Other Names | Partial Matches". Before
     this, "copy" put Zen's Overlapping Squares 17th: Lucide Copy opened the Other group,
     which carried 15 weaker copy-* icons ahead of it.
-  - Restored twins: 84 of the 90 restored Lucide icons draw the same thing as a Zen
+  - Restored twins: 82 of the 90 restored Lucide icons draw the same thing as a Zen
     icon; that Zen record lists them in `lucideTwins` (also aliases), so searching the
-    Lucide name finds Zen's icon in the first 3 (Lucide's may be 1st). The other 6 share
-    only a word (globe-1/earth: Zen's globe-1 is a bulb; globe/globe: a stack of cards;
-    lightning/bolt; school; weight; people/group) and are listed as not twins in the
-    test.
+    Lucide name finds Zen's icon in the first 3 (Lucide's may be 1st). The other 8 share
+    only a word or a subject (globe-1/earth: Zen's globe-1 is a bulb; globe/globe: a
+    stack of cards; lightning/bolt; school; weight; people/group; construct/construction:
+    crossed tools, not a road barrier; planet/orbit: a ringed planet, not an orbit
+    diagram) and are listed as not twins in the test.
   - Lucide trash icons are in Files, with Zen's Trash and Shredder (the `trash` search
     showed Shredder before Lucide Trash).
 - Tests: `search-vs-0.4.2.test.mjs` compares the picker positions of 113 queries (the
@@ -447,7 +448,10 @@ colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
   be lower, except colour/color (Lucide's Baseline is now named Text Colour), prize
   (Award and Trophy tie; 0.4.2 put Trophy in the trophy emoji's group) and a Zen icon
   behind its own restored twin, each by one place. It also checks the tier order, the
-  group labels, "bin" and "love", and the twin guard for all 84 pairs. `icon-names.test.mjs` (Title Case, no repeated name within a set, old names
+  group labels, "bin" and "love", and the 82 twins: Zen's icon in the first 3, and as
+  high as in 0.4.2 (`fixtures/twins-0.4.2.json`, `picker-ranks.mjs --twins`) except
+  the 22 listed in `TWIN_SLIPS`, one place lower behind their own Lucide twin (mostly
+  1st to 2nd; "droplet" 3rd to 4th with emoji). `icon-names.test.mjs` (Title Case, no repeated name within a set, old names
   find renamed icons, the coordinator's queries, spelling pairs, a spot check per audit
   slice, the generated catalogue matches the overrides) and `discoverability.test.mjs`
   (108 everyday queries, read in the picker model's own grouped order: each icon among

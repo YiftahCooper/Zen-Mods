@@ -17,6 +17,7 @@ import { MATCH_TIERS } from "../../src/zen/common/emojis/ZenIconRegistry.mjs";
 import {
   DISCOVERABILITY_QUERIES,
   REVIEW_QUERIES,
+  TWIN_QUERIES,
   loadPickers,
   ranksFor,
 } from "./picker-ranks.mjs";
@@ -28,6 +29,10 @@ const BEFORE = JSON.parse(
 const pickers = await loadPickers();
 const NOW = ranksFor(pickers, QUERIES);
 const PICKERS = ["iconsOnly", "withEmoji"];
+const TWINS_BEFORE = JSON.parse(
+  await readFile(new URL("./fixtures/twins-0.4.2.json", import.meta.url), "utf8"),
+);
+const TWINS_NOW = ranksFor(pickers, TWIN_QUERIES);
 
 // Worse for another reason, one place at most.
 const EXCEPTIONS = {
@@ -40,11 +45,27 @@ const EXCEPTIONS = {
   // pulled it in; a group now holds one kind of match.
   prize: "Award, an equal match, comes before Trophy",
 };
-// Zen's icon may also come one place lower behind its own restored Lucide
-// twin ("copy": Lucide Copy, then Zen's Overlapping Squares).
+// Searching a restored Lucide icon's own name lists that icon before its Zen
+// twin, which it is named exactly while Zen's has the name as an alias, so
+// these 22 Zen icons come exactly one place lower than in 0.4.2, behind their
+// twin ("copy": Lucide Copy, then Overlapping Squares). Mostly from 1st to 2nd;
+// "droplet" from 3rd to 4th with emoji: the droplet emoji, then Lucide Droplet,
+// then the sweat-drops emoji, which matches "droplet" exactly as Water Drop
+// does and, as in 0.4.2, comes first on a tie.
+const TWIN_SLIPS = [
+  "plane", "shopping basket", "briefcase business", "paintbrush", "coffee", "phone",
+  "credit card", "utensils", "puzzle", "view", "hamburger", "gamepad", "gamepad 2",
+  "grid 3x3", "ice cream bowl", "zap", "navigation", "radiation", "file", "users",
+  "copy", "droplet",
+];
 const TWINS = new Map(ZEN_BUILT_IN_ICONS.map((record) => [record.id, record.lucideTwins ?? []]));
-const twinFirst = (now, picker) =>
-  (TWINS.get(now.id) ?? []).some((twin) => now[`${picker}First`][0] === `lucide:${twin}`);
+const twinAhead = (query, id, picker) => {
+  const results = pickers[`${picker}Results`](query);
+  return (TWINS.get(id) ?? []).some((twin) => {
+    const at = results.indexOf(`lucide:${twin}`);
+    return at >= 0 && at < results.indexOf(id);
+  });
+};
 
 test("the fixture covers every query", () => {
   assert.equal(Object.keys(NOW).length, 113);
@@ -58,7 +79,8 @@ test("no query finds its icon lower than 0.4.2 did, with or without emoji", () =
     assert.equal(now.id, before.id, query);
     for (const picker of PICKERS) {
       if (!before[picker]) continue;
-      const slack = query in EXCEPTIONS || twinFirst(now, picker) ? 1 : 0;
+      const slack =
+        query in EXCEPTIONS || (TWIN_SLIPS.includes(query) && twinAhead(query, now.id, picker)) ? 1 : 0;
       if (!now[picker] || now[picker] > before[picker] + slack) {
         worse.push(`${query} (${picker}): ${before[picker]} -> ${now[picker]}`);
       }
@@ -103,8 +125,9 @@ test("the picker's groups never put a weaker match before a stronger one", () =>
 
 // 0.4.2 hid 92 Lucide icons as copies of Zen's own; 0.4.3 shows all but code
 // and rss. Searching such a Lucide icon's id words ("message circle", "copy")
-// must still list Zen's twin among the first 3, as 0.4.2 found it. Six of
-// 0.4.2's pairs were not twins, from file names that don't match the drawing.
+// must still list Zen's twin among the first 3, as 0.4.2 found it. Eight of
+// 0.4.2's pairs are not twins: file names that don't match the drawing, or
+// a different drawing of a related thing.
 const NOT_TWINS = {
   "zen:globe-1": "earth", // Light Bulb
   "zen:globe": "globe", // Albums
@@ -112,13 +135,20 @@ const NOT_TWINS = {
   "zen:school": "school", // Graduation Cap; Lucide's is a building
   "zen:weight": "weight", // Dumbbell; Lucide's is a weight
   "zen:people": "group", // Lucide's Group is a grouping symbol
+  "zen:construct": "construction", // crossed tools; Lucide's is a road barrier
+  "zen:planet": "orbit", // ringed planet; Lucide's is an orbit diagram
 };
 
 test("every restored Lucide twin leaves Zen's own icon among the first 3", () => {
   const pairs = ZEN_BUILT_IN_ICONS.flatMap((record) =>
     (record.lucideTwins ?? []).map((twin) => [record.id, twin]),
   );
-  assert.equal(pairs.length, 84);
+  assert.equal(pairs.length, 82);
+  assert.deepEqual(
+    pairs.map(([id, twin]) => [twin.replace(/-/g, " "), id]),
+    TWIN_QUERIES,
+    "picker-ranks.mjs lists every twin",
+  );
   assert.equal(pairs.length + Object.keys(NOT_TWINS).length, 90);
   for (const [zen, twin] of Object.entries(NOT_TWINS)) {
     assert.ok(!pairs.some(([id, lucide]) => id === zen && lucide === twin), zen);
@@ -135,6 +165,31 @@ test("every restored Lucide twin leaves Zen's own icon among the first 3", () =>
   }
   assert.deepEqual(misses, []);
   assert.deepEqual(pickers.iconsOnlyResults("copy").slice(0, 2), ["lucide:copy", "zen:squares"]);
+});
+
+test("every restored twin's Zen icon is as high as in 0.4.2, or one lower behind its twin", () => {
+  assert.deepEqual(Object.keys(TWINS_BEFORE).sort(), Object.keys(TWINS_NOW).sort());
+  const worse = [];
+  const slipped = new Set();
+  for (const [query, now] of Object.entries(TWINS_NOW)) {
+    const before = TWINS_BEFORE[query];
+    assert.equal(now.id, before.id, query);
+    for (const picker of PICKERS) {
+      if (!now[picker]) worse.push(`${query} (${picker}): ${before[picker]} -> not found`);
+      if (!before[picker] || !now[picker] || now[picker] <= before[picker]) continue;
+      slipped.add(query);
+      const allowed =
+        TWIN_SLIPS.includes(query) && now[picker] === before[picker] + 1 && twinAhead(query, now.id, picker);
+      if (!allowed) worse.push(`${query} (${picker}): ${before[picker]} -> ${now[picker]}`);
+    }
+  }
+  assert.deepEqual(worse, []);
+  // The list above is exact: a twin that no longer slips leaves it.
+  assert.deepEqual([...slipped].sort(), [...TWIN_SLIPS].sort());
+  // "orbit" and "construction" are not twins: Zen's Planet and Construction
+  // are no exact match for them.
+  assert.ok(!pickers.withEmojiResults("orbit").slice(0, 3).includes("zen:planet"), "orbit");
+  assert.ok(!pickers.withEmojiResults("construction").slice(0, 1).includes("zen:construct"), "construction");
 });
 
 test("the first review's queries: celebration, love, cash, sterling, telly", () => {

@@ -15,7 +15,8 @@
 //   git archive 3cda58e development/zen-icons/src | tar -x -C <empty folder>
 //   node tests/icons/picker-ranks.mjs <empty folder>/development/zen-icons/src \
 //     > tests/icons/fixtures/ranks-0.4.2.json
-// made tests/icons/fixtures/ranks-0.4.2.json from Zen Icons 0.4.2.
+// made tests/icons/fixtures/ranks-0.4.2.json from Zen Icons 0.4.2, and the same
+// with --twins (the restored Lucide twins below) made fixtures/twins-0.4.2.json.
 
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -72,6 +73,42 @@ export const REVIEW_QUERIES = [
   ["right arrow signpost", "lucide:milestone"], ["milestone", "lucide:milestone"],
   // Second review: Lucide Copy, back since 0.4.3, buried Zen's own.
   ["copy", "zen:squares"],
+];
+
+// The 82 Lucide icons back since 0.4.3 that draw the same thing as a Zen icon
+// (the Zen record's lucideTwins), searched by the Lucide name, with the Zen
+// icon each should still find. Written out because 0.4.2 has no lucideTwins.
+export const TWIN_QUERIES = [
+  ["plane", "zen:airplane"], ["shopping basket", "zen:basket"], ["bed", "zen:bed"],
+  ["bell", "zen:bell"], ["bookmark", "zen:bookmark"], ["book", "zen:book"],
+  ["briefcase", "zen:briefcase"], ["briefcase business", "zen:briefcase"],
+  ["brush", "zen:brush"], ["paintbrush", "zen:brush"], ["bug", "zen:bug"],
+  ["wrench", "zen:build"], ["coffee", "zen:cafe"], ["phone", "zen:call"],
+  ["phone call", "zen:call"], ["credit card", "zen:card"],
+  ["message circle", "zen:chat"], ["square check", "zen:checkbox"],
+  ["circle", "zen:circle"], ["cloud", "zen:cloud"], ["coins", "zen:coins"],
+  ["utensils", "zen:cutlery"], ["egg", "zen:egg"], ["puzzle", "zen:extension-puzzle"],
+  ["eye", "zen:eye"], ["view", "zen:eye"], ["hamburger", "zen:fast-food"],
+  ["fish", "zen:fish"], ["flag", "zen:flag"], ["flame", "zen:flame"],
+  ["flask conical", "zen:flask"], ["folder", "zen:folder"],
+  ["gamepad", "zen:game-controller"], ["gamepad 2", "zen:game-controller"],
+  ["grid 2x2", "zen:grid-2x2"], ["grid 3x3", "zen:grid-3x3"], ["heart", "zen:heart"],
+  ["ice cream bowl", "zen:ice-cream"], ["image", "zen:image"], ["inbox", "zen:inbox"],
+  ["key", "zen:key"], ["layers", "zen:layers"], ["leaf", "zen:leaf"],
+  ["zap", "zen:lightning"], ["map pin", "zen:location"], ["lock", "zen:lock-closed"],
+  ["circle dollar sign", "zen:logo-usd"], ["mail", "zen:mail"], ["map", "zen:map"],
+  ["megaphone", "zen:megaphone"], ["moon", "zen:moon"], ["music", "zen:music"],
+  ["music 2", "zen:music"], ["navigation", "zen:navigate"], ["radiation", "zen:nuclear"],
+  ["file", "zen:page"], ["palette", "zen:palette"], ["paw print", "zen:paw"],
+  ["users", "zen:people"], ["pizza", "zen:pizza"], ["gift", "zen:present"],
+  ["rocket", "zen:rocket"], ["shapes", "zen:shapes"], ["shirt", "zen:shirt"],
+  ["skull", "zen:skull"], ["copy", "zen:squares"], ["square", "zen:square"],
+  ["star", "zen:star-1"], ["chart no axes column increasing", "zen:stats-chart"],
+  ["sun", "zen:sun"], ["party popper", "zen:tada"], ["terminal", "zen:terminal"],
+  ["ticket", "zen:ticket"], ["clock", "zen:time"], ["trash", "zen:trash"],
+  ["trash 2", "zen:trash"], ["triangle", "zen:triangle"], ["video", "zen:video"],
+  ["volume 2", "zen:volume-high"], ["wallet", "zen:wallet"],
+  ["triangle alert", "zen:warning"], ["droplet", "zen:water"],
 ];
 
 export async function loadPickers(srcURL = new URL("../../src/", import.meta.url)) {
@@ -135,6 +172,9 @@ export function ranksFor(pickers, queries) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const src = pathToFileURL(`${process.argv[2].replace(/\/$/, "")}/`);
-  const ranks = ranksFor(await loadPickers(src), [...DISCOVERABILITY_QUERIES, ...REVIEW_QUERIES]);
+  const queries = process.argv.includes("--twins")
+    ? TWIN_QUERIES
+    : [...DISCOVERABILITY_QUERIES, ...REVIEW_QUERIES];
+  const ranks = ranksFor(await loadPickers(src), queries);
   console.log(JSON.stringify(ranks, null, 1));
 }
