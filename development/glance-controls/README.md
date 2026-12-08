@@ -9,6 +9,8 @@ The files in [`glance-controls/`](../../glance-controls/) are the complete mod; 
 | `chrome.css` | Side, scaling, visibility, spacing, and the CSS-only position fallback. |
 | `copy-url.uc.js` | Copy URL button, current Glance URL, feedback, and precise centring of the visible stack. |
 | `button-order.uc.js` | Order, the consolidated settings list, and its visibility checkboxes. |
+| `settings.uc.js` | In Sine's settings only: the Height and Size sliders and the live drawing of the Glance with its buttons. |
+| `content.css` | Hides the 0.4.7 checkbox in Sine's settings unless it is ticked. |
 | `preferences.json` | Sine's declarative settings and defaults. |
 | `theme.json` | Stable identity, script registration, version, and update source. |
 
@@ -18,7 +20,9 @@ The percentage positions the centre of the visible stack along the Glance panel,
 
 ## Run unit tests
 
-`tests/observers.test.mjs` runs both scripts in jsdom with stubbed `Services.prefs`, `ResizeObserver` and unload hook. It needs Node 20+ and no browser. It checks that unrelated tab-panel mutations trigger no document-wide search and that each new Glance container is arranged exactly once; loading twice; the settings list (the Minimise row only with Glance Bubbles installed, arrows that skip hidden rows); the 0.4.7 Follow the Sidebar checkbox carried over; Glance Bubbles' Minimise button in the saved order in either load order; and the arithmetic that keeps large buttons inside the window (with stubbed sizes). It proves nothing about native geometry or Sine. 14 tests on 2026-12-07. Install jsdom once into ignored scratch, then run from the collection checkout:
+`tests/observers.test.mjs` runs both scripts in jsdom with stubbed `Services.prefs`, `ResizeObserver` and unload hook. It needs Node 20+ and no browser. It checks that unrelated tab-panel mutations trigger no document-wide search and that each new Glance container is arranged exactly once; loading twice; the settings list (the Minimise row only with Glance Bubbles installed, arrows that skip hidden rows); the 0.4.7 Follow the Sidebar checkbox carried over; Glance Bubbles' Minimise button in the saved order in either load order; and the arithmetic that keeps large buttons inside the window (with stubbed sizes). It proves nothing about native geometry or Sine. 14 tests on 2026-12-07.
+
+`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), and the drawing hiding while the sliders keep working when the browser window can't be read. 24 tests in all on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
 
 ```powershell
 npm install --prefix .backup-scratch/glance-controls/unit-deps --no-audit --no-fund --ignore-scripts jsdom@26.1.0
@@ -110,6 +114,45 @@ Each layout finding was reproduced in a disposable Zen 1.25.1b first, and has a 
 - Native suite: 71 of 71 (new: ten first-use cases with and without JavaScript, before
   Sine ever drew the settings, sidebar on the right; four size cases without JavaScript).
   Unit tests: 15 of 15.
+
+### 0.6.0 (2026-12-08, Round 4: settings and README)
+
+- **Height and Size are sliders**, with the value beside them ("Top", "Middle", "Bottom" or a
+  percentage; "100% (Zen's size)" or a percentage). `settings.uc.js` runs only in
+  `about:preferences` and replaces Sine's text boxes for `glance.position.percent` and
+  `glance.position.scale`. Sine's box stays in the page, hidden, as the store: when the
+  slider is let go the script sets the box's value and dispatches `change`, so Sine saves
+  the string and rebuilds the CSS variables exactly as if it had been typed. Preference
+  names and stored values are unchanged, so nothing migrates. A typed value outside the
+  slider's range, or not a number, is read the way `chrome.css` reads it (clamped, or the
+  default) and is not overwritten until the slider is moved. Without the script (Sine's
+  JavaScript off), the text boxes show, and their descriptions give the ranges.
+- **A live drawing** under the sliders: the user's window scaled down (tab sidebar when it
+  is showing, with its side; the content area; the Glance page at 80% of its width), the
+  buttons with their icons in their order and side, hidden ones left out, Minimise only
+  with Glance Bubbles; and below it the same buttons at their actual size. It uses the
+  same arithmetic as `copy-url.uc.js` and `chrome.css` (12 px padding and gaps, the 15 px
+  edge, the fit scale and the inset for large buttons) and reads the real window's sizes
+  and colours each time it draws. It redraws on changes to `glance.position.*`,
+  `zen.tabs.vertical.right-side` and `zen.view.compact.*`, and on resize. The frame's edge
+  is an inset shadow, so it takes no room, and the scale is rounded so the frame is a whole
+  number of pixels wide; the drawn buttons then land within 0.04 px (scaled back to the
+  window) of the real ones in a 1280 x 800 window, 0.25 px in 900 x 700 and 1.13 px in
+  1280 x 420. The script keeps one copy per page and removes everything on unload. If
+  Sine's Height and Size rows aren't there it adds nothing; if the browser window can't be
+  read (a future Zen), it hides the drawing, logs the error and keeps the sliders.
+- **Labels:** Button Side → Side; Vertical Position (%) → Height; Button Size Multiplier →
+  Size; the 0.4.7 checkbox → "Follow the Sidebar (Old Setting)" with a line saying what it
+  does; Copy URL gets a line. Descriptions are in sentence case after `\n`.
+- **`tests/preview_check.py`** (needs numpy: `python3 development/glance-controls/tests/preview_check.py`)
+  draws a disposable Zen on a private Xvfb screen with a Glance open in one tab and the
+  settings in another, moves the sliders like a user, and checks the drawing against the
+  real Glance in eight layouts (sides, heights, sizes 0.7 to 3, own order with a hidden
+  button, sidebar on the right, a narrow and a short window): icons and order, position
+  within 1.5 px, actual-size widths, saved values. It then compares the actual-size buttons
+  with the real ones pixel by pixel (light and dark, sizes 1 and 1.5; identical on
+  2026-12-08), and turns the mod off and on in Sine. All passed on Zen 1.25.1b.
+- Native suite: 71 of 71. Unit tests: 24 of 24.
 
 ## Installation and migration tests
 
