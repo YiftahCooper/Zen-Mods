@@ -35,11 +35,14 @@
     scale: { row: 'glance-position-scale', label: 'Size', min: 0.25, max: 3, step: 0.05, fallback: 1,
       text: v => v === 1 ? '100% (Zen\'s size)' : `${Math.round(v * 100)}%` },
   };
-  // Read the saved text as chrome.css does: Sine puts it into a registered <number>
-  // property. This page registers the same kind of property (in CSS below) and lets the
-  // browser read the text there, on a hidden probe in the drawing, so "calc(25 + 25)" is
-  // 50 and "37.5px" or "abc" is the default, exactly as in Zen; out of range is held to the
-  // range, as chrome.css's clamp() does. Without the probe the text must be a plain number.
+  // Read the saved text as Zen does: Sine writes it as a declaration in a style rule
+  // (":root { --glance-position-percent: <text>; }"), into a property chrome.css registers
+  // as <number>. This page registers the same kind of property (in CSS below) and has the
+  // browser read the text the same way, in a rule of its own for a hidden probe in the
+  // drawing: "calc(25 + 25)" is 50, "50 !important" is 50, "37.5px" or "abc" is the
+  // default. The rule is written for each read and emptied after it, so nothing from an
+  // earlier read is left. Out of range is held to the range, as chrome.css's clamp()
+  // does. Without the probe the text must be a plain number.
   const CSS_NUMBER = /^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
   function parse(text, s) {
     const t = String(text).trim();
@@ -47,17 +50,24 @@
     return Number.isFinite(n) ? Math.min(s.max, Math.max(s.min, n)) : s.fallback;
   }
   function resolve(key, text) {
-    const probe = mounted?.probe;
-    if (!probe?.isConnected) return text;
+    const { probe, probeRule } = mounted || {};
+    if (!probe?.isConnected || !probeRule?.isConnected) return text;
     const name = `--glance-controls-${key}`;
-    probe.style.setProperty(name, text);
-    return getComputedStyle(probe).getPropertyValue(name) || text;
+    probeRule.textContent = `#${PREVIEW_ID} > .gcp-probe { ${name}: ${text}; }`;
+    try {
+      return getComputedStyle(probe).getPropertyValue(name).trim() || text;
+    } finally {
+      probeRule.textContent = '';
+    }
   }
   function value(key) {
     const pref = `glance.position.${key}`;
     return parse(resolve(key, P.getPrefType(pref) === P.PREF_STRING ? P.getStringPref(pref) : ''), SLIDERS[key]);
   }
   const live = {};   // slider values while dragging, before Sine saves them
+  // A drag not let go of belongs to the dialog it was made in: a new session, or a dialog
+  // Sine has rebuilt, starts from the saved values.
+  const dropDrag = () => { for (const key of Object.keys(live)) delete live[key]; };
 
   function el(tag, cls, parent) {
     const node = document.createElementNS(XHTML, tag);
@@ -445,13 +455,14 @@
   });
   // Start or stop following the browser window as the dialog opens, closes or leaves.
   function sync() {
-    if (visible()) { if (!session.active) { last = null; session.start(); } return; }
+    if (visible()) { if (!session.active) { dropDrag(); last = null; session.start(); } return; }
     if (session.active) session.stop();
     if (mounted && !mounted.preview.isConnected) unmount();   // Sine took the dialog away
   }
   // Let go of the drawing and of this copy's sliders that are no longer in the page
   // (all of them when `all`). A click on Configure mounts again.
   function unmount(all = false) {
+    dropDrag();
     mounted?.watcher?.disconnect();
     mounted?.preview.remove();
     for (const record of [...sliders]) if (all || !record.row.isConnected) record.undo();
@@ -479,8 +490,9 @@
     el('div', 'gcp-caption', preview).textContent = 'Your window, scaled down, and the buttons at their actual size (top one first)';
     const probe = el('span', 'gcp-probe', preview);
     probe.hidden = true;
+    const probeRule = el('style', '', preview);
     size.after(preview);
-    mounted = { preview, probe, watcher: null };
+    mounted = { preview, probe, probeRule, watcher: null };
     slider('percent');
     slider('scale');
     // Whether the dialog shows: its "open" attribute and its place in the page.

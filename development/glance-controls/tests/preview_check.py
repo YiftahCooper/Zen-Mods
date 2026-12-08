@@ -10,8 +10,10 @@ window, the sidebar on the right):
   drawn button, scaled back up to the window, lands within 1.5 px of the real one;
 - checks the row of actual-size buttons is as wide as the real buttons on screen.
 
-Four more layouts: a height typed into Sine's box as "37.5px" (CSS can't read it, so the
-column is at the top) and as "calc(25 + 25)" (CSS works it out: the middle), and Glance Bubbles turned off (no Minimise, a shorter column) and
+More layouts: a height typed into Sine's box as "37.5px" (CSS can't read it, so the
+column is at the top) and as "calc(25 + 25)" (CSS works it out: the middle); height 75 and
+size 2.5, then "50 !important" and "2 !important" (Sine's rule accepts !important: the
+middle at size 2, not the previous values); and Glance Bubbles turned off (no Minimise, a shorter column) and
 on again. Then the browser window is resized with nothing else changed, and the drawing
 must take its shape. (With the settings in a tab of that window the page resizes too, so
 this passes on 0.6.0 as reviewed; the unit tests cover a separate settings window.)
@@ -34,7 +36,8 @@ On 2026-12-08 (Zen 1.25.1b) the worst position error was 1.13 px (in a 1280 x 42
 where one drawn pixel is 2.9 window pixels) and the buttons were identical (worst pixel 0),
 22 checks in all; 0.6.0 as reviewed failed three (typed height, Bubbles off, Space colours).
 With the calc() height and the rebuild, 24 checks; 642c629 failed both (the column drawn
-261 px too high, and the observer kept after the rebuild).
+261 px too high, and the observer kept after the rebuild). With the two !important layouts,
+26 checks.
 
 Run (WSL; numpy needed, so no -I):
     python3 development/glance-controls/tests/preview_check.py [--keep]
@@ -212,6 +215,16 @@ CONFIGS = [
     dict(name='Glance Bubbles turned off', side='left', percent=100, scale=3, bubbles=False),
     dict(name='Glance Bubbles back on', side='left', percent=100, scale=3, bubbles=True),
 ]
+# "!important" is allowed where Sine puts the text (a style rule): Zen reads 50 and 2.
+# Saved after 75 and 2.5, so a drawing that keeps the previous values fails. Run last:
+# Sine adds a stylesheet for each change and never removes the old ones (Zen 1.25.1b,
+# Sine fb0bd4c), so an !important value stays in force in that window whatever is saved
+# after it, and every later case would measure size 2.
+LAST_CONFIGS = [
+    dict(name='height 75, size 2.5', side='right', percent='75', scale='2.5', typed={'percent': '75', 'scale': '2.5'}),
+    dict(name='height "50 !important", size "2 !important"', side='right', percent='50 !important', scale='2 !important',
+         typed={'percent': '50 !important', 'scale': '2 !important'}),
+]
 
 
 def main():
@@ -248,7 +261,8 @@ def main():
                       f'preview {r["prev"][2]:.2f} px, worst pixel {worst}/765, mean {mean}', flush=True)
                 return ok
 
-            for c in CONFIGS:
+            def config(c):
+                nonlocal failures
                 r = js(SET, c)
                 icons_ok = [a[0] for a in r['real']] == [b[0] for b in r['drawn']] and r['real']
                 err = max((max(abs(a - b) for a, b in zip(rr, dr)) for (_, rr), (_, dr) in zip(r['real'], r['drawn'])), default=99)
@@ -262,6 +276,9 @@ def main():
                       f'saved {r["saved"]}', flush=True)
                 if not ok:
                     print('     real ', r['real'], '\n     drawn', r['drawn'], '\n     actual', r['actual'])
+
+            for c in CONFIGS:
+                config(c)
             fw, fh, ww, wh = js(RESIZE, 1000, 700)
             ok = abs(fw / fh - ww / wh) < 0.02
             failures += not ok
@@ -289,6 +306,8 @@ def main():
             ok = r == {'open': 1, 'detachedStillOpen': True, 'afterRebuild': 0, 'reopened': 1, 'drawing': True, 'sliders': 2}
             failures += not ok
             print(f'{"ok  " if ok else "FAIL"} Sine rebuilds its list with the settings open: the observer goes at once, and comes back on reopening: {r}', flush=True)
+            for c in LAST_CONFIGS:
+                config(c)
     finally:
         srv.shutdown()
         if not keep:

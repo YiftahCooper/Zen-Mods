@@ -22,7 +22,7 @@ The percentage positions the centre of the visible stack along the Glance panel,
 
 `tests/observers.test.mjs` runs both scripts in jsdom with stubbed `Services.prefs`, `ResizeObserver` and unload hook. It needs Node 20+ and no browser. It checks that unrelated tab-panel mutations trigger no document-wide search and that each new Glance container is arranged exactly once; loading twice; the settings list (the Minimise row only with Glance Bubbles installed, arrows that skip hidden rows); the 0.4.7 Follow the Sidebar checkbox carried over; Glance Bubbles' Minimise button in the saved order in either load order; and the arithmetic that keeps large buttons inside the window (with stubbed sizes). It proves nothing about native geometry or Sine. 14 tests on 2026-12-07.
 
-`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), the drawing hiding while the sliders keep working when the browser window can't be read, Minimise drawn only while Glance Bubbles' button exists, heights and sizes parsed as CSS parses them, the preview hidden with no browser window, the drawing following the browser window (resize, a Space's theme, the toolbar's colour scheme), and its lifecycle: nothing watched while the dialog is closed, a fresh drawing on reopening, loading twice and Sine's unload with a redraw queued, the browser window closing (with and without another one), and no work when nothing changed; the session's rule (Sine taking the open dialog away, the browser window closing or reporting closed, an older copy's late unload) and a Height of `calc(25 + 25)` read as the browser reads it. 39 tests in all (24 here, 15 in `observers.test.mjs`) on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
+`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), the drawing hiding while the sliders keep working when the browser window can't be read, Minimise drawn only while Glance Bubbles' button exists, heights and sizes parsed as CSS parses them, the preview hidden with no browser window, the drawing following the browser window (resize, a Space's theme, the toolbar's colour scheme), and its lifecycle: nothing watched while the dialog is closed, a fresh drawing on reopening, loading twice and Sine's unload with a redraw queued, the browser window closing (with and without another one), and no work when nothing changed; the session's rule (Sine taking the open dialog away, the browser window closing or reporting closed, an older copy's late unload) a Height of `calc(25 + 25)` and a Height and Size saved with `!important` read as the browser reads them, and a drag not let go of dropped when Sine rebuilds the dialog. 41 tests in all (26 here, 15 in `observers.test.mjs`) on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
 
 ```powershell
 npm install --prefix .backup-scratch/glance-controls/unit-deps --no-audit --no-fund --ignore-scripts jsdom@26.1.0
@@ -227,6 +227,27 @@ Each layout finding was reproduced in a disposable Zen 1.25.1b first, and has a 
     `preview_check.py` 24 checks, all passed; 642c629 fails the two new ones (calc() drawn
     261 px too high; observer kept after the rebuild, `afterRebuild: 1`). Native suite
     71 of 71.
+- **Re-check of 92d0c3b (Codex, 2026-12-08), before release.**
+  - *Previous values after `!important`.* Saving `75` and `2.5`, then `50 !important` and
+    `2 !important`, moved the real buttons to the middle at size 2, but the drawing kept
+    75% and 250%: the probe's inline setter refuses `!important` and kept its old value.
+    Sine writes the text as a declaration in a style rule, where `!important` is legal, so
+    the probe now does the same: a `<style>` of its own in the drawing gets
+    `#glance-controls-preview > .gcp-probe { --glance-controls-<key>: <text>; }` for each
+    read and is emptied after it, so no earlier value can be read.
+  - *A drag carried into a rebuilt dialog.* A Height dragged to Bottom and not let go of
+    still showed Bottom after Sine rebuilt the list and the dialog was opened again, with
+    50 saved. Unmounting and starting a session now drop any drag in progress.
+  - Found on the way, a Sine bug (Sine fb0bd4c on Zen 1.25.1b, checked natively): each
+    change in the settings adds two stylesheets to every window's `adoptedStyleSheets`
+    (`#rebuildDOM` pushes and never removes), so after `2 !important` is saved, later
+    plain values (3, 1) never take effect in that window until it is reopened. The real
+    buttons stay at size 2 while the drawing shows the saved value. Not worked around
+    here; `preview_check.py` runs its two `!important` layouts last for that reason.
+  - Unit tests: 41 of 41; both new ones fail on 92d0c3b (they use a stand-in for Gecko's
+    reading, including its inline setter refusing `!important`). Native:
+    `preview_check.py` 26 checks, all passed; 92d0c3b fails the `!important` layout
+    (123 px off). Native suite 71 of 71.
 
 ## Installation and migration tests
 

@@ -80,14 +80,16 @@ const settle = async page => { await frameOf(page); await new Promise(r => setTi
 
 // Sine's dialog for this mod (open unless `closed`): Height and Size are text boxes that
 // save on "change". `others` are further browser windows, behind the most recent one.
-function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, others = [] } = {}) {
-  const dom = new JSDOM(`<!doctype html><head></head><body>
-    <div id="sineModsList"><div class="sineItem" mod-id="glance-button-position">
+// The mod's item in Sine's list: a Configure button and its settings dialog.
+const modItem = closed => `<div class="sineItem" mod-id="glance-button-position"><button class="sineItemConfigureButton"></button>
       <dialog ${closed ? '' : 'open'}><div class="sineItemPreferenceDialogContent">
         <div id="glance-position-percent"><label>Height<br>Where the buttons sit</label><input type="text"></div>
         <div id="glance-position-scale"><label>Size<br>1 is Zen's size</label><input type="text"></div>
         <div id="glance-button-controls"></div>
-      </div></dialog></div><div class="sineItem" mod-id="glance-bubbles"></div></div></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
+      </div></dialog></div>`;
+function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, others = [] } = {}) {
+  const dom = new JSDOM(`<!doctype html><head></head><body>
+    <div id="sineModsList">${modItem(closed)}<div class="sineItem" mod-id="glance-bubbles"></div></div></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
   const fake = fakePrefs({ 'glance.position.percent': '0', 'glance.position.scale': '1.0', ...prefsInit });
   window.Services = { prefs: fake.api, wm: {
@@ -119,8 +121,53 @@ function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, o
   const close = async () => { dialog.removeAttribute('open'); await settle({ window }); };
   // Sine rebuilding its list of mods (loadMods): it empties the list, and the open
   // dialog goes with it, still marked open.
-  const rebuild = () => { window.document.getElementById('sineModsList').innerHTML = ''; };
-  return { window, doc: window.document, ...fake, run, buttons, unload, unloads, saves: () => saves, errors, open, close, rebuild };
+  // With `fresh`, Sine then draws the mod's item again, its dialog closed.
+  const rebuild = (fresh = false) => {
+    const list = window.document.getElementById('sineModsList');
+    list.innerHTML = '';
+    if (fresh) list.innerHTML = modItem(true);
+  };
+  // Configure, as a user clicks it: Sine opens the dialog after the click.
+  const configure = async () => {
+    const item = window.document.querySelector('.sineItem[mod-id="glance-button-position"]');
+    item.querySelector('.sineItemConfigureButton').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    item.querySelector('dialog').setAttribute('open', '');
+    await settle({ window });
+  };
+  return { window, doc: window.document, ...fake, run, buttons, unload, unloads, saves: () => saves, errors, open, close, rebuild, configure };
+}
+// A stand-in for Gecko reading the page's registered <number> properties, which jsdom
+// lacks (@property): from a style rule for the probe, else its inline style; calc(a + b)
+// and a trailing "!important" read as Gecko reads them, anything else gives the initial
+// value. As in Gecko, the inline setter refuses a value with "!important" and keeps the
+// one it had.
+function geckoReading(page) {
+  const W = page.window, decl = W.CSSStyleDeclaration.prototype, set = decl.setProperty;
+  decl.setProperty = function (name, value, ...rest) {
+    if (String(value).includes('!important')) return undefined;
+    return set.call(this, name, value, ...rest);
+  };
+  const evaluate = (name, text) => {
+    const t = text.replace(/\s*!important\s*$/, '').trim();
+    const sum = /^calc\(([\d.]+) \+ ([\d.]+)\)$/.exec(t);
+    return sum ? String(+sum[1] + +sum[2]) : /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t) ? t : name.endsWith('scale') ? '1' : '0';
+  };
+  const plain = W.getComputedStyle.bind(W);
+  W.getComputedStyle = (node, ...rest) => {
+    const style = plain(node, ...rest);
+    return new Proxy(style, { get(target, key) {
+      if (key !== 'getPropertyValue') { const v = Reflect.get(target, key); return typeof v === 'function' ? v.bind(target) : v; }
+      return name => {
+        if (!name.startsWith('--glance-controls-')) return target.getPropertyValue(name);
+        let text = node.style.getPropertyValue(name);
+        for (const sheet of node.ownerDocument.querySelectorAll('style')) {
+          const rule = new RegExp(`\\.gcp-probe \\{ ${name}: (.*); \\}`).exec(sheet.textContent);
+          if (rule) text = rule[1];
+        }
+        return evaluate(name, text.trim());
+      };
+    } });
+  };
 }
 const near = (actual, expected, what, within = 0.05) => assert.ok(Math.abs(actual - expected) < within, `${what}: ${actual} vs ${expected}`);
 
@@ -481,24 +528,44 @@ test('an older copy\'s late unload callback leaves the newer copy\'s sliders and
 
 test('a Height Zen works out with calc() is drawn where Zen puts it: the browser reads the value', () => {
   const page = settingsPage({ 'glance.position.side': 'right', 'glance.position.percent': 'calc(25 + 25)' });
-  // A stand-in for the browser: the page's registered <number> properties resolve calc()
-  // as Gecko does; jsdom has no @property.
-  const plain = page.window.getComputedStyle.bind(page.window);
-  page.window.getComputedStyle = (node, ...rest) => {
-    const style = plain(node, ...rest);
-    return new Proxy(style, { get(target, key) {
-      if (key !== 'getPropertyValue') { const v = Reflect.get(target, key); return typeof v === 'function' ? v.bind(target) : v; }
-      return name => {
-        if (!name.startsWith('--glance-controls-')) return target.getPropertyValue(name);
-        const text = node.style.getPropertyValue(name).trim();
-        const sum = /^calc\(([\d.]+) \+ ([\d.]+)\)$/.exec(text);
-        return sum ? String(+sum[1] + +sum[2]) : /^[+-]?(\d+\.?\d*|\.\d+)$/.test(text) ? text : name.endsWith('scale') ? '1' : '0';
-      };
-    } });
-  };
+  geckoReading(page);
   page.run();
   const b = page.buttons();
   near(b[0].left, 1175.4, 'left'); near(b[0].top, 296, 'top, as at 50');
   assert.equal(page.doc.querySelector('#glance-position-percent output').value, 'Middle');
+  page.unload();
+});
+
+test('Height and Size saved with !important are drawn as Zen reads them, never the previous values', async () => {
+  const page = settingsPage({ 'glance.position.side': 'right', 'glance.position.percent': '75', 'glance.position.scale': '2.5' });
+  geckoReading(page);
+  page.run();
+  page.api.setStringPref('glance.position.percent', '50 !important');
+  page.api.setStringPref('glance.position.scale', '2 !important');
+  await settle(page);
+  const plain = settingsPage({ 'glance.position.side': 'right', 'glance.position.percent': '50', 'glance.position.scale': '2' });
+  plain.run();
+  const got = page.buttons(), want = plain.buttons();
+  near(got[0].top, want[0].top, 'top, as at 50'); near(got[0].size, want[0].size, 'size, as at 2'); near(got[0].left, want[0].left, 'left');
+  assert.equal(page.doc.querySelector('#glance-position-percent output').value, 'Middle');
+  assert.equal(page.doc.querySelector('#glance-position-scale output').value, '200%');
+  page.unload(); plain.unload();
+});
+
+test('a drag not let go of is dropped when Sine rebuilds the dialog: reopened, it shows the saved value', async () => {
+  const page = settingsPage({ 'glance.position.side': 'right', 'glance.position.percent': '50' });
+  page.run();
+  const slider = () => page.doc.querySelector('#glance-position-percent input[type="range"]');
+  const output = () => page.doc.querySelector('#glance-position-percent output');
+  slider().value = '100';
+  slider().dispatchEvent(new page.window.Event('input'));   // dragged to Bottom, not let go
+  assert.equal(output().value, 'Bottom');
+  page.rebuild(true);
+  await Promise.resolve();
+  await page.configure();
+  assert.equal(page.prefs.get('glance.position.percent'), '50', 'nothing was saved');
+  assert.equal(output().value, 'Middle');
+  assert.equal(slider().value, '50');
+  near(page.buttons()[0].top, 296, 'drawn at the saved Middle');
   page.unload();
 });
