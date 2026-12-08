@@ -51,7 +51,7 @@ async function settingsFor(){
  ui.row=key=>[...ui.element.querySelectorAll('[data-cme-key]')].find(row=>row.dataset.cmeKey===key);
  ui.pop=()=>ui.element.querySelector('[data-cme-popover]');ui.top=id=>ui.element.querySelector(`[data-cme-toolbar="${id}"]`).click();
  ui.key=(el,key)=>el.dispatchEvent(new page.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
- ui.change=(el,value)=>{if(!el)throw new Error('Legacy settings control missing');if(el.type==='checkbox')el.checked=value;else el.value=String(value);el.dispatchEvent(new page.Event('change',{bubbles:true}));};
+ ui.change=(el,value)=>{if(!el)throw new Error('Legacy settings control missing');if(el.type==='checkbox'||el.type==='radio')el.checked=value;else el.value=String(value);el.dispatchEvent(new page.Event('change',{bubbles:true}));};
  ui.choose=id=>ui.change(ui.element.querySelector('[data-cme-menu]'),id);
  ui.option=(panel,key,value)=>{ui.top(panel);const control=ui.pop().querySelector(`[data-option="${key}"]`);control?.closest('details')?.setAttribute('open','');ui.change(control,value);ui.key(ui.pop(),'Escape');};
  ui.symbol=(key,text)=>{ui.row(key).querySelector('[data-action="icon"]').click();ui.pop().querySelector('[data-icon-tab="symbol"]').click();const input=ui.pop().querySelector('[data-icon-text]');input.value=text;input.dispatchEvent(new page.Event('input',{bubbles:true}));ui.pop().querySelector('[data-icon-action="save"]').click();};
@@ -110,11 +110,14 @@ try{
  await page.open('selection');checks.nativeSelectionCopyRemainsAvailable=page.selection.hidden===false;await page.close();
  ui=await settingsFor();
  checks.realUIShowsImportedHiddenCommands=ui.row(original.reload.id)?.querySelector('[data-action="enabled"]')?.checked===false&&ui.row(original.duplicate.id)?.querySelector('[data-action="enabled"]')?.checked===false;
- ui.top('appearance');const appearance=Object.fromEntries(['iconPack','iconGap','separatorOpacity','showSeparators','monochromeExtensions'].map(key=>{const c=ui.pop().querySelector(`[data-option="${key}"]`);return[key,c?.type==='checkbox'?c.checked:c?.value];}));
- checks.realUIShowsImportedAppearance=appearance.iconPack==='zen'&&appearance.iconGap==='8'&&appearance.separatorOpacity==='0.6'&&appearance.showSeparators===false&&appearance.monochromeExtensions===true;ui.key(ui.pop(),'Escape');
+ // 0.2.13: Icon Style is the checked radio. Separator Lines is one slider: the imported
+ // lines are off, so it reads 0 (Hidden) while the stored strength 0.6 is kept.
+ ui.top('appearance');const appearance=Object.fromEntries(['iconGap','separatorOpacity','monochromeExtensions'].map(key=>{const c=ui.pop().querySelector(`[data-option="${key}"]`);return[key,c?.type==='checkbox'?c.checked:c?.value];}));
+ appearance.iconPack=ui.pop().querySelector('[data-option-radio]:checked')?.value;appearance.separatorText=ui.pop().querySelector('[data-option="separatorOpacity"]')?.nextElementSibling?.textContent;
+ checks.realUIShowsImportedAppearance=appearance.iconPack==='zen'&&appearance.iconGap==='8'&&appearance.separatorOpacity==='0'&&appearance.separatorText==='Hidden'&&state().options.separatorOpacity===0.6&&appearance.monochromeExtensions===true;ui.key(ui.pop(),'Escape');
  ui.top('options');checks.realUIShowsImportedCleanLinks=ui.pop().querySelector('[data-option="preferCleanLinks"]')?.checked===true;checks.realUIShowsRootInactiveChoice=ui.pop().querySelector('[data-option="hideUnavailable"]')?.checked===true;ui.key(ui.pop(),'Escape');
  ui.change(ui.row(original.reload.id).querySelector('[data-action="enabled"]'),true);ui.rename(original.reload.id,'Reload after legacy import');ui.symbol(original.reload.id,'★');
- ui.option('appearance','iconGap',9);ui.option('appearance','separatorOpacity',0.7);ui.option('appearance','showSeparators',true);
+ ui.option('appearance','iconGap',9);ui.option('appearance','separatorOpacity',70);
  ui.option('options','hideUnavailable',false);ui.option('options','preferCleanLinks',false);
  checks.explicitUIEditsOverrideImport=state().roots.tabContextMenu.records[original.reload.id].hidden===false&&state().roots.tabContextMenu.records[original.reload.id].name==='Reload after legacy import'&&state().roots.tabContextMenu.records[original.reload.id].icon?.text==='★'&&state().options.iconGap===9&&state().options.showSeparators===true&&state().options.preferCleanLinks===false&&state().roots.tabContextMenu.hideUnavailable===false;
  checks.unseenLegacyCommandSurvivesOtherEdits=state().roots.tabContextMenu.legacyHiddenIds?.includes(original.late.id)===true;

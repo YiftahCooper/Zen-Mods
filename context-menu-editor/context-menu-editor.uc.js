@@ -141,6 +141,14 @@
     if (bytes(JSON.stringify(state)) > limits.bytes) fail("Saved settings are too large.");
     return state;
   }
+  function separatorPercent(options = {}) {
+    if (options.showSeparators === false) return 0;
+    const opacity = typeof options.separatorOpacity === "number" ? options.separatorOpacity : DEFAULT_OPTIONS.separatorOpacity;
+    return Math.round(opacity * 100);
+  }
+  function rowShowsIcon(record = {}, options = {}) {
+    return Boolean(record.iconOwner) || options.showIcons !== false && record.showIcon !== false;
+  }
   function recordHasEdits(record) {
     if (!object(record)) return false;
     if (record.kind === "submenu" || record.kind === "separator" && record.owned) return true;
@@ -1907,7 +1915,7 @@
         attr(c, node, "data-cme-icons", "owner");
         return;
       }
-      const iconsOff = options.showIcons === false || record.showIcon === false;
+      const iconsOff = !rowShowsIcon(record, options);
       attr(c, node, "data-cme-icons", iconsOff ? "off" : "on");
       if (iconsOff) return;
       const icon = resolveIcon(descriptor, record, options);
@@ -2023,7 +2031,7 @@
       attr(c, c.root, "data-cme-root", c.root.id);
       attr(c, c.root, "data-cme-rounded", String(options.rounded !== false));
       attr(c, c.root, "data-cme-hover", String(options.hoverShade !== false));
-      attr(c, c.root, "data-cme-separators", options.showSeparators === false || options.separatorOpacity === 0 ? "off" : "on");
+      attr(c, c.root, "data-cme-separators", separatorPercent(options) === 0 ? "off" : "on");
       style(c, c.root, "--cme-icon-size", `${options.iconSize ?? 16}px`);
       style(c, c.root, "--cme-icon-gap", `${options.iconGap ?? 8}px`);
       style(c, c.root, "--cme-row-spacing", `${options.rowSpacing ?? 2}px`);
@@ -2804,7 +2812,7 @@
       group.append(title, choices, helpText);
     }
     function separatorControl(parent) {
-      const read = () => view.options.showSeparators === false ? 0 : Math.round((view.options.separatorOpacity ?? 0.5) * 100);
+      const read = () => separatorPercent(view.options);
       sliderControl(
         parent,
         "separatorOpacity",
@@ -3205,7 +3213,8 @@
         preview.replaceChildren();
         const value = local.value;
         preview.style.setProperty("--cme-icon-size", `${previewSize()}px`);
-        const hidden = !local.show || view.options.showIcons === false;
+        const owned2 = Boolean(record.iconOwner && !local.touched && local.show && local.value === record.icon);
+        const hidden = !rowShowsIcon({ iconOwner: owned2, showIcon: local.show }, view.options);
         preview.toggleAttribute("data-icon-hidden", hidden);
         preview.setAttribute("aria-label", hidden ? "Icon preview: no icon in the menu" : "Icon preview");
         if (hidden) return;
@@ -3603,7 +3612,7 @@
           } catch (error) {
             announce(error.message);
           }
-        }));
+        }, { "data-cme-reset-invalid": "" }));
       }
       const toolbar = node("div", null, { class: "cme-toolbar", "aria-label": "Menu editor controls", role: "group" });
       element.append(toolbar);
@@ -3707,7 +3716,7 @@
       updateExpanded();
       applyFind(false);
       if (readError) element.querySelectorAll("input,select,button").forEach((control) => {
-        if (control.textContent !== "Reset saved settings") control.disabled = true;
+        if (!control.hasAttribute("data-cme-reset-invalid")) control.disabled = true;
       });
       fitSymbols();
       if (keepScroll !== null) tree.scrollTop = keepScroll;

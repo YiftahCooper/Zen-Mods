@@ -181,7 +181,7 @@ test('Separator Lines is one control: all the way left hides them, otherwise it 
   g.el.querySelector('[data-cme-toolbar="appearance"]').click();
   assert.equal(g.el.querySelector('[data-option="separatorOpacity"]').value,'0');g.ui.destroy();
   // Older saves: lines on at 0% read as Hidden; lines at 33% keep 33%.
-  for(const [opacity,value,text] of [[0,'0','Hidden'],[0.33,'33','33%']]){
+  for(const [opacity,value,text] of [[0,'0','Hidden'],[0.004,'0','Hidden'],[0.005,'1','1%'],[0.33,'33','33%']]){
     const h=fixture({initial:{...createState(),options:{...createState().options,showSeparators:true,separatorOpacity:opacity}}});
     h.el.querySelector('[data-cme-toolbar="appearance"]').click();const legacy=h.el.querySelector('[data-option="separatorOpacity"]');
     assert.equal(legacy.value,value);assert.equal(legacy.nextElementSibling.textContent,text);assert.equal(h.saves,0,'opening does not rewrite the save');h.ui.destroy();
@@ -246,6 +246,24 @@ test('the icon preview is the row as the menu draws it: Icon Size, and empty whe
   const g=fixture({initial:off,realIcons:true});action(g,'copy','icon').click();
   assert.equal(g.el.querySelector('.cme-icon-preview').children.length,0,'with Show Icons off the menu has no icon, and neither does the preview');
   assert.match(g.el.querySelector('[data-icon-editor]').textContent,/Icons are off in Appearance/);g.ui.destroy();
+});
+test('with Show Icons off, the preview still shows an icon its mod controls, as the menu does (Codex re-check)',()=>{
+  const rows=[{key:'owned',kind:'command',label:'Reload Tab',nativeId:'context_reloadTab',iconURL:PNG,parentKey:null,available:true},
+    {key:'plain',kind:'command',label:'Close Tab',nativeId:'context_closeTab',parentKey:null,available:true}];
+  const initial=mergeInventory(createState(),'content',rows);initial.options.showIcons=false;initial.roots.content.records.owned.iconOwner=true;
+  const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);
+  const preview=()=>f.el.querySelector('.cme-icon-preview');
+  action(f,'owned','icon').click();
+  assert.equal(preview().querySelector('img')?.getAttribute('src'),PNG,'the mod\'s own icon, which the menu keeps');
+  assert.equal(preview().hasAttribute('data-icon-hidden'),false);
+  const show=f.el.querySelector('[data-icon-show]');show.checked=false;fire(f,show,'change');
+  assert.equal(preview().children.length,0,'unticking Show This Icon ends the mod\'s control, and Show Icons is off');
+  show.checked=true;fire(f,show,'change');assert.ok(preview().querySelector('img'));
+  f.el.querySelector('[data-icon-tab="symbol"]').click();const text=f.el.querySelector('[data-icon-text]');text.value='★';fire(f,text,'input');
+  assert.equal(preview().children.length,0,'a choice of your own follows Show Icons, which is off');
+  f.el.querySelector('[data-icon-action="cancel"]').click();
+  action(f,'plain','icon').click();assert.equal(preview().children.length,0,'a row the mod does not own has no icon while Show Icons is off');
+  f.ui.destroy();
 });
 test('0.2.11: the gallery mark and the preview agree, for shared artwork and for a mod-owned icon',()=>{
   const rows=[{key:'context_closeTab',kind:'command',label:'Close Tab',nativeId:'context_closeTab',parentKey:null,available:true},
@@ -556,4 +574,18 @@ test('inventory loss of the edited native command aborts its draft rather than p
 test('an unannounced raw-state change cancels an image draft when its result arrives',async()=>{
   let finish;const f=fixture({imports:{importURL:()=>new Promise(resolve=>{finish=resolve;})}});action(f,'copy','icon').click();f.el.querySelector('[data-icon-url]').value='https://example.invalid/art.png';f.el.querySelector('[data-icon-action="load"]').click();
   const changed=createState();changed.options.iconSize=24;f.external(changed,false);finish({kind:'image',data:PNG});await tick();assert.equal(f.saves,0);assert.equal(f.state.options.iconSize,24);assert.equal(f.el.querySelector('[data-icon-editor]'),null);f.ui.destroy();
+});
+test('unreadable saved settings: everything waits, but Reset Saved Settings works (Codex re-check, Linux native run)',()=>{
+  const dom=makeDOM();let raw='{broken',error='Saved settings are not valid JSON.',resets=0;const listeners=new Set();
+  const store={read:()=>({state:error?null:createState(),raw,error}),save(){throw Error('reset first');},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},undo(){},
+    resetInvalid(expected){assert.equal(expected,'{broken');resets++;raw=serializeState(createState());error=null;}};
+  const registry={getInventory:()=>[{id:'content',label:'Page menu',items}],subscribe(){return()=>{};}};
+  const icons={catalog:()=>[],resolve:()=>null};
+  const ui=createSettingsUI(dom.window,{store,registry,icons});dom.window.document.body.append(ui.element);
+  const reset=[...ui.element.querySelectorAll('button')].find(b=>b.textContent==='Reset Saved Settings');
+  assert.ok(reset,'the reset button is shown');assert.equal(reset.disabled,false,'and it can be pressed');
+  assert.ok([...ui.element.querySelectorAll('input,select,button')].every(el=>el===reset||el.disabled),'every other control waits');
+  reset.click();assert.equal(resets,1,'pressing it resets the saved settings');
+  assert.equal(ui.element.querySelector('[data-cme-reset-invalid]'),null,'and the editor comes back');
+  ui.destroy();
 });

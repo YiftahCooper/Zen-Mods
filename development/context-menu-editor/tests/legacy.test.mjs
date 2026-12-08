@@ -92,13 +92,25 @@ test('clean-link preference selects the usable action and restores native nodes 
 });
 
 test('an older save with lines on at 0% removes the lines, not only their colour (Codex review)',async()=>{
- for(const [showSeparators,separatorOpacity,expected] of [[true,0,'off'],[true,0.33,'on'],[false,0.5,'off']]){
+ // The slider's rule (separatorPercent): anything that rounds to 0% is hidden.
+ for(const [showSeparators,separatorOpacity,expected] of [[true,0,'off'],[true,0.004,'off'],[true,0.005,'on'],[true,0.33,'on'],[false,0.5,'off']]){
   const dom=makeDOM('<menupopup id="tabContextMenu"><menuitem id="context_reloadTab" label="Reload"></menuitem><menuseparator id="sep"></menuseparator></menupopup>'),w=dom.window,root=w.document.getElementById('tabContextMenu');
   const state=createState();Object.assign(state.options,{showSeparators,separatorOpacity});const ctl=createMenuController(w,{getState:()=>state});
   try{root.dispatchEvent(new w.Event('popupshowing',{bubbles:true}));await wait();assert.equal(root.getAttribute('data-cme-separators'),expected,`${showSeparators} ${separatorOpacity}`);
    if(expected==='on')assert.equal(root.style.getPropertyValue('--cme-separator-opacity'),String(separatorOpacity));}
   finally{ctl.destroy();dom.window.close();}
  }
+});
+
+test('with Show Icons off, a row whose icon belongs to its mod keeps it; other rows lose theirs (Codex re-check)',async()=>{
+ const dom=makeDOM('<menupopup id="tabContextMenu"><menuitem id="context_reloadTab" label="Reload" image="data:image/png;base64,AA=="></menuitem><menuitem id="context_closeTab" label="Close"></menuitem></menupopup>'),w=dom.window,root=w.document.getElementById('tabContextMenu');
+ const state=createState();state.options.showIcons=false;state.roots.tabContextMenu={children:[],records:{context_reloadTab:{iconOwner:true}}};
+ const ctl=createMenuController(w,{getState:()=>state});
+ try{root.dispatchEvent(new w.Event('popupshowing',{bubbles:true}));await wait();
+  const reload=w.document.getElementById('context_reloadTab'),close=w.document.getElementById('context_closeTab');
+  assert.equal(reload.getAttribute('data-cme-icons'),'owner');assert.equal(reload.getAttribute('image'),'data:image/png;base64,AA==','the mod\'s icon stays');
+  assert.equal(close.getAttribute('data-cme-icons'),'off');assert.equal(close.querySelector('.cme-decoration'),null);}
+ finally{ctl.destroy();dom.window.close();}
 });
 
 test('controller honors late legacy records, per-menu disabled rows and reversible separator presentation',async()=>{

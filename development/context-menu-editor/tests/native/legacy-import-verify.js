@@ -45,8 +45,10 @@ try{
  checks.settingsOpeningKeepsExactPersistedBytes=raw()===startupRaw;
  checks.realUIRetainsExplicitEnabledNameAndIcon=row('context_reloadTab')?.querySelector('[data-action="enabled"]')?.checked===true&&row('context_reloadTab')?.querySelector('[data-action="label"]')?.textContent==='Reload after legacy import'&&row('context_reloadTab')?.querySelector('.cme-symbol-glyph')?.textContent==='★';
  checks.realUIRetainsImportedHiddenCommands=row('context_duplicateTab')?.querySelector('[data-action="enabled"]')?.checked===false&&row('context_reloadSelectedTabs')?.querySelector('[data-action="enabled"]')?.checked===false;
- ui.element.querySelector('[data-cme-toolbar="appearance"]').click();const appearance=Object.fromEntries(['iconPack','iconGap','rowSpacing','separatorOpacity','showSeparators'].map(name=>{const control=pop().querySelector(`[data-option="${name}"]`);return[name,control.type==='checkbox'?control.checked:control.value];}));
- checks.realUIRetainsEditedAppearance=appearance.iconPack==='zen'&&appearance.iconGap==='9'&&appearance.rowSpacing==='3'&&appearance.separatorOpacity==='0.7'&&appearance.showSeparators===true;key(pop(),'Escape');
+ // 0.2.13: Icon Style is the checked radio; Separator Lines is one slider in whole percent.
+ ui.element.querySelector('[data-cme-toolbar="appearance"]').click();const appearance=Object.fromEntries(['iconGap','rowSpacing','separatorOpacity'].map(name=>{const control=pop().querySelector(`[data-option="${name}"]`);return[name,control.type==='checkbox'?control.checked:control.value];}));
+ appearance.iconPack=pop().querySelector('[data-option-radio]:checked')?.value;
+ checks.realUIRetainsEditedAppearance=appearance.iconPack==='zen'&&appearance.iconGap==='9'&&appearance.rowSpacing==='3'&&appearance.separatorOpacity==='70';key(pop(),'Escape');
  ui.element.querySelector('[data-cme-toolbar="options"]').click();checks.realUIRetainsExplicitRootAndCleanLinkOverrides=pop().querySelector('[data-option="hideUnavailable"]')?.checked===false&&pop().querySelector('[data-option="preferCleanLinks"]')?.checked===false;key(pop(),'Escape');
  // The late imported default can itself be changed after restart. The old
  // reloadtab preference remains true, so another real Sine reload must honor

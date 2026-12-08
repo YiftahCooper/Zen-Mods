@@ -451,11 +451,25 @@ original nodes and removes the editor's owned containers and styles.
   stored opacity; any other value saves `showSeparators:true` and
   `separatorOpacity:v/100`. Both stored options are unchanged, so there is no
   migration: the slider moves in 1% steps so an older value such as 0.33 shows as
-  33%, and the menu treats `separatorOpacity:0` like `showSeparators:false`
-  (`data-cme-separators="off"`), so an older save with lines on at 0% leaves no
-  gap where the transparent lines were. The icon editor's preview draws at the
-  Icon Size (`--cme-icon-size` on `.cme-icon-preview`) and is empty while Show This
-  Icon or Show Icons is off, as the row will be. Menu Options is grouped into All Menus, This Menu and Menus Saved by
+  33%. The slider and the menu share one rule, `separatorPercent()` in `model.mjs`:
+  a strength that rounds to 0% (an older 0, an imported 0.004) reads Hidden and sets
+  `data-cme-separators="off"`, so no gap is left where transparent lines were. The
+  icon editor's preview draws at the Icon Size (`--cme-icon-size` on
+  `.cme-icon-preview`) and follows the menu's rule for whether a row has an icon,
+  `rowShowsIcon()` in `model.mjs`: a mod-owned icon stays with Show Icons off;
+  otherwise Show Icons and Show This Icon must both be on. Unticking Show This Icon
+  or choosing another icon ends the mod's ownership in the draft, as saving does.
+- **Windows native suite (round 4).** `settings-integrity.js`, `restart-setup.js`,
+  `restart-verify.js`, `legacy-import-setup.js` and `legacy-import-verify.js` set
+  Icon Style through its radios (`[data-option-radio]`) and Separator Lines in whole
+  percent (0 hides them; no separate Show Separators control). On Linux,
+  `tools/native-sine-probe.py --launch --script <file>` runs the single-process ones
+  (settings-integrity, restart-setup, legacy-import-setup); the two `-verify` halves
+  need `native-restart-test.py`, which is still Windows-only. On Zen 1.25.1b Linux,
+  legacy-import-setup's `lateHiddenDefaultConsumedIntoOwnRecord` fails on `main`
+  too (not caused by round 4). The error-state Reset Saved Settings button is found
+  by `data-cme-reset-invalid`, not its label: the Title Case rename had left it
+  disabled, which settings-integrity caught. Menu Options is grouped into All Menus, This Menu and Menus Saved by
   Older Versions; `enabled` is labelled **Use My Changes**. Menu names in
   `ROOTS` are Title Case. `tools/native-appearance-check.py` opens the editor
   through Sine's settings, moves the sliders and Icon Style, and reads the real Tab

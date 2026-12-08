@@ -8,7 +8,7 @@ Opens the editor through Sine's settings (as a user would), moves the round 4 co
 the events a user's input fires (Icon Size and Separator Lines sliders, the Icon Style
 choices), then opens the real Tab menu and reads what it draws: the icon's size, the
 separators' visibility and strength, and which pack's picture the Reload Tab row uses.
-After the Codex review of 88afc15 it also checks: older saves (lines on at 0%, lines at
+After the Codex review of 88afc15 it also checks: older saves (lines on at 0%, an imported 0.4%, lines at
 33%) against the slider and the menu, including the menu's height; Icon Style with real
 key presses (one Tab stop, arrow keys change the style); and the icon editor's preview
 against the real Reload Tab row (same size, and empty exactly when the row has no icon).
@@ -131,6 +131,11 @@ def main():
             check('older save, lines on at 0%: the slider reads Hidden', panel0 == {'value': '0', 'text': 'Hidden'}, panel0)
             check('older save, lines on at 0%: no separator is drawn and the menu is as tall as with lines off',
                   old0['shown'] == 0 and old0['height'] == off['height'], (old0, off['height']))
+            panel04 = legacy(True, 0.004)
+            old04 = menu('legacy-0.4')
+            check('imported 0.4%: the slider reads Hidden', panel04 == {'value': '0', 'text': 'Hidden'}, panel04)
+            check('imported 0.4%: the menu draws no lines and keeps no space for them',
+                  old04['shown'] == 0 and old04['height'] == off['height'], (old04, off['height']))
             panel33 = legacy(True, 0.33)
             old33 = menu('legacy-33')
             check('older save, lines at 33%: the slider keeps 33%', panel33 == {'value': '33', 'text': '33%'}, panel33)

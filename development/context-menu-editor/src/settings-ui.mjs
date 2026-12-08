@@ -1,6 +1,7 @@
 import {
   createState, mergeInventory, pruneUnsavedAbsentRows, keepOnlyChangedRoots, moveItem, updateItem, addSubmenu, addSeparator,
   removeItem, restoreItem, resetRoot, restoreOriginalOrder, validatePlacement, judgeSavedMenu, withoutMenus,
+  separatorPercent, rowShowsIcon,
 } from './model.mjs';
 import {ROOTS} from './registry.mjs';
 import {textIcon} from './icons.mjs';
@@ -252,7 +253,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   // Separator Lines: one control for the lines between groups of rows. All the
   // way left hides them (showSeparators false); otherwise it sets their strength.
   function separatorControl(parent) {
-    const read = () => view.options.showSeparators === false ? 0 : Math.round((view.options.separatorOpacity ?? 0.5) * 100);
+    const read = () => separatorPercent(view.options);
     sliderControl(parent, 'separatorOpacity', 'Separator Lines', 'The lines between groups of rows. All the way left hides them.',
       [0, 100, 1], value => value === 0 ? 'Hidden' : `${value}%`, read,
       value => value === 0 ? {showSeparators:false} : {showSeparators:true, separatorOpacity:Math.round(value) / 100});
@@ -497,11 +498,14 @@ export function createSettingsUI(window, {store, registry, icons}) {
         tile.classList.toggle('cme-chosen', on);tile.setAttribute('aria-pressed', String(on));
       }
     };
-    // The preview is the row's icon as the menu will draw it: at the Icon Size
-    // from Appearance, and empty when Show This Icon or Show Icons is off.
+    // The preview is the row's icon as the menu will draw it, by the menu's own
+    // rule (rowShowsIcon): at the Icon Size from Appearance, empty when Show This
+    // Icon is off, and empty when Show Icons is off unless the icon still belongs
+    // to its mod. Choosing an icon or unticking Show This Icon ends that.
     const draw = () => { markGallery();preview.replaceChildren();const value=local.value;
       preview.style.setProperty('--cme-icon-size', `${previewSize()}px`);
-      const hidden = !local.show || view.options.showIcons === false;
+      const owned = Boolean(record.iconOwner && !local.touched && local.show && local.value === record.icon);
+      const hidden = !rowShowsIcon({iconOwner:owned,showIcon:local.show}, view.options);
       preview.toggleAttribute('data-icon-hidden', hidden);
       preview.setAttribute('aria-label', hidden ? 'Icon preview: no icon in the menu' : 'Icon preview');
       if (hidden) return;
@@ -729,7 +733,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     // Every change redraws the list; keep the same menu at the same scroll position.
     const keepScroll=tree&&renderedRoot===currentRoot?tree.scrollTop:null;
     element.replaceChildren();
-    if(readError){element.append(node('p','Saved settings could not be read. Your original data is preserved.',{class:'cme-error'}),button('Reset Saved Settings',()=>{try{store.resetInvalid(expectedRaw);refresh();announce('Saved settings reset.');}catch(error){announce(error.message);}}));}
+    if(readError){element.append(node('p','Saved settings could not be read. Your original data is preserved.',{class:'cme-error'}),button('Reset Saved Settings',()=>{try{store.resetInvalid(expectedRaw);refresh();announce('Saved settings reset.');}catch(error){announce(error.message);}},{'data-cme-reset-invalid':''}));}
     const toolbar=node('div',null,{class:'cme-toolbar','aria-label':'Menu editor controls',role:'group'});element.append(toolbar);
     const menuChoice=node('select',null,{'aria-label':'Menu','data-cme-menu':'','data-focus':'menu'});
     for(const root of inventory)menuChoice.append(node('option',root.label,{value:root.id}));menuChoice.value=currentRoot;
@@ -758,7 +762,9 @@ export function createSettingsUI(window, {store, registry, icons}) {
     if(typeof store.canUndo==='function'&&!store.canUndo()){undo.disabled=true;undo.title='Nothing to undo';}
     footer.append(undo,node('span','Drag to move · Click a name or icon to edit',{class:'cme-help'}));element.append(footer);
     status.textContent=statusMessage;element.append(status);updateExpanded();applyFind(false);
-    if(readError)element.querySelectorAll('input,select,button').forEach(control=>{if(control.textContent!=='Reset saved settings')control.disabled=true;});
+    // Everything but the reset button waits for it. It is found by its marker, not
+    // its label (0.2.13's Title Case rename had disabled the button too).
+    if(readError)element.querySelectorAll('input,select,button').forEach(control=>{if(!control.hasAttribute('data-cme-reset-invalid'))control.disabled=true;});
     fitSymbols();
     // Restore only now: rows inside collapsed submenus are hidden above, and
     // restoring while they still took up room made the list slide (0.2.6).

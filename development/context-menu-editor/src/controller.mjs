@@ -2,7 +2,7 @@ import {ROOTS,discoverRoot,isHidden,isTransient} from './registry.mjs';
 import {decoratedMenuKey,decoratedRow,l10nIdOf} from './decorated-menus.mjs';
 import {changedOwnerPlacement} from './owner-settings.mjs';
 import {appendFittedSymbol,fitSymbol} from './icon-view.mjs';
-import {mergeInventory,recordHasEdits} from './model.mjs';
+import {mergeInventory,recordHasEdits,separatorPercent,rowShowsIcon} from './model.mjs';
 const HTML='http://www.w3.org/1999/xhtml';
 const ROW_TAGS=['menu','menuitem','menuseparator','menugroup'];
 // Remembered ID-less mod rows that are currently absent, per menu. Rows with
@@ -345,7 +345,7 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   if(record.hidden||record.removed||(options.hideUnavailable&&bool(node,'disabled'))||!descriptor.available||cleanLinkHides)attr(c,node,'hidden','true');
   if(descriptor.kind==='separator')return;
   if(record.iconOwner){attr(c,node,'data-cme-icons','owner');return;}
-  const iconsOff=options.showIcons===false||record.showIcon===false;
+  const iconsOff=!rowShowsIcon(record,options);
   attr(c,node,'data-cme-icons',iconsOff?'off':'on');
   if(iconsOff)return;
   const icon=resolveIcon(descriptor,record,options);
@@ -478,9 +478,9 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   attr(c,c.root,'data-cme-root',c.root.id);
   attr(c,c.root,'data-cme-rounded',String(options.rounded!==false));
   attr(c,c.root,'data-cme-hover',String(options.hoverShade!==false));
-  // Opacity 0 (saved by 0.2.12 and older) hides the lines too, so they leave no
-  // empty gap, as the Separator Lines slider's Hidden says.
-  attr(c,c.root,'data-cme-separators',options.showSeparators===false||options.separatorOpacity===0?'off':'on');
+  // A strength that rounds to 0% (saved by 0.2.12 and older, or imported) hides
+  // the lines too, so they leave no empty gap, as the slider's Hidden says.
+  attr(c,c.root,'data-cme-separators',separatorPercent(options)===0?'off':'on');
   style(c,c.root,'--cme-icon-size',`${options.iconSize??16}px`);
   style(c,c.root,'--cme-icon-gap',`${options.iconGap??8}px`);
   style(c,c.root,'--cme-row-spacing',`${options.rowSpacing??2}px`);
