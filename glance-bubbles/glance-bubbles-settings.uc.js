@@ -42,6 +42,8 @@
 
   // The bubble in the preview copies the real one (chrome.css: .glance-bubble).
   const CSS = `
+    /* Pulse while Animations is off, until Sine applies its condition (see pulseCondition). */
+    #glance-bubbles-pulse[data-glance-bubbles-condition] { display: none; }
     .glance-bubbles-size { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
     .glance-bubbles-size input[type="range"] { width: 180px; margin: 0; accent-color: var(--zen-primary-color, AccentColor); }
     .glance-bubbles-size output { min-width: 4.5em; text-align: end; font-variant-numeric: tabular-nums; }
@@ -348,10 +350,15 @@
 
   // Sine applies a row's "conditions" when a preference changes, but not when it first
   // draws the settings (Zen 1.25.1b): hide Pulse while Animations is off, as
-  // preferences.json asks. Sine's own observer takes over from the first change.
+  // preferences.json asks. This leaves the row's inline style to Sine: a marker attribute
+  // and a rule in this copy's stylesheet hide it, and Sine's inline display ("flex" or
+  // "none", set on each change of Animations) wins over that rule. Removing the marker
+  // undoes exactly this, and the row then shows whatever Sine's condition last gave.
+  const PULSE_MARK = 'data-glance-bubbles-condition';
+  const copyId = Math.random().toString(36).slice(2);   // whose marker it is
   function pulseCondition() {
     if (Services.prefs.getBoolPref('glance.bubbles.animations', true)) return;
-    document.querySelectorAll('[id="glance-bubbles-pulse"]').forEach(r => { r.style.display = 'none'; });
+    document.querySelectorAll('[id="glance-bubbles-pulse"]').forEach(r => r.setAttribute(PULSE_MARK, copyId));
   }
   let styleSheet = null;   // this copy's
   function enhanceAll() {
@@ -387,6 +394,7 @@
     last = null;
     styleSheet?.remove();
     styleSheet = null;
+    document.querySelectorAll(`[${PULSE_MARK}="${copyId}"]`).forEach(r => r.removeAttribute(PULSE_MARK));
     if (window.__glanceBubblesSettings === api) delete window.__glanceBubblesSettings;
   }
   const api = { destroy };

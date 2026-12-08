@@ -373,6 +373,16 @@ window (both mods load, no errors).
     `preview_check.py` now ends with Sine rebuilding its list with the settings open
     (counted through `MutationObserver`'s prototype): 26 of 26, and 0e19478 fails that one
     (`afterRebuild: 1`). Native suite 63 of 63.
+- **Re-check of 90ab6c0 (Codex, 2026-12-08), before release.** *Pulse stayed hidden after
+  unload* (older than this round): with Animations off, the script set the Pulse row's
+  inline `display: none`, and unloading left it hidden until Sine rebuilt the row. The
+  row's inline style is now left to Sine: the script marks the row
+  (`data-glance-bubbles-condition`, with this copy's id) and its stylesheet hides a
+  marked row. Sine's own inline `flex` or `none`, set whenever Animations changes, wins
+  over that rule; unloading removes the marker (only this copy's) and the stylesheet, and
+  the row shows whatever Sine last gave it. `tests/settings.test.mjs`: 22 tests; both new
+  ones fail on 90ab6c0. `preview_check.py` 26 of 26; native suite 63 of 63 (its Pulse
+  check measures the row's height).
 
 ## Round 3 (2026-12-07), in 0.1.13
 

@@ -231,15 +231,51 @@ test('loading twice keeps one slider and preview; unload restores Sine\'s box an
   assert.equal(page.win.observers.length, 0);
 });
 
+const shows = page => page.window.getComputedStyle(page.doc.getElementById('glance-bubbles-pulse')).display !== 'none';
+
 test('Pulse is hidden while Animations is off, from the first time the settings show', () => {
   const off = settingsPage({ 'glance.bubbles.animations': false });
   off.run();
-  assert.equal(off.doc.getElementById('glance-bubbles-pulse').style.display, 'none');
+  assert.equal(shows(off), false);
   off.unload();
   const on = settingsPage({ 'glance.bubbles.animations': true });
   on.run();
-  assert.equal(on.doc.getElementById('glance-bubbles-pulse').style.display, '');
+  assert.equal(shows(on), true);
   on.unload();
+});
+
+test('unloading undoes only its own hiding of Pulse; Sine\'s display for the row stays', () => {
+  const page = settingsPage({ 'glance.bubbles.animations': false });
+  page.run();
+  const row = page.doc.getElementById('glance-bubbles-pulse');
+  assert.equal(shows(page), false);
+  assert.equal(row.style.display, '', 'Sine\'s inline style is left alone');
+  page.unload();
+  assert.equal(shows(page), true, 'without the script, the row is as Sine drew it');
+  assert.equal(row.getAttribute('style') || '', '');
+  // Sine has applied its condition (Animations turned on and off again): its value stays.
+  const sine = settingsPage({ 'glance.bubbles.animations': false });
+  sine.run();
+  sine.doc.getElementById('glance-bubbles-pulse').style.display = 'none';
+  sine.unload();
+  assert.equal(sine.doc.getElementById('glance-bubbles-pulse').style.display, 'none');
+  assert.equal(shows(sine), false);
+  // Turned on while the script runs: Sine's "flex" wins over the script's hiding.
+  const on = settingsPage({ 'glance.bubbles.animations': false });
+  on.run();
+  on.doc.getElementById('glance-bubbles-pulse').style.display = 'flex';
+  assert.equal(shows(on), true);
+  on.unload();
+});
+
+test('an older copy\'s late unload leaves the newer copy\'s hiding of Pulse in place', () => {
+  const page = settingsPage({ 'glance.bubbles.animations': false });
+  page.run();
+  page.run();
+  page.unloads[0]();
+  assert.equal(shows(page), false);
+  page.unload();
+  assert.equal(shows(page), true);
 });
 
 // ---------- lifecycle: one session while the dialog is open ----------
