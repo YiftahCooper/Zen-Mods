@@ -359,7 +359,7 @@ function emptyMessage(document, state) {
       + (filtered ? ", or show more in Filter." : ".");
   } else {
     title.textContent = "No icons to show";
-    hint.textContent = "Turn on a provider or category in Filter.";
+    hint.textContent = "Turn on an icon set or category in Filter.";
   }
   box.append(title, hint);
   return box;
