@@ -299,8 +299,9 @@ Developer notes and test records are in
   called **Use My Changes**. Menu names, buttons and settings are in Title Case,
   and the help lines say what each setting does. The arrow keys move between
   the two icon styles. The icon preview shows exactly what the row will show, at
-  your Icon Size, or says "No icon". **Save Icon** with nothing changed no longer
-  takes the icon away from another mod that set it. Your saved settings carry over
+  your Icon Size, or says "No icon", and the Built-in icons mark that same icon.
+  **Save Icon** with nothing changed no longer takes the icon away from another
+  mod that set it. Your saved settings carry over
   unchanged; separator lines that an older version set to 0% are now removed
   rather than drawn invisible.
 - **0.2.12:** Built-in icons follow their row's text colour, so the icon on

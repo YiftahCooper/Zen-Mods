@@ -3188,10 +3188,9 @@
       const local = draft;
       editor.append(node("p", record.iconOwner ? "This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.", { class: "cme-help" }));
       const preview = node("div", null, { class: "cme-icon-preview", "aria-label": "Icon preview" });
-      const draftRecord = () => ({ ...record, icon: local.value, iconOwner: Boolean(record.iconOwner && !local.touched), showIcon: true });
       const draftIcon = () => {
         try {
-          return icons.resolve(descriptors().find((item) => item.key === key) || {}, draftRecord(), { ...view.options, showIcons: true });
+          return icons.resolve(descriptor(), { ...savedDraft(), showIcon: true }, { ...view.options, showIcons: true });
         } catch {
           return null;
         }

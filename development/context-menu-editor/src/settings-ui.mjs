@@ -485,9 +485,10 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const preview = node('div',null,{class:'cme-icon-preview','aria-label':'Icon preview'});
     // The gallery marks the icon this row would show (b19, 0.2.11), with Show
     // Icons and Show This Icon set aside: a mod's own artwork is not a gallery
-    // icon, so nothing is marked until Automatic or another icon is chosen.
-    const draftRecord = () => ({...record,icon:local.value,iconOwner:Boolean(record.iconOwner&&!local.touched),showIcon:true});
-    const draftIcon = () => { try { return icons.resolve(descriptors().find(item=>item.key===key) || {}, draftRecord(), {...view.options,showIcons:true}); } catch { return null; } };
+    // icon, so nothing is marked while the mod keeps the row. It reads the same
+    // draft as the preview and Save (savedDraft), so any change that ends the
+    // mod's ownership, ticking Show This Icon included, marks the icon shown.
+    const draftIcon = () => { try { return icons.resolve(descriptor(), {...savedDraft(),showIcon:true}, {...view.options,showIcons:true}); } catch { return null; } };
     const chosenAsset = () => {
       if (local.value?.kind === 'asset') return `${local.value.pack}:${local.value.id}`;
       if (local.value) return null;

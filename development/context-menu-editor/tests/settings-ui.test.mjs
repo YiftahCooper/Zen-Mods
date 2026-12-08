@@ -618,6 +618,13 @@ function previewShows(box){
   if(img)return img.getAttribute('src');if(glyph)return 'text:'+glyph.textContent;
   assert.ok(noIcon(box),'an empty preview says "No icon" and draws no glyph');return null;
 }
+// The Built-in gallery marks the icon the row shows once saved, with Show This
+// Icon and Show Icons set aside (b19); a mod's own artwork is no gallery icon.
+function galleryShows(f){
+  const marked=[...f.el.querySelectorAll('[data-icon-asset].cme-chosen')];assert.ok(marked.length<=1,'at most one tile is marked');
+  return marked[0]?.querySelector('img')?.getAttribute('src')??null;
+}
+async function galleryShould(record,options,art){const shown=await menuShows({...record,showIcon:true},{...options,showIcons:true},art);return shown===PNG?null:shown;}
 const MATRIX=[];for(const owned of [true,false])for(const art of [true,false])for(const show of [true,false])for(const global of [true,false])MATRIX.push({owned,art,show,global});
 function matrixFixture({owned,art,show,global}){
   const rows=[{key:'context_reloadTab',kind:'command',label:'Reload Tab',nativeId:'context_reloadTab',iconURL:art?PNG:null,parentKey:null,available:true}];
@@ -632,6 +639,8 @@ test('row-icon matrix: the preview shows exactly what the menu shows, in all 16 
     const menu=await menuShows(saved,f.state.options,cell.art);
     action(f,'context_reloadTab','icon').click();const preview=previewShows(f.el.querySelector('.cme-icon-preview'));
     assert.equal(preview,menu,JSON.stringify(cell));
+    const gallery=galleryShows(f);assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art),'gallery: '+JSON.stringify(cell));
+    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+JSON.stringify(cell));
     // What each cell should show: a mod's row keeps the mod's artwork (or none);
     // any other row needs both switches, then shows the suggested Reload icon.
     if(cell.owned)assert.equal(menu,cell.art?PNG:null,JSON.stringify(cell));
@@ -653,10 +662,12 @@ test('row-icon matrix: after changing Show This Icon, the preview is what the me
   for(const cell of MATRIX){
     const f=matrixFixture(cell);action(f,'context_reloadTab','icon').click();
     const box=f.el.querySelector('.cme-icon-preview'),toggle=f.el.querySelector('[data-icon-show]');
-    toggle.checked=!toggle.checked;fire(f,toggle,'change');const preview=previewShows(box);
+    toggle.checked=!toggle.checked;fire(f,toggle,'change');const preview=previewShows(box),gallery=galleryShows(f);
+    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+JSON.stringify(cell));
     f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,1,JSON.stringify(cell));
     const saved=f.state.roots.content.records.context_reloadTab;assert.equal(saved.iconOwner,undefined,'a real change ends the mod\'s ownership');
     assert.equal(await menuShows(saved,f.state.options,cell.art),preview,JSON.stringify(cell));
+    assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art),'gallery after the change: '+JSON.stringify(cell));
     f.ui.destroy();
   }
 });
