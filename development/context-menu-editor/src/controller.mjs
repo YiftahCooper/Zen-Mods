@@ -2,7 +2,8 @@ import {ROOTS,discoverRoot,isHidden,isTransient} from './registry.mjs';
 import {decoratedMenuKey,decoratedRow,l10nIdOf} from './decorated-menus.mjs';
 import {changedOwnerPlacement} from './owner-settings.mjs';
 import {appendFittedSymbol,fitSymbol} from './icon-view.mjs';
-import {mergeInventory,recordHasEdits,separatorPercent,rowShowsIcon} from './model.mjs';
+import {mergeInventory,recordHasEdits,separatorPercent} from './model.mjs';
+import {rowIcon} from './icons.mjs';
 const HTML='http://www.w3.org/1999/xhtml';
 const ROW_TAGS=['menu','menuitem','menuseparator','menugroup'];
 // Remembered ID-less mod rows that are currently absent, per menu. Rows with
@@ -344,14 +345,12 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
    (descriptor.key==='context-stripOnShareLink'&&bool(node,'disabled')));
   if(record.hidden||record.removed||(options.hideUnavailable&&bool(node,'disabled'))||!descriptor.available||cleanLinkHides)attr(c,node,'hidden','true');
   if(descriptor.kind==='separator')return;
+  // rowIcon is the one decision the icon editor's preview also draws. A row
+  // whose icon belongs to its mod keeps the mod's own artwork (or none): the
+  // editor leaves it as the mod drew it.
+  const icon=rowIcon(resolveIcon,descriptor,record,options);
   if(record.iconOwner){attr(c,node,'data-cme-icons','owner');return;}
-  const iconsOff=!rowShowsIcon(record,options);
-  attr(c,node,'data-cme-icons',iconsOff?'off':'on');
-  if(iconsOff)return;
-  const icon=resolveIcon(descriptor,record,options);
-  // A generic placeholder adds nothing beside a native check or radio state
-  // (playback speeds, display choices); real glyphs and user choices still show.
-  if(icon?.source==='fallback'&&['checkbox','radio'].includes(node.getAttribute('type')))return;
+  attr(c,node,'data-cme-icons',options.showIcons===false||record.showIcon===false?'off':'on');
   if(icon)prependIcon(c,node,icon,options);
  }
  function prependIcon(c,node,icon,options){

@@ -108,10 +108,13 @@ Click a row's icon (or **⋯ → Change Icon…**). The icon window has three ta
 - **Image:** choose a file, paste an image, or load an `https://` image link.
 - **Symbol:** type 1 to 8 characters or emoji.
 
-The icon the row will show has a coloured frame in the Built-in grid. Untick
-**Show This Icon** to show no icon on that row. **Automatic** goes back to the
-icon the mod picks for that row. Click **Save Icon** to keep your choice, or
-**Cancel** to leave the row as it was.
+The box at the top shows the icon exactly as the row will show it, at your Icon
+Size, or says "No icon". The icon the row will show has a coloured frame in the
+Built-in grid. Untick **Show This Icon** to show no icon on that row. **Automatic**
+goes back to the icon the mod picks for that row. Click **Save Icon** to keep your
+choice, or **Cancel** to leave the row as it was. If another mod set the row's
+icon, it keeps it until you choose another icon, press Automatic or change Show
+This Icon.
 
 ![The icon window for the Organise submenu, open on the Built-in tab: the preview, Show This Icon and the Automatic button on one line, a search for "folder", and the chosen Folder icon framed in the grid.](screenshots/icon-picker.png)
 
@@ -295,8 +298,9 @@ Developer notes and test records are in
   and Menus Saved by Older Versions, and **Enable Customization** is now
   called **Use My Changes**. Menu names, buttons and settings are in Title Case,
   and the help lines say what each setting does. The arrow keys move between
-  the two icon styles. The icon preview shows the icon at your Icon Size, and
-  shows none while **Show This Icon** is off. Your saved settings carry over
+  the two icon styles. The icon preview shows exactly what the row will show, at
+  your Icon Size, or says "No icon". **Save Icon** with nothing changed no longer
+  takes the icon away from another mod that set it. Your saved settings carry over
   unchanged; separator lines that an older version set to 0% are now removed
   rather than drawn invisible.
 - **0.2.12:** Built-in icons follow their row's text colour, so the icon on

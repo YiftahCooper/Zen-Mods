@@ -136,13 +136,6 @@ export function separatorPercent(options = {}) {
   return Math.round(opacity * 100);
 }
 
-/** Whether the menu draws an icon beside a row. A row whose icon belongs to its
- * mod keeps that icon whatever Show Icons says (the editor leaves the row as the
- * mod drew it); any other row needs both Show Icons and its Show This Icon. */
-export function rowShowsIcon(record = {}, options = {}) {
-  return Boolean(record.iconOwner) || (options.showIcons !== false && record.showIcon !== false);
-}
-
 /** Whether a saved record holds anything the user (or an owner) chose. Its
  * position is judged separately; this covers the record's own fields. */
 export function recordHasEdits(record) {

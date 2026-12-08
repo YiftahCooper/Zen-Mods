@@ -20,6 +20,27 @@ const FAMILIES = [
   ['pin', /\bpin\b/u], ['unpin', /\bunpin\b/u], ['help', /\bhelp\b/u],
 ];
 
+/** What the menu shows beside a row: the one decision that both the menu
+ * (controller.mjs) and the icon editor's preview use. `resolve` is the icon
+ * service's resolve. A row whose icon belongs to its mod (iconOwner) is left as
+ * the mod draws it, so it shows the mod's own artwork whatever Show Icons or
+ * Show This Icon say, and nothing when the mod gives it none. Any other row
+ * needs Show Icons and Show This Icon, then shows the chosen or suggested icon;
+ * the generic placeholder is not drawn beside a native tick or dot. Returns an
+ * icon ({type:'image',src} or {type:'text',text}) or null. */
+export function rowIcon(resolve, descriptor = {}, record = {}, options = {}) {
+  if (descriptor.kind === 'separator' || record.kind === 'separator') return null;
+  if (record.iconOwner) return descriptor.iconURL ? {type:'image',src:descriptor.iconURL,monochrome:false,source:'owner',native:true} : null;
+  if (options.showIcons === false || record.showIcon === false) return null;
+  const icon = resolve(descriptor, record, options);
+  return icon?.source === 'fallback' && descriptor.status ? null : icon;
+}
+
+/** Whether a page may load this artwork itself (the settings preview). */
+export function loadableImage(src) {
+  return typeof src === 'string' && src.length <= LOCAL_LIMIT && IMAGE_SCHEMES.test(src);
+}
+
 export function textIcon(value, window) {
   if (typeof value !== 'string' || value.length > 64) throw new Error('Use 1–8 short Unicode symbols.');
   const text = value.trim();

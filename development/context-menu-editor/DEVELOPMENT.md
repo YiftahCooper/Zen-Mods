@@ -455,10 +455,16 @@ original nodes and removes the editor's owned containers and styles.
   a strength that rounds to 0% (an older 0, an imported 0.004) reads Hidden and sets
   `data-cme-separators="off"`, so no gap is left where transparent lines were. The
   icon editor's preview draws at the Icon Size (`--cme-icon-size` on
-  `.cme-icon-preview`) and follows the menu's rule for whether a row has an icon,
-  `rowShowsIcon()` in `model.mjs`: a mod-owned icon stays with Show Icons off;
-  otherwise Show Icons and Show This Icon must both be on. Unticking Show This Icon
-  or choosing another icon ends the mod's ownership in the draft, as saving does.
+  `.cme-icon-preview`) exactly what `rowIcon()` in `icons.mjs` returns, the one
+  decision the controller also uses: a row owned by its mod (`iconOwner`) keeps the
+  mod's own artwork (`descriptor.iconURL`) or none, whatever Show Icons or Show This
+  Icon say; any other row needs both, then shows the chosen or suggested icon, and
+  the placeholder is skipped beside a native tick or dot (`descriptor.status`, set
+  by the registry). The preview applies it to the record Save Icon would leave;
+  "No icon" is written, never drawn as a glyph. Show This Icon starts as the row is
+  (ticked for a mod-owned row with artwork). Save Icon with nothing changed is a
+  no-op, so it keeps the mod's ownership (0.2.12 and `main` cleared it). The unit
+  tests check all 16 cells of owned x artwork x Show This Icon x Show Icons.
 - **Windows native suite (round 4).** `settings-integrity.js`, `restart-setup.js`,
   `restart-verify.js`, `legacy-import-setup.js` and `legacy-import-verify.js` set
   Icon Style through its radios (`[data-option-radio]`) and Separator Lines in whole

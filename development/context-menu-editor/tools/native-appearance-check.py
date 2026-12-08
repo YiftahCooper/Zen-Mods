@@ -182,14 +182,16 @@ def main():
                 const box = () => ed().querySelector('.cme-icon-preview'), img = () => box().querySelector('img');
                 const r = {size: img() ? Math.round(img().getBoundingClientRect().width) : 0, src: img()?.getAttribute('src') || ''};
                 const show = ed().querySelector('[data-icon-show]'); change(show, false); await sleep(300);
-                r.hiddenChildren = box().children.length; r.hiddenMarked = box().hasAttribute('data-icon-hidden');
-                ed().querySelector('[data-icon-action="save"]').click(); await sleep(800);
+                r.bar = rect([ed().querySelector('.cme-icon-preview-bar')]); r.hiddenDrawn = box().querySelectorAll('img, .cme-symbol').length; r.hiddenText = box().textContent; r.hiddenMarked = box().hasAttribute('data-icon-hidden');
                 return r;''')
+            if OUT:
+                s.grab(OUT / 'preview-no-icon.png', crop=tuple(preview['bar']))
+            js(shots.EDITOR + 'ed().querySelector(\'[data-icon-action="save"]\').click(); await sleep(800); return 1;')
             hidden_menu = menu('reload-icon-hidden')
             print('preview', preview, flush=True)
             check('the preview draws Reload Tab at the size the menu does (22 px)', preview['size'] == shown_menu['icon'] == 22, (preview, shown_menu['icon']))
             check('the preview shows the picture the menu shows', preview['src'] == shown_menu['src'], (preview['src'], shown_menu['src']))
-            check('unticking Show This Icon empties the preview', preview['hiddenChildren'] == 0 and preview['hiddenMarked'], preview)
+            check('unticking Show This Icon empties the preview (it says No icon)', preview['hiddenDrawn'] == 0 and preview['hiddenText'] == 'No icon' and preview['hiddenMarked'], preview)
             check('and the saved row has no icon in the real menu either', hidden_menu['icon'] == 0 and hidden_menu['src'] == '', hidden_menu)
     finally:
         srv.shutdown()

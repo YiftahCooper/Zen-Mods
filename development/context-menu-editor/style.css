@@ -151,6 +151,7 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 .cme-icon-preview img[data-cme-monochrome] { filter: grayscale(1); }
 /* Show This Icon off: the row has no icon, so the preview is an empty slot. */
 .cme-icon-preview[data-icon-hidden] { border-style: dashed; }
+.cme-icon-preview-none { font-size: 10px; line-height: 1.1; text-align: center; opacity: .75; }
 .cme-icon-tabs { display: flex; gap: 2px; margin: 9px 0; padding: 2px; border-radius: var(--button-border-radius, 6px); background: color-mix(in srgb, currentColor 7%, transparent); }
 .cme-icon-tabs button { flex: 1; background-color: transparent; min-height: 28px; }
 .cme-icon-tabs button[aria-selected="true"], .cme-icon-tabs button[aria-selected="true"]:hover { background-color: var(--background-color-box, Canvas) !important; box-shadow: 0 1px 2px #0002; }

@@ -146,9 +146,6 @@
     const opacity = typeof options.separatorOpacity === "number" ? options.separatorOpacity : DEFAULT_OPTIONS.separatorOpacity;
     return Math.round(opacity * 100);
   }
-  function rowShowsIcon(record = {}, options = {}) {
-    return Boolean(record.iconOwner) || options.showIcons !== false && record.showIcon !== false;
-  }
   function recordHasEdits(record) {
     if (!object(record)) return false;
     if (record.kind === "submenu" || record.kind === "separator" && record.owned) return true;
@@ -713,6 +710,16 @@
     ["unpin", /\bunpin\b/u],
     ["help", /\bhelp\b/u]
   ];
+  function rowIcon(resolve, descriptor = {}, record = {}, options = {}) {
+    if (descriptor.kind === "separator" || record.kind === "separator") return null;
+    if (record.iconOwner) return descriptor.iconURL ? { type: "image", src: descriptor.iconURL, monochrome: false, source: "owner", native: true } : null;
+    if (options.showIcons === false || record.showIcon === false) return null;
+    const icon = resolve(descriptor, record, options);
+    return icon?.source === "fallback" && descriptor.status ? null : icon;
+  }
+  function loadableImage(src) {
+    return typeof src === "string" && src.length <= LOCAL_LIMIT && IMAGE_SCHEMES.test(src);
+  }
   function textIcon(value, window2) {
     if (typeof value !== "string" || value.length > 64) throw new Error("Use 1–8 short Unicode symbols.");
     const text = value.trim();
@@ -1220,7 +1227,7 @@
         const kind = tag === "menuseparator" ? "separator" : tag === "menu" || tag === "menugroup" ? "native-menu" : "command";
         const restriction = protectedNodes.has(node) ? "This owner-managed action and its adjacent separator must stay together." : groupLocked || tag === "menugroup" ? "This owner-managed group requires a movement adapter." : boundary ? "Keep this command inside its native submenu to preserve command handling." : "";
         const dependencyGroup = [...dependencyGroups].find(([, members]) => members.includes(node))?.[0].id;
-        items.push({ key, kind, label: node.getAttribute("label") || node.getAttribute("aria-label") || (kind === "separator" ? "Separator" : key), parentKey, nativeId: node.id || null, l10nId: node.getAttribute("data-l10n-id") || null, iconURL: artwork(node), available: !unavailable(node) && !unavailable(inherited), boundary, locked, restriction, ...dependencyGroup ? { dependencyGroup } : {} });
+        items.push({ key, kind, label: node.getAttribute("label") || node.getAttribute("aria-label") || (kind === "separator" ? "Separator" : key), parentKey, nativeId: node.id || null, l10nId: node.getAttribute("data-l10n-id") || null, iconURL: artwork(node), ...["checkbox", "radio"].includes(node.getAttribute("type")) ? { status: true } : {}, available: !unavailable(node) && !unavailable(inherited), boundary, locked, restriction, ...dependencyGroup ? { dependencyGroup } : {} });
         const source = sources.get(node);
         if (source) items[items.length - 1].source = source;
         if (anonymous.has(key)) items[items.length - 1].identity = "mod-label";
@@ -1911,15 +1918,12 @@
       const cleanLinkHides = preferClean && (descriptor.key === "context-copylink" && c.cleanLinkAvailable || descriptor.key === "context-stripOnShareLink" && bool(node, "disabled"));
       if (record.hidden || record.removed || options.hideUnavailable && bool(node, "disabled") || !descriptor.available || cleanLinkHides) attr(c, node, "hidden", "true");
       if (descriptor.kind === "separator") return;
+      const icon = rowIcon(resolveIcon, descriptor, record, options);
       if (record.iconOwner) {
         attr(c, node, "data-cme-icons", "owner");
         return;
       }
-      const iconsOff = !rowShowsIcon(record, options);
-      attr(c, node, "data-cme-icons", iconsOff ? "off" : "on");
-      if (iconsOff) return;
-      const icon = resolveIcon(descriptor, record, options);
-      if (icon?.source === "fallback" && ["checkbox", "radio"].includes(node.getAttribute("type"))) return;
+      attr(c, node, "data-cme-icons", options.showIcons === false || record.showIcon === false ? "off" : "on");
       if (icon) prependIcon(c, node, icon, options);
     }
     function prependIcon(c, node, icon, options) {
@@ -2913,12 +2917,8 @@
       target.replaceChildren();
       try {
         const resolved = icons.resolve(descriptor, { ...record, showIcon: true }, { ...view.options, showIcons: true });
-        const preview = target.classList.contains("cme-icon-preview");
-        if (resolved?.type === "image") {
-          const image = iconImage(resolved.src, resolved.fallbackSrc);
-          if (preview && resolved.monochrome) image.setAttribute("data-cme-monochrome", "true");
-          target.append(image);
-        } else appendFittedSymbol(window2, target, resolved?.text || "◇", preview ? previewSize() : 17);
+        if (resolved?.type === "image") target.append(iconImage(resolved.src, resolved.fallbackSrc));
+        else appendFittedSymbol(window2, target, resolved?.text || "◇", 17);
       } catch {
         target.append(node("span", "◇", { "aria-hidden": "true" }));
       }
@@ -3182,9 +3182,11 @@
       const row = [...element.querySelectorAll("[data-cme-key]")].find((el) => el.dataset.cmeKey === key);
       if (!row) return;
       const record = records()[key], label = labelFor(key), editor = node("div", null, { class: "cme-icon-editor", "data-icon-editor": "", role: "group", "aria-label": `Icon for ${label}` });
-      draft = { key, raw: expectedRaw, revision, value: record.icon, show: record.showIcon !== false, element: editor, controller: null, pending: false, valid: true };
+      const descriptor = () => descriptors().find((item) => item.key === key) || {};
+      const initialShow = record.iconOwner ? Boolean(descriptor().iconURL) : record.showIcon !== false;
+      draft = { key, raw: expectedRaw, revision, value: record.icon, show: initialShow, element: editor, controller: null, pending: false, valid: true };
       const local = draft;
-      editor.append(node("p", record.iconOwner ? "This icon follows its mod. Save here to change it again." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.", { class: "cme-help" }));
+      editor.append(node("p", record.iconOwner ? "This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.", { class: "cme-help" }));
       const preview = node("div", null, { class: "cme-icon-preview", "aria-label": "Icon preview" });
       const draftRecord = () => ({ ...record, icon: local.value, iconOwner: Boolean(record.iconOwner && !local.touched), showIcon: true });
       const draftIcon = () => {
@@ -3208,22 +3210,34 @@
           tile.setAttribute("aria-pressed", String(on));
         }
       };
+      const unchanged = () => !local.touched && local.show === initialShow && JSON.stringify(local.value ?? null) === JSON.stringify(record.icon ?? null);
+      const savedDraft = () => {
+        if (unchanged()) return record;
+        const next = { ...record, showIcon: local.show };
+        delete next.iconOwner;
+        if (local.value) next.icon = local.value;
+        else delete next.icon;
+        return next;
+      };
       const draw = () => {
         markGallery();
         preview.replaceChildren();
-        const value = local.value;
         preview.style.setProperty("--cme-icon-size", `${previewSize()}px`);
-        const owned2 = Boolean(record.iconOwner && !local.touched && local.show && local.value === record.icon);
-        const hidden = !rowShowsIcon({ iconOwner: owned2, showIcon: local.show }, view.options);
-        preview.toggleAttribute("data-icon-hidden", hidden);
-        preview.setAttribute("aria-label", hidden ? "Icon preview: no icon in the menu" : "Icon preview");
-        if (hidden) return;
-        if (value?.kind === "text") appendFittedSymbol(window2, preview, value.text, previewSize());
-        else if (value?.kind === "image") preview.append(iconImage(value.data));
-        else if (value?.kind === "asset") {
-          const asset = icons.catalog().find((item) => item.pack === value.pack && item.id === value.id);
-          if (asset) preview.append(iconImage(asset.src, asset.fallbackSrc));
-        } else decorateIcon(preview, descriptors().find((item) => item.key === key), draftRecord());
+        let shown = null;
+        try {
+          shown = rowIcon(icons.resolve, descriptor(), savedDraft(), view.options);
+        } catch {
+          shown = null;
+        }
+        preview.toggleAttribute("data-icon-hidden", !shown);
+        preview.setAttribute("aria-label", shown ? "Icon preview" : "Icon preview: no icon in the menu");
+        if (!shown) preview.append(node("span", "No icon", { class: "cme-icon-preview-none" }));
+        else if (shown.type === "text") appendFittedSymbol(window2, preview, shown.text, previewSize());
+        else if (!shown.native || loadableImage(shown.src)) {
+          const image = iconImage(shown.src, shown.fallbackSrc);
+          if (shown.monochrome) image.setAttribute("data-cme-monochrome", "true");
+          preview.append(image);
+        } else preview.append(node("span", "Its mod's icon", { class: "cme-icon-preview-none" }));
       };
       const draftButton = (text2, action, callback) => button(text2, callback, { "data-icon-action": action, "aria-label": `${text2} icon for ${label}` });
       const automatic = draftButton("Automatic", "automatic", () => {
@@ -3405,6 +3419,11 @@
           cancelDraft();
           refresh();
           announce("Settings changed. Open the icon editor again.");
+          return;
+        }
+        if (unchanged()) {
+          closePopover();
+          announce("Nothing to save.");
           return;
         }
         commit((state) => updateItem(state, currentRoot, key, { icon: local.value || null, showIcon: local.show }), "Icon saved.", key);
