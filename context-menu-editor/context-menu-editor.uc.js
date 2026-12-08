@@ -4181,35 +4181,6 @@
     prefs.setStringPref(SETTINGS_PREF, encoded);
     return { imported: true };
   }
-  function clearRetiredOptions(prefs) {
-    let before;
-    try {
-      before = prefs.getStringPref(SETTINGS_PREF, "");
-    } catch {
-      return { cleared: false, reason: "unreadable" };
-    }
-    if (before === "") return { cleared: false, reason: "empty" };
-    let value;
-    try {
-      value = JSON.parse(before);
-    } catch {
-      return { cleared: false, reason: "invalid" };
-    }
-    const options = value?.options;
-    if (!options || typeof options !== "object" || Array.isArray(options)) return { cleared: false, reason: "invalid" };
-    const keys = RETIRED_OPTIONS.filter((key) => Object.hasOwn(options, key));
-    if (!keys.length) return { cleared: false, reason: "none" };
-    for (const key of keys) delete options[key];
-    try {
-      validateState(value);
-    } catch {
-      return { cleared: false, reason: "invalid" };
-    }
-    const encoded = JSON.stringify(value);
-    if (prefs.getStringPref(SETTINGS_PREF, "") !== before) return { cleared: false, reason: "changed" };
-    prefs.setStringPref(SETTINGS_PREF, encoded);
-    return { cleared: true, keys };
-  }
 
   // project:src/entry.mjs
   var TOPIC = "context-menu-editor-inventory";
@@ -4244,11 +4215,6 @@
       initializeLegacySettings(services.prefs);
     } catch (problem) {
       window2.console?.warn?.("Context Menu Editor could not import previous settings.", problem);
-    }
-    try {
-      clearRetiredOptions(services.prefs);
-    } catch (problem) {
-      window2.console?.warn?.("Context Menu Editor could not clear a removed setting.", problem);
     }
     window2.__contextMenuEditor?.unload();
     let disposed = false, offStore = () => {

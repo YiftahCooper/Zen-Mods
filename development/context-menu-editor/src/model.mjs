@@ -15,8 +15,10 @@ const DEFAULT_OPTIONS = Object.freeze({ enabled: true, showIcons: true, iconPack
   hideUnavailable: false, shiftBypass: true, showSeparators: true, preferCleanLinks: false });
 /** Options earlier versions saved that no longer exist. Icon Alignment (Left,
  * Center or Right) went in 0.2.14: icons sit centred in their space, the old
- * default. A saved value is ignored on read, never saved again, and cleared once
- * from the saved settings by clearRetiredOptions (legacy.mjs). */
+ * default. validateState drops these keys on every read, so a saved value (or
+ * one an Undo writes back) has no effect, and the next normal save leaves it
+ * out. Nothing writes the saved settings just to remove it: the raw value may be
+ * formatted by hand or kept for recovery, and rewriting it would change that. */
 export const RETIRED_OPTIONS = Object.freeze(['iconAlignment']);
 
 function fail(message) { throw new Error(message); }

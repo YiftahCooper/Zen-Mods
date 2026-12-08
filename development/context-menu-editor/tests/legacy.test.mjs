@@ -132,39 +132,3 @@ test('clean-link preference keeps ordinary copy accessible when a saved ancestor
  }
 });
 
-// 0.2.14 removed Icon Alignment. A saved value is cleared once from the saved
-// settings; nothing else in them changes.
-function clear(p){assert.equal(typeof api?.clearRetiredOptions,'function','The one-time cleaner must exist.');return api.clearRetiredOptions(p);}
-test('a saved Icon Alignment is cleared once and every other saved byte stays as it was',()=>{
- for(const alignment of ['left','right','center']){
-  const state=createState();state.options.iconSize=20;state.options.hoverShade=false;
-  const withRow=mergeInventory(state,'contentAreaContextMenu',[item('copy')]);
-  const clean=JSON.stringify(withRow);
-  const value=JSON.parse(clean);value.options.iconAlignment=alignment;
-  // The key sits where older versions wrote it, between iconSize and iconGap.
-  const options={};for(const [key,v]of Object.entries(value.options)){if(key==='iconAlignment')continue;options[key]=v;if(key==='iconSize')options.iconAlignment=alignment;}
-  value.options=options;const saved=JSON.stringify(value);
-  assert.match(saved,new RegExp(`"iconAlignment":"${alignment}"`));
-  const p=preferences({[OWN]:saved});
-  assert.deepEqual(clear(p),{cleared:true,keys:['iconAlignment']});
-  assert.equal(p.data.get(OWN),clean,'Only the retired key is removed');
-  assert.deepEqual(p.writes,[OWN]);
-  assert.deepEqual(clear(p),{cleared:false,reason:'none'},'A second start writes nothing');
-  assert.deepEqual(p.writes,[OWN]);
-  const parsed=parseState(p.data.get(OWN));assert.equal(parsed.options.iconSize,20);assert.equal(parsed.options.hoverShade,false);
- }
-});
-test('the cleaner leaves empty, current, corrupt and otherwise invalid settings untouched',()=>{
- const invalid=createState();invalid.options.iconAlignment='left';invalid.options.iconSize=99;
- for(const saved of [undefined,serializeState(createState()),'{broken','user data','{"version":1,"options":[],"roots":{}}',JSON.stringify(invalid)]){
-  const p=preferences(saved===undefined?{}:{[OWN]:saved});const result=clear(p);
-  assert.equal(result.cleared,false,String(saved));assert.equal(p.data.get(OWN),saved);assert.deepEqual(p.writes,[]);
- }
- const p=preferences({[OWN]:42});assert.equal(clear(p).cleared,false);assert.equal(p.data.get(OWN),42);assert.deepEqual(p.writes,[]);
-});
-test('the cleaner does not overwrite settings that changed while it ran',()=>{
- const state=createState();state.options.iconAlignment='right';const saved=JSON.stringify(state);
- const p=preferences({[OWN]:saved});let reads=0;const get=p.getStringPref;
- p.getStringPref=(key,fallback)=>{const value=get(key,fallback);if(key===OWN&&++reads===2){p.data.set(OWN,'{"other":"window"}');return '{"other":"window"}';}return value;};
- assert.deepEqual(clear(p),{cleared:false,reason:'changed'});assert.equal(p.data.get(OWN),'{"other":"window"}');assert.deepEqual(p.writes,[]);
-});

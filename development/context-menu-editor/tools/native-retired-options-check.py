@@ -2,15 +2,19 @@
 
     python3 -I development/context-menu-editor/tools/native-retired-options-check.py
 
-A fresh profile starts with settings as 0.2.13 saved them: Icon Alignment set to Right at a
-14 px Icon Size (where it moved icons), plus other choices. It checks that:
-- the first start clears iconAlignment once and leaves every other byte as it was;
-- the Tab menu keeps the other choices, and the icon sits centred in its space;
-- the editor's Appearance panel has no Icon Alignment control;
-- a second start of the same profile leaves the cleaned settings exactly as they are.
+0.2.14 ignores a saved Icon Alignment and never writes the saved settings to remove it.
+Settings as 0.2.13 could have saved them (Icon Alignment Right at a 14 px Icon Size, where it
+moved icons, Hover Shading off, Reload Tab renamed, formatted by hand with a number spelled
+5e-1) are planted in a running disposable Zen, which then quits. It checks that:
+- prefs.js on disk holds them byte-for-byte after that first process exits;
+- on the next start, with them loaded from disk, the Tab menu keeps the other choices and
+  the icon sits centred in its space;
+- the editor's Appearance panel has no Icon Alignment control and shows the saved choices;
+- nothing writes the settings: the live value, and prefs.js after the second process exits,
+  are still byte-for-byte the planted ones.
 Prints a JSON result; exits 1 if any check fails. Uses the built context-menu-editor/ folder.
 """
-import json, shutil, sys, time
+import json, re, shutil, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -19,17 +23,21 @@ sys.path.insert(0, str(REPO / 'development' / 'tools'))
 import zenprobe  # noqa: E402
 
 PREF = 'extension.context-menu-editor.settings'
-CLEAN = {'version': 1,
-         'options': {'enabled': True, 'showIcons': True, 'iconPack': 'fluent', 'iconSize': 14, 'iconGap': 8,
-                     'rowSpacing': 2, 'rounded': True, 'hoverShade': False, 'separatorOpacity': 0.5,
-                     'monochromeExtensions': False, 'hideUnavailable': False, 'shiftBypass': True,
-                     'showSeparators': True, 'preferCleanLinks': False},
-         'roots': {'tabContextMenu': {'children': ['context_reloadTab'], 'records': {'context_reloadTab': {
-             'kind': 'command', 'hidden': False, 'removed': False, 'showIcon': True, 'name': 'Refresh'}}}}}
-# As 0.2.13 wrote it: iconAlignment between iconSize and iconGap.
-OLD = json.loads(json.dumps(CLEAN))
-OLD['options'] = {k: v for k, v in [*list(CLEAN['options'].items())[:4], ('iconAlignment', 'right'),
-                                    *list(CLEAN['options'].items())[4:]]}
+# As a 0.2.13 user could have it: Icon Alignment set, formatted by hand.
+OLD_RAW = """{ "version": 1,
+  "options": { "iconSize": 14, "iconAlignment": "right", "hoverShade": false, "separatorOpacity": 5e-1 },
+  "roots": { "tabContextMenu": { "children": ["context_reloadTab"],
+    "records": { "context_reloadTab": { "kind": "command", "hidden": false, "removed": false, "showIcon": true, "name": "Refresh" } } } } }"""
+
+
+def on_disk(profile):
+    """The settings pref as prefs.js holds it, or None."""
+    for line in (Path(profile) / 'prefs.js').read_text(encoding='utf-8').splitlines():
+        m = re.fullmatch(r'user_pref\("' + re.escape(PREF) + r'", (".*")\);', line)
+        if m:
+            return json.loads(m.group(1))
+    return None
+
 
 WRAP = ('const args = arguments; return (async (arguments) => { const sleep = ms => new Promise(r => setTimeout(r, ms));'
         'const until = async (f, ms = 15000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = f(); if (v) return v; await sleep(150); } throw new Error("timed out"); };'
@@ -69,16 +77,23 @@ return {control: Boolean(pop.querySelector('[data-option="iconAlignment"]')), me
 
 
 def main():
-    old_raw, clean_raw = json.dumps(OLD, separators=(',', ':')), json.dumps(CLEAN, separators=(',', ':'))
     checks, details = {}, {}
     profile = None
+    live = 'return Services.prefs.getStringPref(arguments[0], "");'
     try:
-        with zenprobe.Zen('cme-retired', mods=[MOD], prefs={PREF: old_raw}) as z:
+        with zenprobe.Zen('cme-retired', mods=[MOD]) as z:
             profile = z.profile
             z.ready()
             js = lambda body, *a: z.m.chrome(WRAP % body, *a)
-            first = js('await until(() => window.__contextMenuEditor); return Services.prefs.getStringPref(arguments[0], "");', PREF)
-            checks['firstStartClearsOnlyIconAlignment'] = first == clean_raw
+            js('await until(() => window.__contextMenuEditor?.controller);'
+               'Services.prefs.setStringPref(arguments[0], arguments[1]); await sleep(1500); return 1;', PREF, OLD_RAW)
+            checks['plantedValueNotRewrittenWhileRunning'] = js(live, PREF) == OLD_RAW
+            z.close(graceful=True)
+        checks['onDiskAfterFirstExit'] = on_disk(profile) == OLD_RAW
+        with zenprobe.Zen('cme-retired-2', profile=profile, sine=False) as z:
+            z.ready()
+            js = lambda body, *a: z.m.chrome(WRAP % body, *a)
+            checks['loadedFromDiskUntouched'] = js('await until(() => window.__contextMenuEditor); await sleep(1500);' + live, PREF) == OLD_RAW
             menu = js(MENU)
             details['menu'] = menu
             checks['otherChoicesKept'] = menu['label'] == 'Refresh' and menu['hoverAttr'] == 'false'
@@ -88,14 +103,9 @@ def main():
             details['panel'] = panel
             checks['appearanceHasNoIconAlignment'] = not panel['control'] and not panel['mentions']
             checks['appearanceShowsSavedChoices'] = panel['size'] == '14' and panel['hover'] is False
-            checks['openingEditorWritesNothing'] = js('return Services.prefs.getStringPref(arguments[0], "");', PREF) == clean_raw
+            checks['noWriteWhileRunning'] = js(live, PREF) == OLD_RAW
             z.close(graceful=True)
-        with zenprobe.Zen('cme-retired-2', profile=profile, sine=False) as z:
-            z.ready()
-            js = lambda body, *a: z.m.chrome(WRAP % body, *a)
-            second = js('await until(() => window.__contextMenuEditor); await sleep(1500); return Services.prefs.getStringPref(arguments[0], "");', PREF)
-            checks['secondStartLeavesSettingsAsTheyAre'] = second == clean_raw
-            details['version'] = js('return 1;')
+        checks['onDiskAfterSecondExit'] = on_disk(profile) == OLD_RAW
     finally:
         if profile and Path(profile).exists():
             shutil.rmtree(profile, ignore_errors=True)

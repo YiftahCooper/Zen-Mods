@@ -59,3 +59,27 @@ test('Undo turns off in a window once another window saves, and editors hear the
   assert.deepEqual(heard,[['a',true],['b',false]]);assert.equal(b.read().raw,a.read().raw);
   a.destroy();b.destroy();
 });
+// 0.2.14 removed Icon Alignment. A value saved by 0.2.13, or written back by Undo,
+// is ignored; nothing rewrites the saved settings just to remove it.
+test('a saved Icon Alignment is ignored, never written, and Undo bringing it back changes nothing',()=>{
+  assert.ok(api);
+  for(const alignment of ['left','right']){
+    // Formatted by hand, with a number spelled 5e-1: the bytes must stay exactly as they are.
+    const old=`{ "version": 1,\n  "options": { "iconSize": 12, "iconAlignment": "${alignment}", "separatorOpacity": 5e-1 },\n  "roots": {} }`;
+    const p=prefs(old),store=api.createStore(p);
+    const read=store.read();
+    assert.equal(read.error,null);assert.equal(read.raw,old);
+    assert.equal('iconAlignment' in read.state.options,false);assert.equal(read.state.options.iconSize,12);
+    assert.equal(p.writes,0,'Reading never writes');
+    const next={...read.state,options:{...read.state.options,iconGap:10}};
+    store.save(next,read.raw);
+    const saved=p.values.get('extension.context-menu-editor.settings');
+    assert.doesNotMatch(saved,/iconAlignment/,'A normal save leaves it out');
+    assert.equal(store.undo(),true);
+    assert.equal(p.values.get('extension.context-menu-editor.settings'),old,'Undo restores the exact earlier bytes');
+    const after=store.read();
+    assert.equal(after.error,null);assert.equal('iconAlignment' in after.state.options,false);
+    assert.deepEqual(after.state,read.state);
+    store.destroy();
+  }
+});

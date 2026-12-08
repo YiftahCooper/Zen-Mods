@@ -232,8 +232,8 @@ Click **⋯** at the top of the editor.
   that mod keeps the row's ID or name. If you later change a setting in that mod
   which moves or renames the row, the mod's new choice wins for that part.
   Editing the row here again takes it back.
-- Tested on Zen 1.25.1b (December 2026), alongside the other mods in this
-  collection. Zen has no official interface for mods, so a future Zen update can
+- Tested on Zen 1.25.1b (December 2026); versions up to 0.2.13 were also
+  tried alongside the other mods in this collection. Zen has no official interface for mods, so a future Zen update can
   break parts of the editor until the mod is updated.
 
 ## Troubleshooting
@@ -290,9 +290,10 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
-- **0.2.14:** Icon Alignment is gone from Appearance. It moved an icon by a
-  pixel or two, and only below 20 px. Icons now always sit centred, its old
-  default; a saved Left or Right is cleared.
+- **0.2.14:** Icon Alignment is gone from Appearance. It moved icons smaller
+  than 20 px within their space (a 12 px icon by up to 4 px) and did nothing at
+  20 px or more. Icons now always sit centred, its old default; a saved Left or
+  Right is ignored.
 - **0.2.13:** Clearer settings. Icon Style shows real icons from each style, at
   your icon size, instead of a plain list. Icon Size, Space After Icons and Row
   Spacing are sliders. Show Separators and Separator Strength are one

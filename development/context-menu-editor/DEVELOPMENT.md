@@ -467,18 +467,17 @@ original nodes and removes the editor's owned containers and styles.
   tests check all 16 cells of owned x artwork x Show This Icon x Show Icons.
 - **Icon Alignment removed (round 5, 0.2.14).** The owner chose to remove it
   (8 Dec 2026): it moved an icon within its `max(20px, size)` slot, so it did
-  nothing at 20 px or more and a pixel or two below. `.cme-decoration` now always
-  uses `justify-content: center` (the old default) and `--cme-icon-align` is gone.
-  `RETIRED_OPTIONS` in `model.mjs` lists removed option keys: `validateState`
-  deletes them, so a saved value is ignored on read (even an invalid one) and no
-  later save writes it. `clearRetiredOptions` in `legacy.mjs` runs once per window
-  start, after the legacy import: if the saved value is valid JSON whose `options`
-  holds a retired key, and is valid without it, it deletes only that key and writes
-  `JSON.stringify` of the rest (byte-identical otherwise: no re-serialisation, no
-  write-limit trimming), with the same changed-meanwhile check as the importer.
-  Empty, corrupt or otherwise invalid settings are left untouched for Reset Saved
-  Settings' backup. Every later start finds nothing to do and writes nothing. No
-  backup pref: the only thing lost is the alignment choice itself.
+  nothing at 20 px or more and moved a 12 px icon by up to 4 px. `.cme-decoration`
+  now always uses `justify-content: center` (the old default) and
+  `--cme-icon-align` is gone. `RETIRED_OPTIONS` in `model.mjs` lists removed
+  option keys and `validateState` deletes them on every read, so a saved value
+  (even an invalid one, or one an Undo writes back) has no effect and the next
+  normal save leaves it out. There is deliberately no startup clean-up: an
+  earlier draft rewrote the saved settings to drop the key, which changed hand
+  formatting and could overwrite settings the store rejects (over 1 MiB) and keeps
+  for Reset Saved Settings' backup (Codex review of 8e00866). Nothing writes the
+  pref because of this change. `tools/native-retired-options-check.py` checks the
+  pref on disk is byte-identical across a restart.
 - **Windows native suite (round 4).** `settings-integrity.js`, `restart-setup.js`,
   `restart-verify.js`, `legacy-import-setup.js` and `legacy-import-verify.js` set
   Icon Style through its radios (`[data-option-radio]`) and Separator Lines in whole
