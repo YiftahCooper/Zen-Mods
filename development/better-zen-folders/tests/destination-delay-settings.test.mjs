@@ -29,8 +29,9 @@ async function settingsPage(run, stored) {
    window.set=(key,value)=>{values.set(key,value);prefs.observe(null,'nsPref:changed',key);};
    window.values=values;
    // The settings page's own window: the remembered custom numbers live in a pref.
-   window.Services={prefs:{getStringPref:(key,fallback)=>values.has(key)?values.get(key):fallback,
-    setStringPref:(key,value)=>values.set(key,value)}};
+   window.Services={prefs:{PREF_INT:64,getPrefType:adapters.getPrefType,prefHasUserValue:key=>values.has(key),
+    getIntPref:key=>values.get(key),getStringPref:(key,fallback)=>values.has(key)?values.get(key):fallback,
+    setStringPref:(key,value)=>{if(window.refuseWrites)throw new Error('locked');values.set(key,value);}}};
    // What Sine does when a dropdown choice is picked: save the item's value.
    window.pick=(id,label)=>{const l=document.querySelector('#better-zen-folders-'+id+' menulist');
     const item=[...l.querySelectorAll('menuitem')].find(i=>i.getAttribute('label')===label);
@@ -98,7 +99,7 @@ test('a saved value none of the choices matches is shown as its own choice, and 
 
 test('trying a preset keeps the custom number: picking Custom again brings it back, also after a restart',{skip},async()=>{
  const stored={'better-zen-folders.rename-on-double-click':'450','better-zen-folders.url-unpin-grace-seconds':'3',
-  'better-zen-folders.drag-timing':'custom'};
+  'better-zen-folders.drag-timing':'custom','better-zen-folders.drag-hover-delay-ms':800};
  const first=await settingsPage(page=>page.evaluate(()=>{
   pick('rename-on-double-click','On, Long Wait (0.5 s)');pick('url-unpin-grace-seconds','No Wait');pick('drag-timing','Short (0.25 s)');
   const preset={rename:menu('rename-on-double-click'),unpin:menu('url-unpin-grace-seconds'),drag:menu('drag-timing')};
@@ -171,4 +172,47 @@ test('number boxes validate the two size fields and leave the dropdown rows alon
  // Cleanup removes the added custom choice.
  const choices=rows.filter(r=>r.type==='dropdown').reduce((n,r)=>n+r.options.length,0);
  assert.equal(result.custom,choices);
+});
+
+test('Drag Wait Times offers Custom only while the about:config waits match no preset',{skip},async()=>{
+ const plain=await settingsPage(page=>page.evaluate(()=>menu('drag-timing').items),{});
+ assert.deepEqual(plain,['Short (0.25 s)','Normal (0.5 s)','Long (1 s)']);
+ const tuned=await settingsPage(page=>page.evaluate(()=>{
+  const before=menu('drag-timing').items;
+  // Set back to the Long numbers in about:config: Custom is the same as Long, so it goes.
+  set('better-zen-folders.drag-hover-delay-ms',1000);set('better-zen-folders.drag-destination-delay-ms',600);
+  set('better-zen-folders.drag-recollapse-delay-ms',1000);
+  return {before,after:menu('drag-timing').items};
+ }),{'better-zen-folders.drag-hover-delay-ms':800});
+ assert.deepEqual(tuned.before,['Short (0.25 s)','Normal (0.5 s)','Long (1 s)','Custom (Set in about:config)']);
+ assert.deepEqual(tuned.after,['Short (0.25 s)','Normal (0.5 s)','Long (1 s)']);
+});
+
+test('a rename wait saved in 0.3.34 is offered even if renaming was off there',{skip},async()=>{
+ const result=await settingsPage(page=>page.evaluate(()=>menu('rename-on-double-click')),
+  {'better-zen-folders.rename-on-double-click':'off','better-zen-folders.folder-title-click-delay-ms':450});
+ assert.deepEqual(result,{value:'off',label:'Off',
+  items:['Off','On, Short Wait (0.2 s)','On (0.3 s)','On, Long Wait (0.5 s)','On, 0.45 s Wait (Custom)']});
+});
+
+test('the custom number in use is shown even when it cannot be remembered',{skip},async()=>{
+ const result=await settingsPage(async page=>{
+  await page.evaluate(()=>{window.refuseWrites=true;set('better-zen-folders.sticky-removal-delay-seconds','0.75');});
+  return page.evaluate(()=>({menu:menu('sticky-removal-delay-seconds'),remembered:values.has('better-zen-folders.custom-choices')}));
+ },{});
+ assert.equal(result.remembered,false);
+ assert.deepEqual({value:result.menu.value,label:result.menu.label},{value:'0.75',label:'0.75 Seconds (Custom)'});
+});
+
+test('unload leaves a row alone that another script changed after a refresh',{skip},async()=>{
+ const result=await settingsPage(page=>page.evaluate(()=>{
+  const row=document.getElementById('better-zen-folders-sticky-marker');
+  row.style.display='block';
+  // A refresh puts this mod's hiding back; unload then returns the row to 'block'.
+  set('better-zen-folders.folder-url-pins','off');
+  const refreshed=row.style.display;
+  stopRows();
+  return {refreshed,after:row.style.display};
+ }),{'better-zen-folders.sticky':'off'});
+ assert.deepEqual(result,{refreshed:'none',after:'block'});
 });

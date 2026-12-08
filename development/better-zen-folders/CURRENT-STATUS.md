@@ -15,16 +15,20 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - **Migration** (`migrateLegacySettings`, reference-guide.md) decides from the
   old prefs only, because Sine writes dropdown defaults when it builds the
   settings page. It never writes the old prefs (the preset colours moved to
-  `preset-colour-N`), reads each one exactly as 0.3.33 did, and keeps a
-  per-group fingerprint: a failed write is retried and old prefs changed after a
-  downgrade carry over again. Native checks: `tools/settings_native.py migrate
+  `preset-colour-N`), reads each one exactly as 0.3.33 did, and carries each group
+  over once: the list of finished groups is saved before any value, and a failed
+  write is retried at the next start. Known limit: changes made in 0.3.33 after a
+  downgrade don't carry over. Native checks: `tools/settings_native.py migrate
   downgrade failwrite`.
-- **Custom choices stay offered** after a preset is picked (remembered in
-  `better-zen-folders.custom-choices`); Drag Wait Times has a fixed Custom choice.
-  Native check: `tools/settings_native.py dropdowns unload`.
-- Review fixes (Codex review of `d1347d3..dd17d96`): the above, a late
-  colour-picker answer from a rebuilt row is dropped, unload restores only the
-  row display it set, and `development/tools/zenshot.py` holds a per-display lock.
+- **Custom choices** are built from the number actually stored (remembered in
+  `better-zen-folders.custom-choices` after a preset is picked); Drag Wait Times
+  offers Custom only while the about:config waits match no preset. Native check:
+  `tools/settings_native.py dropdowns unload`.
+- Review fixes (two Codex rounds on `d1347d3..dd17d96` and `97c8cb5`): the above, a
+  late colour-picker answer from a rebuilt row is dropped, unload restores only a row
+  display that is still exactly its own, the runtime never writes the drag ms prefs,
+  and `development/tools/zenshot.py` holds a fixed per-display lock
+  (`/tmp/zenshot-display-<n>.lock`).
 - **Conditions on first open**: Sine evaluates `conditions` before it appends a
   row, so the mod applies them itself (`installSettingsRowsUi`).
 - **Ionicons in Move to Folder** get the same frozen paint as Lucide. On Zen

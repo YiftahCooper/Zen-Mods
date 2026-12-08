@@ -4102,6 +4102,11 @@ export function parseRenameOnDoubleClick(raw) {
   return typeof raw === "string" && /^\d{1,10}$/.test(raw) && Number(raw) <= 2147483647 ? String(Number(raw)) : null;
 }
 
+// Old settings kept for reading only (0.3.35): never written, so an older version still
+// finds them as it left them. An invalid value counts as its default, as it did there.
+const READ_ONLY_PREFERENCES = new Set([
+  "customDragHoverDelayMs", "customDragDestinationDelayMs", "customDragRecollapseDelayMs",
+]);
 const NUMERIC_SETTING_NAMES = new Set([
   "urlUnpinGraceSeconds",
   "stickyRemovalDelaySeconds",
@@ -4310,6 +4315,7 @@ export class BetterZenFoldersPreferences {
       }
       return value;
     } catch {
+      if (READ_ONLY_PREFERENCES.has(name)) return definition.defaultValue;
       const replacement = this.started && (NUMERIC_SETTING_NAMES.has(name) || name === "renameOnDoubleClick" || /^palette[1-8]$/.test(name))
         ? this.values.get(name) : definition.defaultValue;
       this.normalizing.add(definition.property);
@@ -4347,12 +4353,33 @@ export class BetterZenFoldersPreferences {
 //   them as they were (the preset colours moved to new prefs for this reason).
 // - Each old setting is read exactly as 0.3.33 read it: a wrong type or an invalid
 //   value counts as its default, as it did at run time.
-// - Each group remembers what it read (`settings-migrated-from`) once its writes
-//   succeed. A failed write is retried at the next start, and old settings changed
-//   later (say, in 0.3.33 after a downgrade) are carried over again.
+// - Each group writes one setting and is carried over once. The list of finished
+//   groups (`settings-migrated`) is saved before any value, so a value once written
+//   is never written again over a later choice. A group whose write fails is taken
+//   off the list and tried again at the next start.
+// Known limit: changes made in 0.3.33 after going back to it don't carry over when
+// you upgrade again.
 export const SETTINGS_VERSION_PREF = `${PREFERENCE_BRANCH}settings-version`;
 export const SETTINGS_VERSION = 2;
-export const SETTINGS_MIGRATED_FROM_PREF = `${PREFERENCE_BRANCH}settings-migrated-from`;
+export const SETTINGS_MIGRATED_PREF = `${PREFERENCE_BRANCH}settings-migrated`;
+
+// The three drag waits as 0.3.33 read them: a wrong type or an invalid number counts
+// as its default. `prefs` is Services.prefs (or the same shape).
+export function readLegacyDragWaits(prefs) {
+  const read = (name, fallback) => {
+    const key = PREFERENCE_BRANCH + name;
+    try {
+      if (prefs.getPrefType(key) !== prefs.PREF_INT) return fallback;
+      if (typeof prefs.prefHasUserValue === "function" && !prefs.prefHasUserValue(key)) return fallback;
+      return parseNumericSetting("customDragHoverDelayMs", prefs.getIntPref(key)) ?? fallback;
+    } catch { return fallback; }
+  };
+  return {hover: read("drag-hover-delay-ms", 500), destination: read("drag-destination-delay-ms", 300),
+    recollapse: read("drag-recollapse-delay-ms", 500)};
+}
+
+export const dragTimingPreset = waits => Object.entries(DRAG_TIMING_PRESETS).find(([, values]) =>
+  Object.keys(values).every(key => values[key] === waits[key]))?.[0] ?? null;
 
 export function migrateLegacySettings(prefs) {
   const done = {migrated: [], failed: [], skipped: false};
@@ -4370,7 +4397,7 @@ export function migrateLegacySettings(prefs) {
   // 0.3.33 kept these as integer prefs; text or a fraction was replaced by the default.
   const int = (name, fallback) => {
     if (!userSet(name) || typeOf(name) !== prefs.PREF_INT) return fallback;
-    try { return parseNumericSetting("dragHoverDelayMs", prefs.getIntPref(P + name)) ?? fallback; }
+    try { return parseNumericSetting("customDragHoverDelayMs", prefs.getIntPref(P + name)) ?? fallback; }
     catch { return fallback; }
   };
   const colour = (name, fallback) => {
@@ -4378,87 +4405,78 @@ export function migrateLegacySettings(prefs) {
     try { return normalizeFolderColor(prefs.getStringPref(P + name).trim()) ?? fallback; }
     catch { return fallback; }
   };
-  // [name, text] sets a string pref; [name, null] clears it. True when all worked.
-  const apply = writes => writes.every(([name, value]) => {
+  const setString = (name, value) => {
     try {
-      if (value === null) { if (userSet(name)) prefs.clearUserPref(P + name); }
-      else {
-        if (typeOf(name) !== 0 && typeOf(name) !== prefs.PREF_STRING) prefs.clearUserPref(P + name);
-        prefs.setStringPref(P + name, value);
-      }
-      done.migrated.push([name, value]);
+      if (typeOf(name) !== 0 && typeOf(name) !== prefs.PREF_STRING) prefs.clearUserPref(P + name);
+      prefs.setStringPref(P + name, value);
       return true;
     } catch { return false; }
-  });
-  const palette = DEFAULT_FOLDER_COLOR_SWATCHES.map((_, i) => `palette-${i + 1}`);
+  };
+  // Each group: the old settings it reads, and the one [setting, value] it writes
+  // (null: nothing to write).
   const groups = [
     // What Can Be Sticky <- Enable Sticky Tabs + Enable Sticky Folders.
     {key: "sticky", legacy: ["sticky-tabs-enabled", "sticky-folders-enabled"], read: () => {
       const tabs = bool("sticky-tabs-enabled", true), folders = bool("sticky-folders-enabled", true);
-      return [["sticky", tabs && folders ? "all" : tabs ? "tabs" : folders ? "folders" : "off"]];
+      return ["sticky", tabs && folders ? "all" : tabs ? "tabs" : folders ? "folders" : "off"];
     }},
     // Middle-Click a Folder Name <- Middle-Click a Folder to Delete It + Ask Before Deleting.
     {key: "middle-click-folder", legacy: ["middle-click-delete", "middle-click-delete-confirm"], read: () =>
-      [["middle-click-folder", !bool("middle-click-delete", true) ? "off"
-        : bool("middle-click-delete-confirm", true) ? "ask" : "delete"]]},
+      ["middle-click-folder", !bool("middle-click-delete", true) ? "off"
+        : bool("middle-click-delete-confirm", true) ? "ask" : "delete"]},
     // Double-Click a Folder Name to Rename It <- the checkbox + Folder Title Click Delay.
     {key: "rename-on-double-click", legacy: ["double-click-rename", "folder-title-click-delay-ms"], read: () =>
-      [["rename-on-double-click", !bool("double-click-rename", true) ? "off"
-        : String(int("folder-title-click-delay-ms", FOLDER_DOUBLE_CLICK_DELAY_MS))]]},
+      ["rename-on-double-click", !bool("double-click-rename", true) ? "off"
+        : String(int("folder-title-click-delay-ms", FOLDER_DOUBLE_CLICK_DELAY_MS))]},
     // Pinned URLs in Folders <- Separate URL Pins in Folders + Pin URLs for New Folder Tabs.
     {key: "folder-url-pins", legacy: ["folder-url-pins-enabled", "pin-new-folder-tab-urls"], read: () =>
-      [["folder-url-pins", !bool("folder-url-pins-enabled", true) ? "off"
-        : bool("pin-new-folder-tab-urls", false) ? "new" : "chosen"]]},
+      ["folder-url-pins", !bool("folder-url-pins-enabled", true) ? "off"
+        : bool("pin-new-folder-tab-urls", false) ? "new" : "chosen"]},
     // Drag Wait Times <- three millisecond fields. Values that match no preset stay in
     // use as Custom, which keeps reading these same fields.
-    {key: "drag-timing", legacy: ["drag-hover-delay-ms", "drag-destination-delay-ms", "drag-recollapse-delay-ms"], read: () => {
-      const current = {hover: int("drag-hover-delay-ms", 500), destination: int("drag-destination-delay-ms", 300),
-        recollapse: int("drag-recollapse-delay-ms", 500)};
-      const preset = Object.entries(DRAG_TIMING_PRESETS).find(([, values]) =>
-        Object.keys(values).every(key => values[key] === current[key]))?.[0];
-      return [["drag-timing", preset ?? "custom"]];
-    }},
-    // Preset Colours <- Customise Preset Colours + Swatch 1-8. Swatches saved while
-    // customising was off were not in use, so the presets stay at their defaults.
-    {key: "preset-colours", legacy: ["custom-palette-enabled", ...palette], read: () => {
-      const enabled = bool("custom-palette-enabled", false);
-      return DEFAULT_FOLDER_COLOR_SWATCHES.map(([, color], i) => {
-        const value = enabled ? colour(palette[i], color) : color;
-        return [`preset-colour-${i + 1}`, value === color ? null : value];
-      });
-    }},
+    {key: "drag-timing", legacy: ["drag-hover-delay-ms", "drag-destination-delay-ms", "drag-recollapse-delay-ms"], read: () =>
+      ["drag-timing", dragTimingPreset(readLegacyDragWaits(prefs)) ?? "custom"]},
+    // Preset Colours <- Customise Preset Colours + Swatch 1-8, one swatch at a time.
+    // Swatches saved while customising was off were not in use: nothing to carry.
+    ...DEFAULT_FOLDER_COLOR_SWATCHES.map(([, color], i) => ({
+      key: `preset-colour-${i + 1}`, legacy: ["custom-palette-enabled", `palette-${i + 1}`], read: () => {
+        if (!bool("custom-palette-enabled", false)) return null;
+        const value = colour(`palette-${i + 1}`, color);
+        return value === color ? null : [`preset-colour-${i + 1}`, value];
+      },
+    })),
   ];
-  let stored = {};
+  let finished = [];
   try {
-    if (typeOf("settings-migrated-from") === prefs.PREF_STRING) {
-      const parsed = JSON.parse(prefs.getStringPref(SETTINGS_MIGRATED_FROM_PREF));
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) stored = parsed;
+    if (typeOf("settings-migrated") === prefs.PREF_STRING) {
+      const parsed = JSON.parse(prefs.getStringPref(SETTINGS_MIGRATED_PREF));
+      if (Array.isArray(parsed)) finished = parsed.filter(key => typeof key === "string");
     }
-  } catch { /* Start again from the old settings. */ }
-  let changed = false, complete = true;
-  for (const group of groups) {
-    const writes = group.read();
-    const print = JSON.stringify(writes);
-    if (stored[group.key] === print) continue;
-    // First run with nothing to carry over: keep whatever the new setting holds.
-    const carry = group.key in stored || group.legacy.some(userSet);
-    if (carry && !apply(writes)) { complete = false; done.failed.push(group.key); continue; }
-    stored[group.key] = print;
-    changed = true;
-  }
-  if (!changed && !done.failed.length) return {...done, skipped: true};
-  try {
-    if (changed) {
-      if (typeOf("settings-migrated-from") !== 0 && typeOf("settings-migrated-from") !== prefs.PREF_STRING) {
-        prefs.clearUserPref(SETTINGS_MIGRATED_FROM_PREF);
-      }
-      prefs.setStringPref(SETTINGS_MIGRATED_FROM_PREF, JSON.stringify(stored));
-    }
-    if (complete) {
+  } catch { /* Start from the old settings again. */ }
+  const save = keys => setString("settings-migrated", JSON.stringify(keys));
+  // The marker only says the migration is complete; it is checked (and its write
+  // retried) at every start.
+  const markComplete = () => {
+    try {
+      if (typeOf("settings-version") === prefs.PREF_INT && prefs.getIntPref(SETTINGS_VERSION_PREF) === SETTINGS_VERSION) return;
       if (typeOf("settings-version") !== 0 && typeOf("settings-version") !== prefs.PREF_INT) prefs.clearUserPref(SETTINGS_VERSION_PREF);
       prefs.setIntPref(SETTINGS_VERSION_PREF, SETTINGS_VERSION);
-    }
-  } catch { done.failed.push("settings-migrated-from"); }
+    } catch { done.failed.push("settings-version"); }
+  };
+  const todo = groups.filter(group => !finished.includes(group.key));
+  if (!todo.length) { markComplete(); return {...done, skipped: !done.failed.length}; }
+  // Saved before any value: if this fails nothing is written, and all is tried again.
+  const claimed = [...finished, ...todo.map(group => group.key)];
+  if (!save(claimed)) return {...done, failed: todo.map(group => group.key)};
+  for (const group of todo) {
+    // Nothing set in the old settings: keep whatever the new setting holds.
+    const write = group.legacy.some(userSet) ? group.read() : null;
+    if (!write) continue;
+    if (setString(...write)) done.migrated.push(write);
+    else done.failed.push(group.key);
+  }
+  if (done.failed.length) save(claimed.filter(key => !done.failed.includes(key)));
+  else markComplete();
   return done;
 }
 
@@ -4604,22 +4622,27 @@ export const CONDITIONAL_SETTING_ROWS = Object.freeze({
   menuIconSizePercent: preferences => preferences.get("decorateMoveToFolderMenu") === true,
 });
 
-// A saved value that none of a dropdown's choices matches (an older free-typed
-// number, or a delay migrated from 0.3.34) gets its own "(Custom)" choice. The value
-// is remembered (`custom-choices`), so after trying another choice the custom one is
-// still offered and picking it brings the number back. Drag Wait Times has a fixed
-// Custom choice in preferences.json instead: its numbers live in their own prefs.
+// A number none of a dropdown's choices matches (an older free-typed number, or a
+// delay migrated from 0.3.34) gets its own "(Custom)" choice. It is built from the
+// number actually stored: the setting's own value, else the one remembered in
+// `custom-choices` (so after trying a preset, picking it brings the number back),
+// else, for the rename wait, the 0.3.34 Folder Title Click Delay. Drag Wait Times
+// offers Custom only while the three about:config waits match no preset (or Custom
+// is chosen).
 const seconds = value => `${value} ${Number(value) === 1 ? "Second" : "Seconds"} (Custom)`;
 export const CUSTOM_DROPDOWN_LABELS = Object.freeze({
   stickyRemovalDelaySeconds: seconds,
   urlUnpinGraceSeconds: seconds,
   renameOnDoubleClick: value => Number(value) === 0
     ? "On, No Wait (Custom)" : `On, ${Number(value) / 1000} s Wait (Custom)`,
+  dragTiming: () => "Custom (Set in about:config)",
 });
 export const CUSTOM_CHOICES_PREF = `${PREFERENCE_BRANCH}custom-choices`;
-const validCustomChoice = (name, value) => typeof value === "string" && (name === "renameOnDoubleClick"
-  ? parseRenameOnDoubleClick(value) === value && value !== "off"
-  : parseNumericSetting(name, value) !== null);
+const validCustomChoice = (name, value) => typeof value === "string" && (name === "dragTiming"
+  ? value === "custom"
+  : name === "renameOnDoubleClick"
+    ? parseRenameOnDoubleClick(value) === value && value !== "off"
+    : parseNumericSetting(name, value) !== null);
 const DROPDOWN_SETTING_NAMES = Object.freeze(Object.entries(PREFERENCE_DEFINITIONS)
   .filter(([name, definition]) => definition.kind === "string" && (definition.allowedValues || CUSTOM_DROPDOWN_LABELS[name]))
   .map(([name]) => name));
@@ -4652,11 +4675,22 @@ export function installSettingsRowsUi(host, preferences) {
       let show = true;
       try { show = visible(preferences); } catch {}
       const display = show ? "flex" : "none";
-      if (row.style.display === display) continue;
-      if (!shaded.has(row)) shaded.set(row, [row.style.display, display]);
-      else shaded.get(row)[1] = display;
+      const current = row.style.display, entry = shaded.get(row);
+      // Someone else changed the row since: that is what unload puts back.
+      if (entry && current !== entry[1]) entry[0] = current;
+      if (current === display) { if (entry) entry[1] = display; continue; }
+      if (entry) entry[1] = display; else shaded.set(row, [current, display]);
       row.style.display = display;
     }
+  };
+  // The 0.3.34 Folder Title Click Delay, read as 0.3.34 read it.
+  const legacyRenameWait = () => {
+    const key = `${PREFERENCE_BRANCH}folder-title-click-delay-ms`;
+    try {
+      if (prefs?.getPrefType?.(key) !== prefs.PREF_INT || prefs.prefHasUserValue?.(key) === false) return null;
+      const value = parseNumericSetting("folderTitleClickDelayMs", prefs.getIntPref(key));
+      return value === null ? null : String(value);
+    } catch { return null; }
   };
   const syncDropdown = name => {
     const menulist = rowFor(name)?.querySelector?.("menulist");
@@ -4665,12 +4699,19 @@ export function installSettingsRowsUi(host, preferences) {
     const value = String(preferences.get(name));
     const stock = [...popup.children].filter(child => !owned.has(child));
     let custom = null;
-    if (CUSTOM_DROPDOWN_LABELS[name]) {
-      if (!stock.some(child => child.getAttribute?.("value") === value) && validCustomChoice(name, value)) {
+    const offered = candidate => validCustomChoice(name, candidate)
+      && !stock.some(child => child.getAttribute?.("value") === candidate);
+    if (name === "dragTiming") {
+      if (value === "custom" || !dragTimingPreset({hover: preferences.get("customDragHoverDelayMs"),
+        destination: preferences.get("customDragDestinationDelayMs"),
+        recollapse: preferences.get("customDragRecollapseDelayMs")})) custom = "custom";
+    } else if (CUSTOM_DROPDOWN_LABELS[name]) {
+      if (offered(value)) {
+        custom = value;
         remember(name, value);
+      } else {
+        custom = [remembered()[name], name === "renameOnDoubleClick" ? legacyRenameWait() : null].find(offered) ?? null;
       }
-      const saved = remembered()[name];
-      if (validCustomChoice(name, saved) && !stock.some(child => child.getAttribute?.("value") === saved)) custom = saved;
     }
     for (const item of [...popup.children]) {
       if (owned.has(item) && item.getAttribute("value") !== custom) { item.remove(); owned.delete(item); }
@@ -4697,7 +4738,8 @@ export function installSettingsRowsUi(host, preferences) {
     for (const name of DROPDOWN_SETTING_NAMES) syncDropdown(name);
   };
   const unsubscribes = [];
-  for (const name of new Set([...DROPDOWN_SETTING_NAMES, "sticky", "folderUrlPins", "decorateMoveToFolderMenu"])) {
+  for (const name of new Set([...DROPDOWN_SETTING_NAMES, "sticky", "folderUrlPins", "decorateMoveToFolderMenu",
+    "customDragHoverDelayMs", "customDragDestinationDelayMs", "customDragRecollapseDelayMs"])) {
     unsubscribes.push(preferences.subscribe(name, refresh));
   }
   // Rows arrive one at a time while Sine builds the page; react only to our own.
@@ -4713,7 +4755,7 @@ export function installSettingsRowsUi(host, preferences) {
     for (const unsubscribe of unsubscribes) unsubscribe();
     for (const item of owned) item.remove();
     owned.clear();
-    // Undo only our own inline display, and only where nobody changed it since.
+    // Undo only our own inline display, and only where it is still exactly ours.
     for (const [row, [before, ours]] of shaded) {
       if (row.style.display === ours) row.style.display = before;
     }

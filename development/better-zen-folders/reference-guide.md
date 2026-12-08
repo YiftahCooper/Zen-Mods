@@ -236,7 +236,7 @@ The Sine settings use these defaults:
 | Place New Subfolders | At the Bottom | **At the Top** or **At the Bottom**: where Zen's **New Subfolder…** inserts the subfolder. |
 | Place Moved Folders | At the Bottom | **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Dropping between items keeps your chosen position. |
 | **Dragging Tabs** | — | — |
-| Drag Wait Times | Normal (0.5 s) | **Short (0.25 s)**, **Normal (0.5 s)** or **Long (1 s)**: expand-on-hover 250/500/1000 ms, destination list 150/300/600 ms, re-collapse after leaving 250/500/1000 ms. **Custom (Set in about:config)** reads the three about:config prefs `drag-hover-delay-ms`, `drag-destination-delay-ms` and `drag-recollapse-delay-ms`; older values matching no preset migrate to it. Replaces three ms fields (0.3.35). |
+| Drag Wait Times | Normal (0.5 s) | **Short (0.25 s)**, **Normal (0.5 s)** or **Long (1 s)**: expand-on-hover 250/500/1000 ms, destination list 150/300/600 ms, re-collapse after leaving 250/500/1000 ms. **Custom (Set in about:config)** reads the three about:config prefs `drag-hover-delay-ms`, `drag-destination-delay-ms` and `drag-recollapse-delay-ms` (never written by the mod); the settings page offers it only while those match no preset, or while it is chosen. Older values matching no preset migrate to it. Replaces three ms fields (0.3.35). |
 | Folder Colours in the Drop List | Enabled | Show each receiving folder's colour strip and icon. Off removes the strips and uses neutral icons; labels and hover delay stay the same. |
 | **Pinned URLs** | — | — |
 | Pinned URLs in Folders | Only Tabs You Pin | **Only Tabs You Pin** (separate URL pins; first activation asks for consent before converting unknown old folder tabs or turning off native startup reset), **New Tabs Are Pinned** (also pins genuinely new folder tabs) or **Every Tab (Zen's Own Behaviour)** (native; keeps saved choices and leaves the startup-reset preference as it is). Replaces two checkboxes (0.3.35). |
@@ -270,15 +270,17 @@ settings page, before preferences are read.
 - **Each legacy pref is read exactly as 0.3.33 read it:** a wrong type, or a value its
   validation rejected (such as a text `"425"` in an integer timer pref), counts as its
   default.
-- **Each group stores a fingerprint of the values it read** in
-  `better-zen-folders.settings-migrated-from` (JSON, one entry per group). It stores
-  the fingerprint only after that group's writes succeed, so a failed write is retried
-  at the next start. When the legacy values later differ from the fingerprint (edited
-  in an older version after a downgrade, or in about:config), the group is migrated
-  again. On a group's first migration with no legacy user value, the new pref is left
-  alone.
-- `better-zen-folders.settings-version` = 2 is set once every group succeeded. It is
-  informational; the fingerprints decide.
+- **Each group writes one setting, once.** The list of finished groups
+  (`better-zen-folders.settings-migrated`, JSON) is saved *before* any value, so a
+  value once written is never written again over a later choice. If that list can't
+  be saved, nothing is written and everything is tried at the next start. A group
+  whose own write fails is taken off the list and tried again at the next start. A
+  group with no legacy user value writes nothing: the new pref keeps what it holds.
+- `better-zen-folders.settings-version` = 2 is set once every group is finished; if
+  that write fails it is retried at each start, without touching any setting.
+- **The runtime never writes the three drag ms prefs** (`READ_ONLY_PREFERENCES`): an
+  invalid value counts as its default, as the migration reads it, so a text value
+  typed in about:config stays as typed.
 
 Mapping:
 - `sticky-tabs-enabled` + `sticky-folders-enabled` → `sticky` (all/tabs/folders/off).
@@ -289,23 +291,25 @@ Mapping:
 - `folder-url-pins-enabled` + `pin-new-folder-tab-urls` → `folder-url-pins`
   (off/new/chosen).
 - The three drag ms prefs → `drag-timing`: the matching preset, else "custom", which
-  keeps reading them. Editing them in about:config therefore re-runs this group at the
-  next start.
-- `custom-palette-enabled` + `palette-N` → `preset-colour-N`: the non-default valid
-  colours when customising was on; otherwise all cleared, since those colours were not
-  in use.
+  keeps reading them.
+- `custom-palette-enabled` + `palette-N` → `preset-colour-N`, one group per swatch,
+  each from its own old value: written only when customising was on and the old value
+  is valid and not the default (swatches saved while customising was off were not in
+  use).
 
-Known limit: a group that is migrated again overwrites a choice made in 0.3.35 for that
-same setting.
+Known limit: changes made in 0.3.33 after going back to it don't carry over when you
+upgrade again.
 
 The settings page also applies the `conditions` of Sticky Marker, Time to Undo
 Removing Sticky, Time to Undo Unpinning and Outline-Free Icon Size when the rows
 first appear (Sine evaluates them before appending the row), and adds a "(Custom)"
-choice to a dropdown whose saved value matches none of its options. That value is
-remembered in `better-zen-folders.custom-choices` (JSON), so the choice stays in the
+choice to a dropdown whose saved value matches none of its options. The choice is
+built from the number actually stored (the setting's own value; else the one
+remembered in `better-zen-folders.custom-choices`, JSON; else, for the rename wait,
+the legacy `folder-title-click-delay-ms`). Remembering lets the choice stay in the
 list after a preset is picked and selecting it writes the number back. On unload the
-page drops only the inline `display` it set, and only where nothing else changed it
-since.
+page puts back a row's inline `display` only while it is still exactly what the page
+set; a value another script set in between is what it puts back.
 
 To change a preset colour, click its swatch in **Folder Colours → Preset Colours**
 and pick a colour with the system picker (without one, type a code such as

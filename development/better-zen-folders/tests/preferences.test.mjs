@@ -169,7 +169,9 @@ test("valid stored preference values survive startup", () => {
   assert.deepEqual(fixture.warnings, []);
 });
 
-test("custom destination delay is independently configurable and rejects invalid edits without losing its last value", () => {
+// The three drag waits are 0.3.34 settings kept for reading only (0.3.35): an invalid
+// value counts as its default and is never rewritten, so 0.3.33 finds it as it left it.
+test("custom destination delay is independently configurable; an invalid edit counts as the default and is left as typed", () => {
   const fixture = makePreferenceFixture();
   fixture.set(PROPERTY.dragTiming, "custom");
   fixture.set(PROPERTY.customDragDestinationDelayMs, 1273);
@@ -179,8 +181,8 @@ test("custom destination delay is independently configurable and rejects invalid
   for (const invalid of [-1, 0.5, Infinity, 2147483648]) {
     fixture.set(PROPERTY.customDragDestinationDelayMs, invalid);
     fixture.notify(PROPERTY.customDragDestinationDelayMs);
-    assert.equal(preferences.get("dragDestinationDelayMs"), 1273);
-    assert.equal(fixture.get(PROPERTY.customDragDestinationDelayMs), 1273);
+    assert.equal(preferences.get("dragDestinationDelayMs"), 300);
+    assert.equal(fixture.get(PROPERTY.customDragDestinationDelayMs), invalid);
   }
   fixture.set(PROPERTY.customDragDestinationDelayMs, 0);
   fixture.notify(PROPERTY.customDragDestinationDelayMs);
@@ -289,7 +291,7 @@ test("an aborted signal prevents startup and abort after startup owns teardown",
   assert.equal(preferences.get("dragHoverDelayMs"), 500);
 });
 
-test("free-entry timing and decimal sizes survive normalization and invalid edits preserve last valid values", () => {
+test("free-entry timing and decimal sizes survive normalization; invalid edits keep the last valid value (drag waits: the default, left as typed)", () => {
   const fixture = makePreferenceFixture();
   fixture.set(PROPERTY.dragTiming, "custom");
   fixture.set(PROPERTY.customDragHoverDelayMs, 1273);
@@ -304,8 +306,8 @@ test("free-entry timing and decimal sizes survive normalization and invalid edit
   for (const invalid of [-1, 1.5, Infinity, 2147483648]) {
     fixture.set(PROPERTY.customDragHoverDelayMs, invalid);
     fixture.notify(PROPERTY.customDragHoverDelayMs);
-    assert.equal(preferences.get("dragHoverDelayMs"), 1273);
-    assert.equal(fixture.get(PROPERTY.customDragHoverDelayMs), 1273);
+    assert.equal(preferences.get("dragHoverDelayMs"), 500);
+    assert.equal(fixture.get(PROPERTY.customDragHoverDelayMs), invalid);
   }
   for (const invalid of ["", "0", "-5", "Infinity", "14px"]) {
     fixture.set(PROPERTY.folderNameSize, invalid);

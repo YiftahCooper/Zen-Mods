@@ -7,17 +7,19 @@ Cases (default: all; ionicons is skipped without BZF_ZEN_ICONS):
             "unofficial JS" switch off, so Sine builds the settings page but the mod's
             script never runs. Run 2 turns the switch on: the migration must decide from
             the old settings, and the open settings page must show the migrated values.
-            The old settings stay as they were; unchanged, they never override a later choice.
+            The old settings stay as they were (a text-typed timer too), and a later
+            choice is never replaced.
   downgrade 0.3.35, then 0.3.33 (main, from git) on the same profile, then 0.3.35 again:
-            0.3.33 still finds its colours and checkboxes, and what is changed there
-            carries over again.
+            0.3.33 still finds its colours and checkboxes, and nothing is lost (changes
+            made in 0.3.33 don't carry over: a known limit).
   failwrite A migration write that fails (a pref Zen refuses to change) leaves the
             migration unfinished, and the next start finishes it.
   dropdowns A custom number stays offered after a preset is picked, picking it brings it
             back (also after reopening the window), and Drag Wait Times' Custom choice
-            goes back to the about:config numbers.
+            goes back to the about:config numbers and leaves once they match a preset.
   unload    The settings page's cleanup (what Sine's second load or a page unload runs)
-            shows the rows it hid again and removes the Custom choices it added.
+            shows the rows it hid again, keeps a change another script made, and removes
+            the Custom choices it added.
   window    A fresh profile: conditional rows hidden from the first opening, each merged
             dropdown changes the setting, labels fit at Zen's default settings width,
             screenshots of the whole window in light and dark.
@@ -108,10 +110,10 @@ PREFS = r"""
 """
 
 NEW = ['sticky', 'middle-click-folder', 'rename-on-double-click', 'folder-url-pins', 'drag-timing', 'settings-version',
-       'palette-2', 'preset-colour-2', 'settings-migrated-from']
+       'palette-2', 'preset-colour-2', 'settings-migrated']
 LEGACY = ['sticky-tabs-enabled', 'sticky-folders-enabled', 'middle-click-delete-confirm', 'double-click-rename',
-          'folder-title-click-delay-ms', 'pin-new-folder-tab-urls', 'drag-hover-delay-ms', 'custom-palette-enabled',
-          'palette-1', 'palette-2']
+          'folder-title-click-delay-ms', 'pin-new-folder-tab-urls', 'drag-hover-delay-ms', 'drag-destination-delay-ms',
+          'custom-palette-enabled', 'palette-1', 'palette-2']
 
 
 def js(z, body, *args):
@@ -123,7 +125,7 @@ def case_migrate(s):
               'better-zen-folders.middle-click-delete-confirm': False,
               'better-zen-folders.double-click-rename': True, 'better-zen-folders.folder-title-click-delay-ms': 450,
               'better-zen-folders.pin-new-folder-tab-urls': True,
-              'better-zen-folders.drag-hover-delay-ms': 800,
+              'better-zen-folders.drag-hover-delay-ms': 800, 'better-zen-folders.drag-destination-delay-ms': '150',
               'better-zen-folders.custom-palette-enabled': False, 'better-zen-folders.palette-2': '#00ff00',
               'better-zen-folders.sticky-removal-delay-seconds': '0.75'}
     z = s.zen('bzf-settings-migrate', mods=[MOD], prefs={**BASE, **legacy, 'sine.allow-unsafe-js': False})
@@ -156,7 +158,8 @@ def case_migrate(s):
         check('migrate: the old settings are unchanged', old == {
             'sticky-tabs-enabled': None, 'sticky-folders-enabled': False, 'middle-click-delete-confirm': False,
             'double-click-rename': True, 'folder-title-click-delay-ms': 450, 'pin-new-folder-tab-urls': True,
-            'drag-hover-delay-ms': 800, 'custom-palette-enabled': False, 'palette-1': None, 'palette-2': '#00ff00'},
+            'drag-hover-delay-ms': 800, 'drag-destination-delay-ms': '150', 'custom-palette-enabled': False,
+            'palette-1': None, 'palette-2': '#00ff00'},
             json.dumps(old))
         derived = js(z, r"""const p = window.__betterZenFoldersController.adapters.managers[0];
           return Object.fromEntries(['stickyTabsEnabled','stickyFoldersEnabled','middleClickDelete','middleClickDeleteConfirm',
@@ -481,6 +484,7 @@ def case_downgrade(s):
         check('downgrade: 0.3.35 carried the colour and Sticky choice over, old settings unchanged', first == {
             'preset-colour-1': '#123456', 'sticky': 'folders', 'palette-1': '#123456', 'custom-palette-enabled': True,
             'sticky-tabs-enabled': False}, json.dumps(first))
+        js(z, "Services.prefs.setStringPref('better-zen-folders.preset-colour-2', '#444444'); return 1")
         profile = z.profile
     finally:
         z.close(graceful=True)
@@ -501,11 +505,13 @@ def case_downgrade(s):
     z = s.zen('bzf-settings-downgrade', mods=[MOD], profile=profile, prefs=BASE, extra_args=('-purgecaches',))
     try:
         z.ready(); time.sleep(1)
-        again = js(z, PREFS, ['preset-colour-1', 'sticky', 'settings-version'])
-        swatch = js(z, RUNTIME, ['palette1', 'stickyTabsEnabled', 'stickyFoldersEnabled'])
-        check(f'downgrade: changes made in {version} carry over again', again == {
-            'preset-colour-1': '#333333', 'sticky': 'off', 'settings-version': 2} and swatch == {
-            'palette1': '#333333', 'stickyTabsEnabled': False, 'stickyFoldersEnabled': False},
+        again = js(z, PREFS, ['preset-colour-1', 'preset-colour-2', 'sticky', 'settings-version', 'palette-1',
+                              'sticky-folders-enabled'])
+        swatch = js(z, RUNTIME, ['palette1', 'palette2', 'stickyTabsEnabled', 'stickyFoldersEnabled'])
+        check(f'downgrade: back on 0.3.35 nothing is lost (changes made in {version} stay there)', again == {
+            'preset-colour-1': '#123456', 'preset-colour-2': '#444444', 'sticky': 'folders', 'settings-version': 2,
+            'palette-1': '#333333', 'sticky-folders-enabled': False} and swatch == {
+            'palette1': '#123456', 'palette2': '#444444', 'stickyTabsEnabled': False, 'stickyFoldersEnabled': True},
             json.dumps([again, swatch]))
     finally:
         z.close()
@@ -523,8 +529,8 @@ def case_failwrite(s):
           Services.prefs.setBoolPref('sine.allow-unsafe-js', true);
           const win = OpenBrowserWindow(); await until(() => win.__betterZenFoldersController, 20000); await sleep(800);
           const out = {refused, loaded: !!win.__betterZenFoldersController}; win.close(); return out;""")
-        after = js(z, PREFS, ['middle-click-folder', 'settings-version', 'settings-migrated-from'])
-        record = json.loads(after['settings-migrated-from'] or '{}')
+        after = js(z, PREFS, ['middle-click-folder', 'settings-version', 'settings-migrated'])
+        record = json.loads(after['settings-migrated'] or '[]')
         check('failwrite: the failed group is left to retry and the migration stays unfinished',
               loaded == {'refused': True, 'loaded': True} and after['middle-click-folder'] == 'delete'
               and after['settings-version'] is None and 'sticky' not in record and 'middle-click-folder' in record,
@@ -565,6 +571,11 @@ def case_dropdowns(s):
               and m['rename-on-double-click']['label'] == 'On, 0.45 s Wait (Custom)'
               and runtime == {'folderTitleClickDelayMs': 450, 'dragHoverDelayMs': 800, 'dragDestinationDelayMs': 300},
               json.dumps([back, runtime, m['rename-on-double-click']]))
+        js(z, SET_MENU, 'drag-timing', 'short')
+        js(z, "Services.prefs.setIntPref('better-zen-folders.drag-hover-delay-ms', 500); await sleep(300); return 1")
+        m = js(z, READ_SETTINGS)['menus']
+        check('dropdowns: Custom for drag waits leaves once they match a preset',
+              m['drag-timing']['items'] == ['Short (0.25 s)', 'Normal (0.5 s)', 'Long (1 s)'], json.dumps(m['drag-timing']))
         js(z, "gBrowser.removeTab(window.__settings.tab); await sleep(500); return 1")
         js(z, OPEN_SETTINGS)
         m = js(z, READ_SETTINGS)['menus']
@@ -586,11 +597,14 @@ def case_unload(s):
             custom: [...d.querySelectorAll('menuitem')].filter(i => i.getAttribute('label')?.endsWith('(Custom)')).length,
             preset: !!d.getElementById('better-zen-folders-preset-colours')});
           const before = state();
+          // Another script shows a row; a refresh hides it again; unload must give it back.
+          row('sticky-removal-delay-seconds').style.display = 'block';
+          Services.prefs.setStringPref('better-zen-folders.folder-url-pins', 'off'); await sleep(300);
           w.__betterZenFoldersSettingsCleanup(); await sleep(300);
           return {before, after: state(), shown: w.getComputedStyle(row('sticky-marker')).display !== 'none'};""")
-        check('unload: hidden rows show again, and the added choices and colour row are removed',
+        check('unload: hidden rows show again, another script\'s change is kept, added choices and colour row removed',
               r['before'] == {'marker': 'none', 'undo': 'none', 'custom': 1, 'preset': True}
-              and r['after'] == {'marker': '', 'undo': '', 'custom': 0, 'preset': False} and r['shown'], json.dumps(r))
+              and r['after'] == {'marker': '', 'undo': 'block', 'custom': 0, 'preset': False} and r['shown'], json.dumps(r))
     finally:
         z.close()
 

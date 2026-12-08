@@ -137,9 +137,10 @@ Drop on the line you want. Each line shows its folder's colour (turn that off wi
 While you drag, a closed folder opens when you hold the tab over it, and closes again
 if you move on without dropping. **Drag Wait Times** sets both waits: **Short
 (0.25 s)**, **Normal (0.5 s)** (default) or **Long (1 s)**. The list of drop places
-waits a little less than that. **Custom** uses three times you set in about:config
+waits a little less than that. If you set your own times in about:config
 (`better-zen-folders.drag-hover-delay-ms`, `drag-destination-delay-ms` and
-`drag-recollapse-delay-ms`, in milliseconds).
+`drag-recollapse-delay-ms`, in milliseconds), a **Custom** choice appears that uses
+them.
 
 **Icons and Colours in Move Menus** shows each folder's and Space's icon and colour in
 Move to Folder and Move to Space; turn it off for plain text. **Menu Icons** sets the
@@ -267,7 +268,7 @@ matter when another one is on are hidden until it is.
 | Place New Subfolders | At the Bottom | Where New Subfolder… puts the new folder. |
 | Place Moved Folders | At the Bottom | Where folders you move into a folder go. |
 | **Dragging Tabs** | | |
-| Drag Wait Times | Normal (0.5 s) | Short (0.25 s), Normal, Long (1 s) or Custom (Set in about:config). |
+| Drag Wait Times | Normal (0.5 s) | Short (0.25 s), Normal or Long (1 s); Custom (Set in about:config) once you set your own times. |
 | Folder Colours in the Drop List | On | Folder colours in the list of drop places. |
 | **Pinned URLs** | | |
 | Pinned URLs in Folders | Only Tabs You Pin | Or New Tabs Are Pinned, or [Every Tab (Zen's Own Behaviour)](#pinned-urls-in-folders). |
@@ -306,7 +307,7 @@ starts:
   Your colours carry over if customising was on. If it was off, the presets start at
   their defaults, as they looked before.
 - Your old settings are left as they were, so going back to an older version keeps
-  them. If you change them there and come back, those changes carry over again.
+  them. Changes made there don't carry over when you upgrade again.
 - If **Separate URL Pins in Folders** was off, you get **Every Tab (Zen's Own
   Behaviour)**, even if **Pin URLs for New Folder Tabs** was on. Pick **New Tabs Are
   Pinned** yourself if you want that back.

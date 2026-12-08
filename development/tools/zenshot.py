@@ -25,9 +25,10 @@ Never touches any other profile or the real desktop: DISPLAY points only at the
 private screen, and profiles are zenprobe's disposable ones.
 
 Two runs on one display would draw over each other and steal each other's clicks. Each
-Screen therefore holds an exclusive lock on its display for the whole run
-(/tmp/zenshot-display-locks/, or $ZENSHOT_LOCK_DIR), released on exit, even after a
-crash, because the kernel drops it when the process ends. It also refuses a display that
+Screen therefore holds an exclusive lock on its display for the whole run, in one fixed,
+machine-wide place (/tmp/zenshot-display-<number>.lock, so every clone and worktree sees
+the same lock), released on exit, even after a crash, because the kernel drops it when
+the process ends. It also refuses a display that
 already answers, in case an older copy of this file without the lock is using it.
 """
 import fcntl, os, struct, subprocess, sys, time, zlib
@@ -100,10 +101,10 @@ class Screen:
 
     def _lock(self):
         """Take this display's lock, or fail at once if another run holds it."""
-        folder = Path(os.environ.get('ZENSHOT_LOCK_DIR') or '/tmp/zenshot-display-locks')
-        folder.mkdir(parents=True, exist_ok=True)
-        name = self.display.split(':')[-1].replace('/', '_')
-        self.lock = open(folder / f'display-{name}.lock', 'a+')
+        number = self.display.rsplit(':', 1)[-1].split('.')[0]
+        if not number.isdigit():
+            raise RuntimeError(f'display {self.display} has no display number')
+        self.lock = open(f'/tmp/zenshot-display-{number}.lock', 'a+')
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:

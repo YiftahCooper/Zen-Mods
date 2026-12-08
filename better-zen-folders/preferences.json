@@ -188,8 +188,7 @@
     "options": [
       { "value": "short", "label": "Short (0.25 s)" },
       { "value": "normal", "label": "Normal (0.5 s)" },
-      { "value": "long", "label": "Long (1 s)" },
-      { "value": "custom", "label": "Custom (Set in about:config)" }
+      { "value": "long", "label": "Long (1 s)" }
     ]
   },
   {
