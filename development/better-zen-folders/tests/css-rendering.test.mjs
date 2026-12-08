@@ -388,16 +388,29 @@ test("menu snapshot makes context-painted inner SVG self-contained without chang
       await new Promise(resolve => setTimeout(resolve, 0));
       const localHref = item.querySelector("svg image").getAttribute("href");
       adapters.clearItem(item);
+      // Zen Icons 0.4.2 serves Ionicons glyphs from its own folder too.
+      const ioniconHrefs = [];
+      for (const ionicon of ["chrome://sine/content/zen-icons-local/ionicons/train.svg",
+        "file:///C:/test%20profile/chrome/sine-mods/zen-icons-local/ionicons/train.svg"]) {
+        folder.querySelector("svg image").setAttribute("href", ionicon);
+        adapters.decorateItem(item, folder, "#22c55e");
+        await new Promise(resolve => setTimeout(resolve, 0));
+        ioniconHrefs.push(item.querySelector("svg image").getAttribute("href"));
+        adapters.clearItem(item);
+      }
       const emojiSource = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg"><text>emoji</text></svg>');
       folder.querySelector("svg image").setAttribute("href", emojiSource);
       adapters.decorateItem(item, folder, "#22c55e");
       await new Promise(resolve => setTimeout(resolve, 0));
       const emojiPreserved = item.querySelector("svg image").getAttribute("href") === emojiSource;
       adapters.clearItem(item);
-      return {reads,href,localHref,emojiPreserved,original,leftovers:item.querySelectorAll("svg").length};
+      return {reads,href,localHref,ioniconHrefs,emojiPreserved,original,leftovers:item.querySelectorAll("svg").length};
     }, source);
     assert.deepEqual(actual.reads, ["chrome://sine/content/zen-icons-local/lucide/ear.svg",
-      "file:///C:/test%20profile/chrome/sine-mods/zen-icons-local/lucide/ear.svg"]);
+      "file:///C:/test%20profile/chrome/sine-mods/zen-icons-local/lucide/ear.svg",
+      "chrome://sine/content/zen-icons-local/ionicons/train.svg",
+      "file:///C:/test%20profile/chrome/sine-mods/zen-icons-local/ionicons/train.svg"]);
+    for (const href of actual.ioniconHrefs) assert.match(href, /^data:image\/svg\+xml/);
     assert.match(actual.href, /^data:image\/svg\+xml/);
     assert.match(decodeURIComponent(actual.href), /stroke="rgb\(34, 197, 94\)"/);
     assert.doesNotMatch(decodeURIComponent(actual.href), /context-stroke/);

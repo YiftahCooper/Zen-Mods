@@ -23,8 +23,15 @@ Use:
 
 Never touches any other profile or the real desktop: DISPLAY points only at the
 private screen, and profiles are zenprobe's disposable ones.
+
+Two runs on one display would draw over each other and steal each other's clicks. Each
+Screen therefore holds an exclusive lock on its display for the whole run, in one fixed,
+machine-wide place (/tmp/zenshot-display-<number>.lock, so every clone and worktree sees
+the same lock), released on exit, even after a crash, because the kernel drops it when
+the process ends. It also refuses a display that
+already answers, in case an older copy of this file without the lock is using it.
 """
-import os, struct, subprocess, sys, time, zlib
+import fcntl, os, struct, subprocess, sys, time, zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -92,9 +99,48 @@ class Screen:
         self.css_size, self.scale, self.display = size, scale, display
         self.size = (size[0] * scale, size[1] * scale)
 
+    def _lock(self):
+        """Take this display's lock, or fail at once if another run holds it."""
+        number = self.display.rsplit(':', 1)[-1].split('.')[0]
+        if not number.isdigit():
+            raise RuntimeError(f'display {self.display} has no display number')
+        self.lock = open(f'/tmp/zenshot-display-{number}.lock', 'a+')
+        try:
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.lock.close()
+            self.lock = None
+            raise RuntimeError(f'display {self.display} is locked by another run')
+        self.lock.seek(0)
+        self.lock.truncate()
+        self.lock.write(f'{os.getpid()}\n')
+        self.lock.flush()
+
+    def _unlock(self):
+        if getattr(self, 'lock', None):
+            fcntl.flock(self.lock, fcntl.LOCK_UN)
+            self.lock.close()
+            self.lock = None
+
     def __enter__(self):
         if not (BIN / 'Xvfb').exists():
             raise RuntimeError(f'Xvfb not found under {ROOT}; see this file\'s docstring')
+        self._lock()
+        try:
+            self._start()
+        except BaseException:
+            if getattr(self, 'p', None) and self.p.poll() is None:
+                self.p.kill()
+            self._unlock()
+            raise
+        return self
+
+    def _start(self):
+        # A screen already answering on this display belongs to a run that has no lock
+        # (an older copy of this file): drawing there would put this Zen over it.
+        if subprocess.run([str(BIN / 'xwd'), '-root', '-silent'], env=_env(self.display),
+                          capture_output=True).returncode == 0:
+            raise RuntimeError(f'display {self.display} is already in use by another run')
         w, h = self.size
         env = dict(os.environ, ZENSHOT_XVFB=str(ROOT))
         self.p = subprocess.Popen([str(Path(__file__).resolve().parent / 'xvfb' / 'run-xvfb.sh'),
@@ -107,14 +153,16 @@ class Screen:
                 break
         if self.p.poll() is not None:
             raise RuntimeError('Xvfb did not start')
-        return self
 
     def __exit__(self, *a):
-        self.p.terminate()
         try:
-            self.p.wait(10)
-        except subprocess.TimeoutExpired:
-            self.p.kill()
+            self.p.terminate()
+            try:
+                self.p.wait(10)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+        finally:
+            self._unlock()
 
     def zen(self, name, **kw):
         """A zenprobe.Zen drawn on this screen (not headless)."""

@@ -325,27 +325,6 @@ def new_tab_button(s, js, full):
     js("Services.prefs.clearUserPref('better-zen-folders.new-tab-button-visibility'); await sleep(400); return true;")
 
 
-FOLDER_PREVIEW = r"""
-  const work = T.folders.work; work.collapsed = true; await sleep(1000);
-  const label = T.label(work), popup = document.getElementById('zen-folder-tabs-popup');
-  const shown = new Promise(r => popup.addEventListener('popupshown', r, {once: true}));
-  const [x, y] = T.center(label);
-  T.mouse('mouseenter', x, y, label); T.mouse('mouseover', x, y, label);
-  await Promise.race([shown, sleep(4000)]); await sleep(700);
-  return {state: popup.state, rect: T.union(T.screenRect(label), T.screenRect(popup)),
-          side: T.screenRect(T.folders.home)};
-"""
-
-
-def folder_preview(s, js, full):
-    r = js(FOLDER_PREVIEW)
-    print(r, flush=True)
-    if r['state'] == 'open':
-        x, y, w, h = pad(r['rect'], 10)
-        grab(s, 'folder-preview', (0, y, x + w, h), full)
-    js('await T.closeMenus(); T.folders.work.collapsed = false; await sleep(1000); return true;')
-
-
 FOLDER_MENU = r"""
   const label = T.label(T.folders.work);
   const state = await T.openContext(label, 'zenFolderActions');
@@ -433,9 +412,116 @@ def pinned_url(s, js, full):
     js('await T.closeMenus(); return true;')
 
 
-SHOTS = {'setup': setup, 'sticky-and-colours': sticky_and_colours, 'new-tab-button': new_tab_button,
-         'folder-preview': folder_preview, 'folder-menu': folder_menu, 'move-to-folder': move_to_folder,
-         'folder-colour': folder_colour, 'pinned-url': pinned_url}
+STICKY_MARKER = r"""
+  const work = T.folders.work; work.collapsed = true; await sleep(1200);
+  Services.prefs.setStringPref('better-zen-folders.sticky-marker', arguments[0]); await sleep(800);
+  for (const el of gNavToolbox.querySelectorAll('*')) if (el.scrollTop > 0) el.scrollTop = 0;
+  await sleep(400);
+  return T.union(T.screenRect(T.label(work)), T.screenRect(T.tabs.plan), T.screenRect(T.tabs.specs));
+"""
+
+
+def sticky_markers(s, js, full):
+    """The closed Work folder with each Sticky Marker choice, side by side."""
+    files = []
+    for value in ('underline', 'corner'):
+        r = js(STICKY_MARKER, value)
+        files.append(SCRATCH / f'sticky-marker-{value}.png')
+        s.grab(files[-1], crop=(0, r['y'] - 8, SIDEBAR - 8, r['h'] + 16))
+    side_by_side(*files, OUT / 'sticky-markers.png', s.scale)
+    js("Services.prefs.clearUserPref('better-zen-folders.sticky-marker'); T.folders.work.collapsed = false;"
+       " await sleep(1200); return true;")
+
+
+PREVIEW_TREE = r"""
+  const tabs = {};
+  for (const slug of ['budget', 'shop', 'reading', 'music']) tabs[slug] = await T.tab(slug);
+  const weekend = gZenFolders.createFolder([tabs.budget, tabs.shop], {label: 'Weekend', renameFolder: false});
+  await sleep(300);
+  const media = gZenFolders.createFolder([tabs.reading],
+    {label: 'Media', renameFolder: false, insertAfter: weekend.groupContainer.lastElementChild});
+  await sleep(300);
+  const music = gZenFolders.createFolder([tabs.music],
+    {label: 'Music', renameFolder: false, insertAfter: media.groupContainer.lastElementChild});
+  await sleep(300);
+  T.colours = T.m('FolderColorManager');
+  T.colours.setPresetColor(weekend, 5); T.colours.setPresetColor(media, 7); T.colours.setPresetColor(music, 8);
+  T.folders.work.collapsed = true; T.folders.home.collapsed = true;
+  weekend.collapsed = true; await sleep(1200);
+  T.folders.weekend = weekend;
+  return {nested: media.group === weekend && music.group === media};
+"""
+
+OPEN_PREVIEW = r"""
+  await T.closeMenus();
+  const label = T.label(T.folders.weekend), popup = document.getElementById('zen-folder-tabs-popup');
+  const [x, y] = T.center(label);
+  T.mouse('mouseout', x, y, label); T.mouse('mouseleave', x, y, label); await sleep(600);
+  Services.prefs.setStringPref('better-zen-folders.preview-subfolders', arguments[0]); await sleep(500);
+  const shown = new Promise(r => popup.addEventListener('popupshown', r, {once: true}));
+  T.mouse('mouseenter', x, y, label); T.mouse('mouseover', x, y, label);
+  await Promise.race([shown, sleep(4000)]); await sleep(900);
+  return {state: popup.state, label: T.screenRect(label), popup: T.screenRect(popup)};
+"""
+
+PREVIEW_KINDS = {'expanded': 'all-open', 'children': 'first-level-open', 'collapsed': 'all-closed', 'hide': 'not-shown'}
+
+
+def folder_previews(s, js, full):
+    """The folder preview of Weekend{Media{Music}} with each Subfolders in the Folder
+    Preview choice, all at the size of the tallest (All Open)."""
+    print(js(PREVIEW_TREE), flush=True)
+    box = None
+    for value, name in PREVIEW_KINDS.items():
+        r = js(OPEN_PREVIEW, value)
+        print(name, r, flush=True)
+        if r['state'] != 'open':
+            continue
+        if box is None:
+            p = r['popup']
+            box = (p['x'] - 4, p['y'] - 12, p['w'] + 16, p['h'] + 24)  # not the sidebar's edge
+        grab(s, f'preview-{name}', box, full)
+    js("await T.closeMenus(); Services.prefs.clearUserPref('better-zen-folders.preview-subfolders'); return true;")
+
+
+OPEN_SETTINGS = r"""
+  await T.closeMenus();
+  Services.prefs.setStringPref('better-zen-folders.preset-colour-8', '#8f5bd9');
+  const id = arguments[0];
+  const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;
+  await until(() => tab.linkedBrowser.contentWindow?.document?.querySelector(`.sineItem[mod-id="${id}"]`), 20000);
+  const w = tab.linkedBrowser.contentWindow; w.gotoPref('paneSineMods'); await sleep(800);
+  w.document.querySelector(`.sineItem[mod-id="${id}"] .sineItemConfigureButton`).click();
+  await until(() => w.document.getElementById('better-zen-folders-preset-colours'), 15000); await sleep(1500);
+  T.settings = {tab, w, dialog: w.document.querySelector(`.sineItem[mod-id="${id}"] dialog`)};
+  return true;
+"""
+
+SETTINGS_RECT = r"""
+  const {tab, w, dialog} = T.settings, d = w.document, o = tab.linkedBrowser.getBoundingClientRect();
+  const at = el => { const r = el.getBoundingClientRect(); return {x: o.left + r.left, y: o.top + r.top, w: r.width, h: r.height}; };
+  const [first, last] = arguments[0].map(id => id === 'dialog' ? dialog : d.getElementById(id) ?? d.querySelector(id));
+  if (first === dialog) dialog.scrollTop = 0; else first.scrollIntoView({block: 'center'});
+  await sleep(500);
+  const a = at(first), b = at(last), box = at(dialog);
+  return {x: box.x, w: box.w, top: a.y, bottom: b.y + b.h};
+"""
+
+
+def settings(s, js, full):
+    """The top of the settings window, and its Folder Colours group with one preset changed."""
+    import json as _json
+    js(OPEN_SETTINGS, _json.loads((MOD / 'theme.json').read_text())['id'])
+    r = js(SETTINGS_RECT, ['dialog', '#better-zen-folders-subfolder-collapse-policy'])
+    grab(s, 'settings', (r['x'], r['top'], r['w'], r['bottom'] - r['top'] + 4), full)
+    r = js(SETTINGS_RECT, ['#better-zen-folders-use-space-colour', '#better-zen-folders-preset-colours'])
+    grab(s, 'settings-colours', (r['x'], r['top'] - 32, r['w'], r['bottom'] - r['top'] + 40), full)
+
+
+SHOTS = {'setup': setup, 'sticky-and-colours': sticky_and_colours, 'sticky-markers': sticky_markers,
+         'new-tab-button': new_tab_button, 'folder-menu': folder_menu, 'move-to-folder': move_to_folder,
+         'folder-colour': folder_colour, 'pinned-url': pinned_url, 'folder-previews': folder_previews,
+         'settings': settings}
 
 if __name__ == '__main__':
     main()

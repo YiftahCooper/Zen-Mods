@@ -2074,7 +2074,8 @@ export function makePreferenceFixture() {
     PREF_BOOL: types.bool,
     getPrefType: property => userValues.get(property)?.type ?? types.invalid,
     getStringPref: property => read(property, types.string),
-    getIntPref: property => read(property, types.int),
+    getIntPref: (property, fallback) => fallback !== undefined && !userValues.has(property)
+      ? fallback : read(property, types.int),
     getBoolPref: property => read(property, types.bool),
     setStringPref: (property, value) => write(property, value, types.string),
     setIntPref: (property, value) => write(property, value, types.int),

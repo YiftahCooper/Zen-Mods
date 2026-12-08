@@ -214,89 +214,115 @@ The Sine settings use these defaults:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Creating and Moving** | — | — |
-| New Tab Position in Folder | Bottom | Places tabs created with either the folder `+` or **New Tab in Folder** at the **Top** or **Bottom**. Available even when the `+` is hidden. |
-| Place Moved Tabs | At the Bottom | Choose **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Selected tabs retain their relative order. Dropping between items or using the hierarchy chooser keeps your chosen position. Independent of new tabs and whole-folder placement. |
-| New Subfolder Position | Bottom | Chooses whether Zen's existing **New Subfolder…** action inserts the subfolder at the **Top** or **Bottom** of its parent. |
-| Place Moved Folders | At the Bottom | Choose **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Dropping between items keeps your chosen position. Independent of tab placement and new subfolders. |
-| **URL Pins in Folders** | — | — |
-| Show Pin Badge on Top-Level Pinned Tabs | Disabled | Adds a badge to native root pins. Clicking it unpins the tab and moves it to the regular area; it does not provide Better Pins' independent area/URL system. Hidden in the icon-only (collapsed) sidebar; the menu commands still work. |
-| Separate URL Pins in Folders | Enabled | First activation asks for consent before converting unknown old folder tabs to ordinary tabs or turning off native startup reset. Known choices and root pins' saved addresses are preserved, but the native startup reset is global: turning it off also stops root pins in every Space from returning to their address on startup. Disabling retains saved choices, restores native behaviour and leaves the startup-reset preference as it is. |
-| Pin URLs for New Folder Tabs | Disabled | Only genuinely new folder tabs receive a pinned URL automatically. Moves and restores keep their existing choice. |
-| Delay Before Unpinning a URL (seconds) | 0 | 0 unpins immediately. A positive delay lets you activate the pin again to cancel without changing its saved address. Independent of Sticky removal. |
-| **Sticky and Collapsing** | — | — |
-| Enable Sticky Tabs | Enabled | Shows Sticky controls for folder/pinned-area tabs and keeps marked tabs visible through collapsed ancestors. Off makes their saved choices dormant, without erasing them. Selected tabs remain visible normally. |
-| Enable Sticky Folders | Enabled | Shows Sticky controls for folders and keeps marked folders visible through collapsed ancestors. Off preserves saved choices. Paths to enabled Sticky Tabs still appear. |
-| Sticky Marker | Icon Underline | A short, rounded line beneath the icon, using the item's Sticky colour. **Folded Corner** restores the triangle design. |
-| Delay Before Removing Sticky (seconds) | 0.5 | Clicking a Sticky marker dims it during this grace period. Click again to cancel removal. Fractions are allowed; 0 removes immediately. Menu commands apply immediately. |
-| Subfolders When Parent Is Collapsed | Hide Non-Sticky Subfolders | Choose **Hide Non-Sticky Subfolders**, **Show Expanded Subfolders Only**, or **Show All Subfolders**. Sticky descendants and the paths to them are always shown. Remembered child collapse states are never rewritten. |
-| **Folder Previews** | — | — |
-| Subfolders in Folder Previews | Start Expanded | **Start Expanded** opens every branch; **Expand Child Folders Only** opens immediate children but starts grandchildren and deeper folders closed; **Start Collapsed** shows their clickable headings first; **Hide Subfolders** excludes their contents and headings, including from search. Choices reset when the preview reopens and never change the sidebar. |
-| **Folder Controls** | — | — |
-| Show the New Tab Button | On Hover or Keyboard Focus | Shows the folder `+` only when its regular-folder row is hovered or focused. Choose **Always Visible** to keep it shown, or **Hidden** to remove it. |
-| Double-Click a Folder Name to Rename It | Enabled | Adds a direct rename gesture while retaining Zen's context-menu rename action. |
-| Folder Title Click Delay (ms) | 300 | Type a whole number of milliseconds to wait for a second click. 0 means no waiting. Only title text waits; icons and blank row space remain immediate. Available when double-click rename is enabled. |
-| Escape While Renaming a Tab or Folder | Save Name | **Save Name** commits on Escape; **Cancel Changes** restores the old name. Clicking away saves. Uses Zen's native rename editor. |
-| Middle-Click a Folder to Delete It | Enabled | Lets a middle-click on a direct regular-folder header use Zen's native whole-folder deletion path. |
-| Ask Before Deleting a Folder | Enabled | A middle-click on a folder header first asks **Delete Folder** / **Cancel** (Zen's in-window dialog box; Cancel is the default button). Off deletes at once. Zen's context-menu **Delete Folder** never asks. Shown while middle-click deletion is enabled. |
-| Delete Regular Folders When They Become Empty | Enabled | Removes an ordinary folder after its final real tab is gone. |
-| Show Unload Button on Folder Rows | Disabled | Shows Zen's native minus on eligible hovered ordinary folders. Hiding it does not remove **Unload All Tabs** from the context menu or affect the New Tab button, chevron or live-provider actions. |
-| **Dragging** | — | — |
-| Drag-to-Expand Delay (ms) | 500 | Type a whole number of milliseconds before a collapsed folder expands during a tab drag. 0 means immediate. |
-| Drag Destination Hover Delay (ms) | 300 | Wait at a folder's bottom edge before showing its destination choices. Independent of folder expansion; 0 means immediate. |
-| Colour-Code Drag Destinations | Enabled | Show each receiving folder's colour strip and icon. Off removes the strips and uses neutral icons; labels and hover delay stay the same. |
-| Re-Collapse Drag-Opened Folders After Leaving (ms) | 500 | Wait after leaving a drag-opened branch before closing it again. Re-entering cancels the timer; a confirmed drop keeps it open. Already-expanded folders are untouched. 0 means immediate. |
-| **Appearance** | — | — |
-| Show … on Folders Without an Icon | Disabled | Enable active dots on iconless folders without changing their contents or Sticky visibility. |
-| Folder Name Font Size (px) | 14 | Explicit CSS pixel size for folder labels, not tabs. Decimal values such as 14.5 are supported. |
-| Show Folder State Chevron | Only for Folders With Outline Disabled | Choose **Only for Folders With Outline Disabled**, **All Folders**, or **Hidden**. The trailing arrow shows the effective expand/collapse action and leaves space for the folder New Tab control. |
-| Show Folder Hierarchy Guide Lines | Enabled | Draws non-layout guide lines: solid, long dashes, short dashes, dots; this four-level cycle repeats with depth. |
-| **Menus** | — | — |
-| Icons on This Mod's Menu Commands | Mod Icons | **Off** removes BZF decorative icons; **Mod Icons** adds artwork to BZF commands; **Context Menu Icons Compatibility** uses CMI for ordinary command icons and checkmarks. Sticky gets separate artwork matching **Sticky Marker**, never in place of its checkmark. Native commands are left to Zen/other mods; the new **Move to Space** submenu uses existing native move commands. |
-| Show Icons and Colours in Move Menus | Enabled | Shows destination icons and colour markers in **Move to Folder** and **Move to Space**, for tabs and folders. Space themes may use a gradient. Native current-Space checkmarks remain functional. |
-| Outline-Free Icon Size in Move Menus (%) | 120 | Move to Folder only: 100% retains the original copied glyph size, 120% enlarges it by 20%. Requires menu decoration and Zen Icons' outline-free presentation. Sidebar and outlined icons are unchanged. |
+| **Sticky Tabs and Folders** | — | — |
+| What Can Be Sticky | Tabs and Folders | **Tabs and Folders**, **Tabs Only**, **Folders Only** or **Off**. Off makes saved Sticky choices dormant without erasing them. Replaces Enable Sticky Tabs and Enable Sticky Folders (0.3.35). |
+| Sticky Marker | Line Under the Icon | **Line Under the Icon** (a short rounded line in the item's Sticky colour) or **Folded Corner** (the triangle). Hidden while Sticky is Off. |
+| Time to Undo Removing Sticky | Half a Second | **No Wait**, **Half a Second**, **1 Second** or **2 Seconds**: clicking a marker dims it this long; click again to cancel. Older free-typed values stay in use and show as their own "(Custom)" choice. Menu commands apply immediately. |
+| Subfolders in a Closed Folder | Hide Them | **Hide Them**, **Show the Open Ones** or **Show All of Them**. Sticky descendants and the paths to them always show. Remembered child collapse states are never rewritten. |
 | **Folder Colours** | — | — |
-| Use Space Colour for Default Folders | Enabled | Turn off for neutral grey default folders, with native light/dark shading. Manual colours are unchanged; Reset to Default follows this choice. |
-| Customise Preset Colours | Disabled | Enables the eight editable preset swatches below. Existing saved folder colours remain unchanged until a swatch is applied. |
-| Swatch 1 | #e76565 | Sets preset colour 1. Available when **Customise Preset Colours** is enabled. |
-| Swatch 2 | #ef8f4b | Sets preset colour 2. Available when **Customise Preset Colours** is enabled. |
-| Swatch 3 | #e3bd41 | Sets preset colour 3. Available when **Customise Preset Colours** is enabled. |
-| Swatch 4 | #51c67c | Sets preset colour 4. Available when **Customise Preset Colours** is enabled. |
-| Swatch 5 | #3ebcd2 | Sets preset colour 5. Available when **Customise Preset Colours** is enabled. |
-| Swatch 6 | #5f95eb | Sets preset colour 6. Available when **Customise Preset Colours** is enabled. |
-| Swatch 7 | #9b79ea | Sets preset colour 7. Available when **Customise Preset Colours** is enabled. |
-| Swatch 8 | #e46da9 | Sets preset colour 8. Available when **Customise Preset Colours** is enabled. |
-| **Diagnostics** | — | — |
-| Record Drag Diagnostics | Disabled | Opt-in local recording of several drag attempts. Right-click a regular folder and choose **Copy Drag Diagnostics** to share the trace. Records timing and anonymous interaction state, not tab URLs or names. |
+| Uncoloured Folders Use the Space Colour | Enabled | Off gives neutral grey default folders, with native light/dark shading. Manual colours are unchanged; Reset to Default follows this choice. The mod draws a **Preset Colours** row after it (eight swatches; click to change, Reset per changed swatch), replacing Customise Preset Colours and Swatch 1-8. |
+| **Folder Preview** | — | — |
+| Subfolders in the Folder Preview | All Open | **All Open** opens every branch; **First Level Open** opens immediate children but starts deeper folders closed; **All Closed** shows their clickable headings first; **Not Shown** excludes their contents and headings, including from search. Choices reset when the preview reopens and never change the sidebar. |
+| **Folder Buttons and Clicks** | — | — |
+| Folder + Button | When You Point at the Folder | **When You Point at the Folder** (hover or keyboard focus), **Always** or **Off**. New Tab in Folder stays in the context menu. |
+| Double-Click a Folder Name to Rename It | On (0.3 s) | **Off**, **On, Short Wait (0.2 s)**, **On (0.3 s)** or **On, Long Wait (0.5 s)**: how long a single click on the title text waits for a second click. Icons and blank row space stay immediate. Older values show as "(Custom)". Replaces the checkbox and Folder Title Click Delay (0.3.35). |
+| Escape While Renaming | Keeps the New Name | **Keeps the New Name** or **Cancels the Change**, for tabs and folders. Clicking away saves. Uses Zen's native rename editor. |
+| Middle-Click a Folder Name | Asks, Then Deletes | **Asks, Then Deletes** (Zen's in-window dialog box; Cancel is the default button), **Deletes at Once** or **Does Nothing**. Zen's context-menu **Delete Folder** never asks. Replaces two checkboxes (0.3.35). |
+| Delete Folders When They Become Empty | Enabled | Removes an ordinary folder after its final real tab is gone. Live folders are not affected. |
+| Unload Button on Folders | Disabled | Shows Zen's native minus on eligible hovered ordinary folders. Hiding it does not remove **Unload All Tabs** from the context menu or affect the New Tab button, chevron or live-provider actions. |
+| **Adding and Moving** | — | — |
+| Place New Tabs | At the Bottom | **At the Top** or **At the Bottom** for tabs from the folder `+` and **New Tab in Folder**. Available even when the `+` is hidden. |
+| Place Moved Tabs | At the Bottom | **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Selected tabs retain their relative order. Dropping between items or using the hierarchy chooser keeps your chosen position. |
+| Place New Subfolders | At the Bottom | **At the Top** or **At the Bottom**: where Zen's **New Subfolder…** inserts the subfolder. |
+| Place Moved Folders | At the Bottom | **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Dropping between items keeps your chosen position. |
+| **Dragging Tabs** | — | — |
+| Drag Wait Times | Normal (0.5 s) | **Short (0.25 s)**, **Normal (0.5 s)** or **Long (1 s)**: expand-on-hover 250/500/1000 ms, destination list 150/300/600 ms, re-collapse after leaving 250/500/1000 ms. **Custom (Set in about:config)** reads the three about:config prefs `drag-hover-delay-ms`, `drag-destination-delay-ms` and `drag-recollapse-delay-ms` (never written by the mod); the settings page offers it only while those match no preset, or while it is chosen. Older values matching no preset migrate to it. Replaces three ms fields (0.3.35). |
+| Folder Colours in the Drop List | Enabled | Show each receiving folder's colour strip and icon. Off removes the strips and uses neutral icons; labels and hover delay stay the same. |
+| **Pinned URLs** | — | — |
+| Pinned URLs in Folders | Only Tabs You Pin | **Only Tabs You Pin** (separate URL pins; first activation asks for consent before converting unknown old folder tabs or turning off native startup reset), **New Tabs Are Pinned** (also pins genuinely new folder tabs) or **Every Tab (Zen's Own Behaviour)** (native; keeps saved choices and leaves the startup-reset preference as it is). Replaces two checkboxes (0.3.35). |
+| Time to Undo Unpinning | No Wait | **No Wait**, **Half a Second**, **1 Second** or **2 Seconds** to activate the pin again and cancel, without changing its saved address. Hidden while Pinned URLs is Zen's own behaviour. |
+| Pin on Pinned Tabs Outside Folders | Disabled | Adds a badge to native root pins. Clicking it unpins the tab and moves it to the regular area. Hidden in the icon-only (collapsed) sidebar; the menu commands still work. |
+| **Looks** | — | — |
+| Folder Lines | Enabled | Draws non-layout guide lines: solid, long dashes, short dashes, dots; this four-level cycle repeats with depth. |
+| Open or Closed Arrow | Only on Folders Without an Outline | **Only on Folders Without an Outline**, **On All Folders** or **Off**. The trailing arrow shows the effective expand/collapse action and leaves space for the folder New Tab control. |
+| Folder Name Size (px) | 14 | Explicit CSS pixel size for folder labels, not tabs. Decimal values such as 14.5 are supported. |
+| Dots on Closed Folders Without an Icon | Disabled | Enable active dots on iconless folders without changing their contents or Sticky visibility. |
+| **Menus** | — | — |
+| Menu Icons | On | **Off** removes BZF decorative icons; **On** adds artwork to BZF commands; **On, Context Menu Icons Style** uses CMI for ordinary command icons and checkmarks. Sticky gets separate artwork matching **Sticky Marker**, never in place of its checkmark. |
+| Icons and Colours in Move Menus | Enabled | Shows destination icons and colour markers in **Move to Folder** and **Move to Space**, for tabs and folders. Space themes may use a gradient. Native current-Space checkmarks remain functional. |
+| Outline-Free Icon Size in Move to Folder (%) | 120 | Move to Folder only: 100% retains the original copied glyph size, 120% enlarges it by 20%. Requires menu decoration and Zen Icons' outline-free presentation. Sidebar and outlined icons are unchanged. |
 
-Numeric controls accept free entry, not a preset list. Enter saves and Escape discards
-the current unfinished edit. Invalid input displays an explanation without saving.
-Millisecond delays must be whole numbers from 0 to 2147483647 (the native timer limit).
-The two seconds controls accept fractions from 0 to 2147483.647; sizes
-must be finite and greater than zero. Seconds, font and icon-scale values are stored as strings
-to retain decimals and remain compatible with the live readers. The BZF dialog
-is centred, capped at 54rem and wraps within small windows; other mods keep their
-own settings layout. Existing title presets migrate to explicit 13/14/15/16px values
-respectively; this is a sensible replacement scale, not an exact conversion from
-theme-dependent `em` sizes. The old palette-icon boolean migrates to the new
-three-way command-icon setting when no new user-branch choice exists, including
-when Sine supplies a default-branch value. New user-branch values win. If Sine
-itself initializes `Mod Icons` on the user branch before migration, it cannot be
-distinguished from a deliberate new choice; that ordering case remains a limit.
+The two number fields (folder name size, outline-free icon size) accept free entry;
+Enter saves and Escape discards the unfinished edit. Invalid input shows an
+explanation without saving; sizes must be finite and greater than zero. They are
+stored as strings to keep decimals. The BZF dialog is centred, capped at 54rem and
+wraps within small windows; other mods keep their own settings layout.
 
-For custom colours, enable **Folder Colours → Customise Preset Colours**. Enter
-a six-digit hex colour such as `#51c67c`, or click the adjacent preview. Enter or
-leaving the text field saves a valid value; Escape abandons unfinished hex edits.
-Invalid values leave the previous valid colour in use. The eight settings are
-left-to-right picker swatches, not a second store of colours assigned to folders.
-A reset button beside a changed swatch restores only that swatch to the built-in
-default. Its tooltip identifies the swatch; it is keyboard accessible and disappears
-when the default is restored. Resetting a preset does not recolour existing folders.
+**0.3.35 settings migration.** Several settings were merged into one control each.
+`migrateLegacySettings` runs in whichever comes first, a browser window or the
+settings page, before preferences are read.
+- **Old prefs are only read, never changed**, so 0.3.33 still finds them after a
+  downgrade. That is why the preset colours moved from `palette-N` to
+  `preset-colour-N`.
+- **Decisions come from the legacy prefs only.** Sine writes a dropdown's default on
+  the user branch when it builds the settings page, so whether the new pref has a
+  user value proves nothing.
+- **Each legacy pref is read exactly as 0.3.33 read it:** a wrong type, or a value its
+  validation rejected (such as a text `"425"` in an integer timer pref), counts as its
+  default.
+- **Each group writes one setting, once.** A group goes on the list of finished
+  groups (`better-zen-folders.settings-migrated`, JSON) only after its value is saved;
+  the list is saved after the values. A group whose write fails stays off the list
+  and is tried again at the next start. A group with no legacy user value writes
+  nothing: the new pref keeps what it holds.
+- **A group writes only while its new pref has no user value, or still holds its
+  default** (what Sine writes when it builds the page). So if the list itself could
+  not be saved, the retry never replaces a choice made since; it just lists the group.
+- `better-zen-folders.settings-version` = 2 is set once every group is finished; if
+  that write fails it is retried at each start, without touching any setting.
+- **The runtime never writes the three drag ms prefs** (`READ_ONLY_PREFERENCES`): an
+  invalid value counts as its default, as the migration reads it, so a text value
+  typed in about:config stays as typed.
+
+Mapping:
+- `sticky-tabs-enabled` + `sticky-folders-enabled` → `sticky` (all/tabs/folders/off).
+- `middle-click-delete` + `middle-click-delete-confirm` → `middle-click-folder` (off
+  when delete is off, else ask/delete).
+- `double-click-rename` + `folder-title-click-delay-ms` → `rename-on-double-click`
+  ("off" or the ms).
+- `folder-url-pins-enabled` + `pin-new-folder-tab-urls` → `folder-url-pins`
+  (off/new/chosen).
+- The three drag ms prefs → `drag-timing`: the matching preset, else "custom", which
+  keeps reading them.
+- `custom-palette-enabled` + `palette-N` → `preset-colour-N`, one group per swatch,
+  each from its own old value: written only when customising was on and the old value
+  is valid and not the default (swatches saved while customising was off were not in
+  use).
+
+Known limit: changes made in 0.3.33 after going back to it don't carry over when you
+upgrade again.
+
+The settings page also applies the `conditions` of Sticky Marker, Time to Undo
+Removing Sticky, Time to Undo Unpinning and Outline-Free Icon Size when the rows
+first appear (Sine evaluates them before appending the row), and adds a "(Custom)"
+choice to a dropdown whose saved value matches none of its options. The choice is
+built from the number actually stored (the setting's own value; else the one
+remembered in `better-zen-folders.custom-choices`, JSON; else, for the rename wait,
+the legacy `folder-title-click-delay-ms`). Remembering lets the choice stay in the
+list after a preset is picked and selecting it writes the number back. On unload the
+page puts back a row's inline `display` only while it is still exactly what the page
+set; a value another script set in between is what it puts back.
+
+To change a preset colour, click its swatch in **Folder Colours → Preset Colours**
+and pick a colour with the system picker (without one, type a code such as
+`#51c67c`). A changed swatch shows **Reset**, which restores only that swatch.
+The eight presets are picker swatches, not a second store of colours assigned to
+folders: folders assigned a preset follow its edits; custom colours don't.
 
 **Mod ownership:** Better Zen Folders owns folder behaviour, colour presets,
 hierarchy guides and its move-menu presentation. Zen Icons owns icon selection,
 its catalogue/custom artwork and folder-outline choices. **Outline-Free Icon
-Size in Move Menus (%)** affects only BZF's copied menu artwork, so it stays here;
+Size in Move to Folder (%)** affects only BZF's copied menu artwork, so it stays here;
 it does not resize Zen Icons' sidebar artwork. No settings were migrated between
 the mods, and either can still be installed independently.
 
@@ -334,8 +360,10 @@ to measure layout.
 
 ### Drag diagnostics
 
-Enable **Record Drag Diagnostics**, try several drags (including leaving and
-returning), then right-click a regular folder and choose **Copy Drag Diagnostics**.
+Since 0.3.35 this is not in the settings window. In `about:config`, set
+`better-zen-folders.drag-diagnostics-enabled` to `true` (it takes effect at once),
+try several drags (including leaving and returning), then right-click a regular
+folder and choose **Copy Drag Diagnostics**.
 Copy before turning recording off or closing the test window: either clears it.
 Turning it off and on starts a fresh recording. Nothing is uploaded automatically.
 

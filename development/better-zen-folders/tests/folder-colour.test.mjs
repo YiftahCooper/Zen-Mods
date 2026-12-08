@@ -752,17 +752,17 @@ test("custom presets refresh a cached picker without recolouring saved folders a
     getElementById:id=>[popupSet,...descendants(popupSet)].find(n=>n.id===id)??null,
     createXULElement:name=>new FakeNode(name,null,'xul'),
     createElementNS:(ns,name)=>new FakeNode(name,null,ns)};
-  const values={customPaletteEnabled:false,palette1:'#abcdef'};
+  const values={palette1:'#e76565'};
   const adapters=createBrowserFolderColorMenuAdapters({document},{get:n=>values[n]});
   const folder=makeFolder('preserved'),writes=[],actions={apply:c=>writes.push(c),reset(){}};
   adapters.openPicker(folder,'#123456',actions);
   const first=descendants(popupSet).find(n=>n.getAttribute('data-better-zen-folders-colour-swatch'));
   assert.equal(first.getAttribute('data-better-zen-folders-colour-swatch'),'#e76565');
-  values.customPaletteEnabled=true;adapters.openPicker(folder,'#123456',actions);
+  values.palette1='#abcdef';adapters.openPicker(folder,'#123456',actions);
   assert.deepEqual(writes,[]);assert.equal(first.getAttribute('data-better-zen-folders-colour-swatch'),'#abcdef');
   assert.equal(first.getAttribute('aria-label'),'Swatch 1 folder colour');
   first.emit('click');assert.deepEqual(writes,['#abcdef']);
-  values.customPaletteEnabled=false;adapters.openPicker(folder,'#123456',actions);
+  values.palette1='#e76565';adapters.openPicker(folder,'#123456',actions);
   assert.equal(first.getAttribute('data-better-zen-folders-colour-swatch'),'#e76565');
   first.emit('click');assert.deepEqual(writes,['#abcdef','#e76565']);
 });
@@ -785,7 +785,7 @@ test('an open picker follows external colour, same-colour preset and reset chang
  const reset=descendants(panel).find(n=>n.getAttribute('data-better-zen-folders-colour-action')==='reset');
  const selected=()=>swatches.findIndex(n=>n.getAttribute('aria-pressed')==='true')+1;
  b.setPresetColor(folder,6);assert.equal(selected(),6);assert.equal(reset.disabled,false);
- f.change('custom-palette-enabled',true);f.change('palette-4','#5f95eb');
+ f.change('custom-palette-enabled',true);f.change('preset-colour-4','#5f95eb');
  b.setPresetColor(folder,4);assert.equal(a.getColor(folder),'#5f95eb');assert.equal(selected(),4,'same-colour binding changes still refresh selection');
  b.clearColor(folder);assert.equal(selected(),0);assert.equal(reset.disabled,true);
  assert.equal(panel.styleProperties.get('--better-zen-folders-picker-color'),'#808080');

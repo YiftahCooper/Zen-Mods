@@ -4,6 +4,43 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.35: one control per feature (unreleased, on branch `round4/bzf-main`)
+
+- Built on 0.3.33 from `main`, without 0.3.34: Ctrl+Shift+T and the delete question
+  behave exactly as in 0.3.33. The subfolder undo (0.3.34) is being redesigned on
+  `bzf/nested-undo-v2` and will ship as 0.3.36 or later.
+
+- **Settings window rebuilt** for the owner's Round 4 brief: merged settings
+  (What Can Be Sticky, Middle-Click a Folder Name, Double-Click a Folder Name to
+  Rename It, Pinned URLs in Folders, Drag Wait Times), plain names, and Preset
+  Colours drawn as clickable swatches (`installPresetColoursUi`) instead of a
+  switch plus eight text rows. Record Drag Diagnostics left the window; it is the
+  about:config pref `better-zen-folders.drag-diagnostics-enabled`.
+- **Migration** (`migrateLegacySettings`, reference-guide.md) decides from the
+  old prefs only, because Sine writes dropdown defaults when it builds the
+  settings page. It never writes the old prefs (the preset colours moved to
+  `preset-colour-N`), reads each one exactly as 0.3.33 did, and carries each group
+  over once: a group is listed as finished only after its value is saved, a failed
+  write is retried at the next start, and no write replaces a new setting that holds
+  a choice of its own. Known limit: changes made in 0.3.33 after a
+  downgrade don't carry over. Native checks: `tools/settings_native.py migrate
+  downgrade failwrite`.
+- **Custom choices** are built from the number actually stored (remembered in
+  `better-zen-folders.custom-choices` after a preset is picked); Drag Wait Times
+  offers Custom only while the about:config waits match no preset. Native check:
+  `tools/settings_native.py dropdowns unload`.
+- Review fixes (two Codex rounds, on branch `round4/bzf`): the above, a
+  late colour-picker answer from a rebuilt row is dropped, unload restores only a row
+  display that is still exactly its own, the runtime never writes the drag ms prefs,
+  and `development/tools/zenshot.py` holds a fixed per-display lock
+  (`/tmp/zenshot-display-<n>.lock`).
+- **Conditions on first open**: Sine evaluates `conditions` before it appends a
+  row, so the mod applies them itself (`installSettingsRowsUi`).
+- **Ionicons in Move to Folder** get the same frozen paint as Lucide. On Zen
+  1.25.1b the menu kept Ionicons' colour even without it (checked by eye, with and
+  without the folder outline), so this only matters on builds that lose it.
+- The user README was rewritten: features first, each folder preview kind shown.
+
 ## 0.3.33: owner's Round 3 choices (unreleased, on branch `round3/bzf`)
 
 - **Undo with subfolders (r2-7) was taken out before release.** Ctrl+Shift+T

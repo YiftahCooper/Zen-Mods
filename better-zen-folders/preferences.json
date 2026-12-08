@@ -1,20 +1,154 @@
 [
-  { "type": "separator", "label": "Creating and Moving" },
+  { "type": "separator", "label": "Sticky Tabs and Folders" },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.sticky",
+    "label": "What Can Be Sticky\nA Sticky tab or folder stays in view when you close the folder it's in. Off hides the effect but keeps your choices for later.",
+    "defaultValue": "all",
+    "placeholder": false,
+    "options": [
+      { "value": "all", "label": "Tabs and Folders" },
+      { "value": "tabs", "label": "Tabs Only" },
+      { "value": "folders", "label": "Folders Only" },
+      { "value": "off", "label": "Off" }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.sticky-marker",
+    "label": "Sticky Marker\nHow a Sticky tab or folder is marked. You also click the marker to turn Sticky on or off.",
+    "defaultValue": "underline",
+    "placeholder": false,
+    "options": [
+      { "value": "underline", "label": "Line Under the Icon" },
+      { "value": "corner", "label": "Folded Corner" }
+    ],
+    "conditions": [{ "not": { "property": "better-zen-folders.sticky", "value": "off" } }]
+  },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.sticky-removal-delay-seconds",
+    "label": "Time to Undo Removing Sticky\nWhen you click a marker to remove Sticky, it fades for this long first. Click it again in that time to keep it.",
+    "defaultValue": "0.5",
+    "placeholder": false,
+    "options": [
+      { "value": "0", "label": "No Wait" },
+      { "value": "0.5", "label": "Half a Second" },
+      { "value": "1", "label": "1 Second" },
+      { "value": "2", "label": "2 Seconds" }
+    ],
+    "conditions": [{ "not": { "property": "better-zen-folders.sticky", "value": "off" } }]
+  },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.subfolder-collapse-policy",
+    "label": "Subfolders in a Closed Folder\nWhat a closed folder still shows of its subfolders. Sticky items, and the subfolders that lead to them, always show.",
+    "defaultValue": "hide",
+    "placeholder": false,
+    "options": [
+      { "value": "hide", "label": "Hide Them" },
+      { "value": "expanded", "label": "Show the Open Ones" },
+      { "value": "all", "label": "Show All of Them" }
+    ]
+  },
+  { "type": "separator", "label": "Folder Colours" },
+  {
+    "type": "checkbox",
+    "property": "better-zen-folders.use-space-colour",
+    "label": "Uncoloured Folders Use the Space Colour\nFolders you haven't given a colour take their Space's colour. Off makes them grey.",
+    "defaultValue": true
+  },
+  { "type": "separator", "label": "Folder Preview" },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.preview-subfolders",
+    "label": "Subfolders in the Folder Preview\nThe preview is the list that opens when you point at a closed folder's name. Not Shown also leaves their tabs out of its search.",
+    "defaultValue": "expanded",
+    "placeholder": false,
+    "options": [
+      { "value": "expanded", "label": "All Open" },
+      { "value": "children", "label": "First Level Open" },
+      { "value": "collapsed", "label": "All Closed" },
+      { "value": "hide", "label": "Not Shown" }
+    ]
+  },
+  { "type": "separator", "label": "Folder Buttons and Clicks" },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.new-tab-button-visibility",
+    "label": "Folder + Button\nOpens a new tab inside the folder. New Tab in Folder is in the folder's menu either way.",
+    "defaultValue": "hover",
+    "placeholder": false,
+    "options": [
+      { "value": "hover", "label": "When You Point at the Folder" },
+      { "value": "always", "label": "Always" },
+      { "value": "hidden", "label": "Off" }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.rename-on-double-click",
+    "label": "Double-Click a Folder Name to Rename It\nA single click on the name then waits a moment for a second click before it opens or closes the folder.",
+    "defaultValue": "300",
+    "placeholder": false,
+    "options": [
+      { "value": "off", "label": "Off" },
+      { "value": "200", "label": "On, Short Wait (0.2 s)" },
+      { "value": "300", "label": "On (0.3 s)" },
+      { "value": "500", "label": "On, Long Wait (0.5 s)" }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.rename-escape-action",
+    "label": "Escape While Renaming\nWhat Escape does while you rename a tab or folder. Clicking elsewhere always keeps the new name.",
+    "defaultValue": "save",
+    "placeholder": false,
+    "options": [
+      { "value": "save", "label": "Keeps the New Name" },
+      { "value": "cancel", "label": "Cancels the Change" }
+    ]
+  },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.middle-click-folder",
+    "label": "Middle-Click a Folder Name\nDeletes the folder and its tabs. Reopen Closed Tab (Ctrl+Shift+T) can bring it back; the README says when it can't.",
+    "defaultValue": "ask",
+    "placeholder": false,
+    "options": [
+      { "value": "ask", "label": "Asks, Then Deletes" },
+      { "value": "delete", "label": "Deletes at Once" },
+      { "value": "off", "label": "Does Nothing" }
+    ]
+  },
+  {
+    "type": "checkbox",
+    "property": "better-zen-folders.delete-empty-regular-folders",
+    "label": "Delete Folders When They Become Empty\nWhen the last tab closes or moves out. Live folders (RSS or GitHub) stay.",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "property": "better-zen-folders.show-folder-unload-button",
+    "label": "Unload Button on Folders\nZen's minus button, shown when you point at a closed folder that still shows a tab you're using. It unloads the folder's tabs to free memory.",
+    "defaultValue": false
+  },
+  { "type": "separator", "label": "Adding and Moving" },
   {
     "type": "dropdown",
     "property": "better-zen-folders.new-tab-position",
-    "label": "New Tab Position in Folder",
+    "label": "Place New Tabs\nTabs you open with a folder's + button or New Tab in Folder.",
     "defaultValue": "bottom",
     "placeholder": false,
     "options": [
-      { "value": "top", "label": "Top" },
-      { "value": "bottom", "label": "Bottom" }
+      { "value": "top", "label": "At the Top" },
+      { "value": "bottom", "label": "At the Bottom" }
     ]
   },
   {
     "type": "dropdown",
     "property": "better-zen-folders.moved-tab-position",
-      "label": "Place Moved Tabs\nWhen using Move to Folder or dropping onto a folder header. Dropping between items keeps your chosen position.",
+    "label": "Place Moved Tabs\nTabs you move with Move to Folder or drop on a folder's name. A tab dropped between two tabs stays where you dropped it.",
     "defaultValue": "bottom",
     "placeholder": false,
     "options": [
@@ -25,18 +159,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.subfolder-position",
-    "label": "New Subfolder Position",
-    "defaultValue": "bottom",
-    "placeholder": false,
-    "options": [
-      { "value": "top", "label": "Top" },
-      { "value": "bottom", "label": "Bottom" }
-    ]
-  },
-  {
-    "type": "dropdown",
-    "property": "better-zen-folders.moved-folder-position",
-      "label": "Place Moved Folders\nWhen using Move to Folder or dropping onto a folder header. Dropping between items keeps your chosen position.",
+    "label": "Place New Subfolders\nFolders you make with New Subfolder… in a folder's menu.",
     "defaultValue": "bottom",
     "placeholder": false,
     "options": [
@@ -44,317 +167,126 @@
       { "value": "bottom", "label": "At the Bottom" }
     ]
   },
-  { "type": "separator", "label": "URL Pins in Folders" },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.show-root-pin-badge",
-    "label": "Show Pin Badge on Top-Level Pinned Tabs\nClick the badge to unpin the tab and move it to the regular tab area. Badges show only while the sidebar is expanded.",
-    "defaultValue": false
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.folder-url-pins-enabled",
-    "label": "Separate URL Pins in Folders\nFolder tabs keep a reset address only when you choose Pin URL. First activation explains existing tabs and asks before changing Zen's startup-reset setting. Turning this off restores native behaviour, keeps your saved choices and leaves Zen's startup-reset setting as it is.",
-    "defaultValue": true
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.pin-new-folder-tab-urls",
-    "label": "Pin URLs for New Folder Tabs\nApplies only to newly created tabs. Moving or restoring a tab keeps its existing choice.",
-    "defaultValue": false
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.url-unpin-grace-seconds",
-    "label": "Delay Before Unpinning a URL (seconds)\nClick the pin again during this delay to cancel. 0 unpins immediately. This is separate from Sticky.",
-    "defaultValue": "0",
-    "placeholder": "0"
-  },
-  { "type": "separator", "label": "Sticky and Collapsing" },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.sticky-tabs-enabled",
-    "label": "Enable Sticky Tabs\nKeep chosen tabs visible when their folders or Space are collapsed. Turning this off preserves your choices.",
-    "defaultValue": true
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.sticky-folders-enabled",
-    "label": "Enable Sticky Folders\nKeep chosen folders visible when their parents or Space are collapsed. Turning this off preserves your choices.",
-    "defaultValue": true
-  },
   {
     "type": "dropdown",
-    "property": "better-zen-folders.sticky-marker",
-    "label": "Sticky Marker",
-    "defaultValue": "underline",
+    "property": "better-zen-folders.moved-folder-position",
+    "label": "Place Moved Folders\nFolders you move with Move to Folder or drop on a folder's name.",
+    "defaultValue": "bottom",
     "placeholder": false,
     "options": [
-      { "value": "underline", "label": "Icon Underline" },
-      { "value": "corner", "label": "Folded Corner" }
+      { "value": "top", "label": "At the Top" },
+      { "value": "bottom", "label": "At the Bottom" }
     ]
   },
-  {
-    "type": "string",
-    "property": "better-zen-folders.sticky-removal-delay-seconds",
-    "label": "Delay Before Removing Sticky (seconds)\nAfter clicking the marker, click again during this delay to keep it Sticky. 0 removes it immediately.",
-    "defaultValue": "0.5",
-    "placeholder": "0.5"
-  },
+  { "type": "separator", "label": "Dragging Tabs" },
   {
     "type": "dropdown",
-    "property": "better-zen-folders.subfolder-collapse-policy",
-    "label": "Subfolders When Parent Is Collapsed\nSticky items and the paths to them always remain visible. Child folders keep their remembered state.",
-    "defaultValue": "hide",
+    "property": "better-zen-folders.drag-timing",
+    "label": "Drag Wait Times\nHow long you hold a dragged tab over a closed folder before it opens, and at a folder's bottom edge before the list of drop places shows. A folder opened this way closes that long after you move on.",
+    "defaultValue": "normal",
     "placeholder": false,
     "options": [
-      { "value": "hide", "label": "Hide Non-Sticky Subfolders" },
-      { "value": "expanded", "label": "Show Expanded Subfolders Only" },
-      { "value": "all", "label": "Show All Subfolders" }
+      { "value": "short", "label": "Short (0.25 s)" },
+      { "value": "normal", "label": "Normal (0.5 s)" },
+      { "value": "long", "label": "Long (1 s)" }
     ]
-  },
-  { "type": "separator", "label": "Folder Previews" },
-  {
-    "type": "dropdown",
-    "property": "better-zen-folders.preview-subfolders",
-    "label": "Subfolders in Folder Previews\nChoose how subfolders appear when a preview opens. This does not change the sidebar.",
-    "defaultValue": "expanded",
-    "placeholder": false,
-    "options": [
-      { "value": "expanded", "label": "Start Expanded" },
-      { "value": "children", "label": "Expand Child Folders Only" },
-      { "value": "collapsed", "label": "Start Collapsed" },
-      { "value": "hide", "label": "Hide Subfolders" }
-    ]
-  },
-  { "type": "separator", "label": "Folder Controls" },
-  {
-    "type": "dropdown",
-    "property": "better-zen-folders.new-tab-button-visibility",
-    "label": "Show the New Tab Button",
-    "defaultValue": "hover",
-    "placeholder": false,
-    "options": [
-      { "value": "hover", "label": "On Hover or Keyboard Focus" },
-      { "value": "always", "label": "Always Visible" },
-      { "value": "hidden", "label": "Hidden" }
-    ]
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.double-click-rename",
-    "label": "Double-Click a Folder Name to Rename It",
-    "defaultValue": true
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.folder-title-click-delay-ms",
-    "label": "Folder Title Click Delay (ms)\nWait for a second click before toggling the folder. 0 means no waiting.",
-    "defaultValue": 300,
-    "value": "num",
-    "placeholder": "300",
-    "conditions": [{ "if": { "property": "better-zen-folders.double-click-rename", "value": true } }]
-  },
-  {
-    "type": "dropdown",
-    "property": "better-zen-folders.rename-escape-action",
-    "label": "Escape While Renaming a Tab or Folder\nClicking away or leaving the rename field saves the name.",
-    "defaultValue": "save",
-    "placeholder": false,
-    "options": [
-      { "value": "save", "label": "Save Name" },
-      { "value": "cancel", "label": "Cancel Changes" }
-    ]
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.middle-click-delete",
-    "label": "Middle-Click a Folder to Delete It",
-    "defaultValue": true
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.middle-click-delete-confirm",
-    "label": "Ask Before Deleting a Folder\nA middle-click asks first. Off deletes the folder and its tabs at once.",
-    "defaultValue": true,
-    "conditions": [{ "if": { "property": "better-zen-folders.middle-click-delete", "value": true } }]
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.delete-empty-regular-folders",
-    "label": "Delete Regular Folders When They Become Empty",
-    "defaultValue": true
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.show-folder-unload-button",
-    "label": "Show Unload Button on Folder Rows\nShow Zen's minus button when you point at a folder where Zen offers it (a closed folder that still shows a tab you're using). It unloads the folder's tabs to free memory. The Unload All Tabs menu command works either way.",
-    "defaultValue": false
-  },
-  { "type": "separator", "label": "Dragging" },
-  {
-    "type": "string",
-    "property": "better-zen-folders.drag-hover-delay-ms",
-    "label": "Drag-to-Expand Delay (ms)\nHover time before a collapsed folder expands. 0 means immediate.",
-    "defaultValue": 500,
-    "value": "num",
-    "placeholder": "500"
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.drag-destination-delay-ms",
-    "label": "Drag Destination Hover Delay (ms)\nWait at a folder's bottom edge before showing where to place the tab. 0 means immediate.",
-    "defaultValue": 300,
-    "value": "num",
-    "placeholder": "300"
   },
   {
     "type": "checkbox",
     "property": "better-zen-folders.colour-code-drag-destinations",
-    "label": "Colour-Code Drag Destinations\nShow each folder's colour in the list of drop places. Off shows plain icons.",
+    "label": "Folder Colours in the Drop List\nShows each folder's colour in the list of drop places at the end of nested folders.",
     "defaultValue": true
   },
+  { "type": "separator", "label": "Pinned URLs" },
   {
-    "type": "string",
-    "property": "better-zen-folders.drag-recollapse-delay-ms",
-    "label": "Re-Collapse Drag-Opened Folders After Leaving (ms)\nApplies only if the drag opened the folder and no tab was dropped inside. 0 means immediate.",
-    "defaultValue": 500,
-    "value": "num",
-    "placeholder": "500"
+    "type": "dropdown",
+    "property": "better-zen-folders.folder-url-pins",
+    "label": "Pinned URLs in Folders\nA pinned URL is the address Reset to Pinned URL takes a tab back to. Zen gives one to every folder tab; this mod lets you choose.",
+    "defaultValue": "chosen",
+    "placeholder": false,
+    "options": [
+      { "value": "chosen", "label": "Only Tabs You Pin" },
+      { "value": "new", "label": "New Tabs Are Pinned" },
+      { "value": "off", "label": "Every Tab (Zen's Own Behaviour)" }
+    ]
   },
-  { "type": "separator", "label": "Appearance" },
+  {
+    "type": "dropdown",
+    "property": "better-zen-folders.url-unpin-grace-seconds",
+    "label": "Time to Undo Unpinning\nClicking a tab's pin removes its pinned URL. Click it again in this time to keep it.",
+    "defaultValue": "0",
+    "placeholder": false,
+    "options": [
+      { "value": "0", "label": "No Wait" },
+      { "value": "0.5", "label": "Half a Second" },
+      { "value": "1", "label": "1 Second" },
+      { "value": "2", "label": "2 Seconds" }
+    ],
+    "conditions": [{ "not": { "property": "better-zen-folders.folder-url-pins", "value": "off" } }]
+  },
   {
     "type": "checkbox",
-    "property": "better-zen-folders.show-empty-folder-active-indicator",
-    "label": "Show … on Folders Without an Icon\nOn a collapsed folder without its own icon, show dots when some of its tabs are still in view.",
+    "property": "better-zen-folders.show-root-pin-badge",
+    "label": "Pin on Pinned Tabs Outside Folders\nShows the pin on pinned tabs that aren't in a folder too. Clicking it unpins the tab, which moves it down to your other tabs.",
     "defaultValue": false
   },
+  { "type": "separator", "label": "Looks" },
   {
-    "type": "string",
-    "property": "better-zen-folders.folder-name-size",
-    "label": "Folder Name Font Size (px)\nText size of folder names only. Decimals such as 14.5 work.",
-    "defaultValue": "14",
-    "placeholder": "14"
+    "type": "checkbox",
+    "property": "better-zen-folders.show-hierarchy-guides",
+    "label": "Folder Lines\nA coloured line down the side of an open folder's tabs. Its pattern changes with depth.",
+    "defaultValue": true
   },
   {
     "type": "dropdown",
     "property": "better-zen-folders.folder-state-chevron",
-    "label": "Show Folder State Chevron\nA small right/down arrow at the end of the folder row shows whether clicking will expand or collapse it.",
+    "label": "Open or Closed Arrow\nA small arrow at the end of a folder's row that shows whether it's open. Folders without an outline are a Zen Icons option.",
     "defaultValue": "outline-free",
     "placeholder": false,
     "options": [
-        { "value": "outline-free", "label": "Only for Folders With Outline Disabled" },
-      { "value": "always", "label": "All Folders" },
-      { "value": "hidden", "label": "Hidden" }
+      { "value": "outline-free", "label": "Only on Folders Without an Outline" },
+      { "value": "always", "label": "On All Folders" },
+      { "value": "hidden", "label": "Off" }
     ]
   },
   {
+    "type": "string",
+    "property": "better-zen-folders.folder-name-size",
+    "label": "Folder Name Size (px)\nText size of folder names. Tab names don't change. Decimals such as 14.5 work.",
+    "defaultValue": "14",
+    "placeholder": "14"
+  },
+  {
     "type": "checkbox",
-    "property": "better-zen-folders.show-hierarchy-guides",
-    "label": "Show Folder Hierarchy Guide Lines",
-    "defaultValue": true
+    "property": "better-zen-folders.show-empty-folder-active-indicator",
+    "label": "Dots on Closed Folders Without an Icon\nShows … on a closed folder without its own icon when some of its tabs are still in view.",
+    "defaultValue": false
   },
   { "type": "separator", "label": "Menus" },
   {
     "type": "dropdown",
     "property": "better-zen-folders.command-icon-mode",
-    "label": "Icons on This Mod's Menu Commands\nIcons next to the commands this mod adds. Sticky Tab and Sticky Folder show whether they are Sticky in their icon instead of a tick (a tick when this is Off). Choose the compatibility option if you use the Context Menu Icons mod.",
+    "label": "Menu Icons\nIcons beside the commands this mod adds. With icons on, Sticky Tab and Sticky Folder show their state in the icon; with Off, a tick.",
     "defaultValue": "mod",
     "placeholder": false,
     "options": [
       { "value": "off", "label": "Off" },
-      { "value": "mod", "label": "Mod Icons" },
-      { "value": "compatibility", "label": "Context Menu Icons Compatibility" }
+      { "value": "mod", "label": "On" },
+      { "value": "compatibility", "label": "On, Context Menu Icons Style" }
     ]
   },
   {
     "type": "checkbox",
     "property": "better-zen-folders.decorate-move-to-folder-menu",
-    "label": "Show Icons and Colours in Move Menus",
+    "label": "Icons and Colours in Move Menus\nShows each folder's and Space's icon and colour in Move to Folder and Move to Space.",
     "defaultValue": true
   },
   {
     "type": "string",
     "property": "better-zen-folders.menu-icon-size-percent",
-    "label": "Outline-Free Icon Size in Move Menus (%)\nSize of folder icons drawn without a folder outline (a Zen Icons option) in Move to Folder. 100 is their normal size. The sidebar doesn't change.",
+    "label": "Outline-Free Icon Size in Move to Folder (%)\nSize of folder icons drawn without an outline (a Zen Icons option) in Move to Folder. 100 is their normal size.",
     "defaultValue": "120",
     "placeholder": "120",
     "conditions": [{ "if": { "property": "better-zen-folders.decorate-move-to-folder-menu", "value": true } }]
-  },
-  { "type": "separator", "label": "Folder Colours" },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.use-space-colour",
-    "label": "Use Space Colour for Default Folders\nTurn off for neutral grey defaults. Your manually chosen folder colours are unchanged.",
-    "defaultValue": true
-  },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.custom-palette-enabled",
-    "label": "Customise Preset Colours\nFolders assigned a preset follow its edits. Custom colours stay independent.",
-    "defaultValue": false
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-1",
-    "label": "Swatch 1",
-    "defaultValue": "#e76565",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-2",
-    "label": "Swatch 2",
-    "defaultValue": "#ef8f4b",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-3",
-    "label": "Swatch 3",
-    "defaultValue": "#e3bd41",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-4",
-    "label": "Swatch 4",
-    "defaultValue": "#51c67c",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-5",
-    "label": "Swatch 5",
-    "defaultValue": "#3ebcd2",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-6",
-    "label": "Swatch 6",
-    "defaultValue": "#5f95eb",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-7",
-    "label": "Swatch 7",
-    "defaultValue": "#9b79ea",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  {
-    "type": "string",
-    "property": "better-zen-folders.palette-8",
-    "label": "Swatch 8",
-    "defaultValue": "#e46da9",
-    "conditions": [{ "if": { "property": "better-zen-folders.custom-palette-enabled", "value": true } }]
-  },
-  { "type": "separator", "label": "Diagnostics" },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.drag-diagnostics-enabled",
-    "label": "Record Drag Diagnostics\nRecord several drag attempts, then right-click a regular folder and choose Copy Drag Diagnostics. Does not record tab URLs or names.",
-    "defaultValue": false
   }
 ]
