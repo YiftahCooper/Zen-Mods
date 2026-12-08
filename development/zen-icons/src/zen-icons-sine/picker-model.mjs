@@ -36,6 +36,13 @@ function derivedRecord(record, categories, aliases) {
   return value;
 }
 
+// What a category's later group holds, while searching.
+const TIER_LABELS = Object.freeze({
+  direct: "More Matches",
+  synonym: "Other Names",
+  partial: "Partial Matches",
+});
+
 export function createPickerModel(
   records,
   {
@@ -157,6 +164,17 @@ export function createPickerModel(
     snapshot() {
       if (cachedSnapshot) return cachedSnapshot;
       const providers = new Set(enabledProviders);
+      const groups = groupIconRecords(records, { query, providers }).filter(group => !hiddenCategories.has(categoryKey(group.category)));
+      // While searching, a category can have a group in each match tier
+      // (groupIconRecords). Its first group is named for the category; a
+      // later one also says what kind of match it holds.
+      const seen = new Set();
+      const names = groups.map((group) => {
+        const name = categoryDisplayName(group.category, availableCategories);
+        const later = seen.has(group.category);
+        seen.add(group.category);
+        return later ? `${name}: ${TIER_LABELS[group.tier]}` : name;
+      });
       cachedSnapshot = {
         query,
         onlyIcons,
@@ -178,11 +196,11 @@ export function createPickerModel(
               : defaultKind === "tab" ? "Default Tab Icon" : "Default Space Icon",
           value: null,
         },
-        groups: groupIconRecords(records, { query, providers }).filter(group => !hiddenCategories.has(categoryKey(group.category))).map((group) => {
+        groups: groups.map((group, index) => {
           const presentation = presentations[group.category];
           return {
             ...group,
-            categoryName: categoryDisplayName(group.category,availableCategories),
+            categoryName: names[index],
             categoryIcon: presentation.icon,
             categoryImages: presentation.imageSources || [],
             categoryLabel: presentation.label,

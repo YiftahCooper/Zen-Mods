@@ -1,4 +1,4 @@
-"""Zen Icons 0.4.2: the added Arc icons (Ionicons) and the renamed star and globe files,
+"""Zen Icons 0.4.2 (names as of 0.4.3): the added Arc icons (Ionicons) and the renamed star and globe files,
 in a disposable Zen 1.25.1b with Sine on a private Xvfb screen.
 
 Checks, each asserted (exit 1 on any failure):
@@ -29,7 +29,7 @@ import readme_screenshots as rs  # noqa: E402
 ADDED = ['server', 'calendar', 'bandage', 'receipt', 'thumbs-up', 'train', 'cloud-outline', 'musical-note']
 NAMES = {'server': 'server', 'calendar': 'calendar', 'bandage': 'bandage', 'receipt': 'receipt',
          'thumbs-up': 'thumbs up', 'train': 'train', 'cloud-outline': 'cloud outline',
-         'musical-note': 'musical note'}
+         'musical-note': 'music note'}  # named Music Note since 0.4.3
 SLUGS = ['reading', 'notes', 'plan', 'recipes', 'travel', 'music', 'news', 'budget', 'garden']
 failed = []
 
@@ -88,7 +88,7 @@ def run(s, js, z, out):
     check('every added icon draws in the picker', all(f['drawn'] for f in r['found']), r['found'])
     check('Zen star-1.svg is named Star', any(t.startswith('zen:star-1=Star —') for t in r['names']['star']), r['names'])
     check('Zen star.svg is named Asterisk', any(t.startswith('zen:star=Asterisk') for t in r['names']['asterisk']), r['names'])
-    check('Zen globe-1.svg is named Light bulb', any(t.startswith('zen:globe-1=Light bulb') for t in r['names']['light bulb']), r['names'])
+    check('Zen globe-1.svg is named Light Bulb', any(t.startswith('zen:globe-1=Light Bulb') for t in r['names']['light bulb']), r['names'])
     check('Zen globe.svg is named Albums', any(t.startswith('zen:globe=Albums') for t in r['names']['albums']), r['names'])
     s.grab(out / 'picker-ionicons.png', crop=rs.pad(r['rect']))
     js('await T.closeMenus(); return true;')
@@ -169,7 +169,7 @@ def run(s, js, z, out):
     # The Space.
     r = js('''
       gZenWorkspaces.changeWorkspaceIcon(); await T.settle();
-      const t = await T.pick('musical note', 'zen', 'musical note'); await T.closeMenus(); await sleep(800);
+      const t = await T.pick('music note', 'zen', 'music note'); await T.closeMenus(); await sleep(800);
       const img = document.querySelector('.zen-current-workspace-indicator-icon img')
         ?? document.querySelector('.zen-current-workspace-indicator-icon');
       return {picked: t, src: img?.getAttribute('src') ?? img?.style.listStyleImage,

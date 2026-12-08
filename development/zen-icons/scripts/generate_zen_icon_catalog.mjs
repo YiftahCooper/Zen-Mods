@@ -39,6 +39,7 @@ const OUTPUT_ASSET_DIRECTORY = path.join(
   "common",
   "lucide",
 );
+const OVERRIDES = path.join(PROJECT_ROOT, "data", "lucide-overrides.json");
 const LUCIDE_LICENSE = path.join(LUCIDE_PACKAGE_ROOT, "LICENSE");
 const OUTPUT_LICENSE = path.join(OUTPUT_ASSET_DIRECTORY, "LICENSE.md");
 const LEGACY_OUTPUT_LICENSE = path.join(OUTPUT_ASSET_DIRECTORY, "LICENSE");
@@ -168,7 +169,7 @@ const CATEGORY_RULES = [
   ],
   ["Photography", ["photography", "camera", "photo", "image", "aperture"]],
   ["Design", ["design", "paint", "palette", "brush", "pen", "pencil", "color"]],
-  ["Files", ["file", "folder", "archive", "document", "clipboard", "save"]],
+  ["Files", ["file", "folder", "archive", "document", "clipboard", "save", "trash"]],
   ["Security", ["security", "lock", "key", "password", "shield", "privacy"]],
   ["Shopping", ["shopping", "store", "cart", "basket", "package", "barcode"]],
   ["People", ["people", "person", "user", "users", "contact", "baby"]],
@@ -235,22 +236,62 @@ export function transformLucideSvg(source) {
     .replaceAll('fill="currentColor"', 'fill="context-fill"')}`;
 }
 
-function displayName(id) {
-  return id
-    .split("-")
-    .map((word) => word[0].toUpperCase() + word.slice(1))
+// Every icon name, in every set, follows one Title Case rule: each word
+// capitalised, except a/an/the/and/or/of/in/on/to/from/with/for/at/by when
+// neither first nor last ("Book with Bookmark", "Log In"). The rest of a word
+// is kept, so acronyms stay in capitals (CCTV, Wi-Fi, AirPlay). Parts of a
+// hyphenated word follow the same rule ("Picture-in-Picture").
+const SMALL_WORDS = new Set(
+  "a an the and or of in on to from with for at by".split(" "),
+);
+
+export function titleCaseName(name) {
+  const words = String(name).split(" ");
+  return words
+    .map((word, wordIndex) => {
+      const parts = word.split("-");
+      return parts
+        .map((part, partIndex) => {
+          const first = wordIndex === 0 && partIndex === 0;
+          const last =
+            wordIndex === words.length - 1 && partIndex === parts.length - 1;
+          if (SMALL_WORDS.has(part.toLowerCase()) && !first && !last) {
+            return part.toLowerCase();
+          }
+          return part ? part[0].toUpperCase() + part.slice(1) : part;
+        })
+        .join("-");
+    })
     .join(" ");
 }
 
-function collisionKeys(record) {
-  return new Set(
-    [record.name, ...(record.aliases ?? [])]
-      .map(normalizeSearchText)
-      .filter(Boolean),
+// Lucide's own name for an icon, from its id: "arrow-down-to-line" is
+// "Arrow Down to Line".
+export function lucideDisplayName(id) {
+  return titleCaseName(
+    id
+      .split("-")
+      .map((word) => word[0].toUpperCase() + word.slice(1))
+      .join(" "),
   );
 }
 
-export function buildLucideCatalog({ tags, zenIcons, sourceFor }) {
+// A Lucide icon is left out only when a Zen record lists it in
+// lucideEquivalentIds (code and rss: the owner's choice, 8 Dec 2026). Every
+// other Lucide icon is shown, also when Zen has a filled icon of the same
+// thing: the Lucide one is its line-style version.
+//
+// overrides (data/lucide-overrides.json) give an icon a clearer name, add
+// aliases (other names it should be found by first) and add or remove search
+// words. A renamed icon keeps Lucide's name as an alias,
+// so a search by the old name, or by the words of its Lucide id, still finds
+// it: typed in full ("zap", "memory stick") it comes near the top.
+export function buildLucideCatalog({
+  tags,
+  zenIcons,
+  sourceFor,
+  overrides = {},
+}) {
   const claims = new Map();
   for (const zenIcon of zenIcons) {
     for (const lucideId of zenIcon.lucideEquivalentIds ?? []) {
@@ -262,53 +303,69 @@ export function buildLucideCatalog({ tags, zenIcons, sourceFor }) {
       claims.set(lucideId, zenIcon.id);
     }
   }
+  const unknown = Object.keys(overrides).filter((id) => !(id in tags));
+  if (unknown.length) {
+    throw new Error(`Lucide overrides for unknown icons: ${unknown.join(", ")}`);
+  }
 
-  const zenCollisionKeys = new Set(
-    zenIcons.flatMap((zenIcon) => [...collisionKeys(zenIcon)]),
-  );
-  const reviewedVariants = new Set(
-    zenIcons.flatMap((zenIcon) => zenIcon.lucideAllowedIds ?? []),
-  );
   const output = [];
-  const unreviewedCollisions = [];
+  const problems = [];
+  const names = new Map();
   for (const id of Object.keys(tags).sort()) {
     if (claims.has(id)) {
       continue;
     }
-    const name = displayName(id);
-    if (
-      (!reviewedVariants.has(id) &&
-        zenCollisionKeys.has(normalizeSearchText(id))) ||
-      (!reviewedVariants.has(id) &&
-        zenCollisionKeys.has(normalizeSearchText(name)))
-    ) {
-      unreviewedCollisions.push(id);
-      continue;
+    const override = overrides[id] ?? {};
+    const lucideName = lucideDisplayName(id);
+    const name = override.name ?? lucideName;
+    if (name !== titleCaseName(name)) {
+      problems.push(`${id}: "${name}" is not in Title Case`);
     }
-    const iconTags = tags[id] ?? [];
+    const lucideTags = tags[id] ?? [];
+    const present = new Set(lucideTags.map(normalizeSearchText));
+    const removed = new Set(
+      (override.removeTags ?? []).map(normalizeSearchText),
+    );
+    for (const tag of removed) {
+      if (!present.has(tag)) {
+        problems.push(`${id}: no Lucide search word "${tag}" to remove`);
+      }
+    }
+    const renamed = normalizeSearchText(name) !== normalizeSearchText(lucideName);
+    const iconTags = [
+      ...lucideTags.filter((tag) => !removed.has(normalizeSearchText(tag))),
+      ...(override.addTags ?? []),
+    ];
+    if (names.has(name)) {
+      problems.push(`${id}: "${name}" is also the name of ${names.get(name)}`);
+    }
+    names.set(name, id);
     output.push(
       createIconRecord({
         id,
         provider: "lucide",
         name,
+        aliases: [...(renamed ? [lucideName] : []), ...(override.addAliases ?? [])],
+        // Lucide's own name, which 0.4.2 showed: a search for it ranks the
+        // icon as if it still had that name.
+        formerNames: renamed ? [lucideName] : [],
         tags: iconTags,
-        categories: [categoryForLucideIcon(id, iconTags)],
+        // From Lucide's own words, so renaming an icon doesn't move it.
+        categories: [categoryForLucideIcon(id, lucideTags)],
         source: sourceFor(id),
         kind: "svg",
         order: output.length,
       }),
     );
   }
-  if (unreviewedCollisions.length) {
-    throw new Error(
-      `Unreviewed Lucide collision(s): ${unreviewedCollisions.join(", ")}; claim each from the matching Zen record`,
-    );
+  if (problems.length) {
+    throw new Error(`Lucide catalog problems:\n${problems.join("\n")}`);
   }
   return output;
 }
 
 function serializeCatalog(records) {
-  return `/* This Source Code Form is subject to the terms of the Mozilla Public\n * License, v. 2.0. If a copy of the MPL was not distributed with this\n * file, You can obtain one at http://mozilla.org/MPL/2.0/. */\n\n// Generated by scripts/generate_zen_icon_catalog.mjs from lucide-static 1.33.0.\n// Do not edit by hand.\nexport const LUCIDE_ICONS = Object.freeze(${JSON.stringify(records, null, 2)});\n`;
+  return `/* This Source Code Form is subject to the terms of the Mozilla Public\n * License, v. 2.0. If a copy of the MPL was not distributed with this\n * file, You can obtain one at http://mozilla.org/MPL/2.0/. */\n\n// Generated by scripts/generate_zen_icon_catalog.mjs from lucide-static 1.33.0\n// and data/lucide-overrides.json. Do not edit by hand.\nexport const LUCIDE_ICONS = Object.freeze(${JSON.stringify(records, null, 2)});\n`;
 }
 
 function serializeJarInclude(records) {
@@ -332,10 +389,12 @@ async function loadCatalog() {
   const tags = JSON.parse(
     await readFile(path.join(LUCIDE_PACKAGE_ROOT, "tags.json"), "utf8"),
   );
+  const { icons: overrides } = JSON.parse(await readFile(OVERRIDES, "utf8"));
   return buildLucideCatalog({
     tags,
     zenIcons: ZEN_BUILT_IN_ICONS,
     sourceFor: (id) => `chrome://browser/skin/zen-icons/lucide/${id}.svg`,
+    overrides,
   });
 }
 
@@ -436,7 +495,7 @@ async function main() {
     return;
   }
   await writeGeneratedFiles(records, catalogText, jarText);
-  console.log(`Generated ${records.length} deduplicated Lucide icons.`);
+  console.log(`Generated ${records.length} Lucide icons.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

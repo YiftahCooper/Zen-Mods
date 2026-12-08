@@ -1,0 +1,1203 @@
+{
+ "plane": {
+  "id": "zen:airplane",
+  "iconsOnly": 1,
+  "withEmoji": 10,
+  "iconsOnlyFirst": [
+   "zen:airplane",
+   "lucide:tickets-plane",
+   "lucide:plane-landing"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f9d1-200d-2708-fe0f",
+   "emoji:u-1f468-200d-2708-fe0f",
+   "emoji:u-1f469-200d-2708-fe0f"
+  ]
+ },
+ "shopping basket": {
+  "id": "zen:basket",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:basket",
+   "lucide:shopping-cart",
+   "lucide:shopping-bag"
+  ],
+  "withEmojiFirst": [
+   "zen:basket",
+   "lucide:shopping-cart",
+   "lucide:shopping-bag"
+  ]
+ },
+ "bed": {
+  "id": "zen:bed",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:bed",
+   "lucide:bed-double",
+   "lucide:bed-single"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f6cf-fe0f",
+   "zen:bed",
+   "emoji:u-1f634"
+  ]
+ },
+ "bell": {
+  "id": "zen:bell",
+  "iconsOnly": 1,
+  "withEmoji": 3,
+  "iconsOnlyFirst": [
+   "zen:bell",
+   "lucide:bell-check",
+   "lucide:bell-dot"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f514",
+   "emoji:u-1f515",
+   "zen:bell"
+  ]
+ },
+ "bookmark": {
+  "id": "zen:bookmark",
+  "iconsOnly": 1,
+  "withEmoji": 3,
+  "iconsOnlyFirst": [
+   "zen:bookmark",
+   "lucide:bookmark-check",
+   "lucide:bookmark-minus"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f516",
+   "emoji:u-1f4d1",
+   "zen:bookmark"
+  ]
+ },
+ "book": {
+  "id": "zen:book",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:book",
+   "zen:bookmark",
+   "lucide:book-a"
+  ],
+  "withEmojiFirst": [
+   "zen:book",
+   "zen:bookmark",
+   "emoji:u-1f4d4"
+  ]
+ },
+ "briefcase": {
+  "id": "zen:briefcase",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:briefcase",
+   "lucide:briefcase-conveyor-belt",
+   "lucide:briefcase-medical"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f4bc",
+   "zen:briefcase",
+   "lucide:briefcase-conveyor-belt"
+  ]
+ },
+ "briefcase business": {
+  "id": "zen:briefcase",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:briefcase",
+   "lucide:briefcase-conveyor-belt",
+   "lucide:briefcase-medical"
+  ],
+  "withEmojiFirst": [
+   "zen:briefcase",
+   "emoji:u-1f9d1-200d-1f4bc",
+   "emoji:u-1f468-200d-1f4bc"
+  ]
+ },
+ "brush": {
+  "id": "zen:brush",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:brush",
+   "lucide:paintbrush-vertical",
+   "lucide:broom"
+  ],
+  "withEmojiFirst": [
+   "zen:brush",
+   "lucide:paintbrush-vertical",
+   "lucide:broom"
+  ]
+ },
+ "paintbrush": {
+  "id": "zen:brush",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:brush",
+   "lucide:paintbrush-vertical"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f58c-fe0f",
+   "zen:brush",
+   "lucide:paintbrush-vertical"
+  ]
+ },
+ "bug": {
+  "id": "zen:bug",
+  "iconsOnly": 1,
+  "withEmoji": 5,
+  "iconsOnlyFirst": [
+   "zen:bug",
+   "lucide:bug-off",
+   "lucide:bug-play"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f41b",
+   "emoji:u-1fab2",
+   "emoji:u-1f997"
+  ]
+ },
+ "wrench": {
+  "id": "zen:build",
+  "iconsOnly": 2,
+  "withEmoji": 4,
+  "iconsOnlyFirst": [
+   "lucide:wrench-off",
+   "zen:build"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f527",
+   "emoji:u-1f6e0-fe0f",
+   "lucide:wrench-off"
+  ]
+ },
+ "coffee": {
+  "id": "zen:cafe",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:cafe"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-2615-fe0f",
+   "zen:cafe"
+  ]
+ },
+ "phone": {
+  "id": "zen:call",
+  "iconsOnly": 1,
+  "withEmoji": 16,
+  "iconsOnlyFirst": [
+   "zen:call",
+   "lucide:phone-forwarded",
+   "lucide:phone-incoming"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f933",
+   "emoji:u-1f4f1",
+   "emoji:u-1f4f2"
+  ]
+ },
+ "phone call": {
+  "id": "zen:call",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:call",
+   "lucide:phone-forwarded",
+   "lucide:phone-incoming"
+  ],
+  "withEmojiFirst": [
+   "zen:call",
+   "lucide:phone-forwarded",
+   "lucide:phone-incoming"
+  ]
+ },
+ "credit card": {
+  "id": "zen:card",
+  "iconsOnly": 1,
+  "withEmoji": 7,
+  "iconsOnlyFirst": [
+   "zen:card",
+   "lucide:banknote-arrow-up",
+   "lucide:wallet-cards"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f4b3-fe0f",
+   "emoji:u-1f5c2-fe0f",
+   "emoji:u-1f4c7"
+  ]
+ },
+ "message circle": {
+  "id": "zen:chat",
+  "iconsOnly": 11,
+  "withEmoji": 11,
+  "iconsOnlyFirst": [
+   "lucide:message-circle-check",
+   "lucide:message-circle-dashed",
+   "lucide:message-circle-heart"
+  ],
+  "withEmojiFirst": [
+   "lucide:message-circle-check",
+   "lucide:message-circle-dashed",
+   "lucide:message-circle-heart"
+  ]
+ },
+ "square check": {
+  "id": "zen:checkbox",
+  "iconsOnly": 85,
+  "withEmoji": 108,
+  "iconsOnlyFirst": [
+   "lucide:message-square-check",
+   "lucide:bot-message-square",
+   "lucide:mail-check"
+  ],
+  "withEmojiFirst": [
+   "lucide:message-square-check",
+   "lucide:bot-message-square",
+   "lucide:mail-check"
+  ]
+ },
+ "circle": {
+  "id": "zen:circle",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:circle",
+   "lucide:circle-arrow-down",
+   "lucide:circle-arrow-left"
+  ],
+  "withEmojiFirst": [
+   "zen:circle",
+   "lucide:circle-arrow-down",
+   "lucide:circle-arrow-left"
+  ]
+ },
+ "cloud": {
+  "id": "zen:cloud",
+  "iconsOnly": 1,
+  "withEmoji": 13,
+  "iconsOnlyFirst": [
+   "zen:cloud",
+   "zen:cloud-outline",
+   "lucide:cloud-alert"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-2601-fe0f",
+   "emoji:u-26c5-fe0f",
+   "emoji:u-26c8-fe0f"
+  ]
+ },
+ "coins": {
+  "id": "zen:coins",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:coins",
+   "lucide:hand-coins"
+  ],
+  "withEmojiFirst": [
+   "zen:coins",
+   "lucide:hand-coins"
+  ]
+ },
+ "utensils": {
+  "id": "zen:cutlery",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:cutlery",
+   "lucide:utensils-crossed"
+  ],
+  "withEmojiFirst": [
+   "zen:cutlery",
+   "lucide:utensils-crossed"
+  ]
+ },
+ "egg": {
+  "id": "zen:egg",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:egg",
+   "lucide:egg-fried",
+   "lucide:egg-off"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f95a",
+   "zen:egg",
+   "emoji:u-1f373"
+  ]
+ },
+ "puzzle": {
+  "id": "zen:extension-puzzle",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:extension-puzzle"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f9e9",
+   "zen:extension-puzzle"
+  ]
+ },
+ "eye": {
+  "id": "zen:eye",
+  "iconsOnly": 1,
+  "withEmoji": 6,
+  "iconsOnlyFirst": [
+   "zen:eye",
+   "lucide:eye-closed",
+   "lucide:eye-dashed"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f441-fe0f",
+   "emoji:u-1f440",
+   "emoji:u-1f9d2"
+  ]
+ },
+ "view": {
+  "id": "zen:eye",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:eye",
+   "lucide:star-x",
+   "lucide:eye-closed"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1fa9f",
+   "zen:eye",
+   "lucide:star-x"
+  ]
+ },
+ "hamburger": {
+  "id": "zen:fast-food",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:fast-food",
+   "lucide:menu",
+   "lucide:square-menu"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f354",
+   "zen:fast-food",
+   "lucide:menu"
+  ]
+ },
+ "fish": {
+  "id": "zen:fish",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:fish",
+   "lucide:fish-off",
+   "lucide:fish-symbol"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f41f-fe0f",
+   "zen:fish",
+   "emoji:u-1f420"
+  ]
+ },
+ "flag": {
+  "id": "zen:flag",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:flag",
+   "lucide:flag-off",
+   "lucide:flag-triangle-left"
+  ],
+  "withEmojiFirst": [
+   "zen:flag",
+   "emoji:u-1f3c1",
+   "emoji:u-1f6a9"
+  ]
+ },
+ "flame": {
+  "id": "zen:flame",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:flame",
+   "lucide:fire-extinguisher",
+   "lucide:flame-kindling"
+  ],
+  "withEmojiFirst": [
+   "zen:flame",
+   "lucide:fire-extinguisher",
+   "emoji:u-1f525"
+  ]
+ },
+ "flask conical": {
+  "id": "zen:flask",
+  "iconsOnly": 2,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "lucide:flask-conical-off",
+   "zen:flask",
+   "lucide:flask-round"
+  ],
+  "withEmojiFirst": [
+   "lucide:flask-conical-off",
+   "zen:flask",
+   "lucide:flask-round"
+  ]
+ },
+ "folder": {
+  "id": "zen:folder",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:folder",
+   "lucide:folder-archive",
+   "lucide:folder-bookmark"
+  ],
+  "withEmojiFirst": [
+   "zen:folder",
+   "lucide:folder-archive",
+   "lucide:folder-bookmark"
+  ]
+ },
+ "gamepad": {
+  "id": "zen:game-controller",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:game-controller",
+   "lucide:gamepad-directional"
+  ],
+  "withEmojiFirst": [
+   "zen:game-controller",
+   "lucide:gamepad-directional"
+  ]
+ },
+ "gamepad 2": {
+  "id": "zen:game-controller",
+  "iconsOnly": 1,
+  "withEmoji": 448,
+  "iconsOnlyFirst": [
+   "zen:game-controller",
+   "zen:grid-2x2",
+   "lucide:columns-2"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-261d-fe0f",
+   "emoji:u-1f44b",
+   "emoji:u-270b-fe0f"
+  ]
+ },
+ "grid 2x2": {
+  "id": "zen:grid-2x2",
+  "iconsOnly": 4,
+  "withEmoji": 4,
+  "iconsOnlyFirst": [
+   "lucide:grid-2x2-check",
+   "lucide:grid-2x2-plus",
+   "lucide:grid-2x2-x"
+  ],
+  "withEmojiFirst": [
+   "lucide:grid-2x2-check",
+   "lucide:grid-2x2-plus",
+   "lucide:grid-2x2-x"
+  ]
+ },
+ "grid 3x3": {
+  "id": "zen:grid-3x3",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:grid-3x3",
+   "zen:grid-2x2",
+   "lucide:grid-2x2-check"
+  ],
+  "withEmojiFirst": [
+   "zen:grid-3x3",
+   "zen:grid-2x2",
+   "lucide:grid-2x2-check"
+  ]
+ },
+ "heart": {
+  "id": "zen:heart",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:heart",
+   "lucide:book-heart",
+   "lucide:calendar-heart"
+  ],
+  "withEmojiFirst": [
+   "zen:heart",
+   "emoji:u-1f970",
+   "emoji:u-1f618"
+  ]
+ },
+ "ice cream bowl": {
+  "id": "zen:ice-cream",
+  "iconsOnly": 1,
+  "withEmoji": 3,
+  "iconsOnlyFirst": [
+   "zen:ice-cream",
+   "lucide:ice-cream-cone",
+   "lucide:dessert"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f366",
+   "emoji:u-1f368",
+   "zen:ice-cream"
+  ]
+ },
+ "image": {
+  "id": "zen:image",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:image",
+   "lucide:image-play",
+   "lucide:camera"
+  ],
+  "withEmojiFirst": [
+   "zen:image",
+   "lucide:image-play",
+   "lucide:camera"
+  ]
+ },
+ "inbox": {
+  "id": "zen:inbox",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:inbox",
+   "zen:mail"
+  ],
+  "withEmojiFirst": [
+   "zen:inbox",
+   "zen:mail",
+   "emoji:u-1f4e5-fe0f"
+  ]
+ },
+ "key": {
+  "id": "zen:key",
+  "iconsOnly": 1,
+  "withEmoji": 6,
+  "iconsOnlyFirst": [
+   "zen:key",
+   "lucide:key-round",
+   "lucide:rotate-ccw-key"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f511",
+   "emoji:u-1f510",
+   "emoji:u-1f5dd-fe0f"
+  ]
+ },
+ "layers": {
+  "id": "zen:layers",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:layers",
+   "lucide:layers-arrow-down",
+   "lucide:layers-arrow-up"
+  ],
+  "withEmojiFirst": [
+   "zen:layers",
+   "lucide:layers-arrow-down",
+   "lucide:layers-arrow-up"
+  ]
+ },
+ "leaf": {
+  "id": "zen:leaf",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:leaf",
+   "lucide:cannabis",
+   "lucide:cannabis-off"
+  ],
+  "withEmojiFirst": [
+   "zen:leaf",
+   "emoji:u-1f33f",
+   "emoji:u-1f340"
+  ]
+ },
+ "zap": {
+  "id": "zen:lightning",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:lightning",
+   "lucide:database-zap",
+   "lucide:plug-zap"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-26a1-fe0f",
+   "zen:lightning",
+   "lucide:database-zap"
+  ]
+ },
+ "map pin": {
+  "id": "zen:location",
+  "iconsOnly": 14,
+  "withEmoji": 14,
+  "iconsOnlyFirst": [
+   "lucide:map-pin-check",
+   "lucide:map-pin-check-inside",
+   "lucide:map-pin-house"
+  ],
+  "withEmojiFirst": [
+   "lucide:map-pin-check",
+   "lucide:map-pin-check-inside",
+   "lucide:map-pin-house"
+  ]
+ },
+ "lock": {
+  "id": "zen:lock-closed",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:lock-closed",
+   "lucide:earth-lock",
+   "lucide:globe-lock"
+  ],
+  "withEmojiFirst": [
+   "zen:lock-closed",
+   "lucide:earth-lock",
+   "lucide:globe-lock"
+  ]
+ },
+ "circle dollar sign": {
+  "id": "zen:logo-usd",
+  "iconsOnly": 3,
+  "withEmoji": 29,
+  "iconsOnlyFirst": [
+   "lucide:badge-dollar-sign",
+   "lucide:dollar-sign",
+   "zen:logo-usd"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f4b2",
+   "emoji:u-1f3e7",
+   "emoji:u-1f6ae"
+  ]
+ },
+ "mail": {
+  "id": "zen:mail",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:mail",
+   "lucide:mail-badge",
+   "lucide:mail-check"
+  ],
+  "withEmojiFirst": [
+   "zen:mail",
+   "lucide:mail-badge",
+   "lucide:mail-check"
+  ]
+ },
+ "map": {
+  "id": "zen:map",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:map",
+   "lucide:map-minus",
+   "lucide:map-pin-check"
+  ],
+  "withEmojiFirst": [
+   "zen:map",
+   "lucide:map-minus",
+   "lucide:map-pin-check"
+  ]
+ },
+ "megaphone": {
+  "id": "zen:megaphone",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:megaphone",
+   "lucide:megaphone-off"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f4e3",
+   "zen:megaphone",
+   "lucide:megaphone-off"
+  ]
+ },
+ "moon": {
+  "id": "zen:moon",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:moon",
+   "lucide:cloud-moon",
+   "lucide:cloud-moon-rain"
+  ],
+  "withEmojiFirst": [
+   "zen:moon",
+   "lucide:cloud-moon",
+   "lucide:cloud-moon-rain"
+  ]
+ },
+ "music": {
+  "id": "zen:music",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:music",
+   "zen:musical-note",
+   "lucide:file-music"
+  ],
+  "withEmojiFirst": [
+   "zen:music",
+   "zen:musical-note",
+   "emoji:u-1f50a"
+  ]
+ },
+ "music 2": {
+  "id": "zen:music",
+  "iconsOnly": 65,
+  "withEmoji": 571,
+  "iconsOnlyFirst": [
+   "lucide:disc-2",
+   "lucide:file-music",
+   "lucide:keyboard-music"
+  ],
+  "withEmojiFirst": [
+   "lucide:disc-2",
+   "lucide:file-music",
+   "lucide:keyboard-music"
+  ]
+ },
+ "navigation": {
+  "id": "zen:navigate",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:navigate",
+   "lucide:navigation-2",
+   "lucide:navigation-2-off"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f9ed",
+   "zen:navigate",
+   "lucide:navigation-2"
+  ]
+ },
+ "radiation": {
+  "id": "zen:nuclear",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:nuclear"
+  ],
+  "withEmojiFirst": [
+   "zen:nuclear"
+  ]
+ },
+ "file": {
+  "id": "zen:page",
+  "iconsOnly": 1,
+  "withEmoji": 5,
+  "iconsOnlyFirst": [
+   "zen:page",
+   "lucide:file-archive",
+   "lucide:file-axis-3d"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f4c1",
+   "emoji:u-1f4c2",
+   "emoji:u-1f5c3-fe0f"
+  ]
+ },
+ "palette": {
+  "id": "zen:palette",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:palette",
+   "lucide:swatch-book"
+  ],
+  "withEmojiFirst": [
+   "zen:palette",
+   "lucide:swatch-book",
+   "emoji:u-1f9d1-200d-1f3a8"
+  ]
+ },
+ "paw print": {
+  "id": "zen:paw",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:paw",
+   "lucide:chess-pawn",
+   "lucide:stamp"
+  ],
+  "withEmojiFirst": [
+   "zen:paw",
+   "emoji:u-1f43e",
+   "emoji:u-1f463"
+  ]
+ },
+ "users": {
+  "id": "zen:people",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:people",
+   "lucide:users-round"
+  ],
+  "withEmojiFirst": [
+   "zen:people",
+   "lucide:users-round",
+   "emoji:u-1f456"
+  ]
+ },
+ "pizza": {
+  "id": "zen:pizza",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:pizza"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f355",
+   "zen:pizza",
+   "emoji:u-1f344-200d-1f7eb"
+  ]
+ },
+ "gift": {
+  "id": "zen:present",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:present",
+   "lucide:gem",
+   "lucide:rose"
+  ],
+  "withEmojiFirst": [
+   "zen:present",
+   "emoji:u-1f9e7",
+   "emoji:u-1f381"
+  ]
+ },
+ "rocket": {
+  "id": "zen:rocket",
+  "iconsOnly": 1,
+  "withEmoji": 2,
+  "iconsOnlyFirst": [
+   "zen:rocket"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f680",
+   "zen:rocket",
+   "emoji:u-1f9d1-200d-1f680"
+  ]
+ },
+ "shapes": {
+  "id": "zen:shapes",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:shapes",
+   "zen:circle",
+   "zen:square"
+  ],
+  "withEmojiFirst": [
+   "zen:shapes",
+   "zen:circle",
+   "zen:square"
+  ]
+ },
+ "shirt": {
+  "id": "zen:shirt",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:shirt"
+  ],
+  "withEmojiFirst": [
+   "zen:shirt",
+   "emoji:u-1f3bd",
+   "emoji:u-1f454"
+  ]
+ },
+ "skull": {
+  "id": "zen:skull",
+  "iconsOnly": 1,
+  "withEmoji": 3,
+  "iconsOnlyFirst": [
+   "zen:skull",
+   "lucide:bone"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f480",
+   "emoji:u-2620-fe0f",
+   "zen:skull"
+  ]
+ },
+ "copy": {
+  "id": "zen:squares",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:squares",
+   "lucide:book-copy",
+   "lucide:square-text"
+  ],
+  "withEmojiFirst": [
+   "zen:squares",
+   "lucide:book-copy",
+   "lucide:square-text"
+  ]
+ },
+ "square": {
+  "id": "zen:square",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:square",
+   "lucide:square-arrow-down",
+   "lucide:square-arrow-down-left"
+  ],
+  "withEmojiFirst": [
+   "zen:square",
+   "lucide:square-arrow-down",
+   "lucide:square-arrow-down-left"
+  ]
+ },
+ "star": {
+  "id": "zen:star-1",
+  "iconsOnly": 1,
+  "withEmoji": 5,
+  "iconsOnlyFirst": [
+   "zen:star-1",
+   "zen:star",
+   "lucide:circle-star"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-2b50-fe0f",
+   "emoji:u-1f303",
+   "emoji:u-1f31f"
+  ]
+ },
+ "chart no axes column increasing": {
+  "id": "zen:stats-chart",
+  "iconsOnly": 15,
+  "withEmoji": 15,
+  "iconsOnlyFirst": [
+   "lucide:chart-no-axes-column",
+   "lucide:chart-no-axes-column-decreasing",
+   "lucide:chart-column-increasing"
+  ],
+  "withEmojiFirst": [
+   "lucide:chart-no-axes-column",
+   "lucide:chart-no-axes-column-decreasing",
+   "lucide:chart-column-increasing"
+  ]
+ },
+ "sun": {
+  "id": "zen:sun",
+  "iconsOnly": 1,
+  "withEmoji": 12,
+  "iconsOnlyFirst": [
+   "zen:sun",
+   "lucide:cloud-sun",
+   "lucide:cloud-sun-rain"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-2600-fe0f",
+   "emoji:u-1f304",
+   "emoji:u-1f305"
+  ]
+ },
+ "party popper": {
+  "id": "zen:tada",
+  "iconsOnly": 1,
+  "withEmoji": 16,
+  "iconsOnlyFirst": [
+   "zen:tada",
+   "lucide:balloon",
+   "lucide:cake"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f389",
+   "emoji:u-1fa85",
+   "emoji:u-1f61b"
+  ]
+ },
+ "terminal": {
+  "id": "zen:terminal",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:terminal",
+   "lucide:file-terminal",
+   "lucide:square-terminal"
+  ],
+  "withEmojiFirst": [
+   "zen:terminal",
+   "lucide:file-terminal",
+   "lucide:square-terminal"
+  ]
+ },
+ "ticket": {
+  "id": "zen:ticket",
+  "iconsOnly": 1,
+  "withEmoji": 3,
+  "iconsOnlyFirst": [
+   "zen:ticket",
+   "lucide:ticket-check",
+   "lucide:ticket-minus"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f3ab",
+   "emoji:u-1f39f-fe0f",
+   "zen:ticket"
+  ]
+ },
+ "clock": {
+  "id": "zen:time",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:time",
+   "lucide:alarm-clock",
+   "lucide:alarm-clock-check"
+  ],
+  "withEmojiFirst": [
+   "zen:time",
+   "emoji:u-231a-fe0f",
+   "emoji:u-23f0-fe0f"
+  ]
+ },
+ "trash": {
+  "id": "zen:trash",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:trash",
+   "lucide:shredder",
+   "lucide:eraser"
+  ],
+  "withEmojiFirst": [
+   "zen:trash",
+   "lucide:shredder",
+   "emoji:u-1f5d1-fe0f"
+  ]
+ },
+ "trash 2": {
+  "id": "zen:trash",
+  "iconsOnly": 9,
+  "withEmoji": 496,
+  "iconsOnlyFirst": [
+   "zen:grid-2x2",
+   "lucide:columns-2",
+   "lucide:rows-2"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-261d-fe0f",
+   "emoji:u-1f44b",
+   "emoji:u-270b-fe0f"
+  ]
+ },
+ "triangle": {
+  "id": "zen:triangle",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:triangle",
+   "lucide:triangle-dashed",
+   "zen:shapes"
+  ],
+  "withEmojiFirst": [
+   "zen:triangle",
+   "lucide:triangle-dashed",
+   "zen:shapes"
+  ]
+ },
+ "video": {
+  "id": "zen:video",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:video",
+   "lucide:file-video-camera",
+   "lucide:list-video"
+  ],
+  "withEmojiFirst": [
+   "zen:video",
+   "lucide:file-video-camera",
+   "lucide:list-video"
+  ]
+ },
+ "volume 2": {
+  "id": "zen:volume-high",
+  "iconsOnly": 9,
+  "withEmoji": 498,
+  "iconsOnlyFirst": [
+   "zen:grid-2x2",
+   "lucide:columns-2",
+   "lucide:rows-2"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-261d-fe0f",
+   "emoji:u-1f44b",
+   "emoji:u-270b-fe0f"
+  ]
+ },
+ "wallet": {
+  "id": "zen:wallet",
+  "iconsOnly": 1,
+  "withEmoji": 1,
+  "iconsOnlyFirst": [
+   "zen:wallet",
+   "lucide:wallet-minimal",
+   "lucide:wallet-cards"
+  ],
+  "withEmojiFirst": [
+   "zen:wallet",
+   "lucide:wallet-minimal",
+   "lucide:wallet-cards"
+  ]
+ },
+ "triangle alert": {
+  "id": "zen:warning",
+  "iconsOnly": 6,
+  "withEmoji": 10,
+  "iconsOnlyFirst": [
+   "zen:triangle",
+   "lucide:triangle-dashed",
+   "zen:shapes"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f6a8",
+   "emoji:u-1f4d0",
+   "emoji:u-25b6-fe0f"
+  ]
+ },
+ "droplet": {
+  "id": "zen:water",
+  "iconsOnly": 1,
+  "withEmoji": 3,
+  "iconsOnlyFirst": [
+   "zen:water",
+   "lucide:droplet-off",
+   "lucide:droplets"
+  ],
+  "withEmojiFirst": [
+   "emoji:u-1f4a7",
+   "emoji:u-1f4a6",
+   "zen:water"
+  ]
+ }
+}

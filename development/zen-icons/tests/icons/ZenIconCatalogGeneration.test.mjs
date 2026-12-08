@@ -4,29 +4,34 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { readFile } from "node:fs/promises";
+
 import { ZEN_BUILT_IN_ICONS } from "../../src/zen/common/emojis/ZenBuiltInIcons.mjs";
 import { LUCIDE_ICONS } from "../../src/zen/common/emojis/ZenLucideIcons.mjs";
 import {
   buildLucideCatalog,
   categoryForLucideIcon,
+  lucideDisplayName,
+  titleCaseName,
   transformLucideSvg,
 } from "../../scripts/generate_zen_icon_catalog.mjs";
 
 const zenPhone = {
   id: "zen:call",
-  name: "Phone call",
+  name: "Phone Call",
   aliases: ["phone"],
   lucideEquivalentIds: ["phone"],
 };
+const sourceFor = (id) => `lucide/${id}.svg`;
 
-test("excludes Lucide concepts claimed by canonical Zen icons", () => {
+test("a Lucide icon is hidden only when a Zen record lists it", () => {
   const records = buildLucideCatalog({
     tags: {
       phone: ["telephone", "call"],
       dog: ["animal", "pet"],
     },
     zenIcons: [zenPhone],
-    sourceFor: (id) => `lucide/${id}.svg`,
+    sourceFor,
   });
 
   assert.deepEqual(
@@ -34,6 +39,39 @@ test("excludes Lucide concepts claimed by canonical Zen icons", () => {
     ["lucide:dog"],
   );
   assert.deepEqual(records[0].categories, ["Animals"]);
+});
+
+test("a Lucide icon named like a Zen icon is shown: it is the line-style version", () => {
+  const records = buildLucideCatalog({
+    tags: { phone: ["telephone"] },
+    zenIcons: [{ ...zenPhone, lucideEquivalentIds: [] }],
+    sourceFor,
+  });
+  assert.deepEqual(records.map((record) => [record.id, record.name]), [
+    ["lucide:phone", "Phone"],
+  ]);
+});
+
+test("only Lucide's code and rss stay hidden; the other 90 are back", async () => {
+  const tags = JSON.parse(
+    await readFile(
+      new URL("../../node_modules/lucide-static/tags.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const hidden = Object.keys(tags)
+    .filter((id) => !LUCIDE_ICONS.some((record) => record.id === `lucide:${id}`))
+    .sort();
+  assert.deepEqual(hidden, ["code", "rss"]);
+  assert.equal(LUCIDE_ICONS.length, Object.keys(tags).length - 2);
+  assert.deepEqual(
+    ZEN_BUILT_IN_ICONS.filter((record) => record.lucideEquivalentIds?.length)
+      .map((record) => [record.id, record.lucideEquivalentIds]),
+    [["zen:code", ["code"]], ["zen:logo-rss", ["rss"]]],
+  );
+  for (const id of ["heart", "star", "globe", "earth", "bolt", "zap", "music", "brush"]) {
+    assert.ok(LUCIDE_ICONS.some((record) => record.id === `lucide:${id}`), id);
+  }
 });
 
 test("generated Zen and Lucide providers contain no canonical duplicates", () => {
@@ -53,16 +91,58 @@ test("generated Zen and Lucide providers contain no canonical duplicates", () =>
   assert.equal(new Set(combinedIds).size, combinedIds.length);
 });
 
-test("rejects unreviewed name or alias collisions", () => {
+test("overrides rename an icon, change its search words and keep the old name as an alias", () => {
+  const [record] = buildLucideCatalog({
+    tags: { "repeat-2": ["arrows", "loop", "retweet"] },
+    zenIcons: [],
+    sourceFor,
+    overrides: {
+      "repeat-2": { name: "Repost Arrows", addTags: ["reshare"], removeTags: ["loop"] },
+    },
+  });
+  assert.equal(record.name, "Repost Arrows");
+  assert.deepEqual(record.aliases, ["repeat 2"]);
+  assert.deepEqual(record.tags, ["arrows", "retweet", "reshare"]);
+  assert.equal(record.id, "lucide:repeat-2");
+});
+
+test("a change of capitals only is not kept as an alias", () => {
+  const [record] = buildLucideCatalog({
+    tags: { cpu: ["processor"] },
+    zenIcons: [],
+    sourceFor,
+    overrides: { cpu: { name: "CPU" } },
+  });
+  assert.equal(record.name, "CPU");
+  assert.deepEqual(record.aliases, []);
+});
+
+test("overrides are checked: unknown icons, stale words, Title Case and repeated names", () => {
+  const build = (tags, overrides) =>
+    buildLucideCatalog({ tags, zenIcons: [], sourceFor, overrides });
+  assert.throws(() => build({ dog: [] }, { cat: { name: "Cat" } }), /unknown icons: cat/);
+  assert.throws(() => build({ dog: [] }, { dog: { removeTags: ["pet"] } }), /no Lucide search word "pet"/);
+  assert.throws(() => build({ dog: [] }, { dog: { name: "Dog With Bone" } }), /not in Title Case/);
   assert.throws(
-    () =>
-      buildLucideCatalog({
-        tags: { phone: ["telephone"] },
-        zenIcons: [{ ...zenPhone, lucideEquivalentIds: [] }],
-        sourceFor: (id) => `lucide/${id}.svg`,
-      }),
-    /Unreviewed Lucide collision.*phone/i,
+    () => build({ dog: [], "dog-2": [] }, { "dog-2": { name: "Dog" } }),
+    /"Dog" is also the name of dog/,
   );
+  // Removing a word matches it however Lucide spells it.
+  assert.deepEqual(
+    build({ "file-scan": ["qr-code", "scan"] }, { "file-scan": { removeTags: ["qr code"] } })[0].tags,
+    ["scan"],
+  );
+});
+
+test("one Title Case rule: small words lower case unless first or last, acronyms kept", () => {
+  assert.equal(titleCaseName("Book With Bookmark"), "Book with Bookmark");
+  assert.equal(titleCaseName("circle with inner slash"), "Circle with Inner Slash");
+  assert.equal(titleCaseName("log in"), "Log In");
+  assert.equal(titleCaseName("Picture-In-Picture"), "Picture-in-Picture");
+  assert.equal(titleCaseName("the CCTV of the Wi-Fi"), "The CCTV of the Wi-Fi");
+  assert.equal(lucideDisplayName("arrow-down-to-line"), "Arrow Down to Line");
+  assert.equal(lucideDisplayName("table-of-contents"), "Table of Contents");
+  assert.equal(lucideDisplayName("zoom-in"), "Zoom In");
 });
 
 test("rejects one Lucide identifier claimed by multiple Zen records", () => {
@@ -71,7 +151,7 @@ test("rejects one Lucide identifier claimed by multiple Zen records", () => {
       buildLucideCatalog({
         tags: { phone: ["telephone"] },
         zenIcons: [zenPhone, { ...zenPhone, id: "zen:second-phone" }],
-        sourceFor: (id) => `lucide/${id}.svg`,
+        sourceFor,
       }),
     /claimed by multiple Zen icons.*phone/i,
   );
