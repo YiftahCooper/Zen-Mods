@@ -72,9 +72,10 @@ already using.
   `BZF_ZEN_ICONS` set to a Zen Icons package. The module docstring lists each case.
 - `tools/nested_undo_native.py [--main] [case ...]`: 0.3.36's subfolder undo with real
   Ctrl+Shift+T, the delete question and the Recently Closed menu (xdotool). `records-*`
-  run this build and `main` and compare what Firefox records, field by field; the
-  other cases print PASS or FAIL for the build, or INFO when they only record what
-  happens. The module docstring lists each case.
+  run this build and `main` and compare what Firefox records, field by field (apart
+  from the mod's own custom values); the other cases print PASS or FAIL for the
+  build, or INFO when they only record what happens. The module docstring lists
+  each case.
 - `tools/readme_screenshots.py`: the user README's pictures.
 
 `tools/native/run.mjs` retains the 0.3.26 folder-plus and earlier Settings-homepage

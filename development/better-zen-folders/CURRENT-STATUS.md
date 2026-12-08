@@ -7,36 +7,64 @@ testing. Publication, source checks, native checks and user acceptance are disti
 ## 0.3.36: undo brings subfolders back (unreleased, on branch `bzf/nested-undo-v3`)
 
 - **Ctrl+Shift+T brings a deleted folder back with its subfolders**, built on 0.3.35.
-  Firefox's recording of the delete is left exactly as in 0.3.35: one closed group
-  with every tab of the subtree, each tab filed under its direct folder. On undo
-  Firefox rebuilds only the outer group and reopens the subfolder tabs loose and
-  unloaded, so the mod never saw them. Now, when the mod turns the restored group
-  back into a folder, it also takes the loose tabs Firefox opened in the same
-  synchronous step (`TabOpen` before the group's `TabGroupCreate`) whose folder notes
-  place them below that folder, and rebuilds their subfolders from the notes
-  (`nestedRestoreEntries`). All or none: any doubt about one of them (loaded, in a
-  group or split view, a duplicate, an unreadable note, another place for the folder,
-  a live subfolder, notes that disagree about which folder it is) leaves them all
-  loose, as in 0.3.35.
+  Firefox records a deleted folder as one closed group with every tab of the subtree,
+  each tab filed under its direct folder. On undo it rebuilds only the outer group and
+  reopens the subfolder tabs loose and unloaded, so the mod never saw them.
+- **What 0.3.36 writes.** It never writes to Firefox's closed record and doesn't
+  change how Firefox records a delete. At delete time, next to each tab's folder note
+  (as in 0.3.35), it writes a deletion token, `<nonce>:<index>`, one nonce per
+  deletion, in its own session key (`betterZenFolders.deletion.v1`, so 0.3.35 reads
+  the notes unchanged). Firefox copies a tab's custom values when it records the tab,
+  so its closed record carries the token next to the note.
+  On undo, while Firefox builds the restored group (`TabGroupCreate`), it reads a copy
+  of Firefox's closed record for that group with the public
+  `SessionStore.getClosedTabGroups` (Firefox forgets the record only after this step;
+  closed windows are skipped, because listing them writes into their data). After the
+  rebuild it refreshes the adopted tabs' notes and saved folder membership, as any
+  restored folder tab's, and removes the tokens. Each synced window records its own
+  copy of a deleted folder under the same id (each with its own deletion's tokens),
+  so every record with that id is tried and exactly one must match; the first build
+  of this revision took only a lone record and failed `menu2` for that reason.
+- **Which tabs it takes (`nestedRestoreEntries`).** Exactly the tabs Firefox's record
+  lists, no guessing: every recorded tab must carry this deletion's token (each index
+  once) and a note; the tabs opened in the same step that carry this deletion's token
+  must be exactly the recorded ones, each with its note unchanged; the recorded tabs
+  filed under the group must be exactly the group's own tabs; and each subfolder tab's
+  note must place it below the group, at its recorded direct folder. Tabs without the
+  token are ignored, so a separate restore in the same call is never adopted (Codex's
+  first case). All or none: anything missing or extra (a recorded tab without a note,
+  Codex's second case; a stranger carrying the token; no matching record, or two; a
+  loaded, grouped, split or duplicate tab; a live subfolder; disagreeing notes)
+  leaves every subfolder tab loose, as in 0.3.35.
 - Why this design, and what was tried before (the 0.3.34 collector override, held
-  after three Codex rounds): `NESTED-UNDO-OPTIONS.md`.
-- **Limits, as in 0.3.35:** if the folder's last kept tab sat in a subfolder,
-  Ctrl+Shift+T reopens nothing (Firefox asks for the subfolder's group, which it never
-  recorded); the question then names History › Recently Closed Tabs, which works.
-  With other synced windows open, Zen's sync clears Firefox's last-closed group, so
-  Ctrl+Shift+T reopens one tab, and it leaves empty copies of the folder in Recently
-  Closed: with two windows the first Outer entry brought the tree back (`sync2`,
-  `menu2`), with three windows or a re-delete it reopened nothing (`three`,
-  `redelete`; 0.3.35 gives exactly the same). So with other windows the question
-  promises no single step and the README advises deleting with one window open.
+  after three Codex rounds; the v3 first draft, which took every tab opened in the
+  step): `NESTED-UNDO-OPTIONS.md`.
+- **Limits.** If the folder's last kept tab sat in a subfolder, Ctrl+Shift+T reopens
+  nothing (Firefox asks for the subfolder's group, which it never recorded); the
+  question then names History › Recently Closed Tabs, which brings the tree back. If
+  every kept tab sits in a subfolder, Firefox files none under the folder and builds
+  no group: Ctrl+Shift+T and the menu bring nothing back, Recently Closed lists the
+  tabs one by one, and reopening one puts it back in its subfolder (per-tab restore,
+  also 0.3.35; `allsub`). The question says so. With other synced windows open, Zen's
+  sync clears Firefox's last-closed group and leaves echo copies: Ctrl+Shift+T
+  reopened one tab with two windows and none of the folder's with three, and the first
+  Outer entry reopened the tree with two windows and nothing with three (`sync2`,
+  `menu2`, `three`; 0.3.35 the same). The question promises no step there. Deleting
+  the other window's copy (`redelete`: it showed `Outer{A,Sub{}}` plus an empty `Deep`)
+  closed every tab of the folder in the first window; a later Ctrl+Shift+T brought
+  all five back with their subfolders, Sub after E (0.3.35: the same tabs, loose).
   Split views inside: Ctrl+Shift+T brings back nothing, as on 0.3.35.
+- **Startup and leftovers.** A tab left loose by a refused step keeps its 0.3.35 note
+  (the token is removed). Restarting doesn't move it (`startup`, 0.3.35 the same).
 - **"Leave page?" tabs no longer break the restore** (carried over from 0.3.34): when
   notes disagree only about a folder's look or place, the snapshot most tabs carry
   wins and every tab keeps its own path. Needed here because a subfolder tab's note
   holds an older copy of the outer folder's neighbours.
-- Native checks: `tools/nested_undo_native.py` (it compares Firefox's records with
-  `main`'s field by field, including Codex's re-entrant listener and read-only
-  results).
+- Native checks: `tools/nested_undo_native.py`. It compares Firefox's records with
+  `main`'s field by field, apart from the mod's own custom values (including Codex's re-entrant
+  listener and read-only results), and runs Codex's two cases (`separate`,
+  `separate-token`, `nonote`), re-delete in one window (`redelete1`), restart after
+  undo (`startup`) and 0.3.36 → 0.3.35 → 0.3.36 in one profile (`roundtrip`).
 - **Left as it was (pre-existing since 0.3.19):** `browserSynchronizedWindows`
   requires `__SSi`, which Zen 1.25 windows don't have, so it only ever returns the
   current window. The saved address of a folder tab is not affected: it goes through

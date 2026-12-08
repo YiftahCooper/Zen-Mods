@@ -14,20 +14,52 @@ the tabs are all there, with their notes. Only the restore step ignores them.
 
 | | A. Flatten, then delete | B. Edit the record afterwards | C. Restore-side adoption (recommended) | D. Wrap `undoCloseTabGroup` | E. Ship without |
 |---|---|---|---|---|---|
-| How | Before deleting, move subfolder tabs into the outer folder, so Firefox files them under its id. | Rewrite the saved record's group ids after the delete. | When the mod rebuilds a restored group, it also takes the loose tabs created **in the same step** whose note names that folder, and rebuilds their subfolders from the notes. Delete-time recording is untouched. | Like C, but get the created tabs from a wrapper around Firefox's public `SessionStore.undoCloseTabGroup`; also redirect a "not found" Ctrl+Shift+T to the record that holds the tabs. | Keep `main`; the question says subfolder tabs come back loose. |
+| How | Before deleting, move subfolder tabs into the outer folder, so Firefox files them under its id. | Rewrite the saved record's group ids after the delete. | When the mod rebuilds a restored group, it also takes the loose tabs created **in the same step** whose note names that folder, and rebuilds their subfolders from the notes. Delete-time recording is untouched. (Revision 1. Revision 2, below, adds a deletion token next to each note and matches the tabs against Firefox's record.) | Like C, but get the created tabs from a wrapper around Firefox's public `SessionStore.undoCloseTabGroup`; also redirect a "not found" Ctrl+Shift+T to the record that holds the tabs. | Keep `main`; the question says subfolder tabs come back loose. |
 | Can't handle | Deletes that don't pass the mod: Zen's own menu, keyboard, window-sync copies. A "Leave page?" Stay after the moves. | No API exists: closed records are private; `getClosedTabGroups` returns copies; `setWindowState` replaces and reloads the whole window. | Ctrl+Shift+T when the folder's **last** tab sits in a subfolder: Firefox points at the subfolder and restores nothing (as `main`; History › Recently Closed works). Other limits as `main`: several synced windows, blank tabs, split views, live folders. | Same limits as C except the last-tab case. | Everything. |
-| User risk | Sidebar reshuffles in every synced window before the delete; Zen sync and the mod's note sync rewrite the moved tabs' notes (revision 1 saw this); emptied subfolders add extra Recently Closed entries; a failure between move and delete leaves the folder flattened. | Not viable. | Subfolder tabs show loose for a moment before they move (same as A and E today). A failure rolls back to `main`'s result. Wrong move only if an unrelated tab, created in the same synchronous step, carries a note naming the same folder id: only tabs from the same closed record can. | Process-wide wrapper again: double load, unload and other callers need the same care Codex found hard for the collector, for one edge case. | Users lose subfolders on undo (today's behaviour). |
+| User risk | Sidebar reshuffles in every synced window before the delete; Zen sync and the mod's note sync rewrite the moved tabs' notes (revision 1 saw this); emptied subfolders add extra Recently Closed entries; a failure between move and delete leaves the folder flattened. | Not viable. | Subfolder tabs show loose for a moment before they move (same as A and E today). A failure rolls back to `main`'s result. Wrong move only if an unrelated tab, created in the same synchronous step, carries a note naming the same folder id (Codex then showed a separate restore in the same call can; revision 2 closes this). | Process-wide wrapper again: double load, unload and other callers need the same care Codex found hard for the collector, for one edge case. | Users lose subfolders on undo (today's behaviour). |
 | Proof | Revision 1 already failed; would need cancel/Stay, sync peers, split, URL pins, failure halfway. | — | Unit tests for the choice of tabs (all-or-nothing). Native: ordinary undo, subfolder deleted alone, restart before undo, private window, 2–3 synced windows and the menu, double load, a bad note (whole tree stays `main`). Codex's three scenarios: nothing at delete time is touched, so the records must equal `main`'s byte for byte (compared natively), and a re-delete after undo must work. | As C plus re-entrant calls, unload while wrapped, two copies wrapping. | None needed. |
 | Size | Large | — | Small (about 60 lines plus tests; the collector override is removed) | Medium | None |
 
-**Recommendation: C.** It uses only the mod's own notes, written at delete time, and touches
-nothing in Firefox. The tabs it takes are fixed by one synchronous Firefox step (the tabs
-opened in the same task as the restored group, before any other script can run), not by
-guessing from Firefox's pointers, which is where the earlier restore-side attempt failed.
+**Recommendation: C.** It uses only the mod's own notes, written at delete time, and writes
+nothing into Firefox's records. (Revision 1 fixed the tabs it takes by the synchronous step
+that opened them; Codex showed that still guesses. Revision 2 below matches them against
+Firefox's own record, read-only.)
 D can be added later only if the last-tab case matters enough; A and B are out. If C fails
 its proof, ship E.
 
 ## Result: C built and proven (0.3.36, `bzf/nested-undo-v3`, on 0.3.35)
+
+### Revision 2 (after Codex held `af1660a`): the step knows its tabs
+
+The first build took every tab opened in the same synchronous step whose note named the
+folder. Codex showed natively that this guesses: a separate restore in the same JavaScript
+call was adopted, and a recorded tab without a note was skipped while the others moved.
+The step now knows which tabs belong to this undo:
+- **At delete time** each tab gets a deletion token, `<nonce>:<index>` (one nonce per
+  deletion), in its own session key next to the note. Firefox copies it into its closed
+  record with the note. The mod never writes to that record.
+- **On undo** the mod reads copies of Firefox's closed records for the group
+  (`SessionStore.getClosedTabGroups`, public; Firefox forgets the record only after the
+  group's tabs exist; each synced window keeps its own copy, so exactly one must match). It adopts only if the record's tabs, the tabs carrying this
+  deletion's token and the group's own tabs match exactly, every note included.
+  Otherwise nothing moves. Tabs without the token are ignored.
+- After the step the tokens are removed. The adopted tabs' notes and saved folder
+  membership are refreshed, as for any restored folder tab.
+
+Native, Zen 1.25.1b, real keys and clicks (`.backup-scratch/nested-undo-native/v4-*`):
+- **Codex's cases.** `separate`: a loose tab restored separately in the same call with B's note
+  stays loose, and the tree comes back. `separate-token`: the same tab also carrying B's token
+  stops the step, with `main`'s result. `nonote`: Firefox recorded five tabs and B's note is
+  missing, so nothing moves (`main`'s result).
+- **New.** `redelete1`: delete, Ctrl+Shift+T, delete again, Ctrl+Shift+T in one window: the
+  tree comes back both times, each tab once, with no tokens left. `startup`: the tree survives a
+  restart after undo; tabs left loose by a refused step stay loose after a restart (as on
+  0.3.35). `roundtrip`: deleted on 0.3.36, undone on 0.3.35 after a restart, back on 0.3.36,
+  deleted and undone again. `allsub`: every tab in a subfolder, so nothing comes back
+  as a folder (also on 0.3.35); the question now says so.
+- The earlier cases were run again: see `CURRENT-STATUS.md`.
+
+### Revision 1 (`af1660a`)
 
 Native, Zen 1.25.1b, `tools/nested_undo_native.py`, real keys and clicks:
 - **Whole tree back**: ordinary undo through the question, deleting a subfolder, restart
@@ -39,6 +71,8 @@ Native, Zen 1.25.1b, `tools/nested_undo_native.py`, real keys and clicks:
   `TabState.collect` returning read-only results for C and E (`records-reentrant`), and in
   both of two synced windows (`records-sync`; only the number of empty echo records varies,
   with 0.3.35 too). Nothing is claimed or wrapped, so nothing can outlive a delete.
+  (Revision 2 adds the token key to each tab's custom values, which Firefox copies into
+  the record; the comparison covers every other field.)
 - **No worse than 0.3.35** (same result on both): a bad note, last tab in a subfolder
   (Ctrl+Shift+T nothing; Recently Closed brings the tree back), three windows, re-delete,
   repeated Ctrl+Shift+T, split views (nothing comes back), a live folder inside (outer

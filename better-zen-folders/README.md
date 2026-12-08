@@ -166,21 +166,27 @@ Middle-click a folder's name to delete the folder and its tabs. Zen asks first
 Folder Name** can make it delete at once (**Deletes at Once**) or do nothing (**Does
 Nothing**). Zen's own **Delete Folder** command never asks.
 
-Reopen Closed Tab (Ctrl+Shift+T) brings a deleted folder back in one step, in the
-same place, with its colour, icon, tabs, subfolders and Sticky choices. It can't
-bring back an empty folder, an empty subfolder or new tabs that never had a page.
+With one Zen window open, Reopen Closed Tab (Ctrl+Shift+T) brings a deleted folder
+back in one step, right after you delete it: in the same place, with its colour,
+icon, tabs, subfolders and Sticky choices. It can't bring back an empty folder, an
+empty subfolder or new tabs that never had a page.
 
 If the folder's last tab is inside a subfolder, Ctrl+Shift+T brings back nothing.
 Open Zen's menu, then **History** › **Recently Closed Tabs**, point at the folder's
 name and choose **Reopen tab group**. The question tells you when to do this.
 
+If all the folder's tabs are inside subfolders, neither way brings the folder back.
+Recently Closed Tabs lists its tabs one by one; reopening one there puts it back in
+its subfolder. The question tells you this too.
+
 With more than one Zen window open (Zen keeps windows in sync by default), getting a
 folder back is less reliable, as in earlier versions of this mod. Ctrl+Shift+T may
-bring back only one of its tabs, and Recently Closed Tabs may list the folder several
-times, some of them empty. The folder's tabs stay listed there, so you can reopen
-them. Your other windows may show an empty copy of the folder. Don't delete it: that
-can close the tabs you brought back. To be safe, delete a folder with subfolders while
-only one Zen window is open.
+bring back only one of its tabs, or none, and the folder's entry under Recently Closed
+Tabs may bring back nothing. The folder may be listed there several times, some of
+them empty; its tabs stay listed there. Your other windows may show copies of the
+folder with tabs missing, or empty copies of its subfolders. Don't delete them:
+deleting such a copy can close the tabs you brought back. To be safe, delete a folder
+with subfolders while only one Zen window is open.
 
 Some folders can't come back as they were, as in earlier versions of this mod. With a
 live folder inside, the folder comes back without its subfolders, and their tabs come

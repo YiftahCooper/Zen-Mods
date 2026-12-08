@@ -10,9 +10,9 @@ import {
 } from "../scripts/better-zen-folders.uc.mjs";
 import { makeLazyDeletedGroupRestoreFixture } from "./fakes.mjs";
 
-// Nested-folder undo, restore side (0.3.36): Firefox's recording of the delete
-// is left alone; the rebuild of the restored group also takes the loose
-// subfolder tabs Firefox reopened in the same step.
+// Nested-folder undo, restore side (0.3.36): Firefox's closed record is left
+// alone; the rebuild of the restored group also takes the loose subfolder tabs
+// that Firefox's record of this deletion lists, matched by deletion token.
 
 
 // --- A small fake sidebar: folders hold tabs and folders; `tabs` is recursive, as in Zen.
@@ -78,6 +78,8 @@ test("0.3.36: nested undo acts only on a plain nested folder of pinned folder ta
       const empty = makeTab("blank", { attrs: ["zen-empty-tab"] });
       return makeFolder("outer", [makeTab("A"), makeFolder("sub", [empty])]);
     }],
+    // Firefox then records no tab under the outer folder and builds no group.
+    ["no tabs directly in the folder", () => makeFolder("outer", [makeFolder("sub", [makeTab("B"), makeTab("C")])])],
   ];
   for (const [reason, build] of cases) {
     assert.equal(nestedUndoEligibility(build(), { isSplitViewWrapper: item => item?.isSplitViewWrapper === true }).reason, reason);
@@ -180,15 +182,113 @@ test("0.3.36: any doubt about one subfolder tab leaves them all loose, and the f
   }
 });
 
-test("0.3.36: a tab whose note names another folder is not taken", async () => {
+test("0.3.36: a recorded subfolder tab whose note names another folder leaves them all loose", async () => {
   const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
   setNote(fixture, fixture.looseTabs[1], note => {
     note.folders = [{ ...note.folders[0], id: "folder-other" }];
     note.placement.folderId = "folder-other";
   });
   await undoStep(fixture);
-  assert.deepEqual(subTabIds(fixture), ["loose-1"]);
-  assert.deepEqual(looseIds(fixture), ["loose-2"]);
+  assert.deepEqual(fixture.realFolderIds(), ["folder-project"]);
+  assert.deepEqual(looseIds(fixture), ["loose-1", "loose-2"]);
+});
+
+// --- Which tabs belong to this undo: Firefox's closed record and the tokens.
+
+const assertAllLoose = (fixture, label, loose = ["loose-1", "loose-2"]) => {
+  assert.deepEqual(fixture.realFolderIds(), ["folder-project"], label);
+  assert.deepEqual(fixture.directTabIds("folder-project"), ["restored-1", "restored-2"], label);
+  assert.deepEqual(looseIds(fixture), loose, label);
+};
+
+test("0.3.36: a tab from a separate restore in the same step is never taken (Codex 1)", async () => {
+  // loose-3 is restored separately in the same call: its note names Sub too,
+  // but Firefox's record of this deletion doesn't list it and it has no token.
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 3 });
+  const stranger = fixture.looseTabs[2];
+  fixture.closedRecord(list => list.slice(0, -1));
+  fixture.tokens.delete(stranger);
+  await undoStep(fixture);
+  assert.deepEqual(subTabIds(fixture), ["loose-1", "loose-2"]);
+  assert.deepEqual(looseIds(fixture), ["loose-3"]);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: a stranger carrying this deletion's token stops the whole step", async () => {
+  for (const token of ["deletion-nonce-1:4", "deletion-nonce-1:3"]) {
+    const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 3 });
+    fixture.closedRecord(list => list.slice(0, -1));
+    // An index the record lacks, or a copy of loose-2's.
+    fixture.tokens.set(fixture.looseTabs[2], token);
+    await undoStep(fixture);
+    assertAllLoose(fixture, token, ["loose-1", "loose-2", "loose-3"]);
+  }
+});
+
+test("0.3.36: anything missing from Firefox's record or the tabs moves nothing (Codex 2)", async () => {
+  const cases = {
+    "a recorded tab without a note": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 2 ? { ...item, note: null } : item)),
+    "a recorded tab without a token": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 3 ? { ...item, token: null } : item)),
+    "a token from another deletion": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 3 ? { ...item, token: "deletion-nonce-2:3" } : item)),
+    "the same token twice": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 3 ? { ...item, token: list[2].token } : item)),
+    "a recorded tab that didn't open": fixture => fixture.closedRecord(list =>
+      [...list, { groupId: "folder-sub", note: list[2].note, token: "deletion-nonce-1:9" }]),
+    "a tab's note changed since it was recorded": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 2 ? { ...item, note: item.note.replace("\"Sub\"", "\"Sub2\"") } : item)),
+    "a tab filed in the folder that came back loose": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 2 ? { ...item, groupId: "folder-project" } : item)),
+    "a subfolder tab filed under another folder": fixture => fixture.closedRecord(list =>
+      list.map((item, index) => index === 2 ? { ...item, groupId: "folder-elsewhere" } : item)),
+    "no record (none, or several with this id)": fixture => fixture.closedRecord(() => null),
+    "a reader that fails": fixture => fixture.closedRecord(() => { throw new Error("gone"); }),
+  };
+  for (const [label, change] of Object.entries(cases)) {
+    const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+    change(fixture);
+    await undoStep(fixture);
+    assertAllLoose(fixture, label);
+  }
+});
+
+test("0.3.36: another synced window's copy of the record, with its own token, doesn't get in the way", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  // The other window's copy: the same id and notes, its own tabs and deletion.
+  const copy = () => [0, 1, 2, 3].map(index => ({
+    groupId: index < 2 ? "folder-project" : "folder-sub",
+    note: fixture.adapters.sessionStore.getCustomTabValue([...fixture.tabs, ...fixture.looseTabs][index], "betterZenFolders.restore.v1"),
+    token: `deletion-nonce-2:${index}`,
+  }));
+  fixture.otherRecords([copy()]);
+  await undoStep(fixture);
+  assert.deepEqual(subTabIds(fixture), ["loose-1", "loose-2"]);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: two records that both match leave the subfolder tabs loose", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  fixture.closedRecord(list => { fixture.otherRecords([list.map(item => ({ ...item }))]); return list; });
+  await undoStep(fixture);
+  assertAllLoose(fixture, "two matching records");
+});
+
+test("0.3.36: the deletion tokens are removed once the step is over, whatever its result", async () => {
+  for (const fail of [false, true]) {
+    const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+    if (fail) fixture.closedRecord(() => null);
+    await undoStep(fixture);
+    // With no record the step never learns the token; then they stay, unused.
+    const left = [...fixture.tabs, ...fixture.looseTabs].filter(tab => fixture.tokens.has(tab)).length;
+    assert.equal(left, fail ? 4 : 0, `fail=${fail}`);
+  }
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  fixture.closedRecord(list => list.map((item, index) => index === 2 ? { ...item, note: null } : item));
+  await undoStep(fixture);
+  assert.equal([...fixture.tabs, ...fixture.looseTabs].some(tab => fixture.tokens.has(tab)), false,
+    "a refused step still removes the token it read");
 });
 
 test("0.3.36: a failed move puts every tab back where Firefox reopened it", async () => {
@@ -315,7 +415,27 @@ test("0.3.36: the question promises subfolders only when undo will bring them ba
   q = folderDeletionQuestion(only, { nestedUndo: () => true, isSaveable });
   assert.match(q.text, /\? Reopen Closed Tab \(Ctrl\+Shift\+T\) brings it back, but not its subfolders: their tabs have no page to keep\.$/);
   q = folderDeletionQuestion(only, { nestedUndo: () => true, isSaveable, otherWindows: 1 });
-  assert.match(q.text, /\? With other Zen windows open, Reopen Closed Tab \(Ctrl\+Shift\+T\) may bring back only part of it\./);
+  assert.match(q.text, /\? With other Zen windows open, Reopen Closed Tab \(Ctrl\+Shift\+T\) and its entry under History › Recently Closed Tabs may bring back only part of it, or nothing\./);
+});
+
+test("0.3.36: when every kept tab sits in a subfolder, the question promises no undo", () => {
+  // Work{Sub{b, c}}: Firefox files no tab under Work, so it builds no folder to
+  // reopen and lists the tabs one by one. The same when Work's own tab is blank.
+  const work = { label: "Work", isZenFolder: true };
+  const sub = { isZenFolder: true, group: work };
+  const b = qTab(sub), c = qTab(sub);
+  sub.tabs = [b, c];
+  work.tabs = [b, c];
+  work.allItemsRecursive = [sub, b, c];
+  const expected = "Delete “Work” and its 2 tabs? All its tabs are in subfolders, so Reopen Closed Tab (Ctrl+Shift+T) can’t bring it back. Its tabs stay listed under History › Recently Closed Tabs.";
+  for (const nestedUndo of [() => true, () => false]) {
+    assert.equal(folderDeletionQuestion(work, { nestedUndo }).text, expected);
+  }
+  const blank = qTab(work);
+  work.tabs = [blank, b, c];
+  work.allItemsRecursive = [blank, sub, b, c];
+  assert.match(folderDeletionQuestion(work, { nestedUndo: () => true, isSaveable: tab => tab !== blank }).text,
+    /All its tabs are in subfolders, so Reopen Closed Tab \(Ctrl\+Shift\+T\) can’t bring it back\./);
 });
 
 test("0.3.36: when the folder's last kept tab sits in a subfolder, the question names Recently Closed", () => {
@@ -338,7 +458,7 @@ test("0.3.36: with other synced windows open the question promises no single ste
   const { work } = qTree();
   for (const otherWindows of [1, 2]) {
     const q = folderDeletionQuestion(work, { nestedUndo: () => true, otherWindows });
-    assert.equal(q.text, "Delete “Work” and its 2 tabs? With other Zen windows open, Reopen Closed Tab (Ctrl+Shift+T) may bring back only part of it. Its tabs stay under History › Recently Closed Tabs.");
+    assert.equal(q.text, "Delete “Work” and its 2 tabs? With other Zen windows open, Reopen Closed Tab (Ctrl+Shift+T) and its entry under History › Recently Closed Tabs may bring back only part of it, or nothing. Its tabs stay listed there.");
   }
   assert.match(folderDeletionQuestion(work, { nestedUndo: () => false, otherWindows: 1 }).text,
     /can’t bring it back as it was\.$/, "the warning is unchanged");

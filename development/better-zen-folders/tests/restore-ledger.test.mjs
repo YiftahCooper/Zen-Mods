@@ -5,6 +5,7 @@ import {
   DEFAULT_MAX_FOLDER_DEPTH,
   FolderRestoreManager,
   NativeRestoreArtifactReconciler,
+  DELETION_KEY,
   RESTORE_KEY,
   bootstrapBrowserWindow,
   buildRestoreRecord,
@@ -768,8 +769,10 @@ function makeFourTabGroupCloseFixture() {
     ...tabs,
   ];
   const values = new Map();
+  const tokens = new Map();
   const eventTarget = new FakeEventTarget();
   const errors = [];
+  let nonces = 0;
   const adapters = {
     ...nested.adapters,
     eventTarget: () => eventTarget,
@@ -780,13 +783,17 @@ function makeFourTabGroupCloseFixture() {
     isSupportedSplitWrapper: () => false,
     getDirectItem: tab => tab,
     getGroupTabsForClose: folder => folder.allItems,
+    newDeletionNonce: () => `nonce-${String(++nonces).padStart(4, "0")}`,
     sessionStore: {
-      getCustomTabValue: (tab, key) => key === RESTORE_KEY ? values.get(tab) ?? "" : "",
+      getCustomTabValue: (tab, key) => key === RESTORE_KEY ? values.get(tab) ?? ""
+        : key === DELETION_KEY ? tokens.get(tab) ?? "" : "",
       setCustomTabValue: (tab, key, value) => {
         if (key === RESTORE_KEY) values.set(tab, value);
+        if (key === DELETION_KEY) tokens.set(tab, value);
       },
       deleteCustomTabValue: (tab, key) => {
         if (key === RESTORE_KEY) values.delete(tab);
+        if (key === DELETION_KEY) tokens.delete(tab);
       },
     },
     clearRestoreValue: tab => values.delete(tab),
@@ -798,6 +805,8 @@ function makeFourTabGroupCloseFixture() {
     event: { target: nested.leaf, detail: {} },
     tabs,
     values,
+    tokens,
+    adapters,
     errors,
   };
 }
@@ -1196,6 +1205,30 @@ test("group removal capture annotates every tab before SessionStore records the 
     "tabContainer:bubble",
     "window:bubble",
   ]);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test("0.3.36: deleting a folder gives each saved tab this deletion's token, kept through its own close", () => {
+  const fixture = makeFourTabGroupCloseFixture();
+  fixture.manager.captureGroupClose(fixture.event);
+  // The empty tab (index 0) is not saved and gets none.
+  assert.deepEqual(fixture.tabs.map(tab => fixture.tokens.get(tab)),
+    ["nonce-0001:1", "nonce-0001:2", "nonce-0001:3", "nonce-0001:4"]);
+  // The tabs then close as part of the deletion: the token stays.
+  fixture.manager.captureClose({ target: fixture.tabs[0], detail: {} });
+  assert.equal(fixture.tokens.get(fixture.tabs[0]), "nonce-0001:1");
+  // A later ordinary close of the same tab (the deletion was called off) drops it.
+  fixture.manager.captureClose({ target: fixture.tabs[0], detail: {} });
+  assert.equal(fixture.tokens.has(fixture.tabs[0]), false);
+  // A second deletion gets a new token.
+  fixture.manager.captureGroupClose(fixture.event);
+  assert.equal(fixture.tokens.get(fixture.tabs[1]), "nonce-0002:2");
+  // Without a usable nonce no token is written, and the notes still are.
+  fixture.adapters.newDeletionNonce = () => "x";
+  fixture.tokens.clear();
+  fixture.manager.captureGroupClose(fixture.event);
+  assert.equal(fixture.tokens.size, 0);
+  assert.equal(fixture.tabs.every(tab => fixture.values.has(tab)), true);
   assert.deepEqual(fixture.errors, []);
 });
 

@@ -5,6 +5,7 @@ import {
   NewTabInFolderTransaction,
   FolderButtonManager,
   createBrowserNewTabTransactionAdapters,
+  DELETION_KEY,
   RESTORE_KEY,
 } from "../scripts/better-zen-folders.uc.mjs";
 
@@ -1263,7 +1264,11 @@ export function makeLazyDeletedGroupRestoreFixture({
   nativeLiveDeparture = false,
   initialDismissedItems = [],
   // Nested-folder undo: loose tabs Firefox reopened with the group, whose
-  // notes put them in subfolder "folder-sub" of the restored folder.
+  // notes put them in subfolder "folder-sub" of the restored folder. With
+  // them, every tab carries a deletion token and Firefox's closed record is
+  // readable (built from the tabs' current values when the group appears;
+  // `closedRecord(edit)` may change it, null for none; `otherRecords(list)`
+  // adds records another synced window made under the same id).
   looseNested = 0,
 } = {}) {
   const deferred = [];
@@ -1271,6 +1276,9 @@ export function makeLazyDeletedGroupRestoreFixture({
   const foldersById = new Map();
   const moveCounts = new Map();
   const values = new Map();
+  const tokens = new Map();
+  let editClosedRecord = list => list;
+  let otherRecords = [];
   const validRestoreValues = new Map();
   const workspaceItems = [];
   const providerStartSnapshots = [];
@@ -1535,6 +1543,9 @@ export function makeLazyDeletedGroupRestoreFixture({
     validRestoreValues.set(tab, serialized);
     if (index !== missingRecordAt) values.set(tab, serialized);
   });
+  if (looseNested > 0) {
+    [...tabs, ...looseTabs].forEach((tab, index) => tokens.set(tab, `deletion-nonce-1:${index}`));
+  }
   looseTabs.forEach((tab, index) => {
     const tabRecord = cloneJson(record);
     const outerId = tabRecord.folders.at(-1).id;
@@ -1559,14 +1570,30 @@ export function makeLazyDeletedGroupRestoreFixture({
 
   const adapters = {
     sessionStore: {
-      getCustomTabValue: (tab, key) => key === RESTORE_KEY ? values.get(tab) ?? "" : "",
+      getCustomTabValue: (tab, key) => key === RESTORE_KEY ? values.get(tab) ?? ""
+        : key === DELETION_KEY ? tokens.get(tab) ?? "" : "",
       setCustomTabValue: (tab, key, value) => {
         if (key === RESTORE_KEY) values.set(tab, value);
+        if (key === DELETION_KEY) tokens.set(tab, value);
+      },
+      deleteCustomTabValue: (tab, key) => {
+        if (key === RESTORE_KEY) values.delete(tab);
+        if (key === DELETION_KEY) tokens.delete(tab);
       },
     },
     listTabs: () => [...tabs, ...looseTabs],
     getMaxFolderDepth: () => 5,
     queueMicrotask: callback => queueMicrotask(callback),
+    ...(looseNested > 0 ? {
+      readClosedGroupRecords: group => {
+        const own = editClosedRecord([...tabs, ...looseTabs].map(tab => ({
+          groupId: looseTabs.includes(tab) ? "folder-sub" : group.id,
+          note: values.get(tab) ?? null,
+          token: tokens.get(tab) ?? null,
+        })));
+        return [...(own ? [own] : []), ...otherRecords];
+      },
+    } : {}),
     providerValidators: liveFolder ? { rss: validateLiveProviderState } : {},
     validateMissingLiveFolder: snapshot => liveFolder
       && validateLiveProviderState(snapshot.live.serializedState),
@@ -1773,6 +1800,9 @@ export function makeLazyDeletedGroupRestoreFixture({
     tabs,
     looseTabs,
     looseRoot,
+    tokens,
+    closedRecord(edit) { editClosedRecord = edit; },
+    otherRecords(list) { otherRecords = list; },
     errors,
     liveManager,
     providerStartSnapshots,

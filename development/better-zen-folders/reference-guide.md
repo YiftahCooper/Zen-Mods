@@ -718,16 +718,24 @@ keys (0.3.32, December 2026):
   undo, `#createTabsForSavedOrClosedTabGroup` passes only the outer group's data
   to `createTabsForSessionRestore`, so the subfolder tabs come back loose,
   pinned and unloaded; they send no `SSTabRestoring` until opened, so before
-  0.3.36 the mod never saw them. The mod leaves the recording alone. Every tab is
-  announced with `TabOpen` in the same synchronous step (pinned tabs before the
-  group's `TabGroupCreate`), so the restore manager remembers the tabs opened in
-  the current task (`noteOpenedTab`, cleared by a microtask) and gives that set
-  to the restored group's guard. `restoreNativeGroupTransaction` then adds, via
-  `nestedRestoreEntries`, the loose tabs of that set whose notes name the group's
-  id with the same path above it and a deeper folder below; the existing
-  per-path rebuild (`ensureFolderPath`) recreates the subfolders. All or none:
-  any doubt about one such tab leaves them all loose (the 0.3.35 result). The
-  group's own last tab still moves last, so the native group's removal is
+  0.3.36 the mod never saw them. The mod never writes to Firefox's record. At
+  delete time (`captureGroupClose`) it writes, next to each tab's note, a
+  deletion token `<nonce>:<index>` under its own key `DELETION_KEY`; Firefox
+  copies both into the closed record. Every restored tab is announced with
+  `TabOpen` in the same synchronous step (pinned tabs before the group's
+  `TabGroupCreate`), so the restore manager remembers the tabs opened in the
+  current task (`noteOpenedTab`, cleared by a microtask). At `TabGroupCreate`
+  Firefox has not yet forgotten the closed group (`undoCloseTabGroup` calls
+  `forgetClosedTabGroup` after `#createTabsForSavedOrClosedTabGroup`), so the
+  guard also keeps copies of the records with that id (`browserClosedGroupRecords`:
+  the public `getClosedTabGroups`, open windows only; synced windows each record
+  their own copy, with their own tokens, and exactly one must match). `restoreNativeGroupTransaction` then adds, via
+  `nestedRestoreEntries`, the recorded subfolder tabs, if and only if the
+  recorded tabs, the opened tabs carrying this deletion's token and the group's
+  own tabs match exactly, notes included; the existing per-path rebuild
+  (`ensureFolderPath`) recreates the subfolders. Otherwise every subfolder tab
+  stays loose (the 0.3.35 result). Tokens are removed when the step settles.
+  The group's own last tab still moves last, so the native group's removal is
   awaited as before. Firefox's records are compared with `main`'s by
   `tools/nested_undo_native.py records-*`.
   - The last tab is inside a subfolder: `SessionWindowUI.undoCloseTab` asks for
@@ -740,8 +748,12 @@ keys (0.3.32, December 2026):
     Ctrl+Shift+T reopens the last closed tab with its group (one tab), also
     without the mod. The sync's echo deletes also leave empty closed groups with
     the same name; with three windows or a re-delete the first Recently Closed
-    entry reopened nothing (0.3.35 the same), so the question promises no single
+    entry reopened nothing (0.3.35 the same), so the question promises no
     step when `browserOtherSynchronizedWindowCount` is above zero.
+  - Every kept tab inside subfolders: Firefox files none under the folder and
+    builds no group, so neither route brings it back; Recently Closed lists the
+    tabs one by one, and reopening one there puts it back in its subfolder
+    (per-tab restore). The question says so before the general cases.
   The 0.3.34 attempt (filing the subfolder tabs under the outer folder while
   Firefox records the delete, by wrapping `TabState.collect`) was held after
   three Codex reviews; `NESTED-UNDO-OPTIONS.md` compares the options.

@@ -11,10 +11,11 @@ and the Recently Closed menu. Never point this at an everyday profile.
 
 Cases: outer sub lastsub restart leave badnote records-plain records-reentrant records-sync
 sync2 three menu1 menu2 state lifetime removal between private excluded regress split-sub
-split-outer live-inside live-self redelete. Without names, all run. records-* run both the
-build and main themselves and compare what Firefox records. A case prints PASS
-or FAIL for the build, or INFO when it only records what happens (three, redelete, regress, split-*,
-live-*); with --main it also prints main's result (no verdict). The live-* cases serve an RSS
+split-outer live-inside live-self redelete separate separate-token nonote allsub redelete1
+startup roundtrip. Without names, all run. records-* run both the build and main themselves
+and compare what Firefox records (every field but the mod's own custom values). A case prints
+PASS or FAIL for the build, or INFO when it only records what happens (three, redelete, regress,
+split-*, live-*, allsub); with --main it also prints main's result (no verdict). The live-* cases serve an RSS
 feed on 127.0.0.1 (Zen's live-folder fetch needs HTTP); nothing leaves the machine.
 Environment: ZENSHOT_DISPLAY (default 127.0.0.1:91), XDOTOOL.
 """
@@ -889,39 +890,229 @@ DOUBLE_LOAD = ("return (async () => { const code = 'window.__secondLoad = import
                " await new Promise(r => setTimeout(r, 1500)); return 1 })()")
 
 
+def menu_reopen(c):
+    """Recently Closed Tabs > first Outer > Reopen tab group; None when there is no Outer entry."""
+    open_recently_closed(c)
+    try:
+        click(c.m, OUTER_NAV, wait=1.2)
+    except RuntimeError:
+        xdo('key', 'Escape'); xdo('key', 'Escape'); xdo('key', 'Escape')
+        return None
+    click(c.m, 'js:' + VISIBLE_GROUP_PANEL + "return v.querySelector('.reopentabgroupitem')", wait=3.5)
+    return tree(c.m)
+
+
 def case_redelete(s, pkg, variant):
-    """Two synced windows. Delete Outer in the first, bring it back there from Recently Closed,
-    then at once delete Outer in the second window (its copy is empty; Zen's sync then deletes
-    the real one in the first). Reports what the menu's first Outer entry gives; compare --main."""
+    """Two synced windows. Delete Outer in the first and bring it back there by sync2's route
+    (Ctrl+Shift+T, then Recently Closed Tabs > first Outer > Reopen tab group). Then delete
+    the copy of Outer in the second window, as the README warns against, and report what that
+    does in the first window; then try to bring it back again. Compare --main."""
     c = Case(s, f'nu-redelete-{variant}', pkg)
     try:
         h1 = c.w.handles[0]
-        c.build(); time.sleep(1)
-        h2 = c.w.open(); time.sleep(2)
-        c.w.on(h1); c.m.chrome(JS_HELPERS); c.m.chrome(REFIND)
+        h2 = c.w.open(); c.w.on(h1)
+        c.build()
         c.delete()
-        open_recently_closed(c)
-        click(c.m, OUTER_NAV, wait=1.2)
-        click(c.m, 'js:' + VISIBLE_GROUP_PANEL + "return v.querySelector('.reopentabgroupitem')", wait=3.5)
-        first = tree(c.m)
+        real_undo(c.m)
+        keys = tree(c.m)
+        menu = menu_reopen(c) if not keys.startswith(FULL) else 'not needed'
+        first = tree(c.m); first_where = c.m.chrome(WHERE)
+        time.sleep(2)
         c.w.on(h2); c.m.chrome(JS_HELPERS)
         peer = tree(c.m)
-        c.m.chrome("const g = [...gBrowser.tabGroups].find(g => g.isZenFolder && g.label === 'Outer'); return g ? g.delete().then(() => 1) : 0")
+        deleted = c.m.chrome("const g = [...gBrowser.tabGroups].find(g => g.isZenFolder && g.label === 'Outer'); return g ? g.delete().then(() => 1) : 0")
         time.sleep(3)
         c.w.on(h1); c.m.chrome(JS_HELPERS)
-        gone = tree(c.m)
-        records = c.m.chrome(f'return ({STATE}.windows[0].closedGroups||[]).map(g=>g.name+":"+g.tabs.map(t=>t.closedInTabGroupId===g.id?"o":"x").join(""))')
-        time.sleep(1.5)
-        open_recently_closed(c)
-        click(c.m, OUTER_NAV, wait=1.2)
-        click(c.m, 'js:' + VISIBLE_GROUP_PANEL + "return v.querySelector('.reopentabgroupitem')", wait=3.5)
-        back = tree(c.m)
+        gone = tree(c.m); gone_where = c.m.chrome(WHERE)
+        records = c.m.chrome(f'return ({STATE}.windows[0].closedGroups||[]).map(g=>g.name+":"+g.tabs.length)')
+        real_undo(c.m)
+        again_keys = tree(c.m)
+        again = menu_reopen(c)
+        where = c.m.chrome(WHERE)
+        return (None, f'after delete and Ctrl+Shift+T: {keys}; then Reopen tab group: {menu}\n'
+                      f'  first window {first}; where {first_where}\n'
+                      f'  second window {peer}; deleting its Outer: {deleted}\n'
+                      f'  then the first window {gone}; where {gone_where}; its records {records}\n'
+                      f'  then Ctrl+Shift+T: {again_keys}; then Reopen tab group on the first Outer: {again}; where {where}')
+    finally:
+        c.close()
+
+
+WHERE = "const n = {}; for (const t of gBrowser.tabs) { if (t.hasAttribute('zen-empty-tab')) continue; n[t.label] = (n[t.label] ? n[t.label] + ',' : '') + (t.group?.label ?? 'loose'); } return n"
+TOKENS = "return [...gBrowser.tabs].filter(t => SessionStore.getCustomTabValue(t, 'betterZenFolders.deletion.v1')).map(t => t.label)"
+OUTER_ID = "return __p.folder('Outer').id"
+# Codex's case: in one JavaScript call, a separate restore brings back a loose pinned tab L whose
+# saved note is B's (it names Sub), then Outer is undone. L's state is B's closed state with
+# another page; `copyToken` also copies B's deletion token.
+SEPARATE = r"""const [id, copyToken] = arguments;
+const closed = SessionStore.getClosedTabGroups({sourceWindow: window}).find(g => g.id === id);
+const b = closed.tabs.find(t => t.title === 'B');
+const st = JSON.parse(JSON.stringify(b.state)); delete st.groupId;
+st.entries = [{...st.entries[st.entries.length - 1], url: 'data:text/html,<title>L</title>L', title: 'L'}]; st.index = 1;
+st.extData = {'betterZenFolders.restore.v1': b.state.extData['betterZenFolders.restore.v1']};
+if (copyToken) st.extData['betterZenFolders.deletion.v1'] = b.state.extData['betterZenFolders.deletion.v1'];
+SessionStore.setWindowState(window, {windows: [{tabs: [st]}]}, false);
+SessionStore.undoCloseTabGroup(window, id);
+return 1"""
+
+
+def case_separate(s, pkg, variant, copy_token):
+    """Codex: a separate restore in the same JavaScript call as the undo brings back a loose tab
+    whose note names Sub. It must never be adopted. With B's token copied too, the step can't
+    tell which tab is B, so nothing moves (main's result)."""
+    c = Case(s, f'nu-separate-{variant}', pkg)
+    try:
+        c.build(); c.m.chrome(REFIND)
+        oid = c.m.chrome(OUTER_ID)
+        c.delete()
+        c.m.chrome(SEPARATE, oid, copy_token); time.sleep(4)
+        after = tree(c.m); where = c.m.chrome(WHERE); tokens = c.m.chrome(TOKENS)
+        if copy_token:
+            ok = where.get('L') == 'loose' and all(where.get(t) == 'loose' for t in 'BCD') \
+                and where.get('A') == where.get('E') == 'Outer'
+        else:
+            ok = after.startswith(FULL) and where.get('L') == 'loose'
+        ok = ok and sorted(where) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2', 'L'] \
+            and all(',' not in v for v in where.values())
+        return verdict(ok, f'after: {after}\n  where each tab is: {where}; tabs still carrying a token: {tokens}')
+    finally:
+        c.close()
+
+
+def case_nonote(s, pkg, variant):
+    """Codex: Firefox records all five tabs, but B's folder note is missing. All or none: no
+    subfolder tab moves (main's result)."""
+    c = Case(s, f'nu-nonote-{variant}', pkg)
+    try:
+        c.build()
+        c.m.chrome(r"""const B = [...gBrowser.tabs].find(t => t.label === 'B'); const KEY = 'betterZenFolders.restore.v1';
+            const orig = SessionStore.setCustomTabValue; window.__origSet = orig;
+            SessionStore.setCustomTabValue = function (tab, key, value) {
+              if (tab === B && key === KEY) return undefined;
+              return orig.call(this, tab, key, value); };
+            return 1""")
+        c.delete()
+        c.m.chrome("SessionStore.setCustomTabValue = window.__origSet; return 1")
+        records = c.m.chrome(r"""const g = SessionStore.getClosedTabGroups({sourceWindow: window})[0];
+            return g.tabs.map(t => t.title + (t.state.extData?.['betterZenFolders.restore.v1'] ? '+note' : '-note'))""")
+        real_undo(c.m)
+        after = tree(c.m); where = c.m.chrome(WHERE)
+        ok = after.startswith('Outer{A,E}') and all(where.get(t) == 'loose' for t in 'BCD') \
+            and labels(c.m) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
+        return verdict(ok, f'Firefox recorded {records}\n  after real Ctrl+Shift+T: {after}')
+    finally:
+        c.close()
+
+
+ALLSUB = r"""const A=__p.add(window,'A'),B=__p.add(window,'B'),C=__p.add(window,'C'); __p.add(window,'Keep');
+window.__outer=gZenFolders.createFolder([A],{label:'Outer'});
+window.__sub=gZenFolders.createFolder([B,C],{label:'Sub',insertAfter:A});
+gBrowser.removeTab(A, {skipSessionStore: true, animate: false}); return 1"""
+
+
+def case_allsub(s, pkg, variant):
+    """Outer{Sub{B,C}}: every tab sits in a subfolder, so Firefox has no tab filed directly in
+    Outer and builds no group to rebuild. Records the question, Ctrl+Shift+T and the menu."""
+    c = Case(s, f'nu-allsub-{variant}', pkg)
+    try:
+        c.m.chrome(ALLSUB); time.sleep(2.5)
+        wait_for(c.m, "return [...gBrowser.tabs].filter(t => /^[BC]$/.test(t.label)).every(t => SessionStore.shouldSaveTabsToGroup([t]))")
+        before = tree(c.m)
+        question = answer_question(c, f'allsub-{variant}-question')
+        closed = c.m.chrome(CLOSED)
+        real_undo(c.m)
+        keyboard = tree(c.m)
+        listed = open_recently_closed(c)
+        # Firefox lists the tabs one by one (no Outer entry): reopen B from the list.
+        click(c.m, r"""js:return [...document.querySelectorAll('#appMenu-library-recentlyClosedTabs toolbarbutton')]
+            .find(b => b.getBoundingClientRect().height > 0 && b.getAttribute('label') === 'B')""", wait=3.5)
+        where = c.m.chrome(WHERE)
+        return None, (f'before {before}\n  question: {question}\n  closed {closed}\n  after real Ctrl+Shift+T: {keyboard}\n'
+                      f'  Recently Closed Tabs: {listed}\n  after clicking B there: {tree(c.m)}; where {where}')
+    finally:
+        c.close()
+
+
+def case_redelete1(s, pkg, variant):
+    """One window: delete, Ctrl+Shift+T, delete the restored folder again, Ctrl+Shift+T."""
+    c = Case(s, f'nu-redelete1-{variant}', pkg)
+    try:
+        c.build()
+        steps = []
+        for round_ in (1, 2):
+            c.m.chrome(REFIND)
+            question = answer_question(c, f'redelete1-{variant}-question{round_}')
+            closed = c.m.chrome(CLOSED)
+            real_undo(c.m)
+            steps.append((question, closed, tree(c.m), c.m.chrome(TOKENS)))
         counts = c.m.chrome("const n = {}; for (const t of gBrowser.tabs) if (/^[A-E]$/.test(t.label)) n[t.label] = (n[t.label] ?? 0) + 1; return n")
-        # With a populated synced copy the first Outer entry may reopen nothing, on
-        # 0.3.35 too (run with --main): reported, not judged.
-        return (None, f'after the first undo: first window {first}; second window {peer}\n'
-                           f'  after deleting Outer in the second window: first window {gone}; its records {records}\n'
-                           f'  Reopen tab group on the first Outer: {back}; tab counts {counts}')
+        ok = all(st[2].startswith(FULL) and 'Right after deleting' in st[0] and not st[3] for st in steps) \
+            and counts == {k: 1 for k in 'ABCDE'}
+        return verdict(ok, '\n  '.join(f'round {i + 1}: closed {st[1]}; after real Ctrl+Shift+T: {st[2]}; tokens left on {st[3]}'
+                                       for i, st in enumerate(steps)) + f'\n  tab counts {counts}')
+    finally:
+        c.close()
+
+
+BREAK_B_NOTE = r"""const B = [...gBrowser.tabs].find(t => t.label === 'B'); const KEY = 'betterZenFolders.restore.v1';
+const orig = SessionStore.setCustomTabValue; window.__origSet = orig;
+SessionStore.setCustomTabValue = function (tab, key, value) {
+  if (tab === B && key === KEY && value) value = value.replace('"version":1', '"version":99');
+  return orig.call(this, tab, key, value); };
+return 1"""
+NOTES = "return Object.fromEntries([...gBrowser.tabs].filter(t => /^[A-E]$/.test(t.label)).map(t => [t.label, (SessionStore.getCustomTabValue(t, 'betterZenFolders.restore.v1') ? 'note' : '-') + (SessionStore.getCustomTabValue(t, 'betterZenFolders.deletion.v1') ? '+token' : '')]))"
+
+
+def case_startup(s, pkg, variant):
+    """Session restore at startup. 1) After a full nested undo, a restart keeps the tree, with
+    no tokens left. 2) After an undo that leaves the subfolder tabs loose (B's note unreadable),
+    their leftover notes meet the per-tab restore at startup: compare with --main."""
+    out = []
+    ok = True
+    c = Case(s, f'nu-startup-ok-{variant}', pkg, {'browser.startup.page': 3})
+    try:
+        c.build(); c.delete(); real_undo(c.m)
+        undone = tree(c.m); notes = c.m.chrome(NOTES)
+        c = c.restart(pkg); time.sleep(3)
+        restarted = tree(c.m)
+        ok = ok and undone.startswith(FULL) and restarted.startswith(FULL) and not any('token' in v for v in notes.values())
+        out.append(f'full undo: {undone}; notes {notes}\n    after restart: {restarted}')
+    finally:
+        c.close()
+    c = Case(s, f'nu-startup-loose-{variant}', pkg, {'browser.startup.page': 3})
+    try:
+        c.build(); c.m.chrome(BREAK_B_NOTE); c.delete()
+        c.m.chrome("SessionStore.setCustomTabValue = window.__origSet; return 1")
+        real_undo(c.m)
+        undone = tree(c.m); notes = c.m.chrome(NOTES)
+        c = c.restart(pkg); time.sleep(3)
+        restarted = tree(c.m); where = c.m.chrome(WHERE)
+        good = undone.startswith('Outer{A,E} pin:B pin:C pin:D') and sorted(where) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2'] \
+            and all(',' not in v for v in where.values())
+        ok = ok and good
+        out.append(f'undo leaves subfolder tabs loose: {undone}; notes {notes}\n    after restart: {restarted}; where {where}')
+    finally:
+        c.close()
+    return verdict(ok, '\n  '.join(out))
+
+
+def case_roundtrip(s, pkg, variant):
+    """0.3.36 -> 0.3.35 -> 0.3.36 in one profile: delete on this build, undo after the restart into
+    main; then back on this build, delete and undo again."""
+    c = Case(s, f'nu-roundtrip-{variant}', pkg, {'browser.startup.page': 3})
+    try:
+        c.build(); c.delete()
+        c = c.restart(main_package()); time.sleep(3)
+        real_undo(c.m, wait=4)
+        down = tree(c.m)
+        c = c.restart(pkg); time.sleep(3)
+        up = tree(c.m)
+        c.m.chrome(REFIND); c.delete(); real_undo(c.m, wait=4)
+        again = tree(c.m)
+        ok = down.startswith(FULL) and up.startswith(FULL) and again.startswith(FULL) \
+            and labels(c.m) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
+        return verdict(ok, f'deleted on this build, undone on main after a restart: {down}\n'
+                           f'  back on this build after a restart: {up}\n  deleted and undone again: {again}')
     finally:
         c.close()
 
@@ -937,6 +1128,9 @@ CASES = {
     'split-sub': lambda s, p, v: case_split(s, p, v, 'sub'), 'split-outer': lambda s, p, v: case_split(s, p, v, 'outer'),
     'live-inside': lambda s, p, v: case_live(s, p, v, 'inside'), 'live-self': lambda s, p, v: case_live(s, p, v, 'self'),
     'redelete': case_redelete,
+    'separate': lambda s, p, v: case_separate(s, p, v, False), 'separate-token': lambda s, p, v: case_separate(s, p, v, True),
+    'nonote': case_nonote, 'allsub': case_allsub, 'redelete1': case_redelete1, 'startup': case_startup,
+    'roundtrip': case_roundtrip,
 }
 
 
