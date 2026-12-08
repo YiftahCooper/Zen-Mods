@@ -39,7 +39,7 @@ bigger steps). Escape or **×** closes it, and so does switching tab or leaving 
 You can select and copy the text in it.
 
 **Popup Text Size** in the settings sets the size of the popup's text, from 10 to 32 px
-(14 by default). Headings and buttons grow with it. The settings show a sample at the
+in half-pixel steps (14 by default). Headings and buttons grow with it. The settings show a sample at the
 chosen size while you drag the slider.
 
 ### English and Hebrew

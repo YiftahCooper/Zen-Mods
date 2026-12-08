@@ -29,9 +29,10 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   let binding=readSettings(prefs).shortcut,recording=false,disposed=false;
   // 0.4.0: a slider with a live sample drawn the way the popup draws its text
   // (Zen's menu font, the heading 1.35 times larger), in place of a number box.
-  // It keeps the existing string preference.
+  // It keeps the existing string preference. Half-pixel steps, so a half size
+  // saved by an older version (such as 15.5) can be chosen again after a move.
   const sizeRow=el('div');sizeRow.className='dw-setting-row dw-size-row';
-  const sizeLabel=el('label','Popup Text Size'),sizeInput=el('input'),sizeValue=el('output');sizeInput.id='dw-text-size';sizeLabel.htmlFor=sizeInput.id;sizeInput.type='range';sizeInput.min='10';sizeInput.max='32';sizeInput.step='1';
+  const sizeLabel=el('label','Popup Text Size'),sizeInput=el('input'),sizeValue=el('output');sizeInput.id='dw-text-size';sizeLabel.htmlFor=sizeInput.id;sizeInput.type='range';sizeInput.min='10';sizeInput.max='32';sizeInput.step='0.5';
   sizeValue.id='dw-text-size-value';sizeValue.htmlFor=sizeInput.id;
   const sizeHelp=el('p','The sample below shows the popup\'s text at the chosen size. Headings and buttons grow with it. Saved when you let go of the slider.');sizeHelp.id='dw-text-size-help';
   const sizeStatus=el('p');sizeStatus.id='dw-text-size-status';sizeStatus.dataset.textSizeStatus='';sizeStatus.setAttribute('role','status');sizeStatus.setAttribute('aria-live','polite');sizeInput.setAttribute('aria-describedby',`${sizeHelp.id} ${sizeStatus.id}`);

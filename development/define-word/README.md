@@ -28,11 +28,13 @@ Settings window review (Round 4 of the December 2026 polish).
   button is gone. A conflict names the command the way Zen's menus do (the label of the
   menu item whose `key` attribute points at the clashing `<key>`), falling back to the
   key's id.
-- **Popup Text Size is a slider** (10–32, step 1) with a live sample drawn the way the
+- **Popup Text Size is a slider** (10–32, step 0.5) with a live sample drawn the way the
   popup draws text: `font: menu`, the heading 1.35 em and weight 600. It writes the same
-  string preference on `change` (release), never on load, so a saved half size such as
-  15.5 stays exact until the slider moves (the value reads "15.5 px" and the sample
-  draws 15.5 px; the slider's thumb sits on the nearest whole size). The sample takes
+  string preference on `change` (release), never on load, so a saved size stays exact until
+  the slider moves. 0.3.9's number box took any size. Half sizes such as 15.5
+  are slider positions, so they can be chosen again after a move; any other older
+  fraction (say 15.3) reads "15.3 px" until the slider moves, and the thumb sits on
+  the nearest half. The sample takes
   the popup's own colours, copied from the popup in the browser window (Zen's panel
   colours), with `--arrowpanel-*` as the stylesheet fallback.
   `tests/native/settings_probe.py` compares the sample's computed font family, size,

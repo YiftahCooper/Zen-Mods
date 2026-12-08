@@ -900,7 +900,7 @@
     sizeInput.type = "range";
     sizeInput.min = "10";
     sizeInput.max = "32";
-    sizeInput.step = "1";
+    sizeInput.step = "0.5";
     sizeValue.id = "dw-text-size-value";
     sizeValue.htmlFor = sizeInput.id;
     const sizeHelp = el("p", "The sample below shows the popup's text at the chosen size. Headings and buttons grow with it. Saved when you let go of the slider.");

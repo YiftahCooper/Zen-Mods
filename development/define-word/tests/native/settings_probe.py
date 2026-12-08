@@ -12,6 +12,7 @@ could have left, and checks:
 - recording a shortcut saves it at once, the new keys open the popup, a key Zen already
   uses is refused with the command's menu name and the box goes back to the saved
   shortcut, Tab cancels recording and moves on, Reset and Turn off work;
+- the slider moves in half pixels, so a half size can be chosen again;
 - the size sample uses the popup's font and colours, and an older fractional size is
   kept until the slider moves.
 It saves settings.png (the settings dialog) in the output folder when one is given.
@@ -221,6 +222,13 @@ def main(out):
             return [d.querySelector('#dw-text-size-value').textContent, pw().getComputedStyle(d.querySelector('.dw-size-sample')).fontSize,
                     Services.prefs.getStringPref('{P}text-size')];''')
         check('an older fractional text size is shown and kept until the slider moves', frac == ['15.5 px', '15.5px', '15.5'], frac)
+        # Half-pixel steps: after a move, 15.5 can be chosen again (Gecko snaps a
+        # slider's value to its step, so with whole steps it would become 16).
+        again = js(f'''const d = dialog(), input = d.querySelector('#dw-text-size'), w = pw(), saved = [];
+            for (const v of ['16', '15.5']) {{ input.value = v; input.dispatchEvent(new w.Event('input'));
+              input.dispatchEvent(new w.Event('change')); await sleep(200); saved.push(input.value, Services.prefs.getStringPref('{P}text-size')); }}
+            return [input.step, ...saved, d.querySelector('#dw-text-size-value').textContent];''')
+        check('a half size can be chosen again after the slider moves', again == ['0.5', '16', '16', '15.5', '15.5', '15.5 px'], again)
 
     srv.shutdown()
     failed = [n for n, ok in results if not ok]

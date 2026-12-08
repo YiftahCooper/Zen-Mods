@@ -146,6 +146,11 @@ test('0.4.0: the text-size slider shows a live sample and saves when released',a
   input.dispatchEvent(new h.window.Event('change'));assert.equal(h.values.get('extension.define-word.text-size'),'14');assert.equal(input.getAttribute('aria-invalid'),'false');
   h.values.set('extension.define-word.text-size','17');h.window.document.querySelector('dialog').setAttribute('open','');await tick();assert.equal(input.value,'17');assert.equal(sample.style.fontSize,'17px');
   h.values.set('extension.define-word.text-size','15.5');h.window.document.querySelector('dialog').dispatchEvent(new h.window.Event('close'));assert.equal(sample.style.fontSize,'15.5px','a saved half size shows exactly until the slider moves');assert.equal(h.values.get('extension.define-word.text-size'),'15.5','opening never rewrites it');
+  // Half-pixel steps: a half size can be chosen again once the slider has moved.
+  assert.equal(input.step,'0.5');
+  input.value='16';input.dispatchEvent(new h.window.Event('change'));assert.equal(h.values.get('extension.define-word.text-size'),'16');
+  input.value='15.5';input.dispatchEvent(new h.window.Event('input'));input.dispatchEvent(new h.window.Event('change'));
+  assert.equal(input.value,'15.5');assert.equal(value.textContent,'15.5 px');assert.equal(h.values.get('extension.define-word.text-size'),'15.5');
 });
 
 test('credential inputs suppress the native eye while retaining password masking and one accessible custom toggle',async t=>{
