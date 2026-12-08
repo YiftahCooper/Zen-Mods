@@ -73,6 +73,7 @@ export const IONICON_ICONS = Object.freeze(
       name: name ?? titleFromFilename(filename),
       // A former name stays an alias, so a search by it still finds the icon.
       aliases: [...aliases, ...formerNames],
+      formerNames,
       // No "arc" or "ionicons" tag: searches find them by what they show, as
       // Zen's own icons (also Ionicons drawings) are found.
       tags: [category, ...id.split("-"), ...tags],

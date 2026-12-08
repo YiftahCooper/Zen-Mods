@@ -38,6 +38,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "formatting",
       "smaller",
       "shrink"
+    ],
+    "formerNames": [
+      "a arrow down"
     ]
   },
   {
@@ -75,6 +78,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "larger",
       "bigger",
       "enlarge"
+    ],
+    "formerNames": [
+      "a arrow up"
     ]
   },
   {
@@ -110,6 +116,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "typography",
       "type",
       "scale"
+    ],
+    "formerNames": [
+      "a large small"
     ]
   },
   {
@@ -232,6 +241,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "accessibility",
       "narration",
       "media"
+    ],
+    "formerNames": [
+      "ad"
     ]
   },
   {
@@ -308,6 +320,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "apple",
       "sharing",
       "devices"
+    ],
+    "formerNames": [
+      "airplay"
     ]
   },
   {
@@ -492,6 +507,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "amenities",
       "sensor",
       "notifications"
+    ],
+    "formerNames": [
+      "alarm smoke"
     ]
   },
   {
@@ -1317,6 +1335,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "logical",
       "conjunction",
       "development"
+    ],
+    "formerNames": [
+      "ampersands"
     ]
   },
   {
@@ -1631,6 +1652,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "executable",
       "desktop",
       "other"
+    ],
+    "formerNames": [
+      "app window mac"
     ]
   },
   {
@@ -3924,6 +3948,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "system",
       "modelling",
       "other"
+    ],
+    "formerNames": [
+      "axis 3d"
     ]
   },
   {
@@ -4705,6 +4732,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "suitcase",
       "airport",
       "porter"
+    ],
+    "formerNames": [
+      "baggage claim"
     ]
   },
   {
@@ -5256,6 +5286,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "font",
       "ink",
       "design"
+    ],
+    "formerNames": [
+      "baseline"
     ]
   },
   {
@@ -6025,6 +6058,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "reception",
       "gong",
       "buildings"
+    ],
+    "formerNames": [
+      "bell electric"
     ]
   },
   {
@@ -6228,6 +6264,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "chevron",
       "insertion",
       "layout"
+    ],
+    "formerNames": [
+      "between horizontal end"
     ]
   },
   {
@@ -6297,6 +6336,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "chevron",
       "insertion",
       "layout"
+    ],
+    "formerNames": [
+      "between horizontal start"
     ]
   },
   {
@@ -6359,6 +6401,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "chevron",
       "insertion",
       "layout"
+    ],
+    "formerNames": [
+      "between vertical end"
     ]
   },
   {
@@ -6421,6 +6466,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "chevron",
       "insertion",
       "layout"
+    ],
+    "formerNames": [
+      "between vertical start"
     ]
   },
   {
@@ -7127,6 +7175,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "hardware",
       "threaded",
       "tools"
+    ],
+    "formerNames": [
+      "bolt"
     ]
   },
   {
@@ -7423,6 +7474,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "vocabulary",
       "letter",
       "buildings"
+    ],
+    "formerNames": [
+      "book a"
     ]
   },
   {
@@ -8173,6 +8227,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "ribbon",
       "list",
       "development"
+    ],
+    "formerNames": [
+      "book marked"
     ]
   },
   {
@@ -8712,6 +8769,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "letter",
       "t",
       "buildings"
+    ],
+    "formerNames": [
+      "book type"
     ]
   },
   {
@@ -8795,6 +8855,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "export",
       "chevron",
       "development"
+    ],
+    "formerNames": [
+      "book up 2"
     ]
   },
   {
@@ -9160,6 +9223,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "cassette",
       "portable",
       "media"
+    ],
+    "formerNames": [
+      "boom box"
     ]
   },
   {
@@ -9228,6 +9294,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "conversation",
       "messaging",
       "communication"
+    ],
+    "formerNames": [
+      "bot message square"
     ]
   },
   {
@@ -9320,6 +9389,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "vintage",
       "cork",
       "food"
+    ],
+    "formerNames": [
+      "bottle wine"
     ]
   },
   {
@@ -9354,6 +9426,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "weapon",
       "target",
       "other"
+    ],
+    "formerNames": [
+      "bow arrow"
     ]
   },
   {
@@ -9728,6 +9803,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "network",
       "filter",
       "cybersecurity"
+    ],
+    "formerNames": [
+      "brick wall fire"
     ]
   },
   {
@@ -9917,6 +9995,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "carousel",
       "claim",
       "airport"
+    ],
+    "formerNames": [
+      "briefcase conveyor belt"
     ]
   },
   {
@@ -9951,6 +10032,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bag",
       "healthcare",
       "emergency"
+    ],
+    "formerNames": [
+      "briefcase medical"
     ]
   },
   {
@@ -10537,6 +10621,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "commercial",
       "property",
       "buildings"
+    ],
+    "formerNames": [
+      "building 2"
     ]
   },
   {
@@ -10670,6 +10757,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "lead",
       "extension",
       "media"
+    ],
+    "formerNames": [
+      "cable"
     ]
   },
   {
@@ -10897,6 +10987,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "once",
       "first",
       "time"
+    ],
+    "formerNames": [
+      "calendar 1"
     ]
   },
   {
@@ -11076,6 +11169,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "confirmed",
       "appointment",
       "time"
+    ],
+    "formerNames": [
+      "calendar check 2"
     ]
   },
   {
@@ -11341,6 +11437,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "cancel",
       "cancelled",
       "time"
+    ],
+    "formerNames": [
+      "calendar minus 2"
     ]
   },
   {
@@ -11468,6 +11567,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "appointment",
       "booking",
       "time"
+    ],
+    "formerNames": [
+      "calendar plus 2"
     ]
   },
   {
@@ -11672,6 +11774,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "cancel",
       "unavailable",
       "time"
+    ],
+    "formerNames": [
+      "calendar x 2"
     ]
   },
   {
@@ -12168,6 +12273,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "taxicab",
       "fare",
       "transportation"
+    ],
+    "formerNames": [
+      "car taxi front"
     ]
   },
   {
@@ -12269,6 +12377,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "identity",
       "physical",
       "communication"
+    ],
+    "formerNames": [
+      "card sim"
     ]
   },
   {
@@ -12342,6 +12453,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "font",
       "typography",
       "small"
+    ],
+    "formerNames": [
+      "case lower"
     ]
   },
   {
@@ -12412,6 +12526,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "capital",
       "all",
       "caps"
+    ],
+    "formerNames": [
+      "case upper"
     ]
   },
   {
@@ -12725,6 +12842,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bars",
       "comparison",
       "finance"
+    ],
+    "formerNames": [
+      "chart bar big"
     ]
   },
   {
@@ -12967,6 +13087,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bars",
       "comparison",
       "finance"
+    ],
+    "formerNames": [
+      "chart column big"
     ]
   },
   {
@@ -13221,6 +13344,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "vertical",
       "bars",
       "finance"
+    ],
+    "formerNames": [
+      "chart no axes column"
     ]
   },
   {
@@ -13264,6 +13390,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bars",
       "descending",
       "finance"
+    ],
+    "formerNames": [
+      "chart no axes column decreasing"
     ]
   },
   {
@@ -13307,6 +13436,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bars",
       "ascending",
       "finance"
+    ],
+    "formerNames": [
+      "chart no axes column increasing"
     ]
   },
   {
@@ -13350,6 +13482,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "growth",
       "column",
       "finance"
+    ],
+    "formerNames": [
+      "chart no axes combined"
     ]
   },
   {
@@ -13410,6 +13545,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "schedule",
       "milestone",
       "finance"
+    ],
+    "formerNames": [
+      "chart no axes gantt"
     ]
   },
   {
@@ -13600,6 +13738,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "receipt",
       "delivered",
       "other"
+    ],
+    "formerNames": [
+      "check check"
     ]
   },
   {
@@ -13637,6 +13778,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "approved",
       "confirmation",
       "other"
+    ],
+    "formerNames": [
+      "check line"
     ]
   },
   {
@@ -15522,6 +15666,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "prohibited",
       "vehicle",
       "transportation"
+    ],
+    "formerNames": [
+      "circle parking off"
     ]
   },
   {
@@ -15869,6 +16016,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "divide",
       "division",
       "math"
+    ],
+    "formerNames": [
+      "circle slash"
     ]
   },
   {
@@ -15918,6 +16068,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "half",
       "split",
       "slashed"
+    ],
+    "formerNames": [
+      "circle slash 2"
     ]
   },
   {
@@ -16570,6 +16723,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "plain",
       "typography",
       "files"
+    ],
+    "formerNames": [
+      "clipboard type"
     ]
   },
   {
@@ -16655,6 +16811,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 1"
     ]
   },
   {
@@ -16683,6 +16842,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 10"
     ]
   },
   {
@@ -16711,6 +16873,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 11"
     ]
   },
   {
@@ -16743,6 +16908,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "noon",
       "midnight",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 12"
     ]
   },
   {
@@ -16771,6 +16939,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 2"
     ]
   },
   {
@@ -16799,6 +16970,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 3"
     ]
   },
   {
@@ -16828,6 +17002,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 4"
     ]
   },
   {
@@ -16856,6 +17033,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 5"
     ]
   },
   {
@@ -16884,6 +17064,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 6"
     ]
   },
   {
@@ -16912,6 +17095,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 7"
     ]
   },
   {
@@ -16940,6 +17126,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 8"
     ]
   },
   {
@@ -16968,6 +17157,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "alarm",
       "notifications"
+    ],
+    "formerNames": [
+      "clock 9"
     ]
   },
   {
@@ -17962,6 +18154,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "cards",
       "trefoil",
       "shapes"
+    ],
+    "formerNames": [
+      "club"
     ]
   },
   {
@@ -18411,6 +18606,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "apple",
       "macos",
       "security"
+    ],
+    "formerNames": [
+      "command"
     ]
   },
   {
@@ -20094,6 +20292,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "number",
       "spreadsheet",
       "other"
+    ],
+    "formerNames": [
+      "decimals arrow left"
     ]
   },
   {
@@ -20139,6 +20340,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "number",
       "spreadsheet",
       "other"
+    ],
+    "formerNames": [
+      "decimals arrow right"
     ]
   },
   {
@@ -20165,6 +20369,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "remove",
       "keyboard",
       "other"
+    ],
+    "formerNames": [
+      "delete"
     ]
   },
   {
@@ -20448,6 +20655,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "game",
       "pip",
       "other"
+    ],
+    "formerNames": [
+      "dice 1"
     ]
   },
   {
@@ -20483,6 +20693,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "game",
       "pip",
       "other"
+    ],
+    "formerNames": [
+      "dice 2"
     ]
   },
   {
@@ -20518,6 +20731,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "game",
       "pip",
       "other"
+    ],
+    "formerNames": [
+      "dice 3"
     ]
   },
   {
@@ -20553,6 +20769,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "game",
       "pip",
       "other"
+    ],
+    "formerNames": [
+      "dice 4"
     ]
   },
   {
@@ -20588,6 +20807,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "game",
       "pip",
       "other"
+    ],
+    "formerNames": [
+      "dice 5"
     ]
   },
   {
@@ -20623,6 +20845,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "game",
       "pip",
       "other"
+    ],
+    "formerNames": [
+      "dice 6"
     ]
   },
   {
@@ -20656,6 +20881,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "game",
       "roll",
       "other"
+    ],
+    "formerNames": [
+      "dices"
     ]
   },
   {
@@ -20796,6 +21024,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "centre",
       "concentric",
       "media"
+    ],
+    "formerNames": [
+      "disc 2"
     ]
   },
   {
@@ -20845,6 +21076,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "player",
       "turntable",
       "media"
+    ],
+    "formerNames": [
+      "disc 3"
     ]
   },
   {
@@ -21043,6 +21277,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "osx",
       "taskbar",
       "launcher"
+    ],
+    "formerNames": [
+      "dock"
     ]
   },
   {
@@ -22306,6 +22543,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "operator",
       "approximation",
       "tilde"
+    ],
+    "formerNames": [
+      "equal approximately"
     ]
   },
   {
@@ -22339,6 +22579,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "inequality",
       "comparison",
       "development"
+    ],
+    "formerNames": [
+      "equal not"
     ]
   },
   {
@@ -23324,6 +23567,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "cad",
       "geometry",
       "files"
+    ],
+    "formerNames": [
+      "file axis 3d"
     ]
   },
   {
@@ -23421,6 +23667,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "package",
       "scene",
       "software"
+    ],
+    "formerNames": [
+      "file box"
     ]
   },
   {
@@ -23884,6 +24133,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "document",
       "bits",
       "files"
+    ],
+    "formerNames": [
+      "file digit"
     ]
   },
   {
@@ -23979,6 +24231,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "podcast",
       "audiobook",
       "media"
+    ],
+    "formerNames": [
+      "file headphone"
     ]
   },
   {
@@ -24786,6 +25041,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "ttf",
       "otf",
       "files"
+    ],
+    "formerNames": [
+      "file type"
     ]
   },
   {
@@ -24821,6 +25079,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "ttf",
       "otf",
       "files"
+    ],
+    "formerNames": [
+      "file type corner"
     ]
   },
   {
@@ -25599,6 +25860,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bonfire",
       "firewood",
       "other"
+    ],
+    "formerNames": [
+      "flame kindling"
     ]
   },
   {
@@ -25802,6 +26066,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "left",
       "right",
       "other"
+    ],
+    "formerNames": [
+      "flip horizontal 2"
     ]
   },
   {
@@ -25836,6 +26103,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "top",
       "bottom",
       "other"
+    ],
+    "formerNames": [
+      "flip vertical 2"
     ]
   },
   {
@@ -25903,6 +26173,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "petals",
       "bloom",
       "leaves"
+    ],
+    "formerNames": [
+      "flower 2"
     ]
   },
   {
@@ -26351,6 +26624,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "control",
       "revision",
       "development"
+    ],
+    "formerNames": [
+      "folder git"
     ]
   },
   {
@@ -26386,6 +26662,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "version",
       "control",
       "development"
+    ],
+    "formerNames": [
+      "folder git 2"
     ]
   },
   {
@@ -26819,6 +27098,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "find",
       "lens",
       "files"
+    ],
+    "formerNames": [
+      "folder search 2"
     ]
   },
   {
@@ -27546,6 +27828,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "controller",
       "gaming",
       "other"
+    ],
+    "formerNames": [
+      "gamepad 2"
     ]
   },
   {
@@ -27589,6 +27874,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "gaming",
       "dpad",
       "travel"
+    ],
+    "formerNames": [
+      "gamepad directional"
     ]
   },
   {
@@ -28289,6 +28577,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "add",
       "pr",
       "development"
+    ],
+    "formerNames": [
+      "git pull request create arrow"
     ]
   },
   {
@@ -29525,6 +29816,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "heavy",
       "gesture",
       "other"
+    ],
+    "formerNames": [
+      "hand metal"
     ]
   },
   {
@@ -30359,6 +30653,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "grief",
       "breakup",
       "other"
+    ],
+    "formerNames": [
+      "heart crack"
     ]
   },
   {
@@ -30720,6 +31017,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "brewing",
       "plant",
       "food"
+    ],
+    "formerNames": [
+      "hop"
     ]
   },
   {
@@ -30761,6 +31061,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "without",
       "hops",
       "food"
+    ],
+    "formerNames": [
+      "hop off"
     ]
   },
   {
@@ -31041,6 +31344,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "wireless",
       "router",
       "network"
+    ],
+    "formerNames": [
+      "house wifi"
     ]
   },
   {
@@ -31688,6 +31994,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "rotate",
       "repeat",
       "other"
+    ],
+    "formerNames": [
+      "iteration ccw"
     ]
   },
   {
@@ -31720,6 +32029,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "rotate",
       "repeat",
       "other"
+    ],
+    "formerNames": [
+      "iteration cw"
     ]
   },
   {
@@ -32761,6 +33073,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "double",
       "overlap",
       "other"
+    ],
+    "formerNames": [
+      "layers 2"
     ]
   },
   {
@@ -33500,6 +33815,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "package",
       "bookshelf",
       "media"
+    ],
+    "formerNames": [
+      "library big"
     ]
   },
   {
@@ -33672,6 +33990,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "node",
       "terminus",
       "development"
+    ],
+    "formerNames": [
+      "line dot right horizontal"
     ]
   },
   {
@@ -33805,6 +34126,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "hyperlink",
       "permalink",
       "other"
+    ],
+    "formerNames": [
+      "link 2"
     ]
   },
   {
@@ -33838,6 +34162,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "unlink",
       "disconnected",
       "other"
+    ],
+    "formerNames": [
+      "link 2 off"
     ]
   },
   {
@@ -33979,6 +34306,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "vertical",
       "compress",
       "other"
+    ],
+    "formerNames": [
+      "list chevrons down up"
     ]
   },
   {
@@ -34030,6 +34360,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "open",
       "all",
       "other"
+    ],
+    "formerNames": [
+      "list chevrons up down"
     ]
   },
   {
@@ -35225,6 +35558,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "delivery",
       "certificate",
       "communication"
+    ],
+    "formerNames": [
+      "mail badge"
     ]
   },
   {
@@ -35572,6 +35908,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "inbox",
       "thread",
       "other"
+    ],
+    "formerNames": [
+      "mails"
     ]
   },
   {
@@ -36251,6 +36590,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "symbol",
       "male",
       "other"
+    ],
+    "formerNames": [
+      "mars stroke"
     ]
   },
   {
@@ -36293,6 +36635,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "mixer",
       "stemware",
       "food"
+    ],
+    "formerNames": [
+      "martini"
     ]
   },
   {
@@ -36350,6 +36695,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "maximise",
       "diagonal",
       "other"
+    ],
+    "formerNames": [
+      "maximize 2"
     ]
   },
   {
@@ -36504,6 +36852,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "gb",
       "dimm",
       "devices"
+    ],
+    "formerNames": [
+      "memory stick"
     ]
   },
   {
@@ -37883,6 +38234,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "thread",
       "dialogue",
       "communication"
+    ],
+    "formerNames": [
+      "messages square"
     ]
   },
   {
@@ -38316,8 +38670,10 @@ export const LUCIDE_ICONS = Object.freeze([
   {
     "id": "lucide:milestone",
     "provider": "lucide",
-    "name": "Milestone",
-    "aliases": [],
+    "name": "Right Arrow Signpost",
+    "aliases": [
+      "milestone"
+    ],
     "tags": [
       "signpost",
       "direction",
@@ -38336,10 +38692,11 @@ export const LUCIDE_ICONS = Object.freeze([
     "kind": "svg",
     "order": 1039,
     "searchTokens": [
-      "milestone",
-      "signpost",
-      "direction",
       "right",
+      "arrow",
+      "signpost",
+      "milestone",
+      "direction",
       "forward",
       "version",
       "control",
@@ -38348,6 +38705,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "sign",
       "guidepost",
       "other"
+    ],
+    "formerNames": [
+      "milestone"
     ]
   },
   {
@@ -38479,6 +38839,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "inward",
       "diagonal",
       "other"
+    ],
+    "formerNames": [
+      "minimize 2"
     ]
   },
   {
@@ -39530,6 +39893,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "skiing",
       "winter",
       "weather"
+    ],
+    "formerNames": [
+      "mountain snow"
     ]
   },
   {
@@ -39588,6 +39954,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "primary",
       "button",
       "devices"
+    ],
+    "formerNames": [
+      "mouse left"
     ]
   },
   {
@@ -39674,6 +40043,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "click",
       "select",
       "other"
+    ],
+    "formerNames": [
+      "mouse pointer 2"
     ]
   },
   {
@@ -39719,6 +40091,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "no",
       "interaction",
       "travel"
+    ],
+    "formerNames": [
+      "mouse pointer 2 off"
     ]
   },
   {
@@ -39808,6 +40183,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "secondary",
       "button",
       "devices"
+    ],
+    "formerNames": [
+      "mouse right"
     ]
   },
   {
@@ -39874,6 +40252,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "translate",
       "axes",
       "other"
+    ],
+    "formerNames": [
+      "move 3d"
     ]
   },
   {
@@ -39907,6 +40288,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "northeast",
       "southwest",
       "other"
+    ],
+    "formerNames": [
+      "move diagonal"
     ]
   },
   {
@@ -39941,6 +40325,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "northwest",
       "southeast",
       "other"
+    ],
+    "formerNames": [
+      "move diagonal 2"
     ]
   },
   {
@@ -40258,6 +40645,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "rhythm",
       "quavers",
       "media"
+    ],
+    "formerNames": [
+      "music"
     ]
   },
   {
@@ -40291,6 +40681,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "sheet",
       "rhythm",
       "media"
+    ],
+    "formerNames": [
+      "music 2"
     ]
   },
   {
@@ -40324,6 +40717,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "half",
       "rhythm",
       "media"
+    ],
+    "formerNames": [
+      "music 3"
     ]
   },
   {
@@ -40362,6 +40758,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "rhythm",
       "semiquavers",
       "media"
+    ],
+    "formerNames": [
+      "music 4"
     ]
   },
   {
@@ -40425,6 +40824,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "compass",
       "directions",
       "north"
+    ],
+    "formerNames": [
+      "navigation 2"
     ]
   },
   {
@@ -40458,6 +40860,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "gps",
       "disabled",
       "compass"
+    ],
+    "formerNames": [
+      "navigation 2 off"
     ]
   },
   {
@@ -40611,6 +41016,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "identity",
       "lgbtq",
       "other"
+    ],
+    "formerNames": [
+      "non binary"
     ]
   },
   {
@@ -41055,6 +41463,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "seed",
       "woodland",
       "drink"
+    ],
+    "formerNames": [
+      "nut"
     ]
   },
   {
@@ -41088,6 +41499,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "diet",
       "free",
       "drink"
+    ],
+    "formerNames": [
+      "nut off"
     ]
   },
   {
@@ -41335,6 +41749,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "modifier",
       "os",
       "security"
+    ],
+    "formerNames": [
+      "option"
     ]
   },
   {
@@ -41489,6 +41906,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "shipping",
       "carton",
       "files"
+    ],
+    "formerNames": [
+      "package 2"
     ]
   },
   {
@@ -43964,6 +44384,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "floating",
       "player",
       "media"
+    ],
+    "formerNames": [
+      "picture in picture"
     ]
   },
   {
@@ -44010,6 +44433,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "floating",
       "player",
       "media"
+    ],
+    "formerNames": [
+      "picture in picture 2"
     ]
   },
   {
@@ -44588,6 +45014,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "mains",
       "cord",
       "other"
+    ],
+    "formerNames": [
+      "plug 2"
     ]
   },
   {
@@ -44798,6 +45227,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "finger",
       "click",
       "other"
+    ],
+    "formerNames": [
+      "pointer"
     ]
   },
   {
@@ -44829,6 +45261,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "click",
       "disabled",
       "other"
+    ],
+    "formerNames": [
+      "pointer off"
     ]
   },
   {
@@ -45266,6 +45701,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "viewport",
       "layout",
       "devices"
+    ],
+    "formerNames": [
+      "proportions"
     ]
   },
   {
@@ -45856,6 +46294,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "crop",
       "format",
       "devices"
+    ],
+    "formerNames": [
+      "ratio"
     ]
   },
   {
@@ -46308,6 +46749,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "geometry",
       "overlay",
       "security"
+    ],
+    "formerNames": [
+      "rectangle circle"
     ]
   },
   {
@@ -46416,6 +46860,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "reality",
       "mixed",
       "other"
+    ],
+    "formerNames": [
+      "rectangle goggles"
     ]
   },
   {
@@ -46576,6 +47023,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "restore",
       "reapply",
       "time"
+    ],
+    "formerNames": [
+      "redo 2"
     ]
   },
   {
@@ -46651,6 +47101,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "update",
       "anticlockwise",
       "other"
+    ],
+    "formerNames": [
+      "refresh ccw"
     ]
   },
   {
@@ -46702,6 +47155,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "status",
       "anticlockwise",
       "development"
+    ],
+    "formerNames": [
+      "refresh ccw dot"
     ]
   },
   {
@@ -46742,6 +47198,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "cycle",
       "update",
       "other"
+    ],
+    "formerNames": [
+      "refresh cw"
     ]
   },
   {
@@ -46794,6 +47253,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "sync",
       "disabled",
       "other"
+    ],
+    "formerNames": [
+      "refresh cw off"
     ]
   },
   {
@@ -46958,6 +47420,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "loop",
       "playback",
       "other"
+    ],
+    "formerNames": [
+      "repeat 1"
     ]
   },
   {
@@ -46994,6 +47459,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "reshare",
       "boost",
       "other"
+    ],
+    "formerNames": [
+      "repeat 2"
     ]
   },
   {
@@ -47210,6 +47678,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "charity",
       "memorial",
       "other"
+    ],
+    "formerNames": [
+      "ribbon"
     ]
   },
   {
@@ -47454,6 +47925,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "spin",
       "axes",
       "other"
+    ],
+    "formerNames": [
+      "rotate 3d"
     ]
   },
   {
@@ -47507,6 +47981,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "reverse",
       "anticlockwise",
       "other"
+    ],
+    "formerNames": [
+      "rotate ccw"
     ]
   },
   {
@@ -47550,6 +48027,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "recent",
       "activity",
       "restore"
+    ],
+    "formerNames": [
+      "rotate ccw clock"
     ]
   },
   {
@@ -47586,6 +48066,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "reset",
       "regenerate",
       "security"
+    ],
+    "formerNames": [
+      "rotate ccw key"
     ]
   },
   {
@@ -47626,6 +48109,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "anticlockwise",
       "counterclockwise",
       "photography"
+    ],
+    "formerNames": [
+      "rotate ccw square"
     ]
   },
   {
@@ -47663,6 +48149,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "redo",
       "spin",
       "other"
+    ],
+    "formerNames": [
+      "rotate cw"
     ]
   },
   {
@@ -47707,6 +48196,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "watch",
       "timer",
       "lapse"
+    ],
+    "formerNames": [
+      "rotate cw fading clock"
     ]
   },
   {
@@ -47742,6 +48234,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "45",
       "degrees",
       "photography"
+    ],
+    "formerNames": [
+      "rotate cw square"
     ]
   },
   {
@@ -48587,6 +49082,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "of",
       "weighing",
       "other"
+    ],
+    "formerNames": [
+      "scale"
     ]
   },
   {
@@ -48622,6 +49120,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "resize",
       "axes",
       "other"
+    ],
+    "formerNames": [
+      "scale 3d"
     ]
   },
   {
@@ -49845,6 +50346,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "prose",
       "symbol",
       "statute"
+    ],
+    "formerNames": [
+      "section"
     ]
   },
   {
@@ -50234,6 +50738,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "controls",
       "adjust",
       "tools"
+    ],
+    "formerNames": [
+      "settings 2"
     ]
   },
   {
@@ -50338,6 +50845,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "linked",
       "send",
       "connectivity"
+    ],
+    "formerNames": [
+      "share 2"
     ]
   },
   {
@@ -50371,6 +50881,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "workbook",
       "cells",
       "other"
+    ],
+    "formerNames": [
+      "sheet"
     ]
   },
   {
@@ -50413,6 +50926,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "seashell",
       "gastropod",
       "development"
+    ],
+    "formerNames": [
+      "shell"
     ]
   },
   {
@@ -51266,6 +51782,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "halves",
       "divider",
       "flags"
+    ],
+    "formerNames": [
+      "shield half"
     ]
   },
   {
@@ -52018,6 +52537,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "helm",
       "tiller",
       "transportation"
+    ],
+    "formerNames": [
+      "ship wheel"
     ]
   },
   {
@@ -52813,6 +53335,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "road",
       "sign",
       "other"
+    ],
+    "formerNames": [
+      "signpost big"
     ]
   },
   {
@@ -53006,6 +53531,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "model",
       "making",
       "other"
+    ],
+    "formerNames": [
+      "slice"
     ]
   },
   {
@@ -53430,6 +53958,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "keyboard",
       "whitespace",
       "blank"
+    ],
+    "formerNames": [
+      "space"
     ]
   },
   {
@@ -53464,6 +53995,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bridge",
       "ace",
       "shapes"
+    ],
+    "formerNames": [
+      "spade"
     ]
   },
   {
@@ -53702,6 +54236,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "wavy",
       "underline",
       "development"
+    ],
+    "formerNames": [
+      "spell check 2"
     ]
   },
   {
@@ -54748,6 +55285,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "right",
       "flip",
       "shapes"
+    ],
+    "formerNames": [
+      "square centerline dashed horizontal"
     ]
   },
   {
@@ -54786,6 +55326,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "bottom",
       "flip",
       "shapes"
+    ],
+    "formerNames": [
+      "square centerline dashed vertical"
     ]
   },
   {
@@ -56479,6 +57022,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "vertical",
       "divider",
       "math"
+    ],
+    "formerNames": [
+      "square split horizontal"
     ]
   },
   {
@@ -56514,6 +57060,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "horizontal",
       "divider",
       "math"
+    ],
+    "formerNames": [
+      "square split vertical"
     ]
   },
   {
@@ -56544,6 +57093,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "inside",
       "concentric",
       "shapes"
+    ],
+    "formerNames": [
+      "square square"
     ]
   },
   {
@@ -58707,6 +59259,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "columns",
       "cells",
       "layout"
+    ],
+    "formerNames": [
+      "table 2"
     ]
   },
   {
@@ -59028,6 +59583,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "dose",
       "painkiller",
       "medical"
+    ],
+    "formerNames": [
+      "tablets"
     ]
   },
   {
@@ -61205,6 +61763,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "traffic",
       "atc",
       "aviation"
+    ],
+    "formerNames": [
+      "tower control"
     ]
   },
   {
@@ -61393,6 +61954,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "railroad",
       "station",
       "transportation"
+    ],
+    "formerNames": [
+      "train front tunnel"
     ]
   },
   {
@@ -61510,7 +62074,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "rubbish"
     ],
     "categories": [
-      "Other"
+      "Files"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/trash.svg",
     "kind": "svg",
@@ -61530,7 +62094,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "recycle",
       "discard",
       "rubbish",
-      "other"
+      "files"
     ]
   },
   {
@@ -61552,7 +62116,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "ribbed"
     ],
     "categories": [
-      "Other"
+      "Files"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/trash-2.svg",
     "kind": "svg",
@@ -61572,7 +62136,10 @@ export const LUCIDE_ICONS = Object.freeze([
       "waste",
       "recycle",
       "ribbed",
-      "other"
+      "files"
+    ],
+    "formerNames": [
+      "trash 2"
     ]
   },
   {
@@ -61936,6 +62503,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "incline",
       "increase",
       "media"
+    ],
+    "formerNames": [
+      "triangle right"
     ]
   },
   {
@@ -62178,7 +62748,9 @@ export const LUCIDE_ICONS = Object.freeze([
     "id": "lucide:tv",
     "provider": "lucide",
     "name": "TV",
-    "aliases": [],
+    "aliases": [
+      "television"
+    ],
     "tags": [
       "television",
       "stream",
@@ -62209,7 +62781,8 @@ export const LUCIDE_ICONS = Object.freeze([
       "signal",
       "connection",
       "connectivity",
-      "antenna"
+      "antenna",
+      "telly"
     ],
     "categories": [
       "Media"
@@ -62250,6 +62823,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "connection",
       "connectivity",
       "antenna",
+      "telly",
       "media"
     ]
   },
@@ -62276,7 +62850,8 @@ export const LUCIDE_ICONS = Object.freeze([
       "entertainment",
       "showtime",
       "channels",
-      "catchup"
+      "catchup",
+      "telly"
     ],
     "categories": [
       "Media"
@@ -62307,6 +62882,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "showtime",
       "channels",
       "catchup",
+      "telly",
       "media"
     ]
   },
@@ -62340,7 +62916,8 @@ export const LUCIDE_ICONS = Object.freeze([
       "showtime",
       "channels",
       "catchup",
-      "playback"
+      "playback",
+      "telly"
     ],
     "categories": [
       "Media"
@@ -62379,6 +62956,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "channels",
       "catchup",
       "playback",
+      "telly",
       "media"
     ]
   },
@@ -62589,6 +63167,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "direction",
       "rollback",
       "time"
+    ],
+    "formerNames": [
+      "undo 2"
     ]
   },
   {
@@ -62809,6 +63390,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "hyperlink",
       "disconnect",
       "other"
+    ],
+    "formerNames": [
+      "unlink 2"
     ]
   },
   {
@@ -64592,6 +65176,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "audio",
       "quiet",
       "media"
+    ],
+    "formerNames": [
+      "volume 1"
     ]
   },
   {
@@ -64624,6 +65211,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "audio",
       "loud",
       "media"
+    ],
+    "formerNames": [
+      "volume 2"
     ]
   },
   {
@@ -65183,6 +65773,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "lifeguard",
       "steps",
       "nature"
+    ],
+    "formerNames": [
+      "waves ladder"
     ]
   },
   {
@@ -65485,6 +66078,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "approximate",
       "weighing",
       "other"
+    ],
+    "formerNames": [
+      "weight tilde"
     ]
   },
   {
@@ -65620,6 +66216,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "network",
       "internet",
       "connectivity"
+    ],
+    "formerNames": [
+      "wifi"
     ]
   },
   {
@@ -65664,6 +66263,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "network",
       "router",
       "connectivity"
+    ],
+    "formerNames": [
+      "wifi cog"
     ]
   },
   {
@@ -65695,6 +66297,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "wireless",
       "strong",
       "connectivity"
+    ],
+    "formerNames": [
+      "wifi high"
     ]
   },
   {
@@ -65726,6 +66331,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "wireless",
       "weak",
       "connectivity"
+    ],
+    "formerNames": [
+      "wifi low"
     ]
   },
   {
@@ -65757,6 +66365,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "disconnected",
       "offline",
       "connectivity"
+    ],
+    "formerNames": [
+      "wifi off"
     ]
   },
   {
@@ -65792,6 +66403,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "wireless",
       "configuration",
       "design"
+    ],
+    "formerNames": [
+      "wifi pen"
     ]
   },
   {
@@ -65833,6 +66447,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "network",
       "resync",
       "connectivity"
+    ],
+    "formerNames": [
+      "wifi sync"
     ]
   },
   {
@@ -65869,6 +66486,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "range",
       "disconnected",
       "connectivity"
+    ],
+    "formerNames": [
+      "wifi zero"
     ]
   },
   {
@@ -66254,6 +66874,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "sample",
       "arithmetic",
       "travel"
+    ],
+    "formerNames": [
+      "x line top"
     ]
   },
   {
@@ -66293,6 +66916,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "thunderbolt",
       "fast",
       "photography"
+    ],
+    "formerNames": [
+      "zap"
     ]
   },
   {
@@ -66329,6 +66955,9 @@ export const LUCIDE_ICONS = Object.freeze([
       "power",
       "disabled",
       "photography"
+    ],
+    "formerNames": [
+      "zap off"
     ]
   },
   {

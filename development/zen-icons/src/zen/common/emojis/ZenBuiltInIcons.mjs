@@ -21,8 +21,8 @@ function icon(
     name = titleFromFilename(filename),
     aliases = [],
     tags = [],
-    // Names the icon had before, kept as aliases so a search by the old
-    // name still finds it.
+    // Names the icon had before: a search by the old name finds it as it
+    // did (ranked like its name), and they are aliases too.
     formerNames = [],
     // Words to drop, such as "logo" from the file name logo-rss.svg.
     removeTags = [],
@@ -39,6 +39,7 @@ function icon(
     provider: "zen",
     name,
     aliases: [...aliases, ...formerNames],
+    formerNames,
     tags: [category, ...(idTags ? id.split("-") : []), ...tags].filter((tag) => !removeTags.includes(tag)),
     categories: [category],
     source: `${SOURCE_ROOT}${filename}`,
@@ -138,7 +139,8 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
   }),
   icon("extension-puzzle.svg", "Development", {
     name: "Puzzle Piece",
-    aliases: ["puzzle", "addon", "add-on", "jigsaw", "extension"],
+    aliases: ["puzzle", "addon", "add-on", "jigsaw"],
+    formerNames: ["Extension"],
     tags: ["plugin", "browser"],
   }),
   icon("eye.svg", "Design", {
@@ -245,7 +247,8 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
   }),
   icon("logo-usd.svg", "Finance", {
     name: "Dollar Sign",
-    aliases: ["dollar", "usd", "US dollar"],
+    aliases: ["dollar", "usd"],
+    formerNames: ["US Dollar"],
     tags: ["money", "currency"],
     removeTags: ["logo"],
   }),
@@ -265,7 +268,8 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
   }),
   icon("music.svg", "Entertainment", {
     name: "Music Notes",
-    aliases: ["song", "audio", "music"],
+    aliases: ["song", "audio"],
+    formerNames: ["Music"],
     tags: ["note", "listen", "beamed", "quaver", "eighth notes"],
   }),
   icon("navigate.svg", "Travel", {
@@ -389,6 +393,7 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
   icon("video.svg", "Media", {
     name: "Video Camera",
     aliases: ["camera", "movie"],
+    formerNames: ["Video"],
     tags: ["record", "film", "camcorder"],
   }),
   icon("volume-high.svg", "Media", {
@@ -410,6 +415,7 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
   }),
   icon("weight.svg", "Sports", {
     name: "Dumbbell",
+    formerNames: ["Weight"],
     tags: ["fitness", "exercise", "gym", "weightlifting", "scale"],
   }),
 ]);

@@ -392,11 +392,13 @@ colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
   since a Lucide icon named like a Zen icon is now intended.
 - Names: Codex agents audited all 1,868 icons in six slices (names, aliases, search
   words, categories). Lucide changes live in `data/lucide-overrides.json` (one icon a
-  line; 1,715 icons, 236 renamed), applied by the generator, which rejects unknown ids,
+  line; 1,715 icons, 237 renamed), applied by the generator, which rejects unknown ids,
   search words Lucide doesn't have, names not in Title Case and two Lucide icons with
   one name. Zen and Ionicons changes are in their hand-written records
   (`formerNames`, `removeTags`). Ids never change. Lucide's own name (its id words)
-  stays as an alias of a renamed icon, and so do Zen's former names.
+  is a renamed icon's former name, and so is the 0.4.2 name of every renamed Zen
+  icon: records keep `formerNames` (also aliases), and a search for one ranks the icon
+  as its name would ("celebration" finds Party Popper first).
 - One Title Case rule for every name (`titleCaseName` in the generator): each word
   capitalised; a/an/the/and/or/of/in/on/to/from/with/for/at/by lower case unless first
   or last ("Log In", "Picture-in-Picture"); the rest of a word is kept, so acronyms stay.
@@ -404,12 +406,30 @@ colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
   favourite/favorite, centre/center, grey/gray, organise/organize); a hyphenated or
   apostrophised name also matches as one word (Wi-Fi as `wifi`); and
   `ZenIconSynonyms.mjs` lists everyday synonym groups (bin/trash/garbage,
-  couch/sofa, mobile/smartphone, aeroplane/airplane, ...). A query that is another
-  name for an icon's whole name scores 8,000 (between an exact alias and a name that
-  contains the query), a synonym of a name word 900 and of a search word 550.
-  Categories don't trigger synonyms. Words with two meanings (bolt, tablet, mouse,
-  cell) are added to the right icons instead.
-- Tests: `icon-names.test.mjs` (Title Case, no repeated name within a set, old names
+  couch/sofa, mobile/smartphone, aeroplane/airplane, ...). After the Codex review:
+  - An icon joins a group only by what it is called: its name, a former name or an
+    alias; an emoji by its name only, since its aliases are its tags. Search words and
+    category aliases never bring in synonyms (a lamp tagged "home" isn't a house; the
+    Finance alias "money" no longer makes every Finance icon match "cash").
+  - Words with two meanings are one-way (`~tv`, `~pound`, `~group`, `~cloud`, `~chain`,
+    `~graph`, `~place`, `~print`, `~cut`, `~cart`, `~trolley`): typing one finds the
+    group, but an icon called by it doesn't join. `OTHER_MEANINGS` lists names whose
+    words mean something else ("hot dog", "paw print", "QR code", "bell pepper", ...).
+    Others (bolt, tablet, mouse, cell, telly on the TV icons) are added to the right
+    icons directly.
+  - Ranking: each query word matches directly (name, alias or search word), through a
+    synonym, or partly (a prefix or part of a word). Results sort by the weakest word,
+    then by score, so a synonym-only match never outranks a direct one but still beats
+    a bare prefix ("bin" finds Trash before Binary). While searching, synonym-only
+    matches get category groups of their own after the direct ones (marked "Other
+    Names" when the category also has direct matches), so the picker's grouping can't
+    pull them ahead either.
+  - Lucide trash icons are in Files, with Zen's Trash and Shredder (the `trash` search
+    showed Shredder before Lucide Trash).
+- Tests: `search-vs-0.4.2.test.mjs` compares the picker positions of 112 queries (the
+  108 below and the review's) with 0.4.2's (`fixtures/ranks-0.4.2.json`, made by
+  `picker-ranks.mjs` from the 0.4.2 source): none may be lower, except colour/color by
+  one place (Lucide's Baseline is now named Text Colour). `icon-names.test.mjs` (Title Case, no repeated name within a set, old names
   find renamed icons, the coordinator's queries, spelling pairs, a spot check per audit
   slice, the generated catalogue matches the overrides) and `discoverability.test.mjs`
   (108 everyday queries, read in the picker model's own grouped order: each icon among

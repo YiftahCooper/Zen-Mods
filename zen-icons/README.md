@@ -24,7 +24,7 @@ pictures. Zen Icons are Zen's own 86 solid icons plus 8 in the same style that A
 users will know and Zen lacks: server, calendar, bandage, receipt, thumbs up, train, an
 outline cloud and a single music note (from [Ionicons](https://ionic.io/ionicons), like
 Zen's own). Lucide also has line-style versions of everyday icons in Zen's set, such as
-heart, star, bell, book and globe, so you can choose the solid or the line look.
+heart, star, bell, book and lightning, so you can choose the solid or the line look.
 They are grouped in categories such as Animals or Weather; click a category's heading to
 fold it.
 
@@ -41,10 +41,14 @@ search box, so you can keep typing to search again.
 ### Search
 
 Type in the box at the top. Search finds icons by name and by related words: `camera`
-finds cameras, video cameras and photo icons. Exact names come first, so `heart` shows
-Zen's solid heart and then Lucide's line heart. A name is only a label: search also
+finds cameras, video cameras and photo icons. Results are grouped by category, and the
+group with the best match comes first, so `heart` shows Zen's solid heart and then
+Lucide's line hearts. A group shows all of its category's matches together, so a weaker
+match can come before a better one in a later group. A name is only a label: search also
 knows the other everyday names for things, so `bin` or `rubbish` finds Trash, `couch`
-finds Sofa, `mobile` finds Smartphone and `screw` finds Hex Nut. An icon's old name still
+finds Sofa, `mobile` finds Smartphone and `screw` finds Hex Nut. Icons found only through
+another name come after the rest, in groups marked **Other Names** when their category
+also has direct matches. An icon's old name still
 finds it (`zap`, `nut`), British and American spellings both work (`colour` or `color`,
 `favourite` or `favorite`), and `wifi` finds Wi-Fi. You can also paste an emoji to find
 it. The built-in icons have English names, so search in English; your own pictures can

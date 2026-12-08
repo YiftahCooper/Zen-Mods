@@ -135,3 +135,20 @@ test("spot checks from each audit slice", () => {
     assert.deepEqual(top(query), [id], query);
   }
 });
+
+test("every Zen icon renamed since 0.4.2 keeps its 0.4.2 name as a former name, found first", () => {
+  const NAMES_IN_0_4_2 = {
+    "zen:build": "Build tools", "zen:extension-puzzle": "Extension", "zen:grid-2x2": "2 by 2 grid",
+    "zen:grid-3x3": "3 by 3 grid", "zen:logo-usd": "US dollar", "zen:music": "Music",
+    "zen:nuclear": "Nuclear", "zen:school": "School", "zen:squares": "Squares",
+    "zen:stats-chart": "Statistics chart", "zen:tada": "Celebration", "zen:video": "Video",
+    "zen:weight": "Weight", "zen:musical-note": "Musical note",
+  };
+  for (const record of ZEN_SET) {
+    const old = NAMES_IN_0_4_2[record.id];
+    if (!old) continue;
+    assert.ok(record.formerNames?.includes(normalizeSearchText(old)), record.id);
+    assert.equal(top(old)[0], record.id, `"${old}" finds ${record.id} first`);
+  }
+  assert.equal(ZEN_SET.filter((record) => NAMES_IN_0_4_2[record.id]).length, 14);
+});

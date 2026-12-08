@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import {canonicalCategoryName, categoryKey} from './ZenIconCategories.mjs';
-import {SYNONYM_GROUPS} from './ZenIconSynonyms.mjs';
+import {OTHER_MEANINGS, SYNONYM_GROUPS} from './ZenIconSynonyms.mjs';
 
 export const ICON_PROVIDERS = Object.freeze([
   "emoji",
@@ -51,6 +51,8 @@ export function createIconRecord(record) {
   const idPrefix = `${record.provider}:`;
   const aliases = normalizeList(record.aliases);
   const tags = normalizeList(record.tags);
+  // Names the icon had before (0.4.3): found like its name.
+  const formerNames = normalizeList(record.formerNames);
   const categories = unique(
     (record.categories ?? []).map((category) => String(category).trim()),
   );
@@ -81,6 +83,7 @@ export function createIconRecord(record) {
     searchTokens,
     ...(record.pack ? { pack: String(record.pack) } : {}),
     ...(record.path ? { path: String(record.path) } : {}),
+    ...(formerNames.length ? { formerNames } : {}),
     ...(record.lucideEquivalentIds?.length
       ? { lucideEquivalentIds: unique(record.lucideEquivalentIds) }
       : {}),
@@ -113,21 +116,39 @@ const joinedName = (text) =>
       .replace(/(\p{L})[-'\u2019](?=\p{L})/gu, "$1"),
   );
 
-// Each word or phrase of a synonym group, mapped to its whole group.
+// Each word or phrase of a synonym group, mapped to its whole group. A word
+// marked "~" is one-way: it finds the group, but an icon called by it doesn't
+// join the group ("group" finds Users, but Lucide's Group, a grouping symbol,
+// isn't found by "people").
 const SYNONYMS = new Map();
 for (const group of SYNONYM_GROUPS) {
-  const members = group.map((word) => spelling(normalizeSearchText(word)));
-  for (const member of members) {
-    SYNONYMS.set(member, [...(SYNONYMS.get(member) ?? []), ...members]);
+  const members = group.map((word) => ({
+    word: spelling(normalizeSearchText(word.replace(/^~/, ""))),
+    oneWay: word.startsWith("~"),
+  }));
+  const words = members.map((member) => member.word);
+  for (const { word, oneWay } of members) {
+    if (!oneWay) SYNONYMS.set(word, [...(SYNONYMS.get(word) ?? []), ...words]);
   }
 }
+// Phrases whose words mean something else ("hot dog", "paw print"): their
+// words don't bring in synonyms.
+const OTHER_MEANING_PATTERNS = OTHER_MEANINGS.map(
+  (phrase) => new RegExp(`(^| )${spelling(normalizeSearchText(phrase))}( |$)`, "g"),
+);
+const withoutOtherMeanings = (text) =>
+  OTHER_MEANING_PATTERNS.reduce((value, pattern) => value.replace(pattern, " "), text)
+    .replace(/\s+/g, " ")
+    .trim();
 
-// The other names for what an icon shows: every synonym of a word or phrase
-// in its name, aliases or search words that it doesn't already have. A
-// one-word synonym is matched as a word; a phrase ("magnifying glass") only
-// as the whole query, so "glass" alone doesn't find the search icons.
-function synonymsOf(phrases, words) {
-  const own = new Set([...phrases, ...words]);
+// The other names for what an icon is called: every synonym of its name, a
+// former name or an alias (for an emoji, its name only: its aliases are its
+// search words). Search words never bring in synonyms: a lamp tagged "home"
+// isn't a house, and the punch emoji tagged "pound" isn't money. A one-word
+// synonym is matched as a word; a phrase ("magnifying glass") only as the
+// whole query, so "glass" alone doesn't find the search icons.
+function synonymsOf(phrases) {
+  const own = new Set([...phrases, ...phrases.flatMap(tokenizeSearchText)]);
   const found = new Set();
   for (const key of own) {
     for (const member of SYNONYMS.get(key) ?? []) {
@@ -150,10 +171,14 @@ function indexedRecord(record) {
   const aliases = record.aliases.map((alias) =>
     spelling(normalizeSearchText(alias)),
   );
+  const formerNames = (record.formerNames ?? []).map((former) =>
+    spelling(normalizeSearchText(former)),
+  );
   const value = {
     name,
     joined,
     aliases,
+    formerNames,
     nameTokens: unique([
       ...tokenizeSearchText(name),
       ...tokenizeSearchText(joined),
@@ -167,76 +192,72 @@ function indexedRecord(record) {
     pack: normalizeSearchText(record.pack),
     path: normalizeSearchText(record.path),
   };
-  // A category is no word for what one icon shows: "Home" would make every
-  // icon in it a house.
-  const categories = new Set(
-    record.categories.map((category) => spelling(normalizeSearchText(category))),
-  );
-  const tags = record.tags
-    .map((tag) => spelling(normalizeSearchText(tag)))
-    .filter((tag) => !categories.has(tag));
-  // Synonyms of the name and aliases rank like the name ("bin" finds Trash
-  // before Binary); synonyms of other search words rank like those words.
-  const named = synonymsOf(
-    [name, joined, ...aliases],
-    [...value.nameTokens, ...value.aliasTokens],
-  );
-  const tagged = synonymsOf(
-    [name, joined, ...aliases, ...tags],
-    [
-      ...value.nameTokens,
-      ...value.aliasTokens,
-      ...tags.flatMap(tokenizeSearchText),
-    ],
-  );
+  const called = unique([
+    name,
+    joined,
+    ...formerNames,
+    ...(record.provider === "emoji" ? [] : aliases),
+  ]);
+  const named = synonymsOf(unique(called.map(withoutOtherMeanings)));
   // Other names for the whole name or a whole alias: "bin" for Trash.
   value.wholeNameSynonyms = unique(
-    [name, joined, ...aliases].flatMap((phrase) => SYNONYMS.get(phrase) ?? []),
+    called.flatMap((phrase) => SYNONYMS.get(phrase) ?? []),
   );
-  value.nameSynonymTokens = named.words;
-  value.nameSynonymPhrases = named.phrases;
-  value.synonymTokens = tagged.words;
-  value.synonymPhrases = tagged.phrases;
+  value.synonymTokens = named.words;
+  value.synonymPhrases = named.phrases;
   searchIndex.set(record, value);
   return value;
 }
 
+// How a query word matched, best first. Results are ranked by the weakest
+// word of the query, then by score, so a match reached only through another
+// name (a synonym) never outranks one that has the word itself as a name or
+// search word: "love" lists every icon tagged "love" before those tagged
+// only "heart". A synonym still beats a bare prefix: "bin" lists the bins
+// before Binary.
+const DIRECT = 2;
+const SYNONYM = 1;
+const PARTIAL = 0;
+
 function scoreRecord(record, normalizedQuery, queryTerms) {
   if (!queryTerms.length) {
-    return { score: 0, matchedTerms: 0 };
+    return { score: 0, matchedTerms: 0, level: DIRECT };
   }
 
   const {
     name,
     joined,
     aliases,
+    formerNames,
     nameTokens,
     aliasTokens,
     categoryTagTokens,
     searchTokens,
     wholeNameSynonyms,
-    nameSynonymTokens,
-    nameSynonymPhrases,
     synonymTokens,
     synonymPhrases,
     id,
     pack,
     path,
   } = indexedRecord(record);
-  const queryIsNameSynonym = nameSynonymPhrases.includes(normalizedQuery);
   const queryIsSynonym = synonymPhrases.includes(normalizedQuery);
   let score = 0;
   let matchedTerms = 0;
+  let level = DIRECT;
 
   // An icon named exactly what was typed beats one that only has it as a tag
-  // (many emoji are tagged "star" or "heart").
-  if (name === normalizedQuery || joined === normalizedQuery) {
+  // (many emoji are tagged "star" or "heart"). A former name counts as the
+  // name: "celebration" still finds Party Popper first.
+  if (
+    name === normalizedQuery ||
+    joined === normalizedQuery ||
+    formerNames.includes(normalizedQuery)
+  ) {
     score += 12000;
   } else if (aliases.includes(normalizedQuery)) {
     score += 10000;
   } else if (wholeNameSynonyms.includes(normalizedQuery)) {
-    // The query is another name for what the icon shows: "bin" for Trash
-    // comes before Binary, which only starts with it.
+    // The query is another name for what the icon shows: "bin" for Trash.
     score += 8000;
   } else if (
     name.includes(normalizedQuery) ||
@@ -247,20 +268,21 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
 
   for (const term of queryTerms) {
     let termScore = 0;
+    let termLevel = DIRECT;
     if (nameTokens.includes(term) || aliasTokens.includes(term)) {
       termScore = 1000;
-    } else if (nameSynonymTokens.includes(term) || queryIsNameSynonym) {
-      // Another name for what the icon shows (ZenIconSynonyms.mjs).
+    } else if (categoryTagTokens.includes(term)) {
+      termScore = 600;
+    } else if (synonymTokens.includes(term) || queryIsSynonym) {
+      // Another name for what the icon is called (ZenIconSynonyms.mjs).
       termScore = 900;
+      termLevel = SYNONYM;
     } else if (
       nameTokens.some((token) => token.startsWith(term)) ||
       aliasTokens.some((token) => token.startsWith(term))
     ) {
       termScore = 800;
-    } else if (categoryTagTokens.includes(term)) {
-      termScore = 600;
-    } else if (synonymTokens.includes(term) || queryIsSynonym) {
-      termScore = 550;
+      termLevel = PARTIAL;
     } else if (
       searchTokens.some((token) => token.includes(term)) ||
       id.includes(term) ||
@@ -268,14 +290,16 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
       path.includes(term)
     ) {
       termScore = 250;
+      termLevel = PARTIAL;
     }
     if (termScore) {
       matchedTerms++;
       score += termScore;
+      level = Math.min(level, termLevel);
     }
   }
 
-  return { score, matchedTerms };
+  return { score, matchedTerms, level };
 }
 
 // Variation selectors (text/emoji style) and skin tones do not change which
@@ -326,14 +350,21 @@ function searchBySymbol(records, symbol, providers) {
     .map((result) => result.record);
 }
 
-export function searchIconRecords(
+export function searchIconRecords(records, query, options = {}) {
+  return rankIconRecords(records, query, options).map((result) => result.record);
+}
+
+// The search results, best first, each with how it matched: "synonym" when
+// the query (or one of its words) was found only through another name.
+function rankIconRecords(
   records,
   query,
   { providers = new Set(ICON_PROVIDERS) } = {},
 ) {
+  const bySymbol = (found) => found.map((record) => ({ record, synonym: false }));
   const symbol = String(query ?? "").slice(0, MAX_QUERY_LENGTH).trim();
   if (symbol && isEmojiQuery(symbol)) {
-    return searchBySymbol(records, symbol, providers);
+    return bySymbol(searchBySymbol(records, symbol, providers));
   }
   const normalizedQuery = spelling(normalizeSearchText(symbol));
   const queryTerms = [...new Set(tokenizeSearchText(normalizedQuery))].slice(
@@ -341,7 +372,7 @@ export function searchIconRecords(
     MAX_QUERY_TERMS,
   );
   if (!queryTerms.length && symbol) {
-    return searchBySymbol(records, symbol, providers);
+    return bySymbol(searchBySymbol(records, symbol, providers));
   }
 
   return records
@@ -355,6 +386,7 @@ export function searchIconRecords(
     .sort(
       (a, b) =>
         b.matchedTerms - a.matchedTerms ||
+        b.level - a.level ||
         b.score - a.score ||
         (PROVIDER_ORDER.get(a.record.provider) ?? 99) -
           (PROVIDER_ORDER.get(b.record.provider) ?? 99) ||
@@ -362,35 +394,39 @@ export function searchIconRecords(
         a.index - b.index ||
         a.record.id.localeCompare(b.record.id),
     )
-    .map((result) => result.record);
+    .map((result) => ({ record: result.record, synonym: result.level === SYNONYM }));
 }
 
 export function groupIconRecords(records, options = {}) {
   const query = options.query ?? "";
-  const filteredRecords = searchIconRecords(records, query, {
+  const results = rankIconRecords(records, query, {
     providers: options.providers ?? new Set(ICON_PROVIDERS),
   });
   // Search results arrive best first. A group is created at its best match,
   // so while searching the groups keep that order and the closest matches
   // (an icon named exactly what was typed) come first. Without a search the
-  // groups are listed alphabetically.
+  // groups are listed alphabetically. Matches found only through another
+  // name (a synonym) get groups of their own, after the direct matches, so
+  // they never push a direct match further down: "love" shows the icons
+  // tagged "love" before the heart emoji found through "heart". Such a group
+  // is marked "synonyms"; its category can then appear twice.
   const searching = String(query).trim() !== "";
   const groups = new Map();
+  const names = [];
 
-  for (const record of filteredRecords) {
-    const category = canonicalCategoryName(record.categories[0], [...groups.keys()]);
-    if (!groups.has(category)) {
-      groups.set(category, []);
+  for (const { record, synonym } of results) {
+    const category = canonicalCategoryName(record.categories[0], names);
+    if (!names.includes(category)) names.push(category);
+    const key = `${synonym && searching ? "synonyms:" : ""}${category}`;
+    if (!groups.has(key)) {
+      groups.set(key, { category, records: [], ...(synonym && searching ? { synonyms: true } : {}) });
     }
-    groups.get(category).push(record);
+    groups.get(key).records.push(record);
   }
 
-  const entries = [...groups];
+  const entries = [...groups.values()].map((group) => [group.category, group]);
   if (searching) {
-    return entries.map(([category, groupRecords]) => ({
-      category,
-      records: groupRecords,
-    }));
+    return entries.map(([, group]) => group);
   }
   return entries
     .sort(([left], [right]) =>
@@ -399,8 +435,5 @@ export function groupIconRecords(records, options = {}) {
         numeric: true,
       }),
     )
-    .map(([category, groupRecords]) => ({
-      category,
-      records: groupRecords,
-    }));
+    .map(([, group]) => group);
 }

@@ -7,9 +7,15 @@ Checks, each asserted (exit 1 on any failure):
     name, an old name, another everyday name, a spelling variant;
   - Lucide's code and rss stay hidden; restored Lucide icons (heart, star, globe, earth,
     bolt, music, brush, gamepad-2) are listed and draw in the picker (ink in the tile);
-  - Lucide's heart, put on a tab, is that tab's image (its display-lucide copy) and draws.
+  - Lucide's heart, put on a tab, is that tab's image (its display-lucide copy) and draws;
+  - the Codex review's searches (8 Dec 2026): celebration, love, cash, sterling, telly,
+    trash and right arrow signpost find their icon first (Lucide Trash second, after
+    Zen's; Zen's heart second for "love", after Clover, as in 0.4.2), "sterling" shows no punch emoji, "telly" no Tuvalu flag, "cash" no Bar
+    Chart, and "love" puts the heart emoji found through "heart" in an "Other Names"
+    group after the direct matches.
 
-Pictures go to <out>/ (picker-heart.png, picker-bin.png, tab-heart.png, restored.png).
+Pictures go to <out>/ (picker-heart.png, picker-bin.png, picker-love-other-names.png,
+tab-heart.png, restored.png).
 Run from a Linux/WSL checkout after publishing the build to zen-icons/ (numpy needed):
 
     python3 development/zen-icons/tests/native/icon_names_linux.py <out folder>
@@ -38,6 +44,20 @@ FIRST = {
     'colour': ('zen:palette', 2),
     'mobile': ('lucide:smartphone', 3),
     'aeroplane': ('zen:airplane', 1),
+    'celebration': ('zen:tada', 1),
+    # Second, as in 0.4.2: Clover's Nature group comes before Symbols.
+    'love': ('zen:heart', 2),
+    'cash': ('zen:coins', 1),
+    'sterling': ('lucide:pound-sterling', 1),
+    'telly': ('lucide:tv', 1),
+    'trash': ('lucide:trash', 2),
+    'right arrow signpost': ('lucide:milestone', 1),
+}
+# query -> ids that must not be found at all (another meaning of a word)
+ABSENT = {
+    'sterling': ['emoji:u-1f44a'],
+    'telly': ['emoji:u-1f1f9-1f1fb'],
+    'cash': ['zen:stats-chart'],
 }
 RESTORED = ['heart', 'star', 'globe', 'earth', 'bolt', 'music', 'brush', 'gamepad-2']
 failed = []
@@ -62,6 +82,7 @@ def run(s, js, z, out):
           icons: all.filter(b => b.dataset.provider !== 'emoji').slice(0, 6)
             .map(b => b.dataset.iconId + '=' + b.title.split(' —')[0]),
           emojiBefore: all.findIndex(b => b.dataset.provider !== 'emoji'),
+          ids: all.map(b => b.dataset.iconId),
         };
       }
       const hidden = {};
@@ -71,6 +92,11 @@ def run(s, js, z, out):
       }
       await T.search('bin');
       return {first, hidden, rect: T.rect(T.root())};''', FIRST)
+    for q in r['first']:
+        ids = r['first'][q].pop('ids')
+        r['first'][q]['count'] = len(ids)
+        for absent in ABSENT.get(q, []):
+            check(f'"{q}" does not find {absent}', absent not in ids, ids[:12])
     print(json.dumps(r, ensure_ascii=False), flush=True)
     s.grab(out / 'picker-bin.png', crop=rs.pad(r['rect']))
     for q, (want, n) in FIRST.items():
@@ -98,6 +124,22 @@ def run(s, js, z, out):
       await T.search('heart');
       return {rect: T.rect(T.root())};''')
     s.grab(out / 'picker-heart.png', crop=rs.pad(r['rect']))
+
+    # "love": the emoji found only through "heart" come after the direct matches,
+    # under their category marked "Other Names".
+    r = js('''
+      await T.search('love');
+      const headers = [...T.root().querySelectorAll('.zen-icons-group-header')].map(h => h.textContent.trim());
+      const other = [...T.root().querySelectorAll('.zen-icons-group-header')].find(h => h.textContent.includes('Other Names'));
+      other?.scrollIntoView({block: 'center'}); await sleep(400);
+      return {headers, rect: T.rect(T.root())};''')
+    print(json.dumps(r, ensure_ascii=False), flush=True)
+    s.grab(out / 'picker-love-other-names.png', crop=rs.pad(r['rect']))
+    h = r['headers']
+    first_other = next((i for i, t in enumerate(h) if 'Other Names' in t), -1)
+    symbols = next((i for i, t in enumerate(h) if 'Symbols (' in t), -1)
+    check('"love": an "Other Names" group comes after the Symbols group with Zen\'s heart',
+          first_other > symbols >= 0, h)
     js('await T.closeMenus(); return true;')
 
     r = js('''

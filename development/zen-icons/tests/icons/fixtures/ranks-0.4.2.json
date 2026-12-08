@@ -1,0 +1,1488 @@
+{
+ "bin": {
+  "id": "zen:trash",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "zen:trash",
+   "lucide:binary",
+   "lucide:binoculars"
+  ],
+  "tabFirst": [
+   "emoji:u-1f6ae",
+   "zen:trash",
+   "lucide:binary"
+  ]
+ },
+ "rubbish": {
+  "id": "lucide:trash",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "garbage": {
+  "id": "lucide:trash-2",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-1f5d1-fe0f"
+  ]
+ },
+ "waste": {
+  "id": "zen:trash",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:biohazard",
+   "lucide:shredder"
+  ],
+  "tabFirst": [
+   "emoji:u-1f5d1-fe0f",
+   "lucide:biohazard",
+   "lucide:shredder"
+  ]
+ },
+ "aeroplane": {
+  "id": "zen:airplane",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:send",
+   "lucide:send-horizontal"
+  ],
+  "tabFirst": [
+   "emoji:u-2708-fe0f",
+   "emoji:u-1f6e9-fe0f",
+   "emoji:u-1f6eb"
+  ]
+ },
+ "aircraft": {
+  "id": "lucide:plane",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:helicopter"
+  ],
+  "tabFirst": [
+   "lucide:helicopter"
+  ]
+ },
+ "flight": {
+  "id": "zen:airplane",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "zen:airplane",
+   "lucide:tickets-plane",
+   "lucide:drone"
+  ],
+  "tabFirst": [
+   "emoji:u-1fab6",
+   "zen:airplane",
+   "lucide:tickets-plane"
+  ]
+ },
+ "jet": {
+  "id": "lucide:plane",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-2708-fe0f"
+  ]
+ },
+ "spanner": {
+  "id": "zen:build",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:wrench-off"
+  ],
+  "tabFirst": [
+   "emoji:u-1f6e0-fe0f",
+   "emoji:u-1f527",
+   "lucide:wrench-off"
+  ]
+ },
+ "couch": {
+  "id": "lucide:sofa",
+  "folder": 2,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:armchair",
+   "lucide:sofa"
+  ],
+  "tabFirst": [
+   "emoji:u-1f6cb-fe0f",
+   "lucide:armchair",
+   "lucide:sofa"
+  ]
+ },
+ "settee": {
+  "id": "lucide:sofa",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "mobile": {
+  "id": "lucide:smartphone",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:arrow-down-up",
+   "lucide:arrow-up-down",
+   "lucide:caravan"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4f1",
+   "emoji:u-1f4f2",
+   "emoji:u-1f4f5"
+  ]
+ },
+ "cell phone": {
+  "id": "lucide:smartphone",
+  "folder": 3,
+  "tab": 17,
+  "folderFirst": [
+   "lucide:card-sim",
+   "lucide:monitor-smartphone",
+   "lucide:smartphone"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4f1",
+   "emoji:u-1f4f2",
+   "emoji:u-260e-fe0f"
+  ]
+ },
+ "cellphone": {
+  "id": "lucide:smartphone",
+  "folder": 3,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:card-sim",
+   "lucide:monitor-smartphone",
+   "lucide:smartphone"
+  ],
+  "tabFirst": [
+   "lucide:card-sim",
+   "lucide:monitor-smartphone",
+   "lucide:smartphone"
+  ]
+ },
+ "cell": {
+  "id": "lucide:smartphone",
+  "folder": 19,
+  "tab": 25,
+  "folderFirst": [
+   "lucide:table-cells-merge",
+   "lucide:table-cells-split",
+   "lucide:columns-4"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4f1",
+   "emoji:u-1f4f2",
+   "emoji:u-1f4f5"
+  ]
+ },
+ "telephone": {
+  "id": "zen:call",
+  "folder": 1,
+  "tab": 9,
+  "folderFirst": [
+   "zen:call",
+   "lucide:headset"
+  ],
+  "tabFirst": [
+   "emoji:u-260e-fe0f",
+   "emoji:u-1f4f1",
+   "emoji:u-1f4f2"
+  ]
+ },
+ "handset": {
+  "id": "zen:call",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "telly": {
+  "id": "lucide:tv",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "television": {
+  "id": "lucide:tv",
+  "folder": 4,
+  "tab": 5,
+  "folderFirst": [
+   "lucide:antenna",
+   "lucide:cable",
+   "lucide:clapperboard"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4fa-fe0f",
+   "lucide:antenna",
+   "lucide:cable"
+  ]
+ },
+ "lorry": {
+  "id": "lucide:truck",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "lucide:truck",
+   "lucide:truck-electric",
+   "lucide:van"
+  ],
+  "tabFirst": [
+   "emoji:u-1f69b",
+   "lucide:truck",
+   "lucide:truck-electric"
+  ]
+ },
+ "cab": {
+  "id": "lucide:car-taxi-front",
+  "folder": 4,
+  "tab": 13,
+  "folderFirst": [
+   "lucide:cable",
+   "lucide:tv",
+   "lucide:cable-car"
+  ],
+  "tabFirst": [
+   "emoji:u-1f695",
+   "emoji:u-1f696",
+   "emoji:u-1f682"
+  ]
+ },
+ "motorbike": {
+  "id": "lucide:motorbike",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:motorbike"
+  ],
+  "tabFirst": [
+   "lucide:motorbike"
+  ]
+ },
+ "bicycle": {
+  "id": "lucide:bike",
+  "folder": 1,
+  "tab": 9,
+  "folderFirst": [
+   "lucide:bike"
+  ],
+  "tabFirst": [
+   "emoji:u-1f6b2-fe0f",
+   "emoji:u-1f6b4",
+   "emoji:u-1f6b4-200d-2642-fe0f"
+  ]
+ },
+ "underground": {
+  "id": "zen:train",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:square-m",
+   "lucide:train-front",
+   "lucide:train-front-tunnel"
+  ],
+  "tabFirst": [
+   "lucide:square-m",
+   "lucide:train-front",
+   "lucide:train-front-tunnel"
+  ]
+ },
+ "metro": {
+  "id": "zen:train",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "zen:train",
+   "lucide:metronome",
+   "lucide:square-m"
+  ],
+  "tabFirst": [
+   "emoji:u-1f687-fe0f",
+   "zen:train",
+   "lucide:metronome"
+  ]
+ },
+ "boat": {
+  "id": "lucide:ship",
+  "folder": 2,
+  "tab": 11,
+  "folderFirst": [
+   "lucide:sailboat",
+   "lucide:ship",
+   "lucide:ship-wheel"
+  ],
+  "tabFirst": [
+   "emoji:u-1f6a3",
+   "emoji:u-1f6a3-200d-2642-fe0f",
+   "emoji:u-1f6a3-200d-2640-fe0f"
+  ]
+ },
+ "suitcase": {
+  "id": "lucide:luggage",
+  "folder": 3,
+  "tab": 4,
+  "folderFirst": [
+   "lucide:baggage-claim",
+   "lucide:briefcase-conveyor-belt",
+   "lucide:luggage"
+  ],
+  "tabFirst": [
+   "emoji:u-1f9f3",
+   "lucide:baggage-claim",
+   "lucide:briefcase-conveyor-belt"
+  ]
+ },
+ "world": {
+  "id": "lucide:earth",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "zen:planet",
+   "lucide:earth-lock",
+   "lucide:globe-lock"
+  ],
+  "tabFirst": [
+   "emoji:u-1f30d-fe0f",
+   "emoji:u-1f30e-fe0f",
+   "emoji:u-1f30f-fe0f"
+  ]
+ },
+ "planet": {
+  "id": "zen:planet",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:planet",
+   "lucide:eclipse",
+   "lucide:globe-off"
+  ],
+  "tabFirst": [
+   "zen:planet",
+   "emoji:u-1fa90",
+   "lucide:eclipse"
+  ]
+ },
+ "bolt": {
+  "id": "lucide:bolt",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "zen:lightning",
+   "lucide:cloud-lightning"
+  ],
+  "tabFirst": [
+   "emoji:u-1f529",
+   "zen:lightning",
+   "lucide:cloud-lightning"
+  ]
+ },
+ "nut": {
+  "id": "lucide:bolt",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:nut",
+   "lucide:nut-off",
+   "lucide:donut"
+  ],
+  "tabFirst": [
+   "lucide:nut",
+   "emoji:u-1f95c",
+   "lucide:nut-off"
+  ]
+ },
+ "screw": {
+  "id": "lucide:bolt",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:inspection-panel",
+   "lucide:pocket-knife"
+  ],
+  "tabFirst": [
+   "emoji:u-1fa9b",
+   "lucide:inspection-panel",
+   "lucide:pocket-knife"
+  ]
+ },
+ "fastener": {
+  "id": "lucide:bolt",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "hardware": {
+  "id": "lucide:bolt",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:hard-drive",
+   "lucide:toolbox"
+  ],
+  "tabFirst": [
+   "lucide:hard-drive",
+   "lucide:toolbox"
+  ]
+ },
+ "thunderbolt": {
+  "id": "zen:lightning",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-26a1-fe0f"
+  ]
+ },
+ "torch": {
+  "id": "lucide:flashlight",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "lucide:flashlight",
+   "lucide:flashlight-off"
+  ],
+  "tabFirst": [
+   "emoji:u-1f526",
+   "lucide:flashlight",
+   "lucide:flashlight-off"
+  ]
+ },
+ "biscuit": {
+  "id": "lucide:cookie",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:cookie"
+  ],
+  "tabFirst": [
+   "lucide:cookie"
+  ]
+ },
+ "sweets": {
+  "id": "lucide:candy",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "puppy": {
+  "id": "lucide:dog",
+  "folder": 1,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:dog"
+  ],
+  "tabFirst": [
+   "emoji:u-1f97a",
+   "emoji:u-1f436",
+   "lucide:dog"
+  ]
+ },
+ "kitten": {
+  "id": "lucide:cat",
+  "folder": 1,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:cat"
+  ],
+  "tabFirst": [
+   "emoji:u-1f431",
+   "emoji:u-1f408-fe0f",
+   "lucide:cat"
+  ]
+ },
+ "bunny": {
+  "id": "lucide:rabbit",
+  "folder": 1,
+  "tab": 6,
+  "folderFirst": [
+   "lucide:rabbit"
+  ],
+  "tabFirst": [
+   "emoji:u-1f46f",
+   "emoji:u-1f46f-200d-2642-fe0f",
+   "emoji:u-1f46f-200d-2640-fe0f"
+  ]
+ },
+ "insect": {
+  "id": "zen:bug",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:bug-off",
+   "lucide:bug-play",
+   "lucide:snail"
+  ],
+  "tabFirst": [
+   "emoji:u-1f98b",
+   "emoji:u-1f41b",
+   "emoji:u-1f41c"
+  ]
+ },
+ "email": {
+  "id": "zen:mail",
+  "folder": 1,
+  "tab": 7,
+  "folderFirst": [
+   "zen:mail",
+   "lucide:voicemail",
+   "lucide:at-sign"
+  ],
+  "tabFirst": [
+   "emoji:u-2709-fe0f",
+   "emoji:u-1f4e7",
+   "emoji:u-1f4e8"
+  ]
+ },
+ "envelope": {
+  "id": "lucide:mail",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:mail-badge"
+  ],
+  "tabFirst": [
+   "emoji:u-2709-fe0f",
+   "emoji:u-1f4e8",
+   "emoji:u-1f4e9"
+  ]
+ },
+ "speech bubble": {
+  "id": "zen:chat",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:message-circle-check",
+   "lucide:message-circle-dashed",
+   "lucide:message-circle-heart"
+  ],
+  "tabFirst": [
+   "emoji:u-1f441-fe0f-200d-1f5e8-fe0f",
+   "emoji:u-1f5e8-fe0f",
+   "emoji:u-1f4ac"
+  ]
+ },
+ "conversation": {
+  "id": "zen:chat",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:chat",
+   "lucide:message-circle-check",
+   "lucide:message-circle-dashed"
+  ],
+  "tabFirst": [
+   "zen:chat",
+   "lucide:message-circle-check",
+   "lucide:message-circle-dashed"
+  ]
+ },
+ "notification": {
+  "id": "zen:bell",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:bell",
+   "lucide:megaphone-off",
+   "lucide:bell-check"
+  ],
+  "tabFirst": [
+   "zen:bell",
+   "lucide:megaphone-off",
+   "lucide:bell-check"
+  ]
+ },
+ "tick": {
+  "id": "zen:checkbox",
+  "folder": 49,
+  "tab": 5,
+  "folderFirst": [
+   "zen:ticket",
+   "lucide:ticket-check",
+   "lucide:ticket-minus"
+  ],
+  "tabFirst": [
+   "emoji:u-2705-fe0f",
+   "emoji:u-2611-fe0f",
+   "emoji:u-2714-fe0f"
+  ]
+ },
+ "checkmark": {
+  "id": "lucide:check",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-2705-fe0f",
+   "emoji:u-2714-fe0f"
+  ]
+ },
+ "magnifying glass": {
+  "id": "lucide:search",
+  "folder": 1,
+  "tab": 5,
+  "folderFirst": [
+   "lucide:search",
+   "lucide:search-check",
+   "lucide:search-slash"
+  ],
+  "tabFirst": [
+   "emoji:u-1f50d-fe0f",
+   "emoji:u-1f50e",
+   "emoji:u-1f453-fe0f"
+  ]
+ },
+ "find": {
+  "id": "lucide:search",
+  "folder": 15,
+  "tab": 15,
+  "folderFirst": [
+   "lucide:brick-wall-shield",
+   "lucide:shield",
+   "lucide:shield-cog"
+  ],
+  "tabFirst": [
+   "lucide:brick-wall-shield",
+   "lucide:shield",
+   "lucide:shield-cog"
+  ]
+ },
+ "preferences": {
+  "id": "lucide:settings",
+  "folder": 3,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:app-window-mac",
+   "lucide:cog",
+   "lucide:settings"
+  ],
+  "tabFirst": [
+   "lucide:app-window-mac",
+   "lucide:cog",
+   "lucide:settings"
+  ]
+ },
+ "gear": {
+  "id": "lucide:settings",
+  "folder": 3,
+  "tab": 4,
+  "folderFirst": [
+   "lucide:calendar-cog",
+   "lucide:cog",
+   "lucide:settings"
+  ],
+  "tabFirst": [
+   "emoji:u-2699-fe0f",
+   "lucide:calendar-cog",
+   "lucide:cog"
+  ]
+ },
+ "directory": {
+  "id": "zen:folder",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:folder",
+   "lucide:folder-bookmark",
+   "lucide:folder-check"
+  ],
+  "tabFirst": [
+   "zen:folder",
+   "lucide:folder-bookmark",
+   "lucide:folder-check"
+  ]
+ },
+ "document": {
+  "id": "zen:page",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:page",
+   "lucide:file-check",
+   "lucide:file-check-corner"
+  ],
+  "tabFirst": [
+   "zen:page",
+   "lucide:file-check",
+   "lucide:file-check-corner"
+  ]
+ },
+ "picture": {
+  "id": "zen:image",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "zen:image",
+   "lucide:picture-in-picture",
+   "lucide:picture-in-picture-2"
+  ],
+  "tabFirst": [
+   "emoji:u-1f5bc-fe0f",
+   "zen:image",
+   "lucide:picture-in-picture"
+  ]
+ },
+ "photograph": {
+  "id": "lucide:image",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:album",
+   "lucide:aperture",
+   "lucide:book-image"
+  ],
+  "tabFirst": [
+   "lucide:album",
+   "lucide:aperture",
+   "lucide:book-image"
+  ]
+ },
+ "movie": {
+  "id": "zen:video",
+  "folder": 1,
+  "tab": 7,
+  "folderFirst": [
+   "zen:video",
+   "lucide:clapperboard",
+   "lucide:file-play"
+  ],
+  "tabFirst": [
+   "emoji:u-1f37f",
+   "emoji:u-1f3a5",
+   "emoji:u-1f39e-fe0f"
+  ]
+ },
+ "cinema": {
+  "id": "lucide:film",
+  "folder": 2,
+  "tab": 6,
+  "folderFirst": [
+   "lucide:clapperboard",
+   "lucide:film",
+   "lucide:projector"
+  ],
+  "tabFirst": [
+   "emoji:u-1f3a6",
+   "emoji:u-1f3a5",
+   "emoji:u-1f39e-fe0f"
+  ]
+ },
+ "home": {
+  "id": "lucide:house",
+  "folder": 8,
+  "tab": 17,
+  "folderFirst": [
+   "zen:bed",
+   "lucide:armchair",
+   "lucide:bath"
+  ],
+  "tabFirst": [
+   "emoji:u-1fab9",
+   "emoji:u-1f6d6",
+   "emoji:u-1f3da-fe0f"
+  ]
+ },
+ "love": {
+  "id": "zen:heart",
+  "folder": 1,
+  "tab": 39,
+  "folderFirst": [
+   "zen:heart",
+   "lucide:clover",
+   "lucide:book-heart"
+  ],
+  "tabFirst": [
+   "emoji:u-1f970",
+   "emoji:u-1f60d",
+   "emoji:u-1f618"
+  ]
+ },
+ "favourite": {
+  "id": "zen:heart",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:book-heart",
+   "lucide:calendar-heart",
+   "lucide:crown"
+  ],
+  "tabFirst": [
+   "lucide:book-heart",
+   "lucide:calendar-heart",
+   "lucide:crown"
+  ]
+ },
+ "favorite": {
+  "id": "zen:star-1",
+  "folder": 2,
+  "tab": 2,
+  "folderFirst": [
+   "zen:heart",
+   "zen:star-1",
+   "zen:bookmark"
+  ],
+  "tabFirst": [
+   "zen:heart",
+   "zen:star-1",
+   "zen:bookmark"
+  ]
+ },
+ "colour": {
+  "id": "zen:palette",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:palette",
+   "lucide:paint-bucket",
+   "lucide:paint-roller"
+  ],
+  "tabFirst": [
+   "zen:palette",
+   "lucide:paint-bucket",
+   "lucide:paint-roller"
+  ]
+ },
+ "color": {
+  "id": "zen:palette",
+  "folder": 1,
+  "tab": 3,
+  "folderFirst": [
+   "zen:palette",
+   "lucide:baseline",
+   "lucide:paint-bucket"
+  ],
+  "tabFirst": [
+   "emoji:u-1f99a",
+   "emoji:u-1f3a8",
+   "zen:palette"
+  ]
+ },
+ "padlock": {
+  "id": "zen:lock-closed",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "dollar": {
+  "id": "zen:logo-usd",
+  "folder": 1,
+  "tab": 6,
+  "folderFirst": [
+   "zen:logo-usd",
+   "lucide:badge-dollar-sign",
+   "lucide:dollar-sign"
+  ],
+  "tabFirst": [
+   "emoji:u-1fa99",
+   "emoji:u-1f4b0-fe0f",
+   "emoji:u-1f4b5"
+  ]
+ },
+ "cash": {
+  "id": "zen:coins",
+  "folder": 1,
+  "tab": 7,
+  "folderFirst": [
+   "zen:coins",
+   "zen:wallet",
+   "lucide:banknote-arrow-down"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4b0-fe0f",
+   "emoji:u-1f4b7",
+   "emoji:u-1f4b8"
+  ]
+ },
+ "present": {
+  "id": "zen:present",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "zen:present",
+   "lucide:presentation",
+   "lucide:gem"
+  ],
+  "tabFirst": [
+   "emoji:u-1f381",
+   "zen:present",
+   "lucide:presentation"
+  ]
+ },
+ "celebration": {
+  "id": "zen:tada",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:tada",
+   "zen:present",
+   "lucide:balloon"
+  ],
+  "tabFirst": [
+   "zen:tada",
+   "zen:present",
+   "lucide:balloon"
+  ]
+ },
+ "prize": {
+  "id": "lucide:trophy",
+  "folder": 4,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:award",
+   "lucide:file-badge",
+   "lucide:medal"
+  ],
+  "tabFirst": [
+   "emoji:u-1f3c6-fe0f",
+   "lucide:medal",
+   "lucide:trophy"
+  ]
+ },
+ "spectacles": {
+  "id": "lucide:glasses",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:glasses",
+   "lucide:hat-glasses"
+  ],
+  "tabFirst": [
+   "lucide:glasses",
+   "lucide:hat-glasses"
+  ]
+ },
+ "parcel": {
+  "id": "lucide:package",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:cuboid",
+   "lucide:land-plot"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4e6-fe0f",
+   "lucide:cuboid",
+   "lucide:land-plot"
+  ]
+ },
+ "wifi": {
+  "id": "lucide:wifi",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:wifi",
+   "lucide:wifi-cog",
+   "lucide:wifi-high"
+  ],
+  "tabFirst": [
+   "lucide:wifi",
+   "lucide:wifi-cog",
+   "lucide:wifi-high"
+  ]
+ },
+ "wireless": {
+  "id": "lucide:wifi",
+  "folder": 2,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:bluetooth",
+   "lucide:wifi",
+   "lucide:wifi-cog"
+  ],
+  "tabFirst": [
+   "emoji:u-1f6dc",
+   "lucide:bluetooth",
+   "lucide:wifi"
+  ]
+ },
+ "headset": {
+  "id": "lucide:headphones",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:headset",
+   "lucide:rectangle-goggles"
+  ],
+  "tabFirst": [
+   "lucide:headset",
+   "lucide:rectangle-goggles"
+  ]
+ },
+ "mic": {
+  "id": "lucide:mic",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:mic",
+   "lucide:mic-audio-lines",
+   "lucide:mic-vocal"
+  ],
+  "tabFirst": [
+   "lucide:mic",
+   "emoji:u-1f399-fe0f",
+   "emoji:u-1f3a4"
+  ]
+ },
+ "restroom": {
+  "id": "lucide:toilet",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-1f6bb",
+   "emoji:u-1f6b9-fe0f",
+   "emoji:u-1f6ba-fe0f"
+  ]
+ },
+ "bathtub": {
+  "id": "lucide:bath",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-1f6c1",
+   "emoji:u-1f6c0"
+  ]
+ },
+ "date": {
+  "id": "zen:calendar",
+  "folder": 1,
+  "tab": 14,
+  "folderFirst": [
+   "zen:calendar",
+   "lucide:calendars",
+   "lucide:cake"
+  ],
+  "tabFirst": [
+   "emoji:u-1f617",
+   "emoji:u-1f61a",
+   "emoji:u-1f619"
+  ]
+ },
+ "agenda": {
+  "id": "zen:calendar",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:calendar"
+  ],
+  "tabFirst": [
+   "zen:calendar"
+  ]
+ },
+ "statistics": {
+  "id": "zen:stats-chart",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:stats-chart",
+   "lucide:chart-area",
+   "lucide:chart-bar"
+  ],
+  "tabFirst": [
+   "zen:stats-chart",
+   "lucide:chart-area",
+   "lucide:chart-bar"
+  ]
+ },
+ "graduation": {
+  "id": "zen:school",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:graduation-cap"
+  ],
+  "tabFirst": [
+   "emoji:u-1f393-fe0f",
+   "lucide:graduation-cap"
+  ]
+ },
+ "espresso": {
+  "id": "zen:cafe",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "burger": {
+  "id": "zen:fast-food",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "zen:fast-food",
+   "lucide:menu",
+   "lucide:square-menu"
+  ],
+  "tabFirst": [
+   "emoji:u-1f354",
+   "zen:fast-food",
+   "emoji:u-1f96c"
+  ]
+ },
+ "silverware": {
+  "id": "zen:cutlery",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:utensils-crossed"
+  ],
+  "tabFirst": [
+   "lucide:utensils-crossed"
+  ]
+ },
+ "medication": {
+  "id": "lucide:pill",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:pill",
+   "lucide:pill-bottle",
+   "lucide:tablets"
+  ],
+  "tabFirst": [
+   "lucide:pill",
+   "lucide:pill-bottle",
+   "lucide:tablets"
+  ]
+ },
+ "clinic": {
+  "id": "lucide:hospital",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:hospital"
+  ],
+  "tabFirst": [
+   "lucide:hospital"
+  ]
+ },
+ "idea": {
+  "id": "zen:globe-1",
+  "folder": 1,
+  "tab": 3,
+  "folderFirst": [
+   "zen:globe-1",
+   "lucide:lightbulb",
+   "lucide:sticky-notes"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4ad",
+   "emoji:u-1f4a1",
+   "zen:globe-1"
+  ]
+ },
+ "jigsaw": {
+  "id": "zen:extension-puzzle",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-1f9e9"
+  ]
+ },
+ "extension": {
+  "id": "zen:extension-puzzle",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:extension-puzzle",
+   "lucide:blocks"
+  ],
+  "tabFirst": [
+   "zen:extension-puzzle",
+   "lucide:blocks"
+  ]
+ },
+ "duplicate": {
+  "id": "zen:squares",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:book-copy",
+   "lucide:copy-check",
+   "lucide:copy-minus"
+  ],
+  "tabFirst": [
+   "lucide:book-copy",
+   "lucide:copy-check",
+   "lucide:copy-minus"
+  ]
+ },
+ "chain": {
+  "id": "lucide:link",
+  "folder": 2,
+  "tab": 4,
+  "folderFirst": [
+   "lucide:container",
+   "lucide:link",
+   "lucide:link-2"
+  ],
+  "tabFirst": [
+   "emoji:u-26d3-fe0f-200d-1f4a5",
+   "emoji:u-26d3-fe0f",
+   "lucide:container"
+  ]
+ },
+ "attachment": {
+  "id": "lucide:paperclip",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:paperclip"
+  ],
+  "tabFirst": [
+   "lucide:paperclip"
+  ]
+ },
+ "database": {
+  "id": "zen:server",
+  "folder": 2,
+  "tab": 2,
+  "folderFirst": [
+   "lucide:database",
+   "zen:server",
+   "lucide:database-arrow-down"
+  ],
+  "tabFirst": [
+   "lucide:database",
+   "zen:server",
+   "lucide:database-arrow-down"
+  ]
+ },
+ "shell": {
+  "id": "zen:terminal",
+  "folder": 2,
+  "tab": 2,
+  "folderFirst": [
+   "lucide:shell",
+   "zen:terminal",
+   "lucide:chevron-right"
+  ],
+  "tabFirst": [
+   "lucide:shell",
+   "zen:terminal",
+   "lucide:chevron-right"
+  ]
+ },
+ "seashell": {
+  "id": "lucide:shell",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": []
+ },
+ "song": {
+  "id": "zen:music",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:music",
+   "zen:musical-note",
+   "lucide:audio-lines"
+  ],
+  "tabFirst": [
+   "zen:music",
+   "zen:musical-note",
+   "lucide:audio-lines"
+  ]
+ },
+ "snowy": {
+  "id": "lucide:snowflake",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-1f328-fe0f"
+  ]
+ },
+ "sunny": {
+  "id": "zen:sun",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [],
+  "tabFirst": [
+   "emoji:u-1f373",
+   "emoji:u-2600-fe0f",
+   "emoji:u-1f31e"
+  ]
+ },
+ "approve": {
+  "id": "zen:thumbs-up",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:thumbs-up"
+  ],
+  "tabFirst": [
+   "zen:thumbs-up"
+  ]
+ },
+ "invoice": {
+  "id": "zen:receipt",
+  "folder": 1,
+  "tab": 2,
+  "folderFirst": [
+   "zen:receipt"
+  ],
+  "tabFirst": [
+   "emoji:u-1f9fe",
+   "zen:receipt"
+  ]
+ },
+ "plaster": {
+  "id": "zen:bandage",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:bandage",
+   "lucide:bandage"
+  ],
+  "tabFirst": [
+   "zen:bandage",
+   "lucide:bandage"
+  ]
+ },
+ "band aid": {
+  "id": "zen:bandage",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "zen:bandage",
+   "lucide:bandage",
+   "lucide:briefcase-medical"
+  ],
+  "tabFirst": [
+   "zen:bandage",
+   "lucide:bandage",
+   "lucide:briefcase-medical"
+  ]
+ },
+ "notebook": {
+  "id": "lucide:notebook",
+  "folder": 1,
+  "tab": 4,
+  "folderFirst": [
+   "lucide:notebook",
+   "lucide:notebook-text",
+   "lucide:notepad-text"
+  ],
+  "tabFirst": [
+   "emoji:u-1f4d3",
+   "emoji:u-1f4d4",
+   "emoji:u-1f4d2"
+  ]
+ },
+ "post-it": {
+  "id": "lucide:sticky-note",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:sticky-note",
+   "lucide:sticky-note-check",
+   "lucide:sticky-note-minus"
+  ],
+  "tabFirst": [
+   "lucide:sticky-note",
+   "lucide:sticky-note-check",
+   "lucide:sticky-note-minus"
+  ]
+ },
+ "computer mouse": {
+  "id": "lucide:mouse",
+  "folder": 2,
+  "tab": 20,
+  "folderFirst": [
+   "lucide:computer",
+   "lucide:mouse",
+   "lucide:mouse-left"
+  ],
+  "tabFirst": [
+   "emoji:u-1f5b1-fe0f",
+   "emoji:u-1f4bb-fe0f",
+   "emoji:u-1f5a5-fe0f"
+  ]
+ },
+ "ipad": {
+  "id": "lucide:tablet",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "lucide:helicopter"
+  ],
+  "tabFirst": [
+   "lucide:helicopter"
+  ]
+ },
+ "sterling": {
+  "id": "lucide:pound-sterling",
+  "folder": 3,
+  "tab": 3,
+  "folderFirst": [
+   "lucide:badge-pound-sterling",
+   "lucide:circle-pound-sterling",
+   "lucide:pound-sterling"
+  ],
+  "tabFirst": [
+   "lucide:badge-pound-sterling",
+   "lucide:circle-pound-sterling",
+   "lucide:pound-sterling"
+  ]
+ },
+ "trash": {
+  "id": "lucide:trash",
+  "folder": null,
+  "tab": null,
+  "folderFirst": [
+   "zen:trash",
+   "lucide:shredder",
+   "lucide:eraser"
+  ],
+  "tabFirst": [
+   "zen:trash",
+   "lucide:shredder",
+   "emoji:u-1f5d1-fe0f"
+  ]
+ },
+ "right arrow signpost": {
+  "id": "lucide:milestone",
+  "folder": 26,
+  "tab": 64,
+  "folderFirst": [
+   "lucide:signpost",
+   "zen:navigate",
+   "lucide:arrow-down-to-dot"
+  ],
+  "tabFirst": [
+   "lucide:signpost",
+   "zen:navigate",
+   "lucide:arrow-down-to-dot"
+  ]
+ },
+ "milestone": {
+  "id": "lucide:milestone",
+  "folder": 1,
+  "tab": 1,
+  "folderFirst": [
+   "lucide:milestone",
+   "lucide:flag-off"
+  ],
+  "tabFirst": [
+   "lucide:milestone",
+   "lucide:flag-off"
+  ]
+ }
+}

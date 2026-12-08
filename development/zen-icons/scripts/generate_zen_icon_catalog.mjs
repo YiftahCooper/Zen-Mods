@@ -169,7 +169,7 @@ const CATEGORY_RULES = [
   ],
   ["Photography", ["photography", "camera", "photo", "image", "aperture"]],
   ["Design", ["design", "paint", "palette", "brush", "pen", "pencil", "color"]],
-  ["Files", ["file", "folder", "archive", "document", "clipboard", "save"]],
+  ["Files", ["file", "folder", "archive", "document", "clipboard", "save", "trash"]],
   ["Security", ["security", "lock", "key", "password", "shield", "privacy"]],
   ["Shopping", ["shopping", "store", "cart", "basket", "package", "barcode"]],
   ["People", ["people", "person", "user", "users", "contact", "baby"]],
@@ -346,6 +346,9 @@ export function buildLucideCatalog({
         provider: "lucide",
         name,
         aliases: [...(renamed ? [lucideName] : []), ...(override.addAliases ?? [])],
+        // Lucide's own name, which 0.4.2 showed: a search for it ranks the
+        // icon as if it still had that name.
+        formerNames: renamed ? [lucideName] : [],
         tags: iconTags,
         // From Lucide's own words, so renaming an icon doesn't move it.
         categories: [categoryForLucideIcon(id, lucideTags)],

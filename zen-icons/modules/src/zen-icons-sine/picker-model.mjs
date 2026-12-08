@@ -157,6 +157,10 @@ export function createPickerModel(
     snapshot() {
       if (cachedSnapshot) return cachedSnapshot;
       const providers = new Set(enabledProviders);
+      const groups = groupIconRecords(records, { query, providers }).filter(group => !hiddenCategories.has(categoryKey(group.category)));
+      // A category with direct matches and matches found only through
+      // another name has two groups; the second says why it is there.
+      const direct = new Set(groups.filter((group) => !group.synonyms).map((group) => group.category));
       cachedSnapshot = {
         query,
         onlyIcons,
@@ -178,11 +182,12 @@ export function createPickerModel(
               : defaultKind === "tab" ? "Default Tab Icon" : "Default Space Icon",
           value: null,
         },
-        groups: groupIconRecords(records, { query, providers }).filter(group => !hiddenCategories.has(categoryKey(group.category))).map((group) => {
+        groups: groups.map((group) => {
           const presentation = presentations[group.category];
+          const name = categoryDisplayName(group.category,availableCategories);
           return {
             ...group,
-            categoryName: categoryDisplayName(group.category,availableCategories),
+            categoryName: group.synonyms && direct.has(group.category) ? `${name}: Other Names` : name,
             categoryIcon: presentation.icon,
             categoryImages: presentation.imageSources || [],
             categoryLabel: presentation.label,
