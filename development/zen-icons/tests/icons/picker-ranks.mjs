@@ -1,10 +1,15 @@
 /* Any copyright is dedicated to the Public Domain.
    https://creativecommons.org/publicdomain/zero/1.0/ */
 
-// The pickers as the Sine runtime builds them, for search-ranking tests: the
-// folder picker (Zen and Lucide icons) and the tab picker (emoji first; an
-// emoji's tags are also its aliases, as in runtime.sys.mjs). Results are read
-// in the picker's own order: category groups, best match first.
+// The pickers as the Sine runtime builds them, for search-ranking tests. By
+// default the tab, Space and folder pickers all show emoji (a folder's emoji
+// becomes an image), and an emoji's tags are also its aliases, as in
+// runtime.sys.mjs: "withEmoji". "iconsOnly" is the same picker with the Emojis
+// set unticked in Filter (which can be saved as a default), or opened by a
+// caller that asks for SVG icons only. The picker kind (tab, Space, folder)
+// changes only its default choice, not the search; the folder model is kept
+// to check that. Results are read in the picker's own order: category groups,
+// best match first.
 //
 // It also records the positions as a file, to compare releases:
 //   git archive 3cda58e development/zen-icons/src | tar -x -C <empty folder>
@@ -59,12 +64,14 @@ export const DISCOVERABILITY_QUERIES = [
   ["post-it", "lucide:sticky-note"], ["computer mouse", "lucide:mouse"], ["ipad", "lucide:tablet"],
 ];
 
-// Queries from the Codex review of 0.4.3 (8 Dec 2026), with the icon each
+// Queries from the Codex reviews of 0.4.3 (8 Dec 2026), with the icon each
 // should find. "telly" and "cash" are in the list above too.
 export const REVIEW_QUERIES = [
   ["celebration", "zen:tada"], ["love", "zen:heart"], ["cash", "zen:coins"],
   ["sterling", "lucide:pound-sterling"], ["telly", "lucide:tv"], ["trash", "lucide:trash"],
   ["right arrow signpost", "lucide:milestone"], ["milestone", "lucide:milestone"],
+  // Second review: Lucide Copy, back since 0.4.3, buried Zen's own.
+  ["copy", "zen:squares"],
 ];
 
 export async function loadPickers(srcURL = new URL("../../src/", import.meta.url)) {
@@ -90,8 +97,9 @@ export async function loadPickers(srcURL = new URL("../../src/", import.meta.url
     }),
   );
   const icons = [...ZEN_BUILT_IN_ICONS, ...IONICON_ICONS, ...LUCIDE_ICONS];
-  const folder = createPickerModel([...emoji, ...icons], { onlyIcons: true });
+  const iconsOnly = createPickerModel([...emoji, ...icons], { onlyIcons: true });
   const tab = createPickerModel([...emoji, ...icons], { defaultKind: "tab" });
+  const folder = createPickerModel([...emoji, ...icons], { defaultKind: "folder" });
   const results = (model, query) => {
     model.setQuery(query);
     return model.snapshot().groups.flatMap((group) => group.records.map((record) => record.id));
@@ -99,10 +107,11 @@ export async function loadPickers(srcURL = new URL("../../src/", import.meta.url
   return {
     emoji,
     icons,
-    folder,
+    iconsOnly,
     tab,
-    folderResults: (query) => results(folder, query),
-    tabResults: (query) => results(tab, query),
+    iconsOnlyResults: (query) => results(iconsOnly, query),
+    withEmojiResults: (query) => results(tab, query),
+    folderWithEmojiResults: (query) => results(folder, query),
   };
 }
 
@@ -111,14 +120,14 @@ export async function loadPickers(srcURL = new URL("../../src/", import.meta.url
 export function ranksFor(pickers, queries) {
   const ranks = {};
   for (const [query, id] of queries) {
-    const folder = pickers.folderResults(query);
-    const tab = pickers.tabResults(query);
+    const iconsOnly = pickers.iconsOnlyResults(query);
+    const withEmoji = pickers.withEmojiResults(query);
     ranks[query] = {
       id,
-      folder: folder.indexOf(id) + 1 || null,
-      tab: tab.indexOf(id) + 1 || null,
-      folderFirst: folder.slice(0, 3),
-      tabFirst: tab.slice(0, 3),
+      iconsOnly: iconsOnly.indexOf(id) + 1 || null,
+      withEmoji: withEmoji.indexOf(id) + 1 || null,
+      iconsOnlyFirst: iconsOnly.slice(0, 3),
+      withEmojiFirst: withEmoji.slice(0, 3),
     };
   }
   return ranks;

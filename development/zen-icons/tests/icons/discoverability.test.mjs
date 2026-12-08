@@ -11,10 +11,12 @@ import test from "node:test";
 
 import { DISCOVERABILITY_QUERIES, loadPickers } from "./picker-ranks.mjs";
 
-const { icons: ICONS, folderResults, tabResults } = await loadPickers();
-const results = (model, query) => (model === "folder" ? folderResults : tabResults)(query);
-const folderPicker = "folder";
-const tabPicker = "tab";
+// "iconsOnly": a picker with the Emojis set unticked; "withEmoji": the
+// default tab, Space and folder pickers, where matching emoji come first.
+const { icons: ICONS, iconsOnlyResults, withEmojiResults } = await loadPickers();
+const results = (model, query) => (model === "iconsOnly" ? iconsOnlyResults : withEmojiResults)(query);
+const iconsOnlyPicker = "iconsOnly";
+const withEmojiPicker = "withEmoji";
 
 test("at least 60 natural queries, across the Zen and Lucide sets", () => {
   assert.ok(DISCOVERABILITY_QUERIES.length >= 60, String(DISCOVERABILITY_QUERIES.length));
@@ -24,11 +26,11 @@ test("at least 60 natural queries, across the Zen and Lucide sets", () => {
   for (const [, id] of DISCOVERABILITY_QUERIES) assert.ok(ids.has(id), id);
 });
 
-test("each natural query shows its icon among the first 10 of the folder picker", () => {
+test("each natural query shows its icon among the first 10 of an icons-only picker", () => {
   const misses = [];
   let inFirstFive = 0;
   for (const [query, id] of DISCOVERABILITY_QUERIES) {
-    const rank = results(folderPicker, query).indexOf(id) + 1;
+    const rank = results(iconsOnlyPicker, query).indexOf(id) + 1;
     if (!rank || rank > 10) misses.push(`${query} -> ${id}: ${rank || "not found"}`);
     if (rank && rank <= 5) inFirstFive++;
   }
@@ -36,18 +38,18 @@ test("each natural query shows its icon among the first 10 of the folder picker"
   assert.ok(inFirstFive >= DISCOVERABILITY_QUERIES.length - 5, `${inFirstFive} in the first 5`);
 });
 
-test("the tab picker finds each one too, after the emoji that match", () => {
-  const misses = DISCOVERABILITY_QUERIES.filter(([query, id]) => !results(tabPicker, query).includes(id));
+test("a picker with emoji (the default) finds each one too, after the emoji that match", () => {
+  const misses = DISCOVERABILITY_QUERIES.filter(([query, id]) => !results(withEmojiPicker, query).includes(id));
   assert.deepEqual(misses, []);
 });
 
 test("other names don't find unrelated icons first", () => {
   // A synonym phrase counts only whole: "trash can" finds Zen's trash, "can" doesn't.
-  assert.ok(results(folderPicker, "trash can").includes("zen:trash"));
-  assert.ok(!results(folderPicker, "can").includes("zen:trash"));
+  assert.ok(results(iconsOnlyPicker, "trash can").includes("zen:trash"));
+  assert.ok(!results(iconsOnlyPicker, "can").includes("zen:trash"));
   // A category is no name for what an icon shows: "house" doesn't find Zen's bed.
-  assert.ok(!results(folderPicker, "house").includes("zen:bed"));
+  assert.ok(!results(iconsOnlyPicker, "house").includes("zen:bed"));
   // "bin" puts the bins before Binary, which only starts with it.
-  const bin = results(folderPicker, "bin");
+  const bin = results(iconsOnlyPicker, "bin");
   assert.ok(bin.indexOf("lucide:trash") < bin.indexOf("lucide:binary"));
 });

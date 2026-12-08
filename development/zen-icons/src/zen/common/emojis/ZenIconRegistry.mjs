@@ -84,6 +84,7 @@ export function createIconRecord(record) {
     ...(record.pack ? { pack: String(record.pack) } : {}),
     ...(record.path ? { path: String(record.path) } : {}),
     ...(formerNames.length ? { formerNames } : {}),
+    ...(record.lucideTwins?.length ? { lucideTwins: unique(record.lucideTwins) } : {}),
     ...(record.lucideEquivalentIds?.length
       ? { lucideEquivalentIds: unique(record.lucideEquivalentIds) }
       : {}),
@@ -221,7 +222,7 @@ const PARTIAL = 0;
 
 function scoreRecord(record, normalizedQuery, queryTerms) {
   if (!queryTerms.length) {
-    return { score: 0, matchedTerms: 0, level: DIRECT };
+    return { score: 0, matchedTerms: 0, level: DIRECT, exact: false };
   }
 
   const {
@@ -244,6 +245,7 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
   let score = 0;
   let matchedTerms = 0;
   let level = DIRECT;
+  let exact = false;
 
   // An icon named exactly what was typed beats one that only has it as a tag
   // (many emoji are tagged "star" or "heart"). A former name counts as the
@@ -254,8 +256,10 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
     formerNames.includes(normalizedQuery)
   ) {
     score += 12000;
+    exact = true;
   } else if (aliases.includes(normalizedQuery)) {
     score += 10000;
+    exact = true;
   } else if (wholeNameSynonyms.includes(normalizedQuery)) {
     // The query is another name for what the icon shows: "bin" for Trash.
     score += 8000;
@@ -299,7 +303,7 @@ function scoreRecord(record, normalizedQuery, queryTerms) {
     }
   }
 
-  return { score, matchedTerms, level };
+  return { score, matchedTerms, level, exact };
 }
 
 // Variation selectors (text/emoji style) and skin tones do not change which
@@ -354,14 +358,18 @@ export function searchIconRecords(records, query, options = {}) {
   return rankIconRecords(records, query, options).map((result) => result.record);
 }
 
-// The search results, best first, each with how it matched: "synonym" when
-// the query (or one of its words) was found only through another name.
+// The search results, best first, each with how it matched (its tier):
+// "exact" (the whole query is its name, a former name or an alias), "direct"
+// (every word is a word of its name, aliases or search words), "synonym"
+// (found only through another name) or "partial" (a word only starts or is
+// part of one, or is missing). The results are already in tier order.
+export const MATCH_TIERS = Object.freeze(["exact", "direct", "synonym", "partial"]);
 function rankIconRecords(
   records,
   query,
   { providers = new Set(ICON_PROVIDERS) } = {},
 ) {
-  const bySymbol = (found) => found.map((record) => ({ record, synonym: false }));
+  const bySymbol = (found) => found.map((record) => ({ record, tier: "exact" }));
   const symbol = String(query ?? "").slice(0, MAX_QUERY_LENGTH).trim();
   if (symbol && isEmojiQuery(symbol)) {
     return bySymbol(searchBySymbol(records, symbol, providers));
@@ -394,7 +402,14 @@ function rankIconRecords(
         a.index - b.index ||
         a.record.id.localeCompare(b.record.id),
     )
-    .map((result) => ({ record: result.record, synonym: result.level === SYNONYM }));
+    .map((result) => ({
+      record: result.record,
+      tier: result.exact
+        ? "exact"
+        : result.matchedTerms < queryTerms.length || result.level === PARTIAL
+          ? "partial"
+          : result.level === DIRECT ? "direct" : "synonym",
+    }));
 }
 
 export function groupIconRecords(records, options = {}) {
@@ -405,21 +420,22 @@ export function groupIconRecords(records, options = {}) {
   // Search results arrive best first. A group is created at its best match,
   // so while searching the groups keep that order and the closest matches
   // (an icon named exactly what was typed) come first. Without a search the
-  // groups are listed alphabetically. Matches found only through another
-  // name (a synonym) get groups of their own, after the direct matches, so
-  // they never push a direct match further down: "love" shows the icons
-  // tagged "love" before the heart emoji found through "heart". Such a group
-  // is marked "synonyms"; its category can then appear twice.
+  // groups are listed alphabetically. While searching, a group holds one
+  // tier of match (MATCH_TIERS), so a weaker match never comes before a
+  // stronger one: "copy" shows Lucide Copy and Zen's Overlapping Squares
+  // (aliased "copy") before the Copy Check, Copy Plus, ... icons, and "love"
+  // the icons tagged "love" before the heart emoji found through "heart". A
+  // category can then have a group in each tier; the group says its tier.
   const searching = String(query).trim() !== "";
   const groups = new Map();
   const names = [];
 
-  for (const { record, synonym } of results) {
+  for (const { record, tier } of results) {
     const category = canonicalCategoryName(record.categories[0], names);
     if (!names.includes(category)) names.push(category);
-    const key = `${synonym && searching ? "synonyms:" : ""}${category}`;
+    const key = searching ? `${tier}:${category}` : category;
     if (!groups.has(key)) {
-      groups.set(key, { category, records: [], ...(synonym && searching ? { synonyms: true } : {}) });
+      groups.set(key, { category, records: [], ...(searching ? { tier } : {}) });
     }
     groups.get(key).records.push(record);
   }

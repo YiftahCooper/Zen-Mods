@@ -41,16 +41,21 @@ search box, so you can keep typing to search again.
 ### Search
 
 Type in the box at the top. Search finds icons by name and by related words: `camera`
-finds cameras, video cameras and photo icons. Results are grouped by category, and the
-group with the best match comes first, so `heart` shows Zen's solid heart and then
-Lucide's line hearts. A group shows all of its category's matches together, so a weaker
-match can come before a better one in a later group. A name is only a label: search also
-knows the other everyday names for things, so `bin` or `rubbish` finds Trash, `couch`
-finds Sofa, `mobile` finds Smartphone and `screw` finds Hex Nut. Icons found only through
-another name come after the rest, in groups marked **Other Names** when their category
-also has direct matches. An icon's old name still
-finds it (`zap`, `nut`), British and American spellings both work (`colour` or `color`,
-`favourite` or `favorite`), and `wifi` finds Wi-Fi. You can also paste an emoji to find
+finds cameras, video cameras and photo icons. A name is only a label: search also knows
+the other everyday names for things, so `bin` or `rubbish` finds Trash, `couch` finds
+Sofa, `mobile` finds Smartphone and `screw` finds Hex Nut.
+
+Results come in four kinds, best first: icons named (or also called) exactly what you
+typed, other icons that match all your words, icons found only through another name, and icons that match only
+part of what you typed. Within each kind, results are grouped by category, and the group
+with the best icon comes first, so `heart` shows Zen's solid heart and then Lucide's line
+heart. When a category already has a group higher up, its later group is marked
+**More Matches**, **Other Names** or **Partial Matches**. So `bin` shows the litter-in-bin
+emoji and Zen's Trash, then Lucide's trash cans under Files: More Matches, then the
+wastebasket emoji, and only then Binary.
+
+An icon's old name still finds it (`zap`, `nut`), British and American spellings both work
+(`colour` or `color`, `favourite` or `favorite`), and `wifi` finds Wi-Fi. You can also paste an emoji to find
 it. The built-in icons have English names, so search in English; your own pictures can
 have names in any language.
 

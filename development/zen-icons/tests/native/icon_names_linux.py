@@ -12,7 +12,11 @@ Checks, each asserted (exit 1 on any failure):
     trash and right arrow signpost find their icon first (Lucide Trash second, after
     Zen's; Zen's heart second for "love", after Clover, as in 0.4.2), "sterling" shows no punch emoji, "telly" no Tuvalu flag, "cash" no Bar
     Chart, and "love" puts the heart emoji found through "heart" in an "Other Names"
-    group after the direct matches.
+    group after the direct matches;
+  - the second review's (8 Dec 2026): "bin" lists the wastebasket emoji before Lucide's
+    Binary File; "copy" shows Zen's Overlapping Squares second, right after Lucide Copy,
+    and Copy's weaker copy-* icons under "Other: More Matches" after it; searching a
+    restored Lucide icon's name shows Zen's own version among the first 3 icons.
 
 Pictures go to <out>/ (picker-heart.png, picker-bin.png, picker-love-other-names.png,
 tab-heart.png, restored.png).
@@ -52,6 +56,21 @@ FIRST = {
     'telly': ('lucide:tv', 1),
     'trash': ('lucide:trash', 2),
     'right arrow signpost': ('lucide:milestone', 1),
+    # Lucide Copy, the restored twin, may come first.
+    'copy': ('zen:squares', 2),
+    # Restored Lucide twins: Zen's own version stays in the first 3.
+    'message circle': ('zen:chat', 3),
+    'square check': ('zen:checkbox', 3),
+    'map pin': ('zen:location', 3),
+    'trash 2': ('zen:trash', 3),
+    'utensils': ('zen:cutlery', 3),
+    'users': ('zen:people', 3),
+    'triangle alert': ('zen:warning', 3),
+}
+# query -> (a, b): a comes before b in the whole picker, emoji included
+BEFORE = {
+    'bin': ('emoji:u-1f5d1-fe0f', 'lucide:file-digit'),
+    'copy': ('zen:squares', 'lucide:copy-check'),
 }
 # query -> ids that must not be found at all (another meaning of a word)
 ABSENT = {
@@ -97,6 +116,13 @@ def run(s, js, z, out):
         r['first'][q]['count'] = len(ids)
         for absent in ABSENT.get(q, []):
             check(f'"{q}" does not find {absent}', absent not in ids, ids[:12])
+        if q in BEFORE:
+            a, b = BEFORE[q]
+            pa = ids.index(a) + 1 if a in ids else None
+            pb = ids.index(b) + 1 if b in ids else None
+            check(f'"{q}": {a} (#{pa}) comes before {b} (#{pb})', pa and pb and pa < pb, ids[:12])
+        for want, _ in [FIRST[q]]:
+            r['first'][q]['position'] = ids.index(want) + 1 if want in ids else None
     print(json.dumps(r, ensure_ascii=False), flush=True)
     s.grab(out / 'picker-bin.png', crop=rs.pad(r['rect']))
     for q, (want, n) in FIRST.items():
@@ -140,6 +166,17 @@ def run(s, js, z, out):
     symbols = next((i for i, t in enumerate(h) if 'Symbols (' in t), -1)
     check('"love": an "Other Names" group comes after the Symbols group with Zen\'s heart',
           first_other > symbols >= 0, h)
+
+    # "copy": Lucide Copy's group holds only the exact match; its weaker copy-*
+    # icons come after Zen's Overlapping Squares, under "Other: More Matches".
+    r = js('''
+      await T.search('copy');
+      return [...T.root().querySelectorAll('.zen-icons-group-header')].map(h => h.textContent.trim());''')
+    print(json.dumps(r, ensure_ascii=False), flush=True)
+    layout = next((i for i, t in enumerate(r) if 'Layout (' in t), -1)
+    more = next((i for i, t in enumerate(r) if 'Other: More Matches' in t), -1)
+    check('"copy": "Other: More Matches" comes after the Layout group with Overlapping Squares',
+          more > layout >= 0, r)
     js('await T.closeMenus(); return true;')
 
     r = js('''

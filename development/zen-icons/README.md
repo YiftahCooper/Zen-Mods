@@ -420,25 +420,47 @@ colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
   - Ranking: each query word matches directly (name, alias or search word), through a
     synonym, or partly (a prefix or part of a word). Results sort by the weakest word,
     then by score, so a synonym-only match never outranks a direct one but still beats
-    a bare prefix ("bin" finds Trash before Binary). While searching, synonym-only
-    matches get category groups of their own after the direct ones (marked "Other
-    Names" when the category also has direct matches), so the picker's grouping can't
-    pull them ahead either.
+    a bare prefix ("bin" finds Trash before Binary).
+  - Grouping (second review): `rankIconRecords` gives each result a tier from
+    `MATCH_TIERS`: exact (the whole query is its name, a former name or an alias),
+    direct, synonym (some word only through a synonym) or partial (not every word, or
+    a word only partly). While searching, `groupIconRecords` groups by tier, then
+    category, so a group never holds a weaker kind of match than a later group, and a
+    category's later group follows its earlier one. The picker labels a category's
+    later group "<Category>: More Matches | Other Names | Partial Matches". Before
+    this, "copy" put Zen's Overlapping Squares 17th: Lucide Copy opened the Other group,
+    which carried 15 weaker copy-* icons ahead of it.
+  - Restored twins: 84 of the 90 restored Lucide icons draw the same thing as a Zen
+    icon; that Zen record lists them in `lucideTwins` (also aliases), so searching the
+    Lucide name finds Zen's icon in the first 3 (Lucide's may be 1st). The other 6 share
+    only a word (globe-1/earth: Zen's globe-1 is a bulb; globe/globe: a stack of cards;
+    lightning/bolt; school; weight; people/group) and are listed as not twins in the
+    test.
   - Lucide trash icons are in Files, with Zen's Trash and Shredder (the `trash` search
     showed Shredder before Lucide Trash).
-- Tests: `search-vs-0.4.2.test.mjs` compares the picker positions of 112 queries (the
-  108 below and the review's) with 0.4.2's (`fixtures/ranks-0.4.2.json`, made by
-  `picker-ranks.mjs` from the 0.4.2 source): none may be lower, except colour/color by
-  one place (Lucide's Baseline is now named Text Colour). `icon-names.test.mjs` (Title Case, no repeated name within a set, old names
+- Tests: `search-vs-0.4.2.test.mjs` compares the picker positions of 113 queries (the
+  108 below and the reviews') with 0.4.2's (`fixtures/ranks-0.4.2.json`, made by
+  `picker-ranks.mjs` from the 0.4.2 source) in two columns: `withEmoji`, the default
+  picker everywhere (tab, Space and folder pickers all show emoji; the picker kind only
+  sets the default choice, and a test checks the folder picker ranks like the tab
+  picker), and `iconsOnly`, the picker with the Emojis set unticked in Filter. None may
+  be lower, except colour/color (Lucide's Baseline is now named Text Colour), prize
+  (Award and Trophy tie; 0.4.2 put Trophy in the trophy emoji's group) and a Zen icon
+  behind its own restored twin, each by one place. It also checks the tier order, the
+  group labels, "bin" and "love", and the twin guard for all 84 pairs. `icon-names.test.mjs` (Title Case, no repeated name within a set, old names
   find renamed icons, the coordinator's queries, spelling pairs, a spot check per audit
   slice, the generated catalogue matches the overrides) and `discoverability.test.mjs`
   (108 everyday queries, read in the picker model's own grouped order: each icon among
-  the first 10 of a folder's picker, nearly all among the first 5, and found in a tab's
-  picker, where matching emoji come first because their tags are aliases).
+  the first 10 of an icons-only picker, nearly all among the first 5, and found in the
+  default picker with emoji, where matching emoji come first because their tags are
+  aliases).
 - Native: `tests/native/icon_names_linux.py` (disposable Zen on Xvfb) checks the first
   Zen/Lucide results for ten queries in a tab's picker, that Lucide code and rss stay
   hidden, that eight restored Lucide icons draw in the picker, and Lucide heart on a
-  tab. `arc_icons_linux.py` now searches "music note" (the Ionicons note's new name).
+  tab; and, for the reviews, the first results for celebration, love, cash, sterling,
+  telly, trash and milestone's new name, "bin" (wastebasket before Binary File),
+  "copy" (Overlapping Squares second, its weaker copy-* icons after it) and seven
+  restored twins (Zen's version in the first 3). `arc_icons_linux.py` now searches "music note" (the Ionicons note's new name).
 - The package list in `build_sine_mod.mjs` gained `ZenIconSynonyms.mjs`;
   `sine-package.test.mjs` now checks that every relative import in the built package
   resolves, which caught the missing file.
