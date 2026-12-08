@@ -33,8 +33,10 @@ try{
  checks.realUIShowsPersistedImage=ui.row('context_reloadTab')?.querySelector('[data-action="icon"] img')?.getAttribute('src')===records.context_reloadTab.icon.data;
  checks.realUIShowsDisabledAndRemoved=ui.row('context_pinTab')?.querySelector('[data-action="enabled"]')?.checked===false&&!ui.row('context_bookmarkTab');
  checks.realUIShowsPersistedParents=order.every(key=>ui.row(key)?.dataset.parent===group);
- ui.top('appearance');const appearance={};for(const key of ['iconPack','iconSize','iconAlignment','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions']){const control=ui.pop().querySelector(`[data-option="${key}"]`);appearance[key]=control.type==='checkbox'?control.checked:control.value;}
- checks.realUIShowsPersistedAppearance=Object.entries(appearance).every(([key,value])=>String(startup.options[key])===String(value));ui.key(ui.pop(),'Escape');
+ // 0.2.13: Icon Style is the checked radio; Separator Lines shows whole percent (0 when off).
+ ui.top('appearance');const appearance={};for(const key of ['iconPack','iconSize','iconAlignment','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions']){if(key==='iconPack'){appearance[key]=ui.pop().querySelector('[data-option-radio]:checked')?.value;continue;}const control=ui.pop().querySelector(`[data-option="${key}"]`);appearance[key]=control.type==='checkbox'?control.checked:control.value;}
+ const shown=key=>key==='separatorOpacity'?(startup.options.showSeparators===false?0:Math.round(startup.options.separatorOpacity*100)):startup.options[key];
+ checks.realUIShowsPersistedAppearance=Object.entries(appearance).every(([key,value])=>String(shown(key))===String(value));ui.key(ui.pop(),'Escape');
  const duplicate=w.document.getElementById('context_duplicateTab'),reload=w.document.getElementById('context_reloadTab'),pin=w.document.getElementById('context_pinTab'),removed=w.document.getElementById('context_bookmarkTab');
  await openNative();let menu=root.querySelector('menu[label="Restart tools"]'),popup=menu?.querySelector('menupopup');if(!popup)throw new Error('Persisted custom native submenu absent');menu.open=true;await waitFor(()=>popup.state==='open','native persisted submenu');await pause(100);
  checks.nativeRestartUsesNewOriginalNodes=popup.children[0]===reload&&popup.children[2]===duplicate&&popup.children[3]===pin;

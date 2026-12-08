@@ -30,6 +30,8 @@ function fixture({initial, imports={}, realIcons=false}={}) {
     notifyInventory(next=liveInventory){liveInventory=next;for(const fn of inventoryListeners)fn(next);},
     external(next,notify=true){state=next;raw=serializeState(next);if(notify)for(const fn of listeners)fn();}};
 }
+// An empty preview: no picture and no glyph, only the words "No icon".
+function noIcon(box){return !box.querySelector('img,.cme-symbol')&&box.textContent==='No icon'&&box.hasAttribute('data-icon-hidden');}
 function row(f,key){return f.el.querySelector(`[data-cme-key="${key}"]`);}
 function action(f,key,name){
   let control=row(f,key).querySelector(`[data-action="${name}"]`);if(control)return control;
@@ -122,14 +124,70 @@ test('row actions open on demand, Escape returns focus, and outside clicks cance
 });
 test('appearance edits remain open for further changes and every global option is reachable',()=>{
   const f=fixture();f.el.querySelector('[data-cme-toolbar="appearance"]').click();
-  for(const option of ['showIcons','iconPack','iconSize','iconAlignment','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
+  for(const option of ['showIcons','iconSize','iconAlignment','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
+  for(const pack of ['fluent','zen'])assert.ok(f.el.querySelector(`[data-option-choice="${pack}"]`),pack);
   let control=f.el.querySelector('[data-option="iconSize"]');control.value='20';fire(f,control);
   assert.equal(f.state.options.iconSize,20);assert.ok(f.el.querySelector('[data-cme-popover="appearance"]'));
   control=f.el.querySelector('[data-option="iconGap"]');control.value='12';fire(f,control);assert.equal(f.state.options.iconGap,12);
+  assert.match(f.el.querySelector('.cme-appearance-more').textContent,/For the menus you can edit\. Menus that only get icons/,'Rows and Lines says where it applies');
   f.el.querySelector('.cme-appearance-more').open=true;control=f.el.querySelector('[data-option="rowSpacing"]');control.value='4';fire(f,control);assert.equal(f.el.querySelector('.cme-appearance-more').open,true);
   f.el.querySelector('[data-cme-toolbar="options"]').click();
   for(const option of ['enabled','hideUnavailable','shiftBypass'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
   assert.ok(f.el.querySelector('[data-cme-undo]'));f.ui.destroy();
+});
+test('Icon Style draws each pack\'s real icons at the chosen size and saves the pack (round 4)',()=>{
+  const f=fixture({realIcons:true});f.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  const zen=f.el.querySelector('[data-option-choice="zen"]'),fluent=f.el.querySelector('[data-option-choice="fluent"]');
+  assert.equal(fluent.querySelector('input[type="radio"]').checked,true);assert.equal(zen.querySelector('input[type="radio"]').checked,false);
+  for(const choice of [zen,fluent]){
+    const images=[...choice.querySelectorAll('.cme-style-icons img')];
+    assert.equal(images.length,5,'five sample icons');
+    assert.ok(images.every(image=>image.getAttribute('src')),'each sample is a real catalogue image');
+  }
+  assert.notDeepEqual([...zen.querySelectorAll('img')].map(i=>i.getAttribute('src')),[...fluent.querySelectorAll('img')].map(i=>i.getAttribute('src')),'the two packs draw different pictures');
+  assert.equal(f.el.querySelector('.cme-style-icons').style.getPropertyValue('--cme-sample-size'),'16px');
+  const size=f.el.querySelector('[data-option="iconSize"]');size.value='22';size.dispatchEvent(new f.dom.window.Event('input',{bubbles:true}));
+  assert.equal(f.el.querySelector('.cme-style-icons').style.getPropertyValue('--cme-sample-size'),'22px','samples follow the slider while it moves');
+  assert.equal(f.el.querySelector('[data-option="iconSize"]').nextElementSibling.textContent,'22 px');
+  assert.equal(f.state.options.iconSize,16,'nothing saves until the slider is released');
+  f.el.querySelector('[data-option-choice="zen"]').click();
+  assert.equal(f.state.options.iconPack,'zen');assert.equal(f.el.querySelector('[data-option-radio="zen"]').checked,true);
+  f.ui.destroy();
+});
+test('Icon Style is a native radio group: one name, one Tab stop, arrow keys move the choice (Codex review)',()=>{
+  const f=fixture({realIcons:true});f.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  const radios=[...f.el.querySelectorAll('.cme-style-choices input')];
+  assert.deepEqual(radios.map(r=>[r.type,r.value]),[['radio','fluent'],['radio','zen']]);
+  assert.equal(new Set(radios.map(r=>r.name)).size,1,'one group, so the browser gives it one Tab stop and arrow keys');
+  assert.ok(radios.every(r=>r.closest('label[data-option-choice]')===r.parentElement),'each radio sits in its card, so clicking the card picks it');
+  assert.ok(radios.every(r=>!r.hasAttribute('tabindex')&&!r.closest('label').hasAttribute('tabindex')),'no extra Tab stops');
+  // What an arrow key does in a browser: the next radio becomes checked and fires change.
+  radios[1].focus();radios[1].checked=true;radios[1].dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));
+  assert.equal(f.state.options.iconPack,'zen');assert.equal(f.saves,1);
+  const focused=f.dom.window.document.activeElement;assert.equal(focused?.dataset.optionRadio,'zen','focus stays on the chosen radio after the redraw');
+  f.ui.destroy();
+});
+test('Separator Lines is one control: all the way left hides them, otherwise it sets their strength (round 4)',()=>{
+  const f=fixture();f.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  let slider=f.el.querySelector('[data-option="separatorOpacity"]');
+  assert.equal(slider.value,'50');assert.equal(slider.nextElementSibling.textContent,'50%');
+  slider.value='0';fire(f,slider);
+  assert.equal(f.state.options.showSeparators,false);assert.equal(f.state.options.separatorOpacity,0.5,'the strength is kept for later');
+  slider=f.el.querySelector('[data-option="separatorOpacity"]');assert.equal(slider.value,'0');assert.equal(slider.nextElementSibling.textContent,'Hidden');
+  slider.value='35';fire(f,slider);
+  assert.equal(f.state.options.showSeparators,true);assert.equal(f.state.options.separatorOpacity,0.35);
+  assert.equal(f.el.querySelector('[data-option="separatorOpacity"]').step,'1','every whole percent is a position, so older values such as 33% are not rounded');
+  f.ui.destroy();
+  // Saved settings from 0.2.12 with separators switched off show as Hidden.
+  const g=fixture({initial:{...createState(),options:{...createState().options,showSeparators:false,separatorOpacity:0.8}}});
+  g.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  assert.equal(g.el.querySelector('[data-option="separatorOpacity"]').value,'0');g.ui.destroy();
+  // Older saves: lines on at 0% read as Hidden; lines at 33% keep 33%.
+  for(const [opacity,value,text] of [[0,'0','Hidden'],[0.004,'0','Hidden'],[0.005,'1','1%'],[0.33,'33','33%']]){
+    const h=fixture({initial:{...createState(),options:{...createState().options,showSeparators:true,separatorOpacity:opacity}}});
+    h.el.querySelector('[data-cme-toolbar="appearance"]').click();const legacy=h.el.querySelector('[data-option="separatorOpacity"]');
+    assert.equal(legacy.value,value);assert.equal(legacy.nextElementSibling.textContent,text);assert.equal(h.saves,0,'opening does not rewrite the save');h.ui.destroy();
+  }
 });
 test('an explicit global icon change reclaims previously yielded icons',()=>{
  let state=mergeInventory(createState(),'content',items);state.roots.content.records.copy.iconOwner=true;const f=fixture({initial:state});
@@ -172,6 +230,42 @@ test('0.2.11: one Automatic button picks the suggested icon and shows it; the ga
   f.el.querySelector('[data-icon-action="automatic"]').click();assert.equal(f.el.querySelector('[data-icon-show]').checked,true);
   f.el.querySelector('[data-icon-action="save"]').click();
   assert.equal(f.state.roots.content?.records.copy.icon,undefined);assert.notEqual(f.state.roots.content?.records.copy.showIcon,false);f.ui.destroy();
+});
+test('the icon preview is the row as the menu draws it: Icon Size, and empty when hidden (Codex review)',()=>{
+  const initial=createState();initial.options.iconSize=22;
+  const f=fixture({initial,realIcons:true});action(f,'copy','icon').click();
+  const preview=()=>f.el.querySelector('.cme-icon-preview');
+  assert.equal(preview().style.getPropertyValue('--cme-icon-size'),'22px','the picture is drawn at the chosen Icon Size, not a fixed 28 px');
+  assert.ok(preview().querySelector('img'),'the suggested icon shows');
+  const show=f.el.querySelector('[data-icon-show]');show.checked=false;fire(f,show,'change');
+  assert.ok(noIcon(preview()),'unticking Show This Icon empties the preview at once');assert.ok(preview().hasAttribute('data-icon-hidden'));
+  assert.equal(f.saves,0,'nothing saves until Save Icon');
+  show.checked=true;fire(f,show,'change');assert.ok(preview().querySelector('img'),'ticking it again brings the icon back');
+  const text=f.el.querySelector('[data-icon-text]');text.value='★';fire(f,text,'input');
+  assert.equal(preview().querySelector('.cme-symbol')?.dataset.cmeSymbolSize,'22','a symbol is drawn at the Icon Size too');
+  f.ui.destroy();
+  const off=createState();off.options.showIcons=false;
+  const g=fixture({initial:off,realIcons:true});action(g,'copy','icon').click();
+  assert.ok(noIcon(g.el.querySelector('.cme-icon-preview')),'with Show Icons off the menu has no icon, and neither does the preview');
+  assert.match(g.el.querySelector('[data-icon-editor]').textContent,/Icons are off in Appearance/);g.ui.destroy();
+});
+test('with Show Icons off, the preview still shows an icon its mod controls, as the menu does (Codex re-check)',()=>{
+  const rows=[{key:'owned',kind:'command',label:'Reload Tab',nativeId:'context_reloadTab',iconURL:PNG,parentKey:null,available:true},
+    {key:'plain',kind:'command',label:'Close Tab',nativeId:'context_closeTab',parentKey:null,available:true}];
+  const initial=mergeInventory(createState(),'content',rows);initial.options.showIcons=false;initial.roots.content.records.owned.iconOwner=true;
+  const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);
+  const preview=()=>f.el.querySelector('.cme-icon-preview');
+  action(f,'owned','icon').click();
+  assert.equal(preview().querySelector('img')?.getAttribute('src'),PNG,'the mod\'s own icon, which the menu keeps');
+  assert.equal(preview().hasAttribute('data-icon-hidden'),false);
+  const show=f.el.querySelector('[data-icon-show]');show.checked=false;fire(f,show,'change');
+  assert.ok(noIcon(preview()),'unticking Show This Icon ends the mod\'s control, and Show Icons is off');
+  show.checked=true;fire(f,show,'change');assert.ok(preview().querySelector('img'));
+  f.el.querySelector('[data-icon-tab="symbol"]').click();const text=f.el.querySelector('[data-icon-text]');text.value='★';fire(f,text,'input');
+  assert.ok(noIcon(preview()),'a choice of your own follows Show Icons, which is off');
+  f.el.querySelector('[data-icon-action="cancel"]').click();
+  action(f,'plain','icon').click();assert.ok(noIcon(preview()),'a row the mod does not own has no icon while Show Icons is off');
+  f.ui.destroy();
 });
 test('0.2.11: the gallery mark and the preview agree, for shared artwork and for a mod-owned icon',()=>{
   const rows=[{key:'context_closeTab',kind:'command',label:'Close Tab',nativeId:'context_closeTab',parentKey:null,available:true},
@@ -229,7 +323,7 @@ test('checkbox retains ordering, name Enter saves, Escape cancels, reset uses li
 test('remove leaves a tombstone, focuses a remaining row, and restore returns the command',()=>{
   const f=fixture();action(f,'copy','remove').click();assert.equal(row(f,'copy'),null);
   assert.equal(f.state.roots.content.records.copy.removed,true);assert.ok(f.el.contains(f.dom.window.document.activeElement));
-  menuOption(f,'Restore removed items…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content.records.copy.removed,false);f.ui.destroy();
+  menuOption(f,'Restore Removed Rows…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content.records.copy.removed,false);f.ui.destroy();
 });
 test('nested keyboard move preserves the subtree and parent action ungroups one command',()=>{
   let s=mergeInventory(createState(),'content',items);s=addSubmenu(s,'content','Tools',null,1,'custom-tools');
@@ -290,7 +384,10 @@ test('icon names in the gallery break only between words and keep the full name 
 test('gallery, Unicode and pasted image draft use explicit Save and per-item Show icon',async()=>{
   const f=fixture();action(f,'copy','icon').click();f.el.querySelector('[data-icon-asset="copy"]').click();f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.state.roots.content.records.copy.icon.kind,'asset');
   action(f,'copy','icon').click();const unicode=f.el.querySelector('[data-icon-text]');unicode.value='★';fire(f,unicode,'input');const show=f.el.querySelector('[data-icon-show]');show.checked=false;fire(f,show);f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.state.roots.content.records.copy.icon.text,'★');assert.equal(f.state.roots.content.records.copy.showIcon,false);
-  action(f,'copy','icon').click();const e=new f.dom.window.Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(e,'clipboardData',{value:{items:[],getData:()=> '★'}});f.el.querySelector('[data-icon-editor]').dispatchEvent(e);await tick();assert.equal(f.saves,2);f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,3);f.ui.destroy();
+  action(f,'copy','icon').click();const e=new f.dom.window.Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(e,'clipboardData',{value:{items:[],getData:()=> '★'}});f.el.querySelector('[data-icon-editor]').dispatchEvent(e);await tick();assert.equal(f.saves,2);
+  // The paste brings back the same ★ and Show This Icon is unchanged: Save Icon saves nothing.
+  f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,2,'nothing changed, so nothing is saved');assert.equal(f.el.querySelector('[data-icon-editor]'),null,'the editor closes');
+  action(f,'copy','icon').click();f.el.querySelector('[data-icon-show]').checked=true;fire(f,f.el.querySelector('[data-icon-show]'));f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,3);assert.notEqual(f.state.roots.content.records.copy.showIcon,false);f.ui.destroy();
 });
 
 test('pasting into icon text fields preserves native editing and waits for an explicit image load',async()=>{
@@ -389,8 +486,8 @@ test('an older global unavailable-command setting remains the fallback until thi
 
 test('Reset this menu explicitly clears customization while original order retains it',()=>{
   const f=fixture();const name=action(f,'copy','name');name.value='My copy';key(f,name,'Enter');action(f,'copy','down').click();
-  menuOption(f,'Restore original order').click();assert.deepEqual(f.state.roots.content.children,['copy','paste','owner']);assert.equal(f.state.roots.content.records.copy.name,'My copy');
-  menuOption(f,'Reset this menu').click();assert.equal(f.state.roots.content,undefined);assert.equal(action(f,'copy','name').value,'Copy');f.ui.destroy();
+  menuOption(f,'Restore Original Order').click();assert.deepEqual(f.state.roots.content.children,['copy','paste','owner']);assert.equal(f.state.roots.content.records.copy.name,'My copy');
+  menuOption(f,'Reset This Menu').click();assert.equal(f.state.roots.content,undefined);assert.equal(action(f,'copy','name').value,'Copy');f.ui.destroy();
 });
 test('a submenu created inside a native owner accepts that owner child without crossing its boundary',()=>{
   const f=fixture();action(f,'owner','name').focus();addButton(f,'submenu').click();
@@ -401,13 +498,13 @@ test('a submenu created inside a native owner accepts that owner child without c
 });
 test('adding inside a locked native group is disabled with a clear restriction',()=>{
   const original=items[2];items[2]={...original,locked:true,restriction:'This group keeps its native children.'};
-  try{const f=fixture();action(f,'owner','name').focus();for(const label of ['Add submenu','Add separator'])assert.equal(addButton(f,label==='Add submenu'?'submenu':'separator').disabled,true);assert.match(f.el.textContent,/keeps its native children/);assert.equal(f.saves,0);f.ui.destroy();}
+  try{const f=fixture();action(f,'owner','name').focus();for(const label of ['Add Submenu','Add Separator'])assert.equal(addButton(f,label==='Add Submenu'?'submenu':'separator').disabled,true);assert.match(f.el.textContent,/keeps its native children/);assert.equal(f.saves,0);f.ui.destroy();}
   finally{items[2]=original;}
 });
 test('adding a submenu or separator between a protected native pair preserves the prior state',()=>{
   items.push({key:'ai-head',kind:'command',label:'AI tools',parentKey:null,available:true,locked:true,dependencyGroup:'ai-head'},
     {key:'ai-divider',kind:'separator',label:'AI divider',parentKey:null,available:true,locked:true,dependencyGroup:'ai-head'});
-  try{for(const label of ['Add submenu','Add separator']){const f=fixture();const before=serializeState(f.state);action(f,'ai-head','name').focus();addButton(f,label==='Add submenu'?'submenu':'separator').click();
+  try{for(const label of ['Add Submenu','Add Separator']){const f=fixture();const before=serializeState(f.state);action(f,'ai-head','name').focus();addButton(f,label==='Add Submenu'?'submenu':'separator').click();
     assert.equal(serializeState(f.state),before);assert.equal(f.saves,0);assert.match(f.el.querySelector('[data-cme-status]').textContent,/group together/);f.ui.destroy();}}
   finally{items.splice(-2);}
 });
@@ -482,4 +579,167 @@ test('inventory loss of the edited native command aborts its draft rather than p
 test('an unannounced raw-state change cancels an image draft when its result arrives',async()=>{
   let finish;const f=fixture({imports:{importURL:()=>new Promise(resolve=>{finish=resolve;})}});action(f,'copy','icon').click();f.el.querySelector('[data-icon-url]').value='https://example.invalid/art.png';f.el.querySelector('[data-icon-action="load"]').click();
   const changed=createState();changed.options.iconSize=24;f.external(changed,false);finish({kind:'image',data:PNG});await tick();assert.equal(f.saves,0);assert.equal(f.state.options.iconSize,24);assert.equal(f.el.querySelector('[data-icon-editor]'),null);f.ui.destroy();
+});
+test('unreadable saved settings: everything waits, but Reset Saved Settings works (Codex re-check, Linux native run)',()=>{
+  const dom=makeDOM();let raw='{broken',error='Saved settings are not valid JSON.',resets=0;const listeners=new Set();
+  const store={read:()=>({state:error?null:createState(),raw,error}),save(){throw Error('reset first');},subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},undo(){},
+    resetInvalid(expected){assert.equal(expected,'{broken');resets++;raw=serializeState(createState());error=null;}};
+  const registry={getInventory:()=>[{id:'content',label:'Page menu',items}],subscribe(){return()=>{};}};
+  const icons={catalog:()=>[],resolve:()=>null};
+  const ui=createSettingsUI(dom.window,{store,registry,icons});dom.window.document.body.append(ui.element);
+  const reset=[...ui.element.querySelectorAll('button')].find(b=>b.textContent==='Reset Saved Settings');
+  assert.ok(reset,'the reset button is shown');assert.equal(reset.disabled,false,'and it can be pressed');
+  assert.ok([...ui.element.querySelectorAll('input,select,button')].every(el=>el===reset||el.disabled),'every other control waits');
+  reset.click();assert.equal(resets,1,'pressing it resets the saved settings');
+  assert.equal(ui.element.querySelector('[data-cme-reset-invalid]'),null,'and the editor comes back');
+  ui.destroy();
+});
+
+// The row-icon matrix (Codex re-check of 8fb742b): owned by its mod or not x
+// the mod's artwork or none x Show This Icon on or off x Show Icons on or off.
+// The real menu (controller) and the icon editor's preview must agree in every
+// cell, Save Icon with nothing changed must change nothing, and a changed draft
+// must preview what the menu then shows.
+// The rows the matrix runs on (Codex re-check of c1e8606): Reload Tab, which
+// has its own icon, as a command and as a checkbox; and a row with no icon of
+// its own as a command (the generic Info icon) and as a checkbox or radio
+// (no generic icon beside a native tick or dot).
+const ROW_KINDS=[
+  {id:'context_reloadTab',label:'Reload Tab',type:null},
+  {id:'context_reloadTab',label:'Reload Tab',type:'checkbox'},
+  {id:'cme_qzx_row',label:'Qzx Wibble',type:null},
+  {id:'cme_qzx_row',label:'Qzx Wibble',type:'checkbox'},
+  {id:'cme_qzx_row',label:'Qzx Wibble',type:'radio'},
+];
+async function menuShows(record,options,art,kind=ROW_KINDS[0]){
+  const dom=makeDOM(`<menupopup id="tabContextMenu"><menuitem id="${kind.id}" label="${kind.label}"${kind.type?` type="${kind.type}"`:''}${art?` image="${PNG}"`:''}></menuitem></menupopup>`),w=dom.window,root=w.document.getElementById('tabContextMenu');
+  const service=createIconService(w),state=createState();state.options={...state.options,...options};state.roots.tabContextMenu={children:[],records:{[kind.id]:{...record}}};
+  const ctl=createMenuController(w,{getState:()=>state,resolveIcon:service.resolve});
+  try{
+    root.dispatchEvent(new w.Event('popupshowing',{bubbles:true}));await tick();
+    const row=w.document.getElementById(kind.id),img=row.querySelector('.cme-decoration img'),glyph=row.querySelector('.cme-decoration .cme-symbol-glyph');
+    if(img)return img.getAttribute('src');if(glyph)return 'text:'+glyph.textContent;
+    // A row left to its mod (data-cme-icons="owner") keeps the mod's own image; no rule hides it.
+    if(row.getAttribute('data-cme-icons')==='owner'&&row.getAttribute('image'))return row.getAttribute('image');
+    return null;
+  }finally{ctl.destroy();dom.window.close();}
+}
+function previewShows(box){
+  const img=box.querySelector('img'),glyph=box.querySelector('.cme-symbol-glyph');
+  if(img)return img.getAttribute('src');if(glyph)return 'text:'+glyph.textContent;
+  assert.ok(noIcon(box),'an empty preview says "No icon" and draws no glyph');return null;
+}
+// The Built-in gallery marks the icon the row shows once saved, with Show This
+// Icon and Show Icons set aside (b19); a mod's own artwork is no gallery icon.
+function galleryShows(f){
+  const marked=[...f.el.querySelectorAll('[data-icon-asset].cme-chosen')];assert.ok(marked.length<=1,'at most one tile is marked');
+  return marked[0]?.querySelector('img')?.getAttribute('src')??null;
+}
+async function galleryShould(record,options,art,kind){const shown=await menuShows({...record,showIcon:true},{...options,showIcons:true},art,kind);return shown===PNG?null:shown;}
+// The row's own icon button in the list: it draws the gallery's icon (or the
+// mod's artwork), and is muted exactly when the menu shows no icon.
+function rowButtonShows(f,key){
+  const button=action(f,key,'icon'),img=button.querySelector('img'),glyph=button.querySelector('.cme-symbol-glyph');
+  return {src:img?img.getAttribute('src'):glyph?'text:'+glyph.textContent:null,muted:button.classList.contains('cme-icon-muted')};
+}
+const MATRIX=[];for(const kind of ROW_KINDS)for(const owned of [true,false])for(const art of [true,false])for(const show of [true,false])for(const global of [true,false])MATRIX.push({kind,owned,art,show,global});
+function matrixFixture({kind,owned,art,show,global}){
+  const rows=[{key:kind.id,kind:'command',label:kind.label,nativeId:kind.id,iconURL:art?PNG:null,parentKey:null,available:true,...kind.type?{status:true}:{}}];
+  const initial=mergeInventory(createState(),'content',rows);initial.options.showIcons=global;
+  const record=initial.roots.content.records[kind.id];if(owned)record.iconOwner=true;if(!show)record.showIcon=false;
+  const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);return f;
+}
+// matrixFixture with a saved icon choice already on the record.
+function savedChoiceFixture(cell,icon){
+  const rows=[{key:cell.kind.id,kind:'command',label:cell.kind.label,nativeId:cell.kind.id,iconURL:cell.art?PNG:null,parentKey:null,available:true}];
+  const initial=mergeInventory(createState(),'content',rows);initial.options.showIcons=cell.global;
+  const record=initial.roots.content.records[cell.kind.id];if(cell.owned)record.iconOwner=true;record.icon=icon;
+  const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);return f;
+}
+const cellName=cell=>JSON.stringify({...cell,kind:`${cell.kind.label}${cell.kind.type?` (${cell.kind.type})`:''}`});
+test('row-icon matrix: the preview, the gallery and the row button agree with the menu, in all 80 cells',async()=>{
+  const suggested={};
+  for(const cell of MATRIX){
+    const name=cellName(cell),key=cell.kind.id;
+    const f=matrixFixture(cell);const saved={...f.state.roots.content.records[key]};
+    const menu=await menuShows(saved,f.state.options,cell.art,cell.kind);
+    const button=rowButtonShows(f,key);assert.equal(button.muted,menu===null,'row button muted: '+name);
+    if(menu!==null)assert.equal(button.src,menu,'row button: '+name);
+    action(f,key,'icon').click();const preview=previewShows(f.el.querySelector('.cme-icon-preview'));
+    assert.equal(preview,menu,name);
+    const gallery=galleryShows(f);assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art,cell.kind),'gallery: '+name);
+    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+name);
+    // What each cell should show: a mod's row keeps the mod's artwork (or none);
+    // any other row needs both switches, then shows its suggested icon: Reload's
+    // own, or for a row with none the generic Info icon, except beside a native
+    // tick or dot (checkbox or radio), where it shows none, nor marks one.
+    const generic=cell.kind.id==='cme_qzx_row',status=Boolean(cell.kind.type);
+    if(cell.owned)assert.equal(menu,cell.art?PNG:null,name);
+    else if(cell.show&&cell.global&&cell.art&&generic)assert.equal(menu,PNG,name);
+    else if(cell.show&&cell.global&&!(generic&&status)){assert.ok(menu&&menu!==PNG,name);suggested[cell.kind.id]??=menu;assert.equal(menu,suggested[cell.kind.id],name);}
+    else assert.equal(menu,null,name);
+    if(generic&&status&&!cell.art)assert.equal(gallery,null,'no generic icon is marked beside a tick or dot: '+name);
+    f.ui.destroy();
+  }
+  assert.notEqual(suggested.context_reloadTab,suggested.cme_qzx_row,'Reload has its own icon, the other row the generic one');
+});
+test('row-icon matrix: Save Icon with nothing changed saves nothing and keeps a mod\'s ownership',()=>{
+  for(const cell of MATRIX){
+    const f=matrixFixture(cell);const before=serializeState(f.state);
+    action(f,cell.kind.id,'icon').click();f.el.querySelector('[data-icon-action="save"]').click();
+    assert.equal(f.saves,0,cellName(cell));assert.equal(serializeState(f.state),before,cellName(cell));
+    assert.equal(f.el.querySelector('[data-icon-editor]'),null,'the editor closes');
+    f.ui.destroy();
+  }
+});
+test('row-icon matrix: after changing Show This Icon, the preview is what the menu shows once saved',async()=>{
+  for(const cell of MATRIX){
+    const name=cellName(cell),key=cell.kind.id;
+    const f=matrixFixture(cell);action(f,key,'icon').click();
+    const box=f.el.querySelector('.cme-icon-preview'),toggle=f.el.querySelector('[data-icon-show]');
+    toggle.checked=!toggle.checked;fire(f,toggle,'change');const preview=previewShows(box),gallery=galleryShows(f),button=rowButtonShows(f,key);
+    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+name);
+    assert.equal(button.muted,preview===null,'the row button follows the draft: '+name);if(preview!==null)assert.equal(button.src,preview,'row button: '+name);
+    assert.ok(!f.el.querySelector('[data-icon-editor] .cme-help').textContent.includes('from its mod'),'the help no longer credits the mod: '+name);
+    f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,1,name);
+    const saved=f.state.roots.content.records[key];assert.equal(saved.iconOwner,undefined,'a real change ends the mod\'s ownership');
+    assert.equal(await menuShows(saved,f.state.options,cell.art,cell.kind),preview,name);
+    assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art,cell.kind),'gallery after the change: '+name);
+    const after=rowButtonShows(f,key);assert.equal(after.muted,preview===null,'the saved row button: '+name);if(preview!==null)assert.equal(after.src,preview,name);
+    f.ui.destroy();
+  }
+});
+test('the row button and the editor help follow the draft, and go back on Cancel (Codex re-check of c1e8606)',()=>{
+  const kind=ROW_KINDS[0],f=matrixFixture({kind,owned:true,art:true,show:true,global:true}),key=kind.id;
+  const help=()=>f.el.querySelector('[data-icon-editor] .cme-help')?.textContent||'';
+  assert.deepEqual(rowButtonShows(f,key),{src:PNG,muted:false},'the mod\'s artwork, shown');
+  action(f,key,'icon').click();assert.match(help(),/from its mod/);
+  const tile=[...f.el.querySelectorAll('[data-icon-asset]')].find(t=>t.querySelector('img'));tile.click();
+  const picked=tile.querySelector('img').getAttribute('src');
+  assert.deepEqual(rowButtonShows(f,key),{src:picked,muted:false},'the row button shows the chosen icon');
+  assert.doesNotMatch(help(),/from its mod/,'the help no longer says the icon comes from the mod');
+  const toggle=f.el.querySelector('[data-icon-show]');toggle.checked=false;fire(f,toggle,'change');
+  assert.deepEqual(rowButtonShows(f,key),{src:picked,muted:true},'hidden: drawn muted');
+  f.el.querySelector('[data-icon-action="cancel"]').click();
+  assert.equal(f.el.querySelector('[data-icon-editor]'),null,'the editor closes');
+  assert.deepEqual(rowButtonShows(f,key),{src:PNG,muted:false},'Cancel puts back the saved row');
+  assert.equal(f.saves,0);f.ui.destroy();
+});
+test('the gallery marks the resolved icon for a saved choice, not the raw choice (Codex re-check of 3c673b1)',async()=>{
+  const kind=ROW_KINDS[0],key=kind.id;
+  // A saved Built-in icon missing from the catalogue: the menu falls back, and the gallery marks that fallback.
+  {const f=savedChoiceFixture({kind,owned:false,art:false,global:true},{kind:'asset',pack:'zen',id:'cme-no-such-icon'});
+   const saved={...f.state.roots.content.records[key]},menu=await menuShows(saved,f.state.options,false,kind);
+   action(f,key,'icon').click();assert.equal(previewShows(f.el.querySelector('.cme-icon-preview')),menu,'the preview shows the fallback');
+   assert.equal(galleryShows(f),await galleryShould(saved,f.state.options,false,kind),'the gallery marks what the menu shows');
+   if(menu!==null)assert.equal(galleryShows(f),menu);f.ui.destroy();}
+  // A mod still owns the row over a saved Copy choice: the menu shows the mod's artwork, so the gallery marks nothing.
+  {const f=savedChoiceFixture({kind,owned:true,art:true,global:true},{kind:'asset',pack:'zen',id:'edit-copy'});
+   const saved={...f.state.roots.content.records[key]};assert.equal(await menuShows(saved,f.state.options,true,kind),PNG,'the menu keeps the mod\'s artwork');
+   action(f,key,'icon').click();assert.equal(galleryShows(f),null,'no tile is marked while the mod keeps the row');
+   // Clicking the saved tile is a real choice: it is marked, and Save ends the mod's ownership (Codex re-check of ba8ddfb).
+   const tile=f.el.querySelector('[data-icon-pack="zen"][data-icon-asset="edit-copy"]');assert.ok(tile,'the saved icon has a tile');tile.click();
+   assert.equal(galleryShows(f),tile.querySelector('img').getAttribute('src'),'the clicked tile is marked');
+   f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,1,'Save writes the choice');
+   assert.equal(f.state.roots.content.records[key].iconOwner,undefined,'the mod no longer owns the row');f.ui.destroy();}
 });

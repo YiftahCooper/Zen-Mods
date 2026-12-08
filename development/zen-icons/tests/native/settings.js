@@ -12,7 +12,7 @@ const done=arguments[arguments.length-1];
   if(!mod)throw Error('Missing Icons settings entry');
   const checks=[],check=(name,ok,detail)=>{checks.push({name,passed:Boolean(ok),detail});if(!ok)throw Error(name+': '+JSON.stringify(detail));};
   mod.querySelector('.sineItemConfigureButton').click();
-  const heading=doc.getElementById('zen-icons-tab-heading').querySelector('.separator-label');
+  const heading=doc.getElementById('zen-icons-defaults-heading').querySelector('.separator-label');
   const style=doc.defaultView.getComputedStyle(heading);
   check('settings section heading is larger and bold',style.fontSize==='18px' && Number(style.fontWeight)>=600,{size:style.fontSize,weight:style.fontWeight});
   const shell=doc.getElementById('zen-icons-tab-show-emoji');shell.click();

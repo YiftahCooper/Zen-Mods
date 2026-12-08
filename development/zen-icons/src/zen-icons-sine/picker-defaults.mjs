@@ -31,14 +31,24 @@ export function writePickerDefaults(prefs,kind,state) {
   const names=categories(state.hiddenCategoryNames);
   prefs.setStringPref(root+'hidden-categories',names.some(n=>/[,\n]/.test(n) || n.startsWith('[')) ? JSON.stringify(names) : names.join(', '));
 }
+// Sine's settings window. A "\n" in a label starts its description line.
+// Setting names are in Title Case, descriptions in sentence case. The pref
+// names never change, so users' choices carry over.
+const PICKERS = { tab: 'Tab Picker', folder: 'Folder Picker', space: 'Space Picker' };
+const PROVIDER_SETTINGS = {
+  emoji: 'Show Emojis', zen: 'Show Zen Icons', lucide: 'Show Lucide Icons',
+  custom: 'Show Custom Icons\nYour own pictures, added in the picker or from packs.',
+};
 export function createSinePreferences() {
   return [
-    {type:'separator',id:'zen-icons-behaviour-heading',label:'Icon Behaviour',size:'18px'},
-    {type:'checkbox',property:'zen-icons.double-click-icons',label:'Double-Click an Icon to Open the Picker',defaultValue:false},
-    {type:'checkbox',property:'zen-icons.tab.use-space-colour',label:'Use Space Colour for Default Tab Icons',defaultValue:true},
-    ...Object.entries(CONTEXTS).flatMap(([kind,label])=>[
-    {type:'separator',id:`zen-icons-${kind}-heading`,label:`${label}: Picker Defaults`,size:'18px'},
-    ...Object.entries(PROVIDERS).map(([provider,name])=>({type:'checkbox',property:prefix(kind)+'show-'+provider,label:`Show ${name} by Default`,defaultValue:true})),
-    {type:'string',property:prefix(kind)+'hidden-categories',label:'Hidden Categories',defaultValue:'',placeholder:'Comma-separated names, e.g. Animals, Flags; or use Filter → Save as Defaults'},
+    {type:'separator',id:'zen-icons-behaviour-heading',label:'General',size:'18px'},
+    {type:'checkbox',property:'zen-icons.double-click-icons',label:'Double-Click an Icon to Change It\nDouble-click a tab\'s, folder\'s or Space\'s icon to open the picker.',defaultValue:false},
+    {type:'checkbox',property:'zen-icons.tab.use-space-colour',label:'Tint Blank Tab Icons in the Space\'s Colour\nTabs without a website icon show Zen\'s faint square in the Space\'s colour. Off: a clearer grey square.',defaultValue:true},
+    {type:'separator',id:'zen-icons-defaults-heading',label:'Picker Defaults',size:'18px'},
+    {type:'text',id:'zen-icons-defaults-note',label:'What each picker shows when it opens. Easiest: set it in the picker\'s Filter, then Save as Defaults.',size:'13px'},
+    ...Object.entries(PICKERS).flatMap(([kind,label])=>[
+    {type:'separator',id:`zen-icons-${kind}-heading`,label,size:'15px'},
+    ...Object.keys(PROVIDERS).map(provider=>({type:'checkbox',property:prefix(kind)+'show-'+provider,label:PROVIDER_SETTINGS[provider],defaultValue:true})),
+    {type:'string',property:prefix(kind)+'hidden-categories',label:'Hidden Categories\nSeparated by commas. Also left out of search.',defaultValue:'',placeholder:'Animals, Flags'},
   ])];
 }

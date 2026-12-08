@@ -479,6 +479,15 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
   margin-block-end: 2px;
 }
 
+/* One line under "Categories" saying what the tick boxes and names do. */
+:is(#zen-icons-sine-filter-panel, #zen-icons-sine-root) .zen-icons-filter-hint {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  margin: -2px 0 2px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
 #zen-icons-sine-filter-panel .zen-icons-provider-option {
   display: inline-flex;
   min-width: 0;

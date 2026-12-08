@@ -9,10 +9,12 @@ const settingsDocument=document=>/^about:(preferences|settings)(?:[?#]|$)/.test(
 // Refresh only our rendered Sine controls. A draft text field stays untouched.
 export function syncIconSettingsDocument(document, prefs) {
   if (!settingsDocument(document)) return;
+  // Sine's separator label ignores the size in preferences.json; apply it here.
+  for (const [id,size] of [['behaviour','18px'],['defaults','18px'],['tab','15px'],['folder','15px'],['space','15px']]) {
+    const label=document.getElementById(`zen-icons-${id}-heading`)?.querySelector('.separator-label');
+    if (label) { label.style.fontSize=size;label.style.fontWeight='600'; }
+  }
   for (const kind of ['tab', 'folder', 'space']) {
-    const heading=document.getElementById(`zen-icons-${kind}-heading`);
-    const label=heading?.querySelector('.separator-label');
-    if (label) { label.style.fontSize='18px';label.style.fontWeight='600'; }
     for (const provider of ['emoji','zen','lucide','custom']) {
       const key=`zen-icons.${kind}.show-${provider}`;
       const shell=document.getElementById(key.replaceAll('.','-'));

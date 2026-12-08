@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.12 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.13 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -140,6 +140,11 @@
     }
     if (bytes(JSON.stringify(state)) > limits.bytes) fail("Saved settings are too large.");
     return state;
+  }
+  function separatorPercent(options = {}) {
+    if (options.showSeparators === false) return 0;
+    const opacity = typeof options.separatorOpacity === "number" ? options.separatorOpacity : DEFAULT_OPTIONS.separatorOpacity;
+    return Math.round(opacity * 100);
   }
   function recordHasEdits(record) {
     if (!object(record)) return false;
@@ -705,6 +710,16 @@
     ["unpin", /\bunpin\b/u],
     ["help", /\bhelp\b/u]
   ];
+  function rowIcon(resolve, descriptor = {}, record = {}, options = {}) {
+    if (descriptor.kind === "separator" || record.kind === "separator") return null;
+    if (record.iconOwner) return descriptor.iconURL ? { type: "image", src: descriptor.iconURL, monochrome: false, source: "owner", native: true } : null;
+    if (options.showIcons === false || record.showIcon === false) return null;
+    const icon = resolve(descriptor, record, options);
+    return icon?.source === "fallback" && descriptor.status ? null : icon;
+  }
+  function loadableImage(src) {
+    return typeof src === "string" && src.length <= LOCAL_LIMIT && IMAGE_SCHEMES.test(src);
+  }
   function textIcon(value, window2) {
     if (typeof value !== "string" || value.length > 64) throw new Error("Use 1–8 short Unicode symbols.");
     const text = value.trim();
@@ -1100,12 +1115,12 @@
 
   // project:src/registry.mjs
   var ROOTS = Object.freeze([
-    { id: "contentAreaContextMenu", label: "Page menu" },
-    { id: "tabContextMenu", label: "Tab menu" },
-    { id: "placesContext", label: "Bookmarks menu" },
-    { id: "zenFolderActions", label: "Folder menu" },
-    { id: "zenWorkspaceMoreActions", label: "Space menu" },
-    { id: "toolbar-context-menu", label: "Toolbar menu" }
+    { id: "contentAreaContextMenu", label: "Page Menu" },
+    { id: "tabContextMenu", label: "Tab Menu" },
+    { id: "placesContext", label: "Bookmarks Menu" },
+    { id: "zenFolderActions", label: "Folder Menu" },
+    { id: "zenWorkspaceMoreActions", label: "Space Menu" },
+    { id: "toolbar-context-menu", label: "Toolbar Menu" }
   ]);
   var isHidden = (node) => Boolean(node && ((node.hasAttribute("hidden") ? node.getAttribute("hidden") !== "false" : node.hidden === true) || node.getAttribute("collapsed") === "true"));
   var owned = (node) => node.closest?.("[data-cme-owned]");
@@ -1212,7 +1227,7 @@
         const kind = tag === "menuseparator" ? "separator" : tag === "menu" || tag === "menugroup" ? "native-menu" : "command";
         const restriction = protectedNodes.has(node) ? "This owner-managed action and its adjacent separator must stay together." : groupLocked || tag === "menugroup" ? "This owner-managed group requires a movement adapter." : boundary ? "Keep this command inside its native submenu to preserve command handling." : "";
         const dependencyGroup = [...dependencyGroups].find(([, members]) => members.includes(node))?.[0].id;
-        items.push({ key, kind, label: node.getAttribute("label") || node.getAttribute("aria-label") || (kind === "separator" ? "Separator" : key), parentKey, nativeId: node.id || null, l10nId: node.getAttribute("data-l10n-id") || null, iconURL: artwork(node), available: !unavailable(node) && !unavailable(inherited), boundary, locked, restriction, ...dependencyGroup ? { dependencyGroup } : {} });
+        items.push({ key, kind, label: node.getAttribute("label") || node.getAttribute("aria-label") || (kind === "separator" ? "Separator" : key), parentKey, nativeId: node.id || null, l10nId: node.getAttribute("data-l10n-id") || null, iconURL: artwork(node), ...["checkbox", "radio"].includes(node.getAttribute("type")) ? { status: true } : {}, available: !unavailable(node) && !unavailable(inherited), boundary, locked, restriction, ...dependencyGroup ? { dependencyGroup } : {} });
         const source = sources.get(node);
         if (source) items[items.length - 1].source = source;
         if (anonymous.has(key)) items[items.length - 1].identity = "mod-label";
@@ -1903,15 +1918,12 @@
       const cleanLinkHides = preferClean && (descriptor.key === "context-copylink" && c.cleanLinkAvailable || descriptor.key === "context-stripOnShareLink" && bool(node, "disabled"));
       if (record.hidden || record.removed || options.hideUnavailable && bool(node, "disabled") || !descriptor.available || cleanLinkHides) attr(c, node, "hidden", "true");
       if (descriptor.kind === "separator") return;
+      const icon = rowIcon(resolveIcon, descriptor, record, options);
       if (record.iconOwner) {
         attr(c, node, "data-cme-icons", "owner");
         return;
       }
-      const iconsOff = options.showIcons === false || record.showIcon === false;
-      attr(c, node, "data-cme-icons", iconsOff ? "off" : "on");
-      if (iconsOff) return;
-      const icon = resolveIcon(descriptor, record, options);
-      if (icon?.source === "fallback" && ["checkbox", "radio"].includes(node.getAttribute("type"))) return;
+      attr(c, node, "data-cme-icons", options.showIcons === false || record.showIcon === false ? "off" : "on");
       if (icon) prependIcon(c, node, icon, options);
     }
     function prependIcon(c, node, icon, options) {
@@ -2023,7 +2035,7 @@
       attr(c, c.root, "data-cme-root", c.root.id);
       attr(c, c.root, "data-cme-rounded", String(options.rounded !== false));
       attr(c, c.root, "data-cme-hover", String(options.hoverShade !== false));
-      attr(c, c.root, "data-cme-separators", options.showSeparators === false ? "off" : "on");
+      attr(c, c.root, "data-cme-separators", separatorPercent(options) === 0 ? "off" : "on");
       style(c, c.root, "--cme-icon-size", `${options.iconSize ?? 16}px`);
       style(c, c.root, "--cme-icon-gap", `${options.iconGap ?? 8}px`);
       style(c, c.root, "--cme-row-spacing", `${options.rowSpacing ?? 2}px`);
@@ -2563,10 +2575,11 @@
     function cancelDraft() {
       if (!draft) return;
       draft.controller?.abort();
-      const editor = draft.element;
+      const editor = draft.element, key = draft.key;
       draft = null;
       if (popover?.element === editor) closePopover(false);
       else editor.remove();
+      paintRowIcon(key);
     }
     function rowFor(key) {
       return [...element.querySelectorAll("[data-cme-key]")].find((row) => row.dataset.cmeKey === key);
@@ -2576,8 +2589,10 @@
       if (!old) return;
       popover = null;
       if (draft?.element === old.element) {
+        const key = draft.key;
         draft.controller?.abort();
         draft = null;
+        paintRowIcon(key);
         flushDeferredInventory();
       }
       old.trigger?.setAttribute("aria-expanded", "false");
@@ -2735,6 +2750,87 @@
     function itemChange(key, patch, message = "Item updated.") {
       return commit((state) => updateItem(state, currentRoot, key, patch), message, key);
     }
+    function commitOptions(patch, label) {
+      return commit((state) => {
+        const next = { ...state, options: { ...state.options, ...patch } };
+        if (Object.keys(patch).some((key) => ["showIcons", "iconPack", "iconSize", "iconAlignment", "iconGap", "monochromeExtensions"].includes(key))) {
+          next.roots = Object.fromEntries(Object.entries(state.roots).map(([id2, root]) => [id2, { ...root, records: Object.fromEntries(Object.entries(root.records).map(([item, record]) => {
+            const copy = { ...record };
+            delete copy.iconOwner;
+            return [item, copy];
+          })) }]));
+        }
+        return next;
+      }, `${label} updated.`);
+    }
+    function settingShell(parent, key, label, help) {
+      const group = node("div", null, { class: "cme-setting", "data-cme-setting": key }), title = node("label", label);
+      const id2 = `cme-${ownerToken}-${key}`;
+      title.htmlFor = id2;
+      const helpText = node("p", help, { class: "cme-help", id: `${id2}-help` });
+      parent.append(group);
+      return { group, title, id: id2, helpText };
+    }
+    function sliderControl(parent, key, label, help, [min, max, step = 1], format, read = () => view.options[key], write = (value) => ({ [key]: value })) {
+      const { group, title, id: id2, helpText } = settingShell(parent, key, label, help);
+      const control = node("input", null, { type: "range", min, max, step, id: id2, "data-option": key, "data-focus": `option:${key}`, "aria-describedby": `${id2}-help` });
+      control.value = String(read());
+      const value = node("output", format(read()), { class: "cme-slider-value", for: id2, "aria-hidden": "true" });
+      control.setAttribute("aria-valuetext", format(read()));
+      control.addEventListener("input", () => {
+        const text = format(Number(control.value));
+        value.textContent = text;
+        control.setAttribute("aria-valuetext", text);
+        if (key === "iconSize") parent.closest(".cme-popover")?.querySelectorAll(".cme-style-icons").forEach((strip) => strip.style.setProperty("--cme-sample-size", `${control.value}px`));
+      });
+      control.addEventListener("change", () => commitOptions(write(Number(control.value)), label));
+      const row = node("div", null, { class: "cme-slider" });
+      row.append(control, value);
+      group.classList.add("cme-setting-wide");
+      group.append(title, row, helpText);
+      return control;
+    }
+    const px = (value) => `${value} px`;
+    const STYLE_SAMPLES = ["reload", "edit-copy", "bookmark-hollow", "duplicate-tab", "close"];
+    function iconStyleControl(parent) {
+      const { group, title, id: id2, helpText } = settingShell(parent, "iconPack", "Icon Style", "The icons the mod picks for rows. Icons you chose yourself stay as they are.");
+      title.removeAttribute("for");
+      title.id = id2;
+      const choices = node("div", null, { class: "cme-style-choices", role: "radiogroup", "aria-labelledby": id2, "aria-describedby": `${id2}-help` });
+      const size = view.options.iconSize ?? 16;
+      for (const [pack, name] of [["fluent", "FluentUI"], ["zen", "ZenUI (Zen's own)"]]) {
+        const chosen = (view.options.iconPack || "fluent") === pack;
+        const choice = node("label", null, { "data-option-choice": pack, class: "cme-style-choice" });
+        const radio = node("input", null, { type: "radio", name: `${id2}-pack`, value: pack, class: "cme-style-radio", "data-option-radio": pack, "data-focus": `option:iconPack:${pack}` });
+        radio.checked = chosen;
+        radio.addEventListener("change", () => {
+          if (radio.checked && (view.options.iconPack || "fluent") !== pack) commitOptions({ iconPack: pack }, "Icon Style");
+        });
+        const strip = node("span", null, { class: "cme-style-icons", "aria-hidden": "true" });
+        strip.style.setProperty("--cme-sample-size", `${size}px`);
+        for (const sample of STYLE_SAMPLES) {
+          const asset = icons.catalog().find((item) => item.pack === pack && item.id === sample);
+          if (asset) strip.append(iconImage(asset.src, asset.fallbackSrc));
+        }
+        choice.append(radio, strip, node("span", name, { class: "cme-style-name" }));
+        choices.append(choice);
+      }
+      group.classList.add("cme-setting-wide");
+      group.append(title, choices, helpText);
+    }
+    function separatorControl(parent) {
+      const read = () => separatorPercent(view.options);
+      sliderControl(
+        parent,
+        "separatorOpacity",
+        "Separator Lines",
+        "The lines between groups of rows. All the way left hides them.",
+        [0, 100, 1],
+        (value) => value === 0 ? "Hidden" : `${value}%`,
+        read,
+        (value) => value === 0 ? { showSeparators: false } : { showSeparators: true, separatorOpacity: Math.round(value) / 100 }
+      );
+    }
     function optionControl(parent, key, label, help, kind = "checkbox", values) {
       const group = node("div", null, { class: "cme-setting" }), title = node("label", label);
       const id2 = `cme-${ownerToken}-${key}`;
@@ -2760,18 +2856,11 @@
       control.setAttribute("aria-describedby", `${id2}-help`);
       control.addEventListener("change", () => {
         const value = kind === "checkbox" ? control.checked : kind === "number" ? Number(control.value) : control.value;
-        commit((state) => {
-          if (key === "hideUnavailable") return { ...state, roots: { ...state.roots, [currentRoot]: { ...state.roots[currentRoot], hideUnavailable: value } } };
-          const next = { ...state, options: { ...state.options, [key]: value } };
-          if (["showIcons", "iconPack", "iconSize", "iconAlignment", "iconGap", "monochromeExtensions"].includes(key)) {
-            next.roots = Object.fromEntries(Object.entries(state.roots).map(([id3, root]) => [id3, { ...root, records: Object.fromEntries(Object.entries(root.records).map(([item, record]) => {
-              const copy = { ...record };
-              delete copy.iconOwner;
-              return [item, copy];
-            })) }]));
-          }
-          return next;
-        }, `${label} updated.`);
+        if (key === "hideUnavailable") {
+          commit((state) => ({ ...state, roots: { ...state.roots, [currentRoot]: { ...state.roots[currentRoot], hideUnavailable: value } } }), `${label} updated.`);
+          return;
+        }
+        commitOptions({ [key]: value }, label);
       });
       group.append(title, control, node("p", help, { class: "cme-help", id: `${id2}-help` }));
       parent.append(group);
@@ -2826,15 +2915,34 @@
       }
       fitSymbols();
     }
+    const previewSize = () => view.options.iconSize ?? 16;
+    function rowRecord(key) {
+      return draft?.key === key && draft.savedDraft ? draft.savedDraft() : records()[key] || {};
+    }
+    function iconDecision(descriptor, record) {
+      const decide = (rec, options) => {
+        try {
+          return rowIcon(icons.resolve, descriptor || {}, rec, options);
+        } catch {
+          return null;
+        }
+      };
+      return { shown: decide(record, view.options), face: decide({ ...record, showIcon: true }, { ...view.options, showIcons: true }), owner: Boolean(record.iconOwner) };
+    }
     function decorateIcon(target, descriptor, record) {
       target.replaceChildren();
+      const { shown, face } = iconDecision(descriptor, record);
+      target.classList.toggle("cme-icon-muted", !shown);
       try {
-        const resolved = icons.resolve(descriptor, { ...record, showIcon: true }, { ...view.options, showIcons: true });
-        if (resolved?.type === "image") target.append(iconImage(resolved.src, resolved.fallbackSrc));
-        else appendFittedSymbol(window2, target, resolved?.text || "◇", target.classList.contains("cme-icon-preview") ? 32 : 17);
+        if (face?.type === "image") target.append(iconImage(face.src, face.fallbackSrc));
+        else appendFittedSymbol(window2, target, face?.text || "◇", 17);
       } catch {
-        target.append(node("span", "◇", { "aria-hidden": "true" }));
+        target.replaceChildren(node("span", "◇", { "aria-hidden": "true" }));
       }
+    }
+    function paintRowIcon(key) {
+      const target = rowFor(key)?.querySelector('[data-action="icon"]');
+      if (target) decorateIcon(target, descriptors().find((item) => item.key === key), rowRecord(key));
     }
     function dragStart(event, key) {
       if (!event.dataTransfer) return;
@@ -2916,8 +3024,7 @@
           icon.setAttribute("aria-haspopup", "dialog");
           icon.setAttribute("aria-expanded", "false");
           icon.classList.add("cme-icon-button");
-          icon.classList.toggle("cme-icon-muted", record.showIcon === false || !view.options.showIcons && !record.iconOwner);
-          decorateIcon(icon, descriptor, record);
+          decorateIcon(icon, descriptor, rowRecord(key));
           main.append(icon);
         } else main.append(node("span", "—", { class: "cme-separator-preview", "aria-hidden": "true" }));
         const name = actionButton(label, "label", () => beginRename(key), `Rename ${label}`);
@@ -3010,12 +3117,12 @@
         panel.append(control);
       };
       action("Rename", "rename", () => beginRename(key));
-      if (record.kind !== "separator") action("Change icon…", "change-icon", () => openIconEditor(key));
-      action("Move up", "up", () => keyboardMove(key, -1), descriptor?.locked || peers.indexOf(key) === 0);
-      action("Move down", "down", () => keyboardMove(key, 1), descriptor?.locked || peers.indexOf(key) === peers.length - 1);
-      action("Move to…", "move", () => openMove(key, trigger), descriptor?.locked);
-      action("Reset name", "reset-name", () => itemChange(key, { name: record.kind === "submenu" ? "New submenu" : null }, "Name reset."));
-      action("Item details…", "details", () => {
+      if (record.kind !== "separator") action("Change Icon…", "change-icon", () => openIconEditor(key));
+      action("Move Up", "up", () => keyboardMove(key, -1), descriptor?.locked || peers.indexOf(key) === 0);
+      action("Move Down", "down", () => keyboardMove(key, 1), descriptor?.locked || peers.indexOf(key) === peers.length - 1);
+      action("Move To…", "move", () => openMove(key, trigger), descriptor?.locked);
+      action("Reset Name", "reset-name", () => itemChange(key, { name: record.kind === "submenu" ? "New submenu" : null }, "Name reset."));
+      action("Row Details…", "details", () => {
         const details = openPopover("details", trigger, label, { key });
         const custom = record.kind === "submenu" || record.kind === "separator" && record.owned, source = descriptor?.source;
         details.append(node("p", `Source: ${custom ? "Custom" : source?.kind === "artwork" ? `Icon: ${source.name}` : source?.name || "Source unknown"}`), node("code", descriptor?.nativeId || key));
@@ -3033,20 +3140,20 @@
     function openMove(key, trigger) {
       const panel = openPopover("move", trigger, `Move ${labelFor(key)}`, { key });
       const destinations = node("select", null, { "data-action": "move-to", "aria-label": "Destination submenu" });
-      destinations.append(node("option", "Choose a destination…", { value: "" }), node("option", "Menu root", { value: "@root" }));
+      destinations.append(node("option", "Choose Where…", { value: "" }), node("option", "Main Menu", { value: "@root" }));
       for (const [candidate, container] of Object.entries(records())) if (container.kind === "submenu" && !container.removed && candidate !== key && !ancestorKeys(candidate).includes(key)) destinations.append(node("option", labelFor(candidate), { value: candidate }));
       destinations.addEventListener("change", () => {
         if (!destinations.value) return;
         const target = destinations.value === "@root" ? null : destinations.value;
         move(key, target, childrenOf(target).length - (parentOf(key) === target ? 1 : 0));
       });
-      const parent = parentOf(key), toParent = button("Move to parent", () => {
+      const parent = parentOf(key), toParent = button("Move Out of This Submenu", () => {
         if (parent === null) return;
         const next = parentOf(parent);
         move(key, next, childrenOf(next).indexOf(parent) + 1);
       }, { "data-action": "move-parent" });
       toParent.disabled = parent === null;
-      panel.append(node("p", "Choose a custom submenu or return to the main menu.", { class: "cme-help" }), destinations, toParent);
+      panel.append(node("p", "Move it into one of your submenus, or back to the main menu.", { class: "cme-help" }), destinations, toParent);
       focusPopover();
     }
     function addContext() {
@@ -3069,7 +3176,7 @@
       }
       const help = element.querySelector("[data-cme-add-help]");
       if (help) {
-        help.textContent = blocked || "Add after the selected item, or inside its submenu.";
+        help.textContent = blocked || "It goes below the selected row, or inside it if that row is a submenu.";
       }
     }
     function add2(kind) {
@@ -3095,21 +3202,16 @@
       const row = [...element.querySelectorAll("[data-cme-key]")].find((el) => el.dataset.cmeKey === key);
       if (!row) return;
       const record = records()[key], label = labelFor(key), editor = node("div", null, { class: "cme-icon-editor", "data-icon-editor": "", role: "group", "aria-label": `Icon for ${label}` });
-      draft = { key, raw: expectedRaw, revision, value: record.icon, show: record.showIcon !== false, element: editor, controller: null, pending: false, valid: true };
+      const descriptor = () => descriptors().find((item) => item.key === key) || {};
+      const initialShow = record.iconOwner ? Boolean(descriptor().iconURL) : record.showIcon !== false;
+      draft = { key, raw: expectedRaw, revision, value: record.icon, show: initialShow, element: editor, controller: null, pending: false, valid: true };
       const local = draft;
-      editor.append(node("p", record.iconOwner ? "This icon follows its mod. Save here to change it again." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.", { class: "cme-help" }));
+      const help = node("p", "", { class: "cme-help" });
+      editor.append(help);
+      const helpText = () => savedDraft().iconOwner ? "This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.";
       const preview = node("div", null, { class: "cme-icon-preview", "aria-label": "Icon preview" });
-      const draftRecord = () => ({ ...record, icon: local.value, iconOwner: Boolean(record.iconOwner && !local.touched), showIcon: true });
-      const draftIcon = () => {
-        try {
-          return icons.resolve(descriptors().find((item) => item.key === key) || {}, draftRecord(), { ...view.options, showIcons: true });
-        } catch {
-          return null;
-        }
-      };
+      const draftIcon = () => iconDecision(descriptor(), savedDraft()).face;
       const chosenAsset = () => {
-        if (local.value?.kind === "asset") return `${local.value.pack}:${local.value.id}`;
-        if (local.value) return null;
         const resolved = draftIcon();
         return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
       };
@@ -3121,16 +3223,32 @@
           tile.setAttribute("aria-pressed", String(on));
         }
       };
+      const unchanged = () => !local.touched && local.show === initialShow && JSON.stringify(local.value ?? null) === JSON.stringify(record.icon ?? null);
+      const savedDraft = () => {
+        if (unchanged()) return record;
+        const next = { ...record, showIcon: local.show };
+        delete next.iconOwner;
+        if (local.value) next.icon = local.value;
+        else delete next.icon;
+        return next;
+      };
+      local.savedDraft = savedDraft;
       const draw = () => {
         markGallery();
+        help.textContent = helpText();
+        paintRowIcon(key);
         preview.replaceChildren();
-        const value = local.value;
-        if (value?.kind === "text") appendFittedSymbol(window2, preview, value.text, 32);
-        else if (value?.kind === "image") preview.append(iconImage(value.data));
-        else if (value?.kind === "asset") {
-          const asset = icons.catalog().find((item) => item.pack === value.pack && item.id === value.id);
-          if (asset) preview.append(iconImage(asset.src, asset.fallbackSrc));
-        } else decorateIcon(preview, descriptors().find((item) => item.key === key), draftRecord());
+        preview.style.setProperty("--cme-icon-size", `${previewSize()}px`);
+        const { shown } = iconDecision(descriptor(), savedDraft());
+        preview.toggleAttribute("data-icon-hidden", !shown);
+        preview.setAttribute("aria-label", shown ? "Icon preview" : "Icon preview: no icon in the menu");
+        if (!shown) preview.append(node("span", "No icon", { class: "cme-icon-preview-none" }));
+        else if (shown.type === "text") appendFittedSymbol(window2, preview, shown.text, previewSize());
+        else if (!shown.native || loadableImage(shown.src)) {
+          const image = iconImage(shown.src, shown.fallbackSrc);
+          if (shown.monochrome) image.setAttribute("data-cme-monochrome", "true");
+          preview.append(image);
+        } else preview.append(node("span", "Its mod's icon", { class: "cme-icon-preview-none" }));
       };
       const draftButton = (text2, action, callback) => button(text2, callback, { "data-icon-action": action, "aria-label": `${text2} icon for ${label}` });
       const automatic = draftButton("Automatic", "automatic", () => {
@@ -3143,13 +3261,14 @@
         local.valid = true;
         local.error = "";
         draw();
-        announce("Suggested icon selected. Choose Save icon.");
+        announce("Suggested icon selected. Choose Save Icon.");
       });
       automatic.title = "Use the icon the editor suggests for this row, and show it.";
       const show = node("input", null, { type: "checkbox", "data-icon-show": "", "aria-label": `Show icon for ${label}` });
       show.checked = local.show;
       show.addEventListener("change", () => {
         local.show = show.checked;
+        draw();
       });
       const showLabel = node("label", "Show This Icon");
       showLabel.prepend(show);
@@ -3182,7 +3301,7 @@
       const gallery = node("div", null, { class: "cme-gallery" });
       const gallerySearch = node("input", null, { type: "search", placeholder: "Find an icon", "aria-label": "Find a built-in icon" }), galleryItems = node("div", null, { class: "cme-gallery-items" });
       const packFilter = node("select", null, { "aria-label": "Built-in icon pack" });
-      packFilter.append(node("option", "All packs", { value: "" }), node("option", "FluentUI", { value: "fluent" }), node("option", "ZenUI", { value: "zen" }));
+      packFilter.append(node("option", "All Packs", { value: "" }), node("option", "FluentUI", { value: "fluent" }), node("option", "ZenUI", { value: "zen" }));
       const renderGallery = () => {
         galleryItems.replaceChildren();
         const search = gallerySearch.value.toLocaleLowerCase();
@@ -3190,11 +3309,12 @@
           const pick = button("", () => {
             local.controller?.abort();
             local.pending = false;
+            local.touched = true;
             local.value = { kind: "asset", pack: asset.pack, id: asset.id };
             local.valid = true;
             local.error = "";
             draw();
-            announce("Icon ready. Choose Save icon.");
+            announce("Icon ready. Choose Save Icon.");
           }, { "data-icon-asset": asset.id, "data-icon-pack": asset.pack, "aria-label": `${asset.label} (${asset.pack})`, title: asset.label });
           pick.append(iconImage(asset.src, asset.fallbackSrc), node("span", asset.label));
           galleryItems.append(pick);
@@ -3226,7 +3346,7 @@
           local.value = result;
           local.pending = false;
           draw();
-          announce("Icon ready. Choose Save icon.");
+          announce("Icon ready. Choose Save Icon.");
         } catch (error) {
           if (destroyed || draft !== local || controller.signal.aborted || local.controller !== controller) return;
           local.pending = false;
@@ -3239,13 +3359,13 @@
       file.addEventListener("change", () => {
         if (file.files?.[0]) importValue("importFile", file.files[0]);
       });
-      const fileLabel = node("label", "Choose file");
+      const fileLabel = node("label", "Choose File");
       fileLabel.append(file);
       panels.image.append(fileLabel);
       const url = node("input", null, { type: "url", placeholder: "https://…", "data-icon-url": "", "aria-label": `Image link for ${label}` });
-      const urlLabel = node("label", "Image link");
+      const urlLabel = node("label", "Image Link");
       urlLabel.append(url);
-      panels.image.append(urlLabel, draftButton("Load image", "load", () => importValue("importURL", url.value)));
+      panels.image.append(urlLabel, draftButton("Load Image", "load", () => importValue("importURL", url.value)));
       const paste = draftButton("Paste", "paste", async () => {
         try {
           if (window2.navigator.clipboard?.read) {
@@ -3286,19 +3406,19 @@
           local.valid = true;
           local.error = "";
           draw();
-          announce("Symbol ready. Choose Save icon.");
+          announce("Symbol ready. Choose Save Icon.");
         } catch (error) {
           local.valid = false;
           local.error = error.message;
           announce(local.error);
         }
       });
-      const symbolLabel = node("label", "Symbol or emoji");
+      const symbolLabel = node("label", "Symbol or Emoji");
       symbolLabel.append(text);
       panels.symbol.append(symbolLabel, node("p", "Use 1–8 symbols. They resize to fit.", { class: "cme-help" }));
       selectTab(local.value?.kind === "text" ? "symbol" : local.value?.kind === "image" ? "image" : "built-in");
       const footer = node("div", null, { class: "cme-popover-footer" });
-      footer.append(draftButton("Save icon", "save", () => {
+      footer.append(draftButton("Save Icon", "save", () => {
         if (local.pending) {
           announce("Wait for this icon to finish loading.");
           return;
@@ -3311,6 +3431,11 @@
           cancelDraft();
           refresh();
           announce("Settings changed. Open the icon editor again.");
+          return;
+        }
+        if (unchanged()) {
+          closePopover();
+          announce("Nothing to save.");
           return;
         }
         commit((state) => updateItem(state, currentRoot, key, { icon: local.value || null, showIcon: local.show }), "Icon saved.", key);
@@ -3328,50 +3453,52 @@
         closePopover();
         return;
       }
-      const panel = openPopover(kind, trigger, { add: "Add to this menu", appearance: "Appearance", options: "Menu options", removed: "Removed items", tidy: "Tidy Saved Menus" }[kind], { width: kind === "appearance" ? 360 : kind === "tidy" ? 400 : 320 });
+      const panel = openPopover(kind, trigger, { add: "Add to This Menu", appearance: "Appearance", options: "Menu Options", removed: "Removed Rows", tidy: "Tidy Saved Menus" }[kind], { width: kind === "appearance" ? 360 : kind === "tidy" ? 400 : 320 });
       if (kind === "add") {
-        panel.append(button("Add submenu", () => add2("submenu"), { "data-cme-add": "submenu" }), button("Add separator", () => add2("separator"), { "data-cme-add": "separator" }), node("p", "", { class: "cme-help", "data-cme-add-help": "" }));
+        panel.append(button("Add Submenu", () => add2("submenu"), { "data-cme-add": "submenu" }), button("Add Separator", () => add2("separator"), { "data-cme-add": "separator" }), node("p", "", { class: "cme-help", "data-cme-add-help": "" }));
         updateAddControls();
       } else if (kind === "appearance") {
-        panel.append(node("p", "Applies to all menus.", { class: "cme-help" }));
-        optionControl(panel, "showIcons", "Show Icons", "Display artwork beside menu items.");
-        optionControl(panel, "iconPack", "Automatic Icon Pack", "Used for items without a custom icon.", "select", [["fluent", "FluentUI"], ["zen", "ZenUI"]]);
-        optionControl(panel, "iconSize", "Icon Size", "Artwork size in pixels.", "number", [12, 24]);
-        optionControl(panel, "iconAlignment", "Icon Alignment", "Position within the icon column.", "select", [["left", "Left"], ["center", "Center"], ["right", "Right"]]);
-        optionControl(panel, "iconGap", "Icon Spacing", "Gap between icon and text, in pixels.", "number", [0, 16]);
+        panel.append(node("p", "These apply to every menu.", { class: "cme-help" }));
+        optionControl(panel, "showIcons", "Show Icons", "An icon beside each row. Off hides them all, including icons you chose.");
+        iconStyleControl(panel);
+        sliderControl(panel, "iconSize", "Icon Size", "How big the icons are.", [12, 24], px);
+        sliderControl(panel, "iconGap", "Space After Icons", "The gap between an icon and the row's name.", [0, 16], px);
+        optionControl(panel, "iconAlignment", "Icon Alignment", "Where an icon smaller than 20 px sits in its space. No effect at 20 px or more.", "select", [["left", "Left"], ["center", "Center"], ["right", "Right"]]);
         const more = node("details", null, { class: "cme-appearance-more" });
-        more.append(node("summary", "Spacing and Style"));
+        more.append(node("summary", "Rows and Lines"), node("p", "For the menus you can edit. Menus that only get icons, such as the address bar's, keep Zen's own spacing and lines.", { class: "cme-help" }));
         more.addEventListener("toggle", positionPopover);
-        optionControl(more, "rowSpacing", "Row Spacing", "Extra vertical space, in pixels.", "number", [0, 8]);
-        optionControl(more, "rounded", "Rounded Corners", "Round menu item corners.");
-        optionControl(more, "hoverShade", "Hover Shading", "Shade the item under the pointer.");
-        optionControl(more, "showSeparators", "Show Separators", "Display enabled separators between items.");
-        optionControl(more, "separatorOpacity", "Separator Strength", "0 is invisible; 1 is solid.", "number", [0, 1, 0.05]);
-        optionControl(more, "monochromeExtensions", "Monochrome Extension Icons", "Show extension artwork in one color.");
+        sliderControl(more, "rowSpacing", "Row Spacing", "Extra space above and below each row.", [0, 8], px);
+        optionControl(more, "rounded", "Rounded Corners", "Round the corners of the highlight on the row under the mouse.");
+        optionControl(more, "hoverShade", "Hover Shading", "A light shade on the row under the mouse.");
+        separatorControl(more);
+        optionControl(more, "monochromeExtensions", "Grey Extension Icons", "Show the icons that extensions add in grey, to match the rest.");
         panel.append(more);
       } else if (kind === "options") {
-        panel.append(node("p", "Unavailable commands and restore actions affect this menu. Other switches apply to all menus.", { class: "cme-help" }));
-        optionControl(panel, "enabled", "Enable Customization", "Use your saved arrangement.");
-        optionControl(panel, "hideUnavailable", "Hide Unavailable Commands", "Hide disabled commands in this menu.");
-        optionControl(panel, "preferCleanLinks", "Prefer Clean Links", "On page menus, use Copy Clean Link when available.");
-        optionControl(panel, "shiftBypass", "Shift Shows the Original Menu", "Hold Shift when you right-click.");
-        panel.append(button("Restore removed items…", () => openTopPanel("removed"), { "data-cme-restore-removed": "" }));
-        const order = button("Restore original order", () => commit((state) => restoreOriginalOrder(state, currentRoot, descriptors()), "Original order restored."), { "data-cme-restore-order": "" });
-        const reset2 = button("Reset this menu", () => commit((state) => resetRoot(state, currentRoot), "Menu reset."), { "data-cme-reset-menu": "" });
+        panel.append(node("h4", "All Menus", { class: "cme-panel-group" }));
+        optionControl(panel, "enabled", "Use My Changes", "Off shows Zen's normal menus everywhere. Your changes are kept for when you turn it back on.");
+        optionControl(panel, "shiftBypass", "Shift Shows the Original Menu", "Hold Shift while you right-click to see Zen's normal menu for a moment.");
+        optionControl(panel, "preferCleanLinks", "Prefer Clean Links", "In the Page menu, show Copy Clean Link in place of Copy Link where it works.");
+        panel.append(node("h4", `This Menu: ${rootInfo()?.label || "Menu"}`, { class: "cme-panel-group" }));
+        optionControl(panel, "hideUnavailable", "Hide Unavailable Commands", "Hide greyed-out rows in this menu.");
+        panel.append(button("Restore Removed Rows…", () => openTopPanel("removed"), { "data-cme-restore-removed": "" }));
+        const order = button("Restore Original Order", () => commit((state) => restoreOriginalOrder(state, currentRoot, descriptors()), "Original order restored."), { "data-cme-restore-order": "" });
+        const reset2 = button("Reset This Menu", () => commit((state) => resetRoot(state, currentRoot), "Menu reset."), { "data-cme-reset-menu": "" });
         order.disabled = reset2.disabled = !view.roots[currentRoot];
         panel.append(order, reset2);
+        panel.append(node("p", "Restore Original Order puts the rows back in Zen's order and keeps your names, icons and hidden rows. Reset This Menu undoes every change to it.", { class: "cme-help" }));
+        panel.append(node("h4", "Menus Saved by Older Versions", { class: "cme-panel-group" }));
         const tidy = button("Tidy Saved Menus…", () => {
           tidyTicks.clear();
           openTopPanel("tidy");
         }, { "data-cme-tidy": "" });
         tidy.disabled = Boolean(readError);
-        panel.append(tidy, node("p", "Checks every menu that older versions saved, and lists the ones it can reset before anything changes.", { class: "cme-help" }));
+        panel.append(tidy, node("p", "Versions up to 0.2.10 saved every menu, even ones you never changed, so rows added later land at their bottom. Tidy lists them and resets only the ones you tick.", { class: "cme-help" }));
       } else if (kind === "tidy") {
         renderTidy(panel);
       } else {
         const tombstones = Object.entries(records()).filter(([, record]) => record.removed);
-        for (const [key] of tombstones) panel.append(button(`Restore ${labelFor(key)}`, () => commit((state) => restoreItem(state, currentRoot, key), "Item restored.", key), { "data-restore": key }));
-        if (!tombstones.length) panel.append(node("p", "No removed items.", { class: "cme-help" }));
+        for (const [key] of tombstones) panel.append(button(`Restore ${labelFor(key)}`, () => commit((state) => restoreItem(state, currentRoot, key), "Row restored.", key), { "data-restore": key }));
+        if (!tombstones.length) panel.append(node("p", "No rows removed from this menu.", { class: "cme-help" }));
       }
       focusPopover();
     }
@@ -3457,7 +3584,7 @@
         row.append(title, node("p", tidyMoves(menu), { class: "cme-help" }));
         return row;
       }), "Reset only if you never moved their rows", "No other changes of yours were found, and each saved order matches the menu's own order today. Tidy can't tell whether you chose that order, so it ticks nothing. Tick a menu only if you never moved its rows.");
-      list(kept.map((menu) => node("li", `${menu.label}: ${menu.reasons.map((reason) => TIDY_REASONS[reason] || reason).join(", ")}.`)), "Left as they are: they have your changes", "If you never made a change listed here, choose that menu above and use Menu options, Reset this menu.");
+      list(kept.map((menu) => node("li", `${menu.label}: ${menu.reasons.map((reason) => TIDY_REASONS[reason] || reason).join(", ")}.`)), "Left as they are: they have your changes", "If you never made a change listed here, choose that menu above and use Menu Options, Reset This Menu.");
       list(unsure.map((menu) => node("li", `${menu.label}: ${menu.reasons.map((reason) => TIDY_UNSURE[reason] || reason).join(" ")}`)), "Left as they are: not sure");
       const footer = node("div", null, { class: "cme-popover-footer" });
       const confirm = button("", () => {
@@ -3494,7 +3621,7 @@
       }, { "data-cme-tidy-confirm": "" });
       const label = () => {
         const count = boxes.filter((box) => box.checked).length;
-        confirm.textContent = count === 1 ? "Reset 1 menu" : `Reset ${count} menus`;
+        confirm.textContent = count === 1 ? "Reset 1 Menu" : `Reset ${count} Menus`;
         confirm.disabled = !count;
       };
       for (const box of boxes) box.addEventListener("change", label);
@@ -3508,7 +3635,7 @@
       const keepScroll = tree && renderedRoot === currentRoot ? tree.scrollTop : null;
       element.replaceChildren();
       if (readError) {
-        element.append(node("p", "Saved settings could not be read. Your original data is preserved.", { class: "cme-error" }), button("Reset saved settings", () => {
+        element.append(node("p", "Saved settings could not be read. Your original data is preserved.", { class: "cme-error" }), button("Reset Saved Settings", () => {
           try {
             store.resetInvalid(expectedRaw);
             refresh();
@@ -3516,7 +3643,7 @@
           } catch (error) {
             announce(error.message);
           }
-        }));
+        }, { "data-cme-reset-invalid": "" }));
       }
       const toolbar = node("div", null, { class: "cme-toolbar", "aria-label": "Menu editor controls", role: "group" });
       element.append(toolbar);
@@ -3548,7 +3675,7 @@
             return;
           }
           openTopPanel(id2);
-        }, { "data-cme-toolbar": id2, "data-focus": `toolbar:${id2}`, "aria-label": id2 === "find" ? "Find an item" : id2 === "options" ? "Menu options" : title, "aria-expanded": String(id2 === "find" && findOpen) });
+        }, { "data-cme-toolbar": id2, "data-focus": `toolbar:${id2}`, "aria-label": id2 === "find" ? "Find a Row" : id2 === "options" ? "Menu Options" : title, "aria-expanded": String(id2 === "find" && findOpen) });
         if (id2 !== "find") control.setAttribute("aria-haspopup", "dialog");
         toolbar.append(control);
       }
@@ -3598,7 +3725,7 @@
       element.append(tree);
       renderRows();
       renderedRoot = currentRoot;
-      if (!inventory.length) tree.append(node("p", "Open a supported browser menu to discover its items.", { class: "cme-help" }));
+      if (!inventory.length) tree.append(node("p", "Right-click this menu once in Zen, then come back.", { class: "cme-help" }));
       const footer = node("div", null, { class: "cme-footer" });
       const undo = button("Undo", () => {
         try {
@@ -3620,7 +3747,7 @@
       updateExpanded();
       applyFind(false);
       if (readError) element.querySelectorAll("input,select,button").forEach((control) => {
-        if (control.textContent !== "Reset saved settings") control.disabled = true;
+        if (!control.hasAttribute("data-cme-reset-invalid")) control.disabled = true;
       });
       fitSymbols();
       if (keepScroll !== null) tree.scrollTop = keepScroll;
@@ -4062,7 +4189,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.12" : "dev";
+  var VERSION = true ? "0.2.13" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {

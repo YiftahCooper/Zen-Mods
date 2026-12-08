@@ -15,12 +15,13 @@ const ui={get element(){return card.querySelector('[data-cme-settings]');}};
 ui.row=key=>[...ui.element.querySelectorAll('[data-cme-key]')].find(row=>row.dataset.cmeKey===key);
 ui.pop=()=>ui.element.querySelector('[data-cme-popover]');ui.top=id=>ui.element.querySelector(`[data-cme-toolbar="${id}"]`).click();
 ui.key=(el,key)=>el.dispatchEvent(new p.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-ui.change=(el,value)=>{if(el.type==='checkbox')el.checked=value;else el.value=String(value);el.dispatchEvent(new p.Event('change',{bubbles:true}));};
+ui.change=(el,value)=>{if(el.type==='checkbox'||el.type==='radio')el.checked=value;else el.value=String(value);el.dispatchEvent(new p.Event('change',{bubbles:true}));};
 ui.rename=(key,value)=>{ui.row(key).querySelector('[data-action="label"]').click();const field=ui.row(key).querySelector('[data-action="name"]');field.value=value;ui.key(field,'Enter');};
 ui.action=(key,action)=>{ui.row(key).querySelector('[data-action="more"]').click();const button=ui.pop().querySelector(`[data-action="${action}"]`);if(button.disabled)throw new Error('Restart setup action disabled: '+key+'/'+action);button.click();};
 ui.move=(key,parent)=>{ui.action(key,'move');ui.change(ui.pop().querySelector('[data-action="move-to"]'),parent);};
 ui.add=kind=>{const before=new Set([...ui.element.querySelectorAll('[data-cme-key]')].map(row=>row.dataset.cmeKey));ui.top('add');ui.pop().querySelector(`[data-cme-add="${kind}"]`).click();return [...ui.element.querySelectorAll('[data-cme-key]')].find(row=>!before.has(row.dataset.cmeKey))?.dataset.cmeKey;};
-ui.option=(key,value)=>{ui.top('appearance');const control=ui.pop().querySelector(`[data-option="${key}"]`);control.closest('details')?.setAttribute('open','');ui.change(control,value);ui.key(ui.pop(),'Escape');};
+// 0.2.13: Icon Style is two radios; Separator Lines is one 0-100 slider.
+ui.option=(key,value)=>{ui.top('appearance');const control=key==='iconPack'?ui.pop().querySelector(`[data-option-radio="${value}"]`):ui.pop().querySelector(`[data-option="${key}"]`);control.closest('details')?.setAttribute('open','');ui.change(control,key==='iconPack'?true:value);ui.key(ui.pop(),'Escape');};
 ui.change(ui.element.querySelector('[data-cme-menu]'),rootId);
 try{
  checks.startsWithFreshSettings=raw()==='';
@@ -35,7 +36,7 @@ try{
  ui.move('context_duplicateTab',group);const separator=ui.add('separator');ui.move('context_reloadTab',group);ui.move('context_pinTab',group);
  ui.change(ui.row('context_pinTab').querySelector('[data-action="enabled"]'),false);ui.action('context_bookmarkTab','remove');
  ui.action('context_reloadTab','up');ui.action('context_reloadTab','up');ui.action(separator,'up');
- for(const [key,value]of [['iconPack','zen'],['iconSize',20],['iconAlignment','right'],['iconGap',12],['rowSpacing',4],['rounded',false],['hoverShade',false],['separatorOpacity',0.65],['monochromeExtensions',true]])ui.option(key,value);
+ for(const [key,value]of [['iconPack','zen'],['iconSize',20],['iconAlignment','right'],['iconGap',12],['rowSpacing',4],['rounded',false],['hoverShade',false],['separatorOpacity',65],['monochromeExtensions',true]])ui.option(key,value);
  const saved=state(),records=saved.roots[rootId].records,order=[...records[group].children];
  checks.realUINameSaved=records.context_duplicateTab.name==='Duplicate after restart';
  checks.realUIUnicodeSaved=records.context_duplicateTab.icon?.kind==='text'&&records.context_duplicateTab.icon.text==='🦊';

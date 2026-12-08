@@ -15,14 +15,15 @@ async function settingsFor(browser){
  const ui={browser,page,card,get element(){return card.querySelector('[data-cme-settings]');}};
  ui.row=key=>[...ui.element.querySelectorAll('[data-cme-key]')].find(row=>row.dataset.cmeKey===key);
  ui.pop=()=>ui.element.querySelector('[data-cme-popover]');ui.top=id=>ui.element.querySelector(`[data-cme-toolbar="${id}"]`).click();
- ui.change=(el,value)=>{if(el.type==='checkbox')el.checked=value;else el.value=String(value);el.dispatchEvent(new page.Event('change',{bubbles:true}));};
+ ui.change=(el,value)=>{if(el.type==='checkbox'||el.type==='radio')el.checked=value;else el.value=String(value);el.dispatchEvent(new page.Event('change',{bubbles:true}));};
  ui.choose=id=>ui.change(ui.element.querySelector('[data-cme-menu]'),id);
  ui.key=(el,key)=>el.dispatchEvent(new page.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
  ui.rename=(key,name)=>{ui.row(key).querySelector('[data-action="label"]').click();const input=ui.row(key).querySelector('[data-action="name"]');input.value=name;ui.key(input,'Enter');};
  ui.action=(key,action)=>{ui.row(key).querySelector('[data-action="more"]').click();ui.pop().querySelector(`[data-action="${action}"]`).click();};
  ui.move=(key,parent)=>{ui.action(key,'move');ui.change(ui.pop().querySelector('[data-action="move-to"]'),parent||'@root');};
  ui.add=kind=>{const before=new Set([...ui.element.querySelectorAll('[data-cme-key]')].map(el=>el.dataset.cmeKey));ui.top('add');ui.pop().querySelector(`[data-cme-add="${kind}"]`).click();return[...ui.element.querySelectorAll('[data-cme-key]')].find(el=>!before.has(el.dataset.cmeKey))?.dataset.cmeKey;};
- ui.option=(key,value)=>{ui.top(['enabled','hideUnavailable','shiftBypass'].includes(key)?'options':'appearance');const el=ui.pop().querySelector(`[data-option="${key}"]`);el.closest('details')?.setAttribute('open','');ui.change(el,value);ui.key(ui.pop(),'Escape');};
+ // 0.2.13: Icon Style is two radios; Separator Lines is one 0-100 slider (0 hides them).
+ ui.option=(key,value)=>{ui.top(['enabled','hideUnavailable','shiftBypass'].includes(key)?'options':'appearance');const el=key==='iconPack'?ui.pop().querySelector(`[data-option-radio="${value}"]`):ui.pop().querySelector(`[data-option="${key}"]`);el.closest('details')?.setAttribute('open','');ui.change(el,key==='iconPack'?true:value);ui.key(ui.pop(),'Escape');};
  ui.choose(rootId);return ui;
 }
 async function showMenu(){const tab=w.gBrowser.selectedTab,b=rect(tab);await nativeEvent.synthesizeMouseAtPoint(b.x+b.width/2,b.y+b.height/2,{type:'contextmenu',button:2},w);await waitFor(()=>root.state==='open','native tab popup');await pause(70);}
@@ -47,7 +48,7 @@ try{
  ui.option('hideUnavailable',false);await showMenu();checks.defaultKeepsDisabledCommandVisible=!fixtures[3].hidden&&fixtures[3].disabled;root.hidePopup();
  ui.option('enabled',false);await showMenu();checks.disableRestoresOwnerMenu=originalA.parentElement===root&&originalA.getAttribute('label')==='Alpha action'&&!root.querySelector('[data-cme-owned],.cme-decoration');root.hidePopup();
  ui.option('enabled',true);await showMenu();checks.reenableRestoresSavedMenu=originalA.getAttribute('label')==='My alpha action'&&originalA.parentElement.parentElement.getAttribute('label')==='QA tools';root.hidePopup();
- for(const [key,value] of [['iconSize',12],['iconSize',24],['iconGap',0],['iconGap',16],['rowSpacing',0],['rowSpacing',8],['rounded',false],['hoverShade',false],['separatorOpacity',0],['separatorOpacity',1],['monochromeExtensions',true],['iconPack','zen']])ui.option(key,value);
+ for(const [key,value] of [['iconSize',12],['iconSize',24],['iconGap',0],['iconGap',16],['rowSpacing',0],['rowSpacing',8],['rounded',false],['hoverShade',false],['separatorOpacity',0],['separatorOpacity',100],['monochromeExtensions',true],['iconPack','zen']])ui.option(key,value);
  await showMenu();nativeGroup=root.querySelector('menu[label="QA tools"]');nativeGroup.open=true;await waitFor(()=>originalA.parentElement.state==='open','appearance test submenu');await pause(80);
  const deco=originalA.querySelector('.cme-decoration'),computed=w.getComputedStyle(deco),itemStyle=w.getComputedStyle(originalA);
  checks.appearanceExtremesReachNativeMenu=parseFloat(computed.height)===24&&parseFloat(computed.marginInlineEnd)===16&&parseFloat(itemStyle.paddingTop)===8&&root.dataset.cmeRounded==='false'&&root.dataset.cmeHover==='false';
@@ -74,7 +75,7 @@ try{
  // Corruption is injected only into this fresh profile, after the valid-state tests.
  Services.prefs.setStringPref(pref,'{broken-qa');await pause(60);
  checks.invalidStateLeavesOwnerMenu=Boolean(w.__contextMenuEditor.store.read().error);await showMenu();checks.invalidStateLeavesOwnerMenu&&=originalA.getAttribute('label')==='Alpha action'&&!root.querySelector('[data-cme-owned],.cme-decoration');root.hidePopup();
- const current=ui.page.document.querySelector('[mod-id="context-menu-editor"] [data-cme-settings]');const recovery=[...current.querySelectorAll('button')].find(el=>el.textContent==='Reset saved settings');
+ const current=ui.page.document.querySelector('[mod-id="context-menu-editor"] [data-cme-settings]');const recovery=[...current.querySelectorAll('button')].find(el=>el.textContent==='Reset Saved Settings');
  checks.invalidStateExplained=!!recovery&&[...current.querySelectorAll('input,select,button')].every(el=>el===recovery||el.disabled);
  recovery.click();checks.recoveryPreservesCorruptBytes=Services.prefs.getStringPref(pref+'.recovery')==='{broken-qa'&&!w.__contextMenuEditor.store.read().error;
  return{checks,details,inputEvidence:'Actual Sine controls, original XUL menu nodes, two browser windows in the same disposable profile, Sine disable/re-enable loading, native appearance and explicit corrupt-state recovery. DOM controls are exercised here; trusted pointer tests are separate.'};

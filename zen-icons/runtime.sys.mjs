@@ -1,4 +1,5 @@
 import { ZEN_BUILT_IN_ICONS } from "./modules/src/zen/common/emojis/ZenBuiltInIcons.mjs";
+import { IONICON_ICONS } from "./modules/src/zen/common/emojis/ZenIoniconsIcons.mjs";
 import { createIconRecord } from "./modules/src/zen/common/emojis/ZenIconRegistry.mjs";
 import { LUCIDE_ICONS } from "./modules/src/zen/common/emojis/ZenLucideIcons.mjs";
 import { scanCustomIconPacks } from "./modules/src/zen/common/emojis/ZenCustomIconPacks.mjs";
@@ -58,6 +59,8 @@ const ROOT_ID = "zen-icons-sine-root";
 const FILTER_PANEL_ID = "zen-icons-sine-filter-panel";
 const ADD_SECTION_ID = "zen-icons-sine-add-picture";
 const ADD_PICTURE_HINT = "Right-click a picture you added to remove it.";
+// Only icon sets and categories wait for Save; Show Folder Outline saves at once.
+const FILTER_UNSAVED = "Icon sets and categories you change here last until the picker closes. Save them to keep them.";
 const XHTML = "http://www.w3.org/1999/xhtml";
 const FOLDER_SHAPE_PREF = "zen.icons.folder-shapes";
 const INITIAL_RECORD_BATCH = 30;
@@ -103,6 +106,7 @@ function baseCatalogRecords() {
   sharedBaseRecords ??= Object.freeze([
     ...loadEmojiRecords(),
     ...ZEN_BUILT_IN_ICONS,
+    ...IONICON_ICONS,
     ...LUCIDE_ICONS,
   ]);
   return sharedBaseRecords;
@@ -358,7 +362,7 @@ function emptyMessage(document, state) {
       + (filtered ? ", or show more in Filter." : ".");
   } else {
     title.textContent = "No icons to show";
-    hint.textContent = "Turn on a provider or category in Filter.";
+    hint.textContent = "Turn on an icon set or category in Filter.";
   }
   box.append(title, hint);
   return box;
@@ -512,12 +516,14 @@ function createPickerView({
   filterPanel.addEventListener("command", (event) => event.stopPropagation());
   const providerSection = html(document, "div", "zen-icons-filter-section");
   const providerTitle = html(document, "strong");
-  providerTitle.textContent = "Providers";
+  providerTitle.textContent = "Icon Sets";
   providerSection.append(providerTitle);
   const categorySection = html(document, "div", "zen-icons-filter-section");
   const categoryTitle = html(document, "strong");
-  categoryTitle.textContent = "Categories: Show / Go To";
-  categorySection.append(categoryTitle);
+  categoryTitle.textContent = "Categories";
+  const categoryHint = html(document, "p", "zen-icons-filter-hint");
+  categoryHint.textContent = "Untick a category to hide it. Click its name to jump to it.";
+  categorySection.append(categoryTitle, categoryHint);
   const folder = getFolder();
   const openingOptions = getOptions();
   const isFolderPicker =
@@ -568,14 +574,15 @@ function createPickerView({
   customFolderButton.addEventListener("click", openCustomFolder);
   filterMenu.append(customFolderButton);
   const defaultsNote = html(document, "p", "zen-icons-defaults-note");
-  defaultsNote.textContent = "Filter changes are temporary. Save to use them for future openings of this picker type.";
+  const pickerName = {tab: "tab", folder: "folder", space: "Space"}[model.snapshot().defaultChoice.kind];
+  defaultsNote.textContent = FILTER_UNSAVED;
   const saveDefaultsButton = html(document, "button", "zen-icons-save-defaults");
   saveDefaultsButton.type = "button";
   const contextName = {tab: "Tabs", folder: "Folders", space: "Spaces"}[model.snapshot().defaultChoice.kind];
   saveDefaultsButton.textContent = `Save as Defaults for ${contextName}`;
   saveDefaultsButton.addEventListener("click", () => {
     saveDefaults?.(model.snapshot());
-    defaultsNote.textContent = "Defaults saved. Other picker types are unchanged.";
+    defaultsNote.textContent = `Saved. The ${pickerName} picker now opens like this; the others keep their own.`;
   });
   defaultsNote.setAttribute("role", "status");
   if (saveDefaults) filterMenu.append(defaultsNote, saveDefaultsButton);
@@ -1029,7 +1036,7 @@ function createPickerView({
       checkbox.checked = state.enabledProviders.includes(provider);
       checkbox.addEventListener("change", () => {
         model.setProviderEnabled(provider, checkbox.checked);
-        defaultsNote.textContent = "Filter changes are temporary until saved as defaults.";
+        defaultsNote.textContent = FILTER_UNSAVED;
         render();
       });
       label.append(
@@ -1039,7 +1046,7 @@ function createPickerView({
       providerSection.append(label);
     }
 
-    categorySection.replaceChildren(categoryTitle);
+    categorySection.replaceChildren(categoryTitle, categoryHint);
     for (const category of state.availableCategories) {
       const categoryRow = html(document, "div", "zen-icons-category-option");
       const categoryToggle = html(document, "input", "zen-icons-category-toggle");
@@ -1049,7 +1056,7 @@ function createPickerView({
       categoryToggle.checked = !state.disabledCategories.includes(category);
       categoryToggle.addEventListener("change", () => {
         model.setCategoryEnabled(category, categoryToggle.checked);
-        defaultsNote.textContent = "Filter changes are temporary until saved as defaults.";
+        defaultsNote.textContent = FILTER_UNSAVED;
         render();
       });
       const categoryButton = html(

@@ -1,9 +1,10 @@
 import {
   createState, mergeInventory, pruneUnsavedAbsentRows, keepOnlyChangedRoots, moveItem, updateItem, addSubmenu, addSeparator,
   removeItem, restoreItem, resetRoot, restoreOriginalOrder, validatePlacement, judgeSavedMenu, withoutMenus,
+  separatorPercent,
 } from './model.mjs';
 import {ROOTS} from './registry.mjs';
-import {textIcon} from './icons.mjs';
+import {textIcon,rowIcon,loadableImage} from './icons.mjs';
 import {appendFittedSymbol,fitSymbol} from './icon-view.mjs';
 
 const HTML = 'http://www.w3.org/1999/xhtml';
@@ -60,13 +61,14 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function childrenOf(parent) { return parent === null ? view.roots[currentRoot].children : records()[parent]?.children || []; }
   function cancelDraft() {
     if (!draft) return;
-    draft.controller?.abort(); const editor=draft.element; draft = null;
+    draft.controller?.abort(); const editor=draft.element, key=draft.key; draft = null;
     if(popover?.element===editor)closePopover(false);else editor.remove();
+    paintRowIcon(key);
   }
   function rowFor(key) { return [...element.querySelectorAll('[data-cme-key]')].find(row=>row.dataset.cmeKey===key); }
   function closePopover(restore=true) {
     const old=popover;if(!old)return;popover=null;
-    if(draft?.element===old.element){draft.controller?.abort();draft=null;flushDeferredInventory();}
+    if(draft?.element===old.element){const key=draft.key;draft.controller?.abort();draft=null;paintRowIcon(key);flushDeferredInventory();}
     old.trigger?.setAttribute('aria-expanded','false');
     if(typeof old.element.hidePopover==='function')old.element.hidePopover();
     old.element.remove();if(restore&&old.trigger?.isConnected)old.trigger.focus();flushDeferredInventory();
@@ -186,6 +188,77 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function itemChange(key, patch, message = 'Item updated.') {
     return commit(state => updateItem(state, currentRoot, key, patch), message, key);
   }
+  // Appearance options apply to every menu. A change to the icon options drops
+  // iconOwner marks so other mods' rows follow the new look.
+  function commitOptions(patch, label) {
+    return commit(state => {
+      const next={...state,options:{...state.options,...patch}};
+      if(Object.keys(patch).some(key=>['showIcons','iconPack','iconSize','iconAlignment','iconGap','monochromeExtensions'].includes(key))){
+        next.roots=Object.fromEntries(Object.entries(state.roots).map(([id,root])=>[id,{...root,records:Object.fromEntries(Object.entries(root.records).map(([item,record])=>{const copy={...record};delete copy.iconOwner;return[item,copy];}))}]));
+      }return next;
+    }, `${label} updated.`);
+  }
+  function settingShell(parent, key, label, help) {
+    const group = node('div', null, {class:'cme-setting', 'data-cme-setting':key}), title = node('label', label);
+    const id = `cme-${ownerToken}-${key}`; title.htmlFor = id;
+    const helpText = node('p', help, {class:'cme-help', id:`${id}-help`});
+    parent.append(group);
+    return {group, title, id, helpText};
+  }
+  // An amount: a slider with its value beside it. It saves when released (one
+  // Undo step), and the number updates while it moves.
+  function sliderControl(parent, key, label, help, [min, max, step = 1], format, read = () => view.options[key], write = value => ({[key]:value})) {
+    const {group, title, id, helpText} = settingShell(parent, key, label, help);
+    const control = node('input', null, {type:'range', min, max, step, id, 'data-option':key, 'data-focus':`option:${key}`, 'aria-describedby':`${id}-help`});
+    control.value = String(read());
+    const value = node('output', format(read()), {class:'cme-slider-value', for:id, 'aria-hidden':'true'});
+    control.setAttribute('aria-valuetext', format(read()));
+    control.addEventListener('input', () => {
+      const text = format(Number(control.value)); value.textContent = text; control.setAttribute('aria-valuetext', text);
+      // Icon Style draws its sample icons at the size being chosen.
+      if (key === 'iconSize') parent.closest('.cme-popover')?.querySelectorAll('.cme-style-icons').forEach(strip => strip.style.setProperty('--cme-sample-size', `${control.value}px`));
+    });
+    control.addEventListener('change', () => commitOptions(write(Number(control.value)), label));
+    const row = node('div', null, {class:'cme-slider'}); row.append(control, value);
+    group.classList.add('cme-setting-wide'); group.append(title, row, helpText);
+    return control;
+  }
+  // Icon Style: one card per pack, each drawing the same five rows' real icons
+  // from that pack at the current Icon Size, so the choice shows what it does.
+  // Each card holds a native radio, so the pair is one Tab stop and the arrow
+  // keys move the choice, as in any radio group.
+  const px = value => `${value} px`;
+  const STYLE_SAMPLES = ['reload', 'edit-copy', 'bookmark-hollow', 'duplicate-tab', 'close'];
+  function iconStyleControl(parent) {
+    const {group, title, id, helpText} = settingShell(parent, 'iconPack', 'Icon Style', 'The icons the mod picks for rows. Icons you chose yourself stay as they are.');
+    title.removeAttribute('for'); title.id = id;
+    const choices = node('div', null, {class:'cme-style-choices', role:'radiogroup', 'aria-labelledby':id, 'aria-describedby':`${id}-help`});
+    const size = view.options.iconSize ?? 16;
+    for (const [pack, name] of [['fluent','FluentUI'],['zen','ZenUI (Zen\'s own)']]) {
+      const chosen = (view.options.iconPack || 'fluent') === pack;
+      const choice = node('label', null, {'data-option-choice':pack, class:'cme-style-choice'});
+      const radio = node('input', null, {type:'radio', name:`${id}-pack`, value:pack, class:'cme-style-radio', 'data-option-radio':pack, 'data-focus':`option:iconPack:${pack}`});
+      radio.checked = chosen;
+      radio.addEventListener('change', () => { if (radio.checked && (view.options.iconPack || 'fluent') !== pack) commitOptions({iconPack:pack}, 'Icon Style'); });
+      const strip = node('span', null, {class:'cme-style-icons', 'aria-hidden':'true'});
+      strip.style.setProperty('--cme-sample-size', `${size}px`);
+      for (const sample of STYLE_SAMPLES) {
+        const asset = icons.catalog().find(item => item.pack === pack && item.id === sample);
+        if (asset) strip.append(iconImage(asset.src, asset.fallbackSrc));
+      }
+      choice.append(radio, strip, node('span', name, {class:'cme-style-name'}));
+      choices.append(choice);
+    }
+    group.classList.add('cme-setting-wide'); group.append(title, choices, helpText);
+  }
+  // Separator Lines: one control for the lines between groups of rows. All the
+  // way left hides them (showSeparators false); otherwise it sets their strength.
+  function separatorControl(parent) {
+    const read = () => separatorPercent(view.options);
+    sliderControl(parent, 'separatorOpacity', 'Separator Lines', 'The lines between groups of rows. All the way left hides them.',
+      [0, 100, 1], value => value === 0 ? 'Hidden' : `${value}%`, read,
+      value => value === 0 ? {showSeparators:false} : {showSeparators:true, separatorOpacity:Math.round(value) / 100});
+  }
   function optionControl(parent, key, label, help, kind = 'checkbox', values) {
     const group = node('div', null, {class:'cme-setting'}), title = node('label', label);
     const id = `cme-${ownerToken}-${key}`; title.htmlFor = id;
@@ -203,13 +276,8 @@ export function createSettingsUI(window, {store, registry, icons}) {
     control.setAttribute('aria-describedby', `${id}-help`);
     control.addEventListener('change', () => {
       const value = kind === 'checkbox' ? control.checked : kind === 'number' ? Number(control.value) : control.value;
-      commit(state => {
-        if(key==='hideUnavailable')return {...state,roots:{...state.roots,[currentRoot]:{...state.roots[currentRoot],hideUnavailable:value}}};
-        const next={...state,options:{...state.options,[key]:value}};
-        if(['showIcons','iconPack','iconSize','iconAlignment','iconGap','monochromeExtensions'].includes(key)){
-          next.roots=Object.fromEntries(Object.entries(state.roots).map(([id,root])=>[id,{...root,records:Object.fromEntries(Object.entries(root.records).map(([item,record])=>{const copy={...record};delete copy.iconOwner;return[item,copy];}))}]));
-        }return next;
-      }, `${label} updated.`);
+      if(key==='hideUnavailable'){commit(state=>({...state,roots:{...state.roots,[currentRoot]:{...state.roots[currentRoot],hideUnavailable:value}}}), `${label} updated.`);return;}
+      commitOptions({[key]:value}, label);
     });
     group.append(title, control, node('p', help, {class:'cme-help', id:`${id}-help`})); parent.append(group);
     return control;
@@ -256,13 +324,29 @@ export function createSettingsUI(window, {store, registry, icons}) {
     }
     fitSymbols();
   }
+  const previewSize = () => view.options.iconSize ?? 16;
+  // The one icon decision for a row, shared by the menu (controller), the row's
+  // icon button, the editor's preview, its help and its Built-in gallery:
+  // rowIcon on the record as it stands, the open editor's draft included.
+  // shown: what the menu shows. face: the same with Show Icons and Show This
+  // Icon set aside, so a hidden icon can still be drawn (muted) and marked.
+  function rowRecord(key) { return draft?.key===key&&draft.savedDraft ? draft.savedDraft() : records()[key] || {}; }
+  function iconDecision(descriptor, record) {
+    const decide = (rec, options) => { try { return rowIcon(icons.resolve, descriptor || {}, rec, options); } catch { return null; } };
+    return {shown:decide(record, view.options), face:decide({...record,showIcon:true}, {...view.options,showIcons:true}), owner:Boolean(record.iconOwner)};
+  }
   function decorateIcon(target, descriptor, record) {
     target.replaceChildren();
+    const {shown, face} = iconDecision(descriptor, record);
+    target.classList.toggle('cme-icon-muted', !shown);
     try {
-      const resolved = icons.resolve(descriptor, {...record,showIcon:true}, {...view.options,showIcons:true});
-      if (resolved?.type === 'image') target.append(iconImage(resolved.src,resolved.fallbackSrc));
-      else appendFittedSymbol(window,target,resolved?.text||'◇',target.classList.contains('cme-icon-preview')?32:17);
-    } catch { target.append(node('span', '◇', {'aria-hidden':'true'})); }
+      if (face?.type === 'image') target.append(iconImage(face.src,face.fallbackSrc));
+      else appendFittedSymbol(window,target,face?.text||'◇',17);
+    } catch { target.replaceChildren(node('span', '◇', {'aria-hidden':'true'})); }
+  }
+  function paintRowIcon(key) {
+    const target = rowFor(key)?.querySelector('[data-action="icon"]');
+    if (target) decorateIcon(target, descriptors().find(item=>item.key===key), rowRecord(key));
   }
   function dragStart(event, key) {
     if (!event.dataTransfer) return;
@@ -314,7 +398,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       const enabled = node('input', null, {type:'checkbox','data-action':'enabled','data-focus':`${key}:enabled`,'aria-label':`Enable ${label}`});
       enabled.checked = !record.hidden; enabled.addEventListener('change', () => itemChange(key, {hidden:!enabled.checked}, `${label} ${enabled.checked ? 'enabled' : 'disabled'}.`)); main.append(enabled);
       if (record.kind !== 'separator') {
-        const icon = actionButton('', 'icon', () => openIconEditor(key), `Edit icon for ${label}`);icon.setAttribute('aria-haspopup','dialog');icon.setAttribute('aria-expanded','false'); icon.classList.add('cme-icon-button');icon.classList.toggle('cme-icon-muted',record.showIcon===false||!view.options.showIcons&&!record.iconOwner); decorateIcon(icon, descriptor, record);main.append(icon);
+        const icon = actionButton('', 'icon', () => openIconEditor(key), `Edit icon for ${label}`);icon.setAttribute('aria-haspopup','dialog');icon.setAttribute('aria-expanded','false'); icon.classList.add('cme-icon-button');decorateIcon(icon, descriptor, rowRecord(key));main.append(icon);
       } else main.append(node('span', '—', {class:'cme-separator-preview','aria-hidden':'true'}));
       const name=actionButton(label,'label',()=>beginRename(key),`Rename ${label}`);name.classList.add('cme-name');name.dataset.focus=`${key}:name`;name.title='Click to rename';
       name.addEventListener('keydown',event=>{if(event.key==='F2'){event.preventDefault();beginRename(key);}});main.append(name);
@@ -355,12 +439,12 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const panel=openPopover('actions',trigger,label,{key}),peers=childrenOf(parentOf(key));
     const action=(text,id,callback,disabled=false)=>{const control=button(text,callback,{'data-action':id});control.disabled=disabled;panel.append(control);};
     action('Rename','rename',()=>beginRename(key));
-    if(record.kind!=='separator')action('Change icon…','change-icon',()=>openIconEditor(key));
-    action('Move up','up',()=>keyboardMove(key,-1),descriptor?.locked||peers.indexOf(key)===0);
-    action('Move down','down',()=>keyboardMove(key,1),descriptor?.locked||peers.indexOf(key)===peers.length-1);
-    action('Move to…','move',()=>openMove(key,trigger),descriptor?.locked);
-    action('Reset name','reset-name',()=>itemChange(key,{name:record.kind==='submenu'?'New submenu':null},'Name reset.'));
-    action('Item details…','details',()=>{
+    if(record.kind!=='separator')action('Change Icon…','change-icon',()=>openIconEditor(key));
+    action('Move Up','up',()=>keyboardMove(key,-1),descriptor?.locked||peers.indexOf(key)===0);
+    action('Move Down','down',()=>keyboardMove(key,1),descriptor?.locked||peers.indexOf(key)===peers.length-1);
+    action('Move To…','move',()=>openMove(key,trigger),descriptor?.locked);
+    action('Reset Name','reset-name',()=>itemChange(key,{name:record.kind==='submenu'?'New submenu':null},'Name reset.'));
+    action('Row Details…','details',()=>{
       const details=openPopover('details',trigger,label,{key});
       const custom=record.kind==='submenu'||(record.kind==='separator'&&record.owned),source=descriptor?.source;
       details.append(node('p',`Source: ${custom?'Custom':source?.kind==='artwork'?`Icon: ${source.name}`:source?.name||'Source unknown'}`),node('code',descriptor?.nativeId||key));
@@ -375,11 +459,11 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function openMove(key,trigger) {
     const panel=openPopover('move',trigger,`Move ${labelFor(key)}`,{key});
     const destinations=node('select',null,{'data-action':'move-to','aria-label':'Destination submenu'});
-    destinations.append(node('option','Choose a destination…',{value:''}),node('option','Menu root',{value:'@root'}));
+    destinations.append(node('option','Choose Where…',{value:''}),node('option','Main Menu',{value:'@root'}));
     for(const [candidate,container] of Object.entries(records()))if(container.kind==='submenu'&&!container.removed&&candidate!==key&&!ancestorKeys(candidate).includes(key))destinations.append(node('option',labelFor(candidate),{value:candidate}));
     destinations.addEventListener('change',()=>{if(!destinations.value)return;const target=destinations.value==='@root'?null:destinations.value;move(key,target,childrenOf(target).length-(parentOf(key)===target?1:0));});
-    const parent=parentOf(key),toParent=button('Move to parent',()=>{if(parent===null)return;const next=parentOf(parent);move(key,next,childrenOf(next).indexOf(parent)+1);},{'data-action':'move-parent'});toParent.disabled=parent===null;
-    panel.append(node('p','Choose a custom submenu or return to the main menu.',{class:'cme-help'}),destinations,toParent);focusPopover();
+    const parent=parentOf(key),toParent=button('Move Out of This Submenu',()=>{if(parent===null)return;const next=parentOf(parent);move(key,next,childrenOf(next).indexOf(parent)+1);},{'data-action':'move-parent'});toParent.disabled=parent===null;
+    panel.append(node('p','Move it into one of your submenus, or back to the main menu.',{class:'cme-help'}),destinations,toParent);focusPopover();
   }
 
   function addContext() {
@@ -394,7 +478,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function updateAddControls() {
     const {blocked}=addContext();
     for(const button of element.querySelectorAll('[data-cme-add]')){button.disabled=!view.roots[currentRoot] || Boolean(blocked);button.title=blocked || '';}
-    const help=element.querySelector('[data-cme-add-help]');if(help){help.textContent=blocked || 'Add after the selected item, or inside its submenu.';}
+    const help=element.querySelector('[data-cme-add-help]');if(help){help.textContent=blocked || 'It goes below the selected row, or inside it if that row is a submenu.';}
   }
   function add(kind) {
     const {parent,blocked}=addContext();if(blocked){announce(blocked);return;}
@@ -407,19 +491,28 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function openIconEditor(key) {
     cancelDraft();const row = [...element.querySelectorAll('[data-cme-key]')].find(el => el.dataset.cmeKey === key);if (!row) return;
     const record = records()[key], label = labelFor(key), editor = node('div', null, {class:'cme-icon-editor','data-icon-editor':'',role:'group','aria-label':`Icon for ${label}`});
-    draft = {key, raw:expectedRaw, revision, value:record.icon, show:record.showIcon !== false, element:editor, controller:null, pending:false, valid:true};
+    const descriptor = () => descriptors().find(item=>item.key===key) || {};
+    // Show This Icon starts as the menu row is: a row whose icon belongs to its
+    // mod shows the mod's artwork when there is some, whatever was saved.
+    const initialShow = record.iconOwner ? Boolean(descriptor().iconURL) : record.showIcon !== false;
+    draft = {key, raw:expectedRaw, revision, value:record.icon, show:initialShow, element:editor, controller:null, pending:false, valid:true};
     const local = draft;
-    editor.append(node('p',record.iconOwner?'This icon follows its mod. Save here to change it again.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.',{class:'cme-help'}));
+    // The help follows the draft: once a change ends the mod's ownership it no
+    // longer says the icon comes from the mod.
+    const help = node('p','',{class:'cme-help'});editor.append(help);
+    const helpText = () => savedDraft().iconOwner?'This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.';
     const preview = node('div',null,{class:'cme-icon-preview','aria-label':'Icon preview'});
-    // The gallery marks the icon this row would show (b19, 0.2.11). The preview
-    // and the mark both come from this one draft record: a mod's own artwork
-    // shows until Automatic or another icon is chosen, because saving any
-    // choice here ends the mod's ownership of the icon.
-    const draftRecord = () => ({...record,icon:local.value,iconOwner:Boolean(record.iconOwner&&!local.touched),showIcon:true});
-    const draftIcon = () => { try { return icons.resolve(descriptors().find(item=>item.key===key) || {}, draftRecord(), {...view.options,showIcons:true}); } catch { return null; } };
+    // The gallery marks the icon this row would show (b19, 0.2.11), with Show
+    // Icons and Show This Icon set aside: a mod's own artwork is not a gallery
+    // icon, so nothing is marked while the mod keeps the row. It is the face of
+    // the same decision as the preview, the row button and Save (iconDecision
+    // on savedDraft), so rowIcon's rules apply here too: a checkbox or radio row
+    // shows no generic icon next to its tick or dot, and the gallery marks none.
+    const draftIcon = () => iconDecision(descriptor(), savedDraft()).face;
+    // Always the resolved icon, never the raw choice: a saved icon missing from
+    // the catalogue shows its fallback, and a mod that still owns the row shows
+    // its artwork over a saved choice (Codex re-check of 3c673b1).
     const chosenAsset = () => {
-      if (local.value?.kind === 'asset') return `${local.value.pack}:${local.value.id}`;
-      if (local.value) return null;
       const resolved = draftIcon();
       return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
     };
@@ -429,18 +522,38 @@ export function createSettingsUI(window, {store, registry, icons}) {
         tile.classList.toggle('cme-chosen', on);tile.setAttribute('aria-pressed', String(on));
       }
     };
-    const draw = () => { markGallery();preview.replaceChildren();const value=local.value;
-      if (value?.kind === 'text') appendFittedSymbol(window,preview,value.text,32);
-      else if (value?.kind === 'image') preview.append(iconImage(value.data));
-      else if (value?.kind === 'asset') {const asset=icons.catalog().find(item=>item.pack===value.pack&&item.id===value.id);if(asset)preview.append(iconImage(asset.src,asset.fallbackSrc));}
-      else decorateIcon(preview,descriptors().find(item=>item.key===key),draftRecord());
+    // Nothing to save: the same icon, Show This Icon as it started, and
+    // Automatic not pressed. Save Icon then changes nothing, so a mod keeps
+    // its icon (0.2.12 and earlier cleared that on any save).
+    const unchanged = () => !local.touched && local.show === initialShow && JSON.stringify(local.value ?? null) === JSON.stringify(record.icon ?? null);
+    // The record Save Icon would leave: any change ends the mod's ownership.
+    const savedDraft = () => {
+      if (unchanged()) return record;
+      const next = {...record, showIcon:local.show};delete next.iconOwner;
+      if (local.value) next.icon = local.value; else delete next.icon;
+      return next;
+    };
+    local.savedDraft = savedDraft;
+    // The preview draws exactly what the menu would show for that record:
+    // rowIcon, the menu's own decision, at the Icon Size from Appearance. When
+    // the row would have no icon it says so in words, not with a glyph.
+    const draw = () => { markGallery();help.textContent=helpText();paintRowIcon(key);preview.replaceChildren();
+      preview.style.setProperty('--cme-icon-size', `${previewSize()}px`);
+      const {shown} = iconDecision(descriptor(), savedDraft());
+      preview.toggleAttribute('data-icon-hidden', !shown);
+      preview.setAttribute('aria-label', shown ? 'Icon preview' : 'Icon preview: no icon in the menu');
+      if (!shown) preview.append(node('span','No icon',{class:'cme-icon-preview-none'}));
+      else if (shown.type === 'text') appendFittedSymbol(window,preview,shown.text,previewSize());
+      else if (!shown.native || loadableImage(shown.src)) {
+        const image = iconImage(shown.src,shown.fallbackSrc);if (shown.monochrome) image.setAttribute('data-cme-monochrome','true');preview.append(image);
+      } else preview.append(node('span','Its mod\'s icon',{class:'cme-icon-preview-none'}));
     };
     const draftButton = (text,action,callback) => button(text,callback,{'data-icon-action':action,'aria-label':`${text} icon for ${label}`});
     // One button (b18, 0.2.11): the suggested icon, shown. It replaces Automatic
     // (suggested icon, visibility kept) and Reset icon (the same, and shown).
-    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save icon.');});
+    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save Icon.');});
     automatic.title='Use the icon the editor suggests for this row, and show it.';
-    const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;});
+    const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;draw();});
     const showLabel=node('label','Show This Icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic);editor.append(previewBar);
     const tabs=node('div',null,{role:'tablist','aria-label':'Icon source',class:'cme-icon-tabs'}),panels={};
     const selectTab=id=>{for(const [name,panel] of Object.entries(panels)){panel.hidden=name!==id;const tab=tabs.querySelector(`[data-icon-tab="${name}"]`);tab.setAttribute('aria-selected',String(name===id));tab.tabIndex=name===id?0:-1;}positionPopover();};
@@ -451,10 +564,10 @@ export function createSettingsUI(window, {store, registry, icons}) {
     }editor.append(tabs,...Object.values(panels));
     const gallery=node('div',null,{class:'cme-gallery'});
     const gallerySearch=node('input',null,{type:'search',placeholder:'Find an icon','aria-label':'Find a built-in icon'}), galleryItems=node('div',null,{class:'cme-gallery-items'});
-    const packFilter=node('select',null,{'aria-label':'Built-in icon pack'});packFilter.append(node('option','All packs',{value:''}),node('option','FluentUI',{value:'fluent'}),node('option','ZenUI',{value:'zen'}));
+    const packFilter=node('select',null,{'aria-label':'Built-in icon pack'});packFilter.append(node('option','All Packs',{value:''}),node('option','FluentUI',{value:'fluent'}),node('option','ZenUI',{value:'zen'}));
     const renderGallery=()=>{galleryItems.replaceChildren();const search=gallerySearch.value.toLocaleLowerCase();
       for(const asset of icons.catalog().filter(asset=>(!packFilter.value||asset.pack===packFilter.value)&&`${asset.label} ${(asset.tags||[]).join(' ')}`.toLocaleLowerCase().includes(search))) {
-        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save icon.');},{'data-icon-asset':asset.id,'data-icon-pack':asset.pack,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
+        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save Icon.');},{'data-icon-asset':asset.id,'data-icon-pack':asset.pack,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
       }
       markGallery();
     };gallerySearch.addEventListener('input',renderGallery);packFilter.addEventListener('change',renderGallery);gallery.append(gallerySearch,packFilter,galleryItems);panels['built-in'].append(gallery);renderGallery();
@@ -465,15 +578,15 @@ export function createSettingsUI(window, {store, registry, icons}) {
         const result=await icons[method](value,controller.signal);
         if (destroyed || draft!==local || controller.signal.aborted || local.controller!==controller) return;
         if(local.raw!==store.read().raw || local.revision!==revision){cancelDraft();refresh(true);announce('Settings changed. Open the icon editor again.');return;}
-        local.value=result;local.pending=false;draw();announce('Icon ready. Choose Save icon.');
+        local.value=result;local.pending=false;draw();announce('Icon ready. Choose Save Icon.');
       } catch(error) {
         if (destroyed || draft!==local || controller.signal.aborted || local.controller!==controller) return;
         local.pending=false;local.valid=false;local.error=error.message || 'Could not load this image.';announce(local.error);
       }
     }
     const file=node('input',null,{type:'file',accept:'image/*','data-icon-file':'','aria-label':`Choose image file for ${label}`});file.addEventListener('change',()=>{if(file.files?.[0])importValue('importFile',file.files[0]);});
-    const fileLabel=node('label','Choose file');fileLabel.append(file);panels.image.append(fileLabel);
-    const url=node('input',null,{type:'url',placeholder:'https://…','data-icon-url':'','aria-label':`Image link for ${label}`});const urlLabel=node('label','Image link');urlLabel.append(url);panels.image.append(urlLabel,draftButton('Load image','load',()=>importValue('importURL',url.value)));
+    const fileLabel=node('label','Choose File');fileLabel.append(file);panels.image.append(fileLabel);
+    const url=node('input',null,{type:'url',placeholder:'https://…','data-icon-url':'','aria-label':`Image link for ${label}`});const urlLabel=node('label','Image Link');urlLabel.append(url);panels.image.append(urlLabel,draftButton('Load Image','load',()=>importValue('importURL',url.value)));
     const paste=draftButton('Paste','paste',async()=>{
       try {
         if(window.navigator.clipboard?.read){const clipboard=await window.navigator.clipboard.read();
@@ -496,14 +609,15 @@ export function createSettingsUI(window, {store, registry, icons}) {
     });
     const text=node('input',null,{type:'text','data-icon-text':'','aria-label':`Unicode symbol for ${label}`,maxlength:64});text.value=local.value?.kind==='text'?local.value.text:'';
     text.addEventListener('input',()=>{local.controller?.abort();local.pending=false;
-      try{local.value=textIcon(text.value,window);local.valid=true;local.error='';draw();announce('Symbol ready. Choose Save icon.');}
+      try{local.value=textIcon(text.value,window);local.valid=true;local.error='';draw();announce('Symbol ready. Choose Save Icon.');}
       catch(error){local.valid=false;local.error=error.message;announce(local.error);}
-    });const symbolLabel=node('label','Symbol or emoji');symbolLabel.append(text);panels.symbol.append(symbolLabel,node('p','Use 1–8 symbols. They resize to fit.',{class:'cme-help'}));
+    });const symbolLabel=node('label','Symbol or Emoji');symbolLabel.append(text);panels.symbol.append(symbolLabel,node('p','Use 1–8 symbols. They resize to fit.',{class:'cme-help'}));
     selectTab(local.value?.kind==='text'?'symbol':local.value?.kind==='image'?'image':'built-in');
-    const footer=node('div',null,{class:'cme-popover-footer'});footer.append(draftButton('Save icon','save',()=>{
+    const footer=node('div',null,{class:'cme-popover-footer'});footer.append(draftButton('Save Icon','save',()=>{
       if (local.pending) { announce('Wait for this icon to finish loading.');return; }
       if (!local.valid) { announce(local.error || 'Choose an icon before saving.');return; }
       if(draft!==local || local.raw!==store.read().raw || local.revision!==revision){cancelDraft();refresh();announce('Settings changed. Open the icon editor again.');return;}
+      if (unchanged()) { closePopover();announce('Nothing to save.');return; }
       commit(state=>updateItem(state,currentRoot,key,{icon:local.value || null,showIcon:local.show}),'Icon saved.',key);
     }),draftButton('Cancel','cancel',()=>closePopover()));editor.append(node('p','',{class:'cme-help','data-cme-feedback':''}),footer);
     openPopover('icon',row.querySelector('[data-action="icon"]'),`Icon for ${label}`,{key,width:400,panel:editor});draw();automatic.focus();positionPopover();
@@ -512,41 +626,43 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function openTopPanel(kind) {
     const trigger=element.querySelector(`[data-cme-toolbar="${['removed','tidy'].includes(kind)?'options':kind}"]`);if(!trigger)return;
     if(popover?.kind===kind){closePopover();return;}
-    const panel=openPopover(kind,trigger,{add:'Add to this menu',appearance:'Appearance',options:'Menu options',removed:'Removed items',tidy:'Tidy Saved Menus'}[kind],{width:kind==='appearance'?360:kind==='tidy'?400:320});
+    const panel=openPopover(kind,trigger,{add:'Add to This Menu',appearance:'Appearance',options:'Menu Options',removed:'Removed Rows',tidy:'Tidy Saved Menus'}[kind],{width:kind==='appearance'?360:kind==='tidy'?400:320});
     if(kind==='add'){
-      panel.append(button('Add submenu',()=>add('submenu'),{'data-cme-add':'submenu'}),button('Add separator',()=>add('separator'),{'data-cme-add':'separator'}),node('p','',{class:'cme-help','data-cme-add-help':''}));updateAddControls();
+      panel.append(button('Add Submenu',()=>add('submenu'),{'data-cme-add':'submenu'}),button('Add Separator',()=>add('separator'),{'data-cme-add':'separator'}),node('p','',{class:'cme-help','data-cme-add-help':''}));updateAddControls();
     }else if(kind==='appearance'){
-      panel.append(node('p','Applies to all menus.',{class:'cme-help'}));
-      optionControl(panel,'showIcons','Show Icons','Display artwork beside menu items.');
-      optionControl(panel,'iconPack','Automatic Icon Pack','Used for items without a custom icon.','select',[['fluent','FluentUI'],['zen','ZenUI']]);
-      optionControl(panel,'iconSize','Icon Size','Artwork size in pixels.','number',[12,24]);
-      optionControl(panel,'iconAlignment','Icon Alignment','Position within the icon column.','select',[['left','Left'],['center','Center'],['right','Right']]);
-      optionControl(panel,'iconGap','Icon Spacing','Gap between icon and text, in pixels.','number',[0,16]);
-      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Spacing and Style'));
+      panel.append(node('p','These apply to every menu.',{class:'cme-help'}));
+      optionControl(panel,'showIcons','Show Icons','An icon beside each row. Off hides them all, including icons you chose.');
+      iconStyleControl(panel);
+      sliderControl(panel,'iconSize','Icon Size','How big the icons are.',[12,24],px);
+      sliderControl(panel,'iconGap','Space After Icons','The gap between an icon and the row\'s name.',[0,16],px);
+      optionControl(panel,'iconAlignment','Icon Alignment','Where an icon smaller than 20 px sits in its space. No effect at 20 px or more.','select',[['left','Left'],['center','Center'],['right','Right']]);
+      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Rows and Lines'),node('p','For the menus you can edit. Menus that only get icons, such as the address bar\'s, keep Zen\'s own spacing and lines.',{class:'cme-help'}));
       more.addEventListener('toggle',positionPopover);
-      optionControl(more,'rowSpacing','Row Spacing','Extra vertical space, in pixels.','number',[0,8]);
-      optionControl(more,'rounded','Rounded Corners','Round menu item corners.');
-      optionControl(more,'hoverShade','Hover Shading','Shade the item under the pointer.');
-      optionControl(more,'showSeparators','Show Separators','Display enabled separators between items.');
-      optionControl(more,'separatorOpacity','Separator Strength','0 is invisible; 1 is solid.','number',[0,1,0.05]);
-      optionControl(more,'monochromeExtensions','Monochrome Extension Icons','Show extension artwork in one color.');panel.append(more);
+      sliderControl(more,'rowSpacing','Row Spacing','Extra space above and below each row.',[0,8],px);
+      optionControl(more,'rounded','Rounded Corners','Round the corners of the highlight on the row under the mouse.');
+      optionControl(more,'hoverShade','Hover Shading','A light shade on the row under the mouse.');
+      separatorControl(more);
+      optionControl(more,'monochromeExtensions','Grey Extension Icons','Show the icons that extensions add in grey, to match the rest.');panel.append(more);
     }else if(kind==='options'){
-      panel.append(node('p','Unavailable commands and restore actions affect this menu. Other switches apply to all menus.',{class:'cme-help'}));
-      optionControl(panel,'enabled','Enable Customization','Use your saved arrangement.');
-      optionControl(panel,'hideUnavailable','Hide Unavailable Commands','Hide disabled commands in this menu.');
-      optionControl(panel,'preferCleanLinks','Prefer Clean Links','On page menus, use Copy Clean Link when available.');
-      optionControl(panel,'shiftBypass','Shift Shows the Original Menu','Hold Shift when you right-click.');
-      panel.append(button('Restore removed items…',()=>openTopPanel('removed'),{'data-cme-restore-removed':''}));
-      const order=button('Restore original order',()=>commit(state=>restoreOriginalOrder(state,currentRoot,descriptors()),'Original order restored.'),{'data-cme-restore-order':''});
-      const reset=button('Reset this menu',()=>commit(state=>resetRoot(state,currentRoot),'Menu reset.'),{'data-cme-reset-menu':''});order.disabled=reset.disabled=!view.roots[currentRoot];panel.append(order,reset);
+      panel.append(node('h4','All Menus',{class:'cme-panel-group'}));
+      optionControl(panel,'enabled','Use My Changes','Off shows Zen\'s normal menus everywhere. Your changes are kept for when you turn it back on.');
+      optionControl(panel,'shiftBypass','Shift Shows the Original Menu','Hold Shift while you right-click to see Zen\'s normal menu for a moment.');
+      optionControl(panel,'preferCleanLinks','Prefer Clean Links','In the Page menu, show Copy Clean Link in place of Copy Link where it works.');
+      panel.append(node('h4',`This Menu: ${rootInfo()?.label||'Menu'}`,{class:'cme-panel-group'}));
+      optionControl(panel,'hideUnavailable','Hide Unavailable Commands','Hide greyed-out rows in this menu.');
+      panel.append(button('Restore Removed Rows…',()=>openTopPanel('removed'),{'data-cme-restore-removed':''}));
+      const order=button('Restore Original Order',()=>commit(state=>restoreOriginalOrder(state,currentRoot,descriptors()),'Original order restored.'),{'data-cme-restore-order':''});
+      const reset=button('Reset This Menu',()=>commit(state=>resetRoot(state,currentRoot),'Menu reset.'),{'data-cme-reset-menu':''});order.disabled=reset.disabled=!view.roots[currentRoot];panel.append(order,reset);
+      panel.append(node('p','Restore Original Order puts the rows back in Zen\'s order and keeps your names, icons and hidden rows. Reset This Menu undoes every change to it.',{class:'cme-help'}));
+      panel.append(node('h4','Menus Saved by Older Versions',{class:'cme-panel-group'}));
       const tidy=button('Tidy Saved Menus…',()=>{tidyTicks.clear();openTopPanel('tidy');},{'data-cme-tidy':''});tidy.disabled=Boolean(readError);
-      panel.append(tidy,node('p','Checks every menu that older versions saved, and lists the ones it can reset before anything changes.',{class:'cme-help'}));
+      panel.append(tidy,node('p','Versions up to 0.2.10 saved every menu, even ones you never changed, so rows added later land at their bottom. Tidy lists them and resets only the ones you tick.',{class:'cme-help'}));
     }else if(kind==='tidy'){
       renderTidy(panel);
     }else{
       const tombstones=Object.entries(records()).filter(([,record])=>record.removed);
-      for(const [key] of tombstones)panel.append(button(`Restore ${labelFor(key)}`,()=>commit(state=>restoreItem(state,currentRoot,key),'Item restored.',key),{'data-restore':key}));
-      if(!tombstones.length)panel.append(node('p','No removed items.',{class:'cme-help'}));
+      for(const [key] of tombstones)panel.append(button(`Restore ${labelFor(key)}`,()=>commit(state=>restoreItem(state,currentRoot,key),'Row restored.',key),{'data-restore':key}));
+      if(!tombstones.length)panel.append(node('p','No rows removed from this menu.',{class:'cme-help'}));
     }
     focusPopover();
   }
@@ -616,7 +732,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       row.append(title,node('p',tidyMoves(menu),{class:'cme-help'}));
       return row;
     }),'Reset only if you never moved their rows','No other changes of yours were found, and each saved order matches the menu\'s own order today. Tidy can\'t tell whether you chose that order, so it ticks nothing. Tick a menu only if you never moved its rows.');
-    list(kept.map(menu=>node('li',`${menu.label}: ${menu.reasons.map(reason=>TIDY_REASONS[reason]||reason).join(', ')}.`)),'Left as they are: they have your changes','If you never made a change listed here, choose that menu above and use Menu options, Reset this menu.');
+    list(kept.map(menu=>node('li',`${menu.label}: ${menu.reasons.map(reason=>TIDY_REASONS[reason]||reason).join(', ')}.`)),'Left as they are: they have your changes','If you never made a change listed here, choose that menu above and use Menu Options, Reset This Menu.');
     list(unsure.map(menu=>node('li',`${menu.label}: ${menu.reasons.map(reason=>TIDY_UNSURE[reason]||reason).join(' ')}`)),'Left as they are: not sure');
     const footer=node('div',null,{class:'cme-popover-footer'});
     const confirm=button('',()=>{
@@ -640,7 +756,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
         element.querySelector('[data-cme-undo]')?.focus();
       }catch(error){refresh(true);announce(error.message||'Could not tidy the saved menus.');}
     },{'data-cme-tidy-confirm':''});
-    const label=()=>{const count=boxes.filter(box=>box.checked).length;confirm.textContent=count===1?'Reset 1 menu':`Reset ${count} menus`;confirm.disabled=!count;};
+    const label=()=>{const count=boxes.filter(box=>box.checked).length;confirm.textContent=count===1?'Reset 1 Menu':`Reset ${count} Menus`;confirm.disabled=!count;};
     for(const box of boxes)box.addEventListener('change',label);label();
     if(!offered.length)confirm.hidden=true;
     footer.append(confirm,button(offered.length?'Cancel':'Close',()=>closePopover(),{'data-cme-tidy-cancel':''}));
@@ -652,7 +768,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     // Every change redraws the list; keep the same menu at the same scroll position.
     const keepScroll=tree&&renderedRoot===currentRoot?tree.scrollTop:null;
     element.replaceChildren();
-    if(readError){element.append(node('p','Saved settings could not be read. Your original data is preserved.',{class:'cme-error'}),button('Reset saved settings',()=>{try{store.resetInvalid(expectedRaw);refresh();announce('Saved settings reset.');}catch(error){announce(error.message);}}));}
+    if(readError){element.append(node('p','Saved settings could not be read. Your original data is preserved.',{class:'cme-error'}),button('Reset Saved Settings',()=>{try{store.resetInvalid(expectedRaw);refresh();announce('Saved settings reset.');}catch(error){announce(error.message);}},{'data-cme-reset-invalid':''}));}
     const toolbar=node('div',null,{class:'cme-toolbar','aria-label':'Menu editor controls',role:'group'});element.append(toolbar);
     const menuChoice=node('select',null,{'aria-label':'Menu','data-cme-menu':'','data-focus':'menu'});
     for(const root of inventory)menuChoice.append(node('option',root.label,{value:root.id}));menuChoice.value=currentRoot;
@@ -661,7 +777,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       const control=button(title,()=>{
         if(id==='find'){findOpen=!findOpen;const bar=element.querySelector('.cme-find');bar.hidden=!findOpen;control.setAttribute('aria-expanded',String(findOpen));if(findOpen)bar.querySelector('input').focus();else{query='';bar.querySelector('input').value='';applyFind(false);}return;}
         openTopPanel(id);
-      },{'data-cme-toolbar':id,'data-focus':`toolbar:${id}`,'aria-label':id==='find'?'Find an item':id==='options'?'Menu options':title,'aria-expanded':String(id==='find'&&findOpen)});
+      },{'data-cme-toolbar':id,'data-focus':`toolbar:${id}`,'aria-label':id==='find'?'Find a Row':id==='options'?'Menu Options':title,'aria-expanded':String(id==='find'&&findOpen)});
       if(id!=='find')control.setAttribute('aria-haspopup','dialog');toolbar.append(control);
     }
     const findbar=node('div',null,{class:'cme-find'}),find=node('input',null,{type:'search',placeholder:'Find in this menu','aria-label':'Find in this menu','data-cme-find':'','data-focus':'find'});find.value=query;
@@ -675,13 +791,15 @@ export function createSettingsUI(window, {store, registry, icons}) {
     },true); // Insertion targets stop bubbling after accepting their drop.
     tree.addEventListener('dragleave',event=>{if(!tree.contains(event.relatedTarget))stopScroll();});tree.addEventListener('drop',stopScroll);
     element.append(tree);renderRows();renderedRoot=currentRoot;
-    if(!inventory.length)tree.append(node('p','Open a supported browser menu to discover its items.',{class:'cme-help'}));
+    if(!inventory.length)tree.append(node('p','Right-click this menu once in Zen, then come back.',{class:'cme-help'}));
     const footer=node('div',null,{class:'cme-footer'});const undo=button('Undo',()=>{try{const undone=store.undo()!==false;refresh(true);announce(undone?'Last change undone.':'Nothing to undo.');}catch(error){announce(error.message || 'Could not undo.');}},{'data-cme-undo':'','data-focus':'undo'});
     // Undo goes back one step; it is greyed out when there is nothing to undo.
     if(typeof store.canUndo==='function'&&!store.canUndo()){undo.disabled=true;undo.title='Nothing to undo';}
     footer.append(undo,node('span','Drag to move · Click a name or icon to edit',{class:'cme-help'}));element.append(footer);
     status.textContent=statusMessage;element.append(status);updateExpanded();applyFind(false);
-    if(readError)element.querySelectorAll('input,select,button').forEach(control=>{if(control.textContent!=='Reset saved settings')control.disabled=true;});
+    // Everything but the reset button waits for it. It is found by its marker, not
+    // its label (0.2.13's Title Case rename had disabled the button too).
+    if(readError)element.querySelectorAll('input,select,button').forEach(control=>{if(!control.hasAttribute('data-cme-reset-invalid'))control.disabled=true;});
     fitSymbols();
     // Restore only now: rows inside collapsed submenus are hidden above, and
     // restoring while they still took up room made the list slide (0.2.6).

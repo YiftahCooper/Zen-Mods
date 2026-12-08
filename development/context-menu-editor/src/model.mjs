@@ -126,6 +126,16 @@ export function validateState(value, limits = READ_LIMITS) {
   return state;
 }
 
+/** The separator lines' strength in whole percent, as the Separator Lines slider
+ * shows it, or 0 when they are off. The menu and the slider both use this, so a
+ * saved strength that rounds to 0% (an older 0, or an imported 0.004) is hidden
+ * in both, and every other strength is drawn. */
+export function separatorPercent(options = {}) {
+  if (options.showSeparators === false) return 0;
+  const opacity = typeof options.separatorOpacity === 'number' ? options.separatorOpacity : DEFAULT_OPTIONS.separatorOpacity;
+  return Math.round(opacity * 100);
+}
+
 /** Whether a saved record holds anything the user (or an owner) chose. Its
  * position is judged separately; this covers the record's own fields. */
 export function recordHasEdits(record) {

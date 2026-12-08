@@ -36,6 +36,8 @@ PAGES = {
     'news': ('Morning news', '#e76565'), 'budget': ('Budget sheet', '#ef8f4b'),
     'garden': ('Garden journal', '#6fbf5a'), 'photos': ('Photo album', '#d98b4a'),
     'mail': ('Inbox', '#4a7fd9'),
+    # No icon: these tabs show Zen's blank square (blank-tabs shot).
+    'draft': ('Draft letter', None), 'scratch': ('Scratch pad', None),
 }
 
 
@@ -52,11 +54,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         title, colour = PAGES[slug]
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
                f'<rect width="16" height="16" rx="4" fill="{colour}"/></svg>')
-        icon = 'data:image/svg+xml;base64,' + base64.b64encode(svg.encode()).decode()
+        icon = 'data:image/svg+xml;base64,' + base64.b64encode(svg.encode()).decode() if colour else ''
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.end_headers()
-        self.wfile.write(f'<!doctype html><title>{title}</title><link rel="icon" href="{icon}">'
+        link = f'<link rel="icon" href="{icon}">' if icon else ''
+        self.wfile.write(f'<!doctype html><title>{title}</title>{link}'
                          f'<body style="font:16px sans-serif;margin:40px;color:#333;background:#fafafa">'
                          f'<h1>{title}</h1><p>An example page.</p></body>'.encode())
 
@@ -300,8 +303,25 @@ def picker_search(s, js, full):
     js('await T.closeMenus(); return true;')
 
 
+# Where to cut a half of the Filter panel so no category row is cut through: the top
+# half ends just below the last row it shows whole, the bottom half starts just above the
+# first (3 px: half the gap between rows, so no sliver of the next row shows).
+FILTER_CUT = '''
+  const scroller = [T.filter(), ...T.filter().querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 4
+    && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY));
+  if (scroller) scroller.scrollTop = arguments[0] === 'top' ? 0 : scroller.scrollHeight;
+  await sleep(500);
+  const panel = T.screenRect(T.filter()), view = scroller ? T.screenRect(scroller) : panel;
+  const rows = [...T.filter().querySelectorAll('.zen-icons-category-option')].map(T.screenRect.bind(T))
+    .filter(r => r.h > 0 && r.y >= view.y - 0.5 && r.y + r.h <= view.y + view.h + 0.5);
+  const top = arguments[0] === 'top' ? panel.y : Math.max(view.y, Math.min(...rows.map(r => r.y)) - 3);
+  const bottom = arguments[0] === 'top' ? Math.min(view.y + view.h, Math.max(...rows.map(r => r.y + r.h)) + 3) : panel.y + panel.h;
+  return {scrolled: !!scroller, rows: rows.length, rect: {x: panel.x, y: top, w: panel.w, h: bottom - top}};'''
+
+
 def picker_filter(s, js, full):
-    '''The Filter panel scrolls, so show its top and its bottom side by side.'''
+    '''The Filter panel scrolls, so show its top and its bottom side by side, each cut
+    between category rows (Codex review of 0.4.2: the bottom half cut through a row).'''
     r = js('''
       await T.closeMenus();
       gZenFolders.changeFolderUserIcon(T.folder); await T.settle();
@@ -321,15 +341,10 @@ def picker_filter(s, js, full):
     top, bottom = SCRATCH / 'filter-top.png', SCRATCH / 'filter-bottom.png'
     if full:
         s.grab(SCRATCH / 'picker-filter-full.png')
-    s.grab(top, crop=pad(r['rect'], 2))
-    r2 = js('''
-      const scroller = [T.filter(), ...T.filter().querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 4
-        && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY));
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
-      await sleep(500);
-      return {scrolled: !!scroller, rect: T.screenRect(T.filter())};''')
-    print(r2, flush=True)
-    s.grab(bottom, crop=pad(r2['rect'], 2))
+    for half, path in (('top', top), ('bottom', bottom)):
+        cut = js(FILTER_CUT, half)
+        print(half, cut, flush=True)
+        s.grab(path, crop=pad(cut['rect'], 2))
     side_by_side(top, bottom, OUT / 'picker-filter.png', gap=16 * s.scale)
     js('await T.closeMenus(); return true;')
 
@@ -434,7 +449,27 @@ def folder_colours(s, js, full):
     grab(s, 'folder-colours', (0, b['y'] - 6, r['width'], b['h'] + 12), full)
 
 
-SHOTS = ['picker-overview', 'picker-search', 'picker-filter', 'custom-icons', 'sidebar-result', 'folder-colours']
+def blank_tabs(s, js, full):
+    '''Tabs with no website icon, with Tint Blank Tab Icons in the Space's Colour on and off.'''
+    rects = []
+    for on in (True, False):
+        r = js('''
+          await T.closeMenus();
+          for (const slug of ['draft', 'scratch']) T.tabs[slug] = T.tabs[slug] ?? await T.tab(slug);
+          gBrowser.selectedTab = T.tabs.reading;
+          Services.prefs.setBoolPref('zen-icons.tab.use-space-colour', arguments[0]); await sleep(800);
+          const a = T.screenRect(T.tabs.draft), b = T.screenRect(T.tabs.scratch);
+          return {x: a.x, y: Math.min(a.y, b.y), w: a.w, h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y)};''', on)
+        print(on, r, flush=True)
+        name = SCRATCH / f'blank-tabs-{"on" if on else "off"}.png'
+        s.grab(name, crop=pad(r, 6))
+        rects.append(name)
+    js("Services.prefs.clearUserPref('zen-icons.tab.use-space-colour'); return true;")
+    side_by_side(*rects, OUT / 'blank-tabs.png', gap=24 * s.scale)
+
+
+SHOTS = ['picker-overview', 'picker-search', 'picker-filter', 'custom-icons', 'sidebar-result', 'blank-tabs',
+         'folder-colours']
 
 
 def session(display, mods, run):
@@ -475,6 +510,8 @@ def main():
                 picker_filter(s, js, full)
             elif name == 'custom-icons':
                 custom_icons(s, js, full, z.profile)
+            elif name == 'blank-tabs':
+                blank_tabs(s, js, full)
             elif name == 'sidebar-result':
                 if not (z.profile / 'zen-icon-packs' / 'My Icons').exists():
                     make_pack(z.profile / 'zen-icon-packs')

@@ -379,3 +379,55 @@ Folders (option E, round 3): with the outline on, the inner icon is black, or
 white when black would have less than 3:1 contrast with the folder colour
 (near-black, navy, dark red). The Better Zen Folders presets and other mid
 colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
+
+## 0.4.2 (December 2026, round 4: Arc's missing icons)
+
+- Arc's Space icons are Ionicons, and so are Zen's selectable icons. Compared with all 87
+  of Zen 1.25.1b's icons (`scripts/icon_compare_sheets.py arc`: measured overlap at 64 px
+  plus a by-eye grid), Zen lacks 6 of the Arc icons the handoff listed: server, calendar,
+  bandage, receipt, thumbs-up and train. The owner also wanted cloud-outline and
+  musical-note. These 8 come from Ionicons v8.1.1 (`scripts/import_ionicons.mjs`, output
+  committed in `src/browser/themes/shared/zen-icons/common/ionicons/` with the MIT
+  notice), painted with `context-fill` like Zen's own, and listed in
+  `ZenIoniconsIcons.mjs` (provider `zen`, served from `chrome://sine/content/zen-icons-local/ionicons/`).
+  cloud-outline strokes with `context-fill` because tab and Space images forward only
+  the fill. Folder recolouring accepts the new prefix (`isRecolorableFolderIconSource`).
+- Zen already has Arc's star, medical, bulb and albums, under swapped or wrong file
+  names: `star-1.svg` is the solid star, `star.svg` the six-armed asterisk, `globe-1.svg`
+  a light bulb and `globe.svg` a stack of cards (each 100% overlap with the Ionicons
+  drawing). Their records are now named Star, Asterisk, Light bulb and Albums, with
+  matching search words, and `idTags: false` keeps the file names out of their tags.
+  Ids and stored values are unchanged. Lucide asterisk, sparkle, lamp and lightbulb are
+  marked as reviewed variants so they stay visible; the generated Lucide catalogue is
+  unchanged (1,684 icons). The `lucideEquivalentIds` claims, including globe-1 → earth
+  and globe → globe, are untouched until the owner decides on the duplicate rule
+  (`icon_compare_sheets.py lucide` draws the 92 hidden pairs).
+- Native: `tests/native/arc_icons_linux.py` (disposable Zen on Xvfb with Better Zen
+  Folders) checks the picker, all 8 on tabs (ink colour equal to Zen's rocket), two on
+  folders with the outline on and off (one coloured by Better Zen Folders) and one on
+  the Space.
+- After the Codex review of 88afc15: the added icons have no "arc" or "ionicons" search
+  tag (they are found by what they show, like Zen's own); the Filter note and README say
+  only icon sets and categories wait for Save, since Show Folder Outline saves per folder
+  at once; the README's Limits list the 8 added icons among those that need the mod; and
+  `picker-filter.png` is recropped so no category name is cut.
+
+## 0.4.1 (December 2026, round 4: README and settings)
+
+- The user README now leads with the features; each setting is explained where it
+  changes a feature, and the Settings section has one table per group.
+- Settings window (`createSinePreferences` in `picker-defaults.mjs`): no pref names
+  changed, so no migration is needed. Groups are General and Picker Defaults (a
+  `type: "text"` note, then Tab Picker, Folder Picker and Space Picker). Every
+  setting has a description line (`\n` in the label). Labels: Double-Click an Icon
+  to Change It; Tint Blank Tab Icons in the Space's Colour; Show Emojis / Zen Icons /
+  Lucide Icons / Custom Icons; Hidden Categories. Sine ignores a separator's `size`
+  for its label, so `syncIconSettingsDocument` sets the heading sizes (18 px groups,
+  15 px picker headings). Sine logs "Unknown pref type 'text'" for the note; the
+  label still renders (Context Menu Editor relies on the same).
+- Picker Filter wording: "Providers" is now "Icon Sets"; "Categories: Show / Go To"
+  is "Categories" with a hint line (`.zen-icons-filter-hint`); the unsaved/saved
+  notes say what happens in plain words.
+- `scripts/settings_shot.py` screenshots the settings window (`--width`, `--dark`,
+  `--mod` for a before picture); `readme_screenshots.py blank-tabs` draws the tint
+  on/off picture.

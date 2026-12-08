@@ -109,7 +109,7 @@ synthesized mouse input on a bare Xvfb screen does not start a Gecko drag
 session; drag-to-move is only proven on Windows.
 
 `tools/readme-screenshots.py` remakes the README screenshots on Linux/WSL at
-double resolution (see its docstring). `tools/native-colour-tidy.py` (0.2.12)
+double resolution (see its docstring), including `menu-options.png` (0.2.13). `tools/native-colour-tidy.py` (0.2.12)
 checks, in a disposable Zen on a private Xvfb screen, that menu and editor icons
 take their row's text colour (pixels measured on the highlighted, normal,
 checked and greyed-out rows, light and dark), that a custom PNG, an emoji and a
@@ -440,6 +440,47 @@ original nodes and removes the editor's owned containers and styles.
   was black or white whatever the row). Pictures, emoji, extension or mod
   artwork without context paint, and the full-colour `firefox-logo.svg` keep
   their own colours. In the editor a hidden row's icon is dimmed like its name.
+- **Settings controls (round 4, 0.2.13).** One feature, one control. Icon Size,
+  Space After Icons and Row Spacing are range sliders that update their readout on
+  `input` and save on `change` (one Undo step per drag). Icon Style is a radio
+  group (native `<input type=radio>` in each card, so one Tab stop and arrow keys,
+  after the Codex review of 88afc15) whose two choices draw five real catalogue icons (`STYLE_SAMPLES`) with the
+  same CSS fill as the menus, at the current Icon Size (`--cme-sample-size`, also
+  updated while the size slider moves). **Separator Lines** replaces Show
+  Separators plus Separator Strength: 0 saves `showSeparators:false` and keeps the
+  stored opacity; any other value saves `showSeparators:true` and
+  `separatorOpacity:v/100`. Both stored options are unchanged, so there is no
+  migration: the slider moves in 1% steps so an older value such as 0.33 shows as
+  33%. The slider and the menu share one rule, `separatorPercent()` in `model.mjs`:
+  a strength that rounds to 0% (an older 0, an imported 0.004) reads Hidden and sets
+  `data-cme-separators="off"`, so no gap is left where transparent lines were. The
+  icon editor's preview draws at the Icon Size (`--cme-icon-size` on
+  `.cme-icon-preview`) exactly what `rowIcon()` in `icons.mjs` returns, the one
+  decision the controller also uses: a row owned by its mod (`iconOwner`) keeps the
+  mod's own artwork (`descriptor.iconURL`) or none, whatever Show Icons or Show This
+  Icon say; any other row needs both, then shows the chosen or suggested icon, and
+  the placeholder is skipped beside a native tick or dot (`descriptor.status`, set
+  by the registry). The preview applies it to the record Save Icon would leave;
+  "No icon" is written, never drawn as a glyph. Show This Icon starts as the row is
+  (ticked for a mod-owned row with artwork). Save Icon with nothing changed is a
+  no-op, so it keeps the mod's ownership (0.2.12 and `main` cleared it). The unit
+  tests check all 16 cells of owned x artwork x Show This Icon x Show Icons.
+- **Windows native suite (round 4).** `settings-integrity.js`, `restart-setup.js`,
+  `restart-verify.js`, `legacy-import-setup.js` and `legacy-import-verify.js` set
+  Icon Style through its radios (`[data-option-radio]`) and Separator Lines in whole
+  percent (0 hides them; no separate Show Separators control). On Linux,
+  `tools/native-sine-probe.py --launch --script <file>` runs the single-process ones
+  (settings-integrity, restart-setup, legacy-import-setup); the two `-verify` halves
+  need `native-restart-test.py`, which is still Windows-only. On Zen 1.25.1b Linux,
+  legacy-import-setup's `lateHiddenDefaultConsumedIntoOwnRecord` fails on `main`
+  too (not caused by round 4). The error-state Reset Saved Settings button is found
+  by `data-cme-reset-invalid`, not its label: the Title Case rename had left it
+  disabled, which settings-integrity caught. Menu Options is grouped into All Menus, This Menu and Menus Saved by
+  Older Versions; `enabled` is labelled **Use My Changes**. Menu names in
+  `ROOTS` are Title Case. `tools/native-appearance-check.py` opens the editor
+  through Sine's settings, moves the sliders and Icon Style, and reads the real Tab
+  menu (icon size, separators hidden and at 85%, sample size, the Fluent sample
+  equal to the menu's icon, ZenUI switching the menu to Zen's own file).
 - **Browser popups (B6).** A popup from `browser.xhtml` is adopted only for rows a
   mod added to it; listeners do not count. Decisions wait until that markup has
   loaded. Popups the browser markup does not contain keep the earlier rule.

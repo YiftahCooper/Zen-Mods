@@ -27,6 +27,7 @@ export function isRecolorableFolderIconSource(source) {
   return (
     value.startsWith("chrome://browser/skin/zen-icons/") ||
     value.startsWith("chrome://sine/content/zen-icons-local/lucide/") ||
+    value.startsWith("chrome://sine/content/zen-icons-local/ionicons/") ||
     /\/chrome\/sine-mods\/zen-icons-local\/lucide\/[^/]+\.svg(?:[?#].*)?$/.test(
       value,
     )

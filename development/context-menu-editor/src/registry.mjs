@@ -1,11 +1,11 @@
 /** Live inventory only. Labels and node references must never enter persistent state. */
 export const ROOTS = Object.freeze([
- {id:'contentAreaContextMenu',label:'Page menu'},
- {id:'tabContextMenu',label:'Tab menu'},
- {id:'placesContext',label:'Bookmarks menu'},
- {id:'zenFolderActions',label:'Folder menu'},
- {id:'zenWorkspaceMoreActions',label:'Space menu'},
- {id:'toolbar-context-menu',label:'Toolbar menu'},
+ {id:'contentAreaContextMenu',label:'Page Menu'},
+ {id:'tabContextMenu',label:'Tab Menu'},
+ {id:'placesContext',label:'Bookmarks Menu'},
+ {id:'zenFolderActions',label:'Folder Menu'},
+ {id:'zenWorkspaceMoreActions',label:'Space Menu'},
+ {id:'toolbar-context-menu',label:'Toolbar Menu'},
 ]);
 export const isHidden = node => Boolean(node && ((node.hasAttribute('hidden') ? node.getAttribute('hidden') !== 'false' : node.hidden === true) || node.getAttribute('collapsed') === 'true'));
 const owned = node => node.closest?.('[data-cme-owned]');
@@ -97,7 +97,7 @@ export function discoverRoot(root,{resolveSource=()=>null}={}) {
    const kind=tag==='menuseparator'?'separator':tag==='menu'||tag==='menugroup'?'native-menu':'command';
    const restriction=protectedNodes.has(node)?'This owner-managed action and its adjacent separator must stay together.':groupLocked||tag==='menugroup'?'This owner-managed group requires a movement adapter.':boundary?'Keep this command inside its native submenu to preserve command handling.':'';
    const dependencyGroup=[...dependencyGroups].find(([,members])=>members.includes(node))?.[0].id;
-   items.push({key,kind,label:node.getAttribute('label')||node.getAttribute('aria-label')||(kind==='separator'?'Separator':key),parentKey,nativeId:node.id||null,l10nId:node.getAttribute('data-l10n-id')||null,iconURL:artwork(node),available:!unavailable(node)&&!unavailable(inherited),boundary,locked,restriction,...dependencyGroup?{dependencyGroup}:{}});
+   items.push({key,kind,label:node.getAttribute('label')||node.getAttribute('aria-label')||(kind==='separator'?'Separator':key),parentKey,nativeId:node.id||null,l10nId:node.getAttribute('data-l10n-id')||null,iconURL:artwork(node),...['checkbox','radio'].includes(node.getAttribute('type'))?{status:true}:{},available:!unavailable(node)&&!unavailable(inherited),boundary,locked,restriction,...dependencyGroup?{dependencyGroup}:{}});
    const source=sources.get(node);if(source)items[items.length-1].source=source;
    if(anonymous.has(key))items[items.length-1].identity='mod-label';
    nodes.set(key,node);meta.set(key,{navigation:inherited,protected:protectedNodes.has(node)});

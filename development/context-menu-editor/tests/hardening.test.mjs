@@ -181,7 +181,7 @@ test('the toolbar context menu is a built-in menu, never credited to a mod',asyn
  const dom=makeDOM('<menupopup id="toolbar-context-menu"><menuitem id="toolbar-context-customize" label="Customize Toolbar"></menuitem><menuitem id="toggle_toolbar-menubar" label="Menu Bar" type="checkbox"></menuitem></menupopup>'),w=dom.window;
  const ctl=createMenuController(w,{getState:()=>({version:1,options:{enabled:true},roots:{}}),classifyPopup:()=>'native',isNativeRow:()=>true});
  const root=ctl.getInventory().find(menu=>menu.id==='toolbar-context-menu');
- assert.equal(root?.label,'Toolbar menu','tracked without any mod row (no Better Zen Folders adoption)');
+ assert.equal(root?.label,'Toolbar Menu','tracked without any mod row (no Better Zen Folders adoption)');
  assert.deepEqual(root.items.map(item=>item.key),['toolbar-context-customize','toggle_toolbar-menubar']);
  ctl.destroy();w.close();
 });
