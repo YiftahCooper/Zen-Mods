@@ -4353,10 +4353,12 @@ export class BetterZenFoldersPreferences {
 //   them as they were (the preset colours moved to new prefs for this reason).
 // - Each old setting is read exactly as 0.3.33 read it: a wrong type or an invalid
 //   value counts as its default, as it did at run time.
-// - Each group writes one setting and is carried over once. The list of finished
-//   groups (`settings-migrated`) is saved before any value, so a value once written
-//   is never written again over a later choice. A group whose write fails is taken
-//   off the list and tried again at the next start.
+// - Each group writes one setting and is carried over once. A group goes on the list
+//   of finished groups (`settings-migrated`) only after its value is saved; a group
+//   whose write fails stays off it and is tried again at the next start.
+// - A group writes only while its new setting has no value of its own, or still
+//   holds the default Sine writes. So if the list itself could not be saved, the
+//   retry never replaces a choice made since.
 // Known limit: changes made in 0.3.33 after going back to it don't carry over when
 // you upgrade again.
 export const SETTINGS_VERSION_PREF = `${PREFERENCE_BRANCH}settings-version`;
@@ -4465,18 +4467,25 @@ export function migrateLegacySettings(prefs) {
   };
   const todo = groups.filter(group => !finished.includes(group.key));
   if (!todo.length) { markComplete(); return {...done, skipped: !done.failed.length}; }
-  // Saved before any value: if this fails nothing is written, and all is tried again.
-  const claimed = [...finished, ...todo.map(group => group.key)];
-  if (!save(claimed)) return {...done, failed: todo.map(group => group.key)};
+  // No value of its own, or still the default Sine writes (or a value of the wrong type).
+  const untouched = name => {
+    if (!userSet(name) || typeOf(name) !== prefs.PREF_STRING) return true;
+    try { return prefs.getStringPref(P + name) === PREFERENCE_BY_PROPERTY.get(P + name)?.[1].defaultValue; }
+    catch { return true; }
+  };
+  const now = [...finished];
   for (const group of todo) {
     // Nothing set in the old settings: keep whatever the new setting holds.
     const write = group.legacy.some(userSet) ? group.read() : null;
-    if (!write) continue;
-    if (setString(...write)) done.migrated.push(write);
-    else done.failed.push(group.key);
+    if (write && untouched(write[0])) {
+      if (!setString(...write)) { done.failed.push(group.key); continue; }
+      done.migrated.push(write);
+    }
+    now.push(group.key);
   }
-  if (done.failed.length) save(claimed.filter(key => !done.failed.includes(key)));
-  else markComplete();
+  // Values first, then the list: a group is listed only once its value is saved.
+  if (now.length > finished.length && !save(now)) done.failed.push("settings-migrated");
+  else if (!done.failed.length) markComplete();
   return done;
 }
 

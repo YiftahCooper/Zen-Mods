@@ -20,8 +20,9 @@ testing. Publication, source checks, native checks and user acceptance are disti
   old prefs only, because Sine writes dropdown defaults when it builds the
   settings page. It never writes the old prefs (the preset colours moved to
   `preset-colour-N`), reads each one exactly as 0.3.33 did, and carries each group
-  over once: the list of finished groups is saved before any value, and a failed
-  write is retried at the next start. Known limit: changes made in 0.3.33 after a
+  over once: a group is listed as finished only after its value is saved, a failed
+  write is retried at the next start, and no write replaces a new setting that holds
+  a choice of its own. Known limit: changes made in 0.3.33 after a
   downgrade don't carry over. Native checks: `tools/settings_native.py migrate
   downgrade failwrite`.
 - **Custom choices** are built from the number actually stored (remembered in

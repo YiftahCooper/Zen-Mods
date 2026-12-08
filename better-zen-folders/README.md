@@ -168,16 +168,15 @@ Nothing**). Zen's own **Delete Folder** command never asks.
 
 Reopen Closed Tab (Ctrl+Shift+T) brings a deleted folder back in one step, in the
 same place, with its colour, icon, tabs and Sticky choices. It can't bring back an
-empty folder, new tabs that never had a page, or a folder that had subfolders as it
-was: the subfolders don't come back, and their tabs come back loose, outside the
-folder. The question tells you when that's the case.
+empty folder or new tabs that never had a page. A folder with subfolders can't come
+back as it was: the subfolders' tabs may come back outside the folder, and if the
+last tab saved was inside a subfolder, Ctrl+Shift+T may bring back nothing. The
+question tells you when a folder has subfolders.
 
-With more than one Zen window open, Ctrl+Shift+T may not bring the folder back (Zen's
-own limit; it happens without this mod too). Open Zen's menu, then **History** ›
-**Recently Closed Tabs**, point at the folder's name and choose **Reopen tab group**.
-Afterwards your other windows show the folder empty until you restart Zen. **Don't
-delete those empty copies:** Zen then deletes the real folder too, with its tabs. (This
-happens without this mod too.)
+With more than one Zen window open, if Ctrl+Shift+T brings nothing back, open Zen's
+menu, then **History** › **Recently Closed Tabs**, point at the folder's name and
+choose **Reopen tab group**. Your other windows may then show an empty copy of the
+folder. Don't delete it: that can close the tabs you brought back.
 
 Ctrl+W or a middle-click on a folder tab closes it like an ordinary tab, and Reopen
 Closed Tab puts it back in its folder. A folder is deleted when its last tab closes or

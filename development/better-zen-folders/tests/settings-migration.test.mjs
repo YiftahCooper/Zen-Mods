@@ -202,9 +202,10 @@ test("a colour write that fails leaves that swatch to be retried", () => {
   assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
 });
 
-test("when the record of finished groups can't be saved, nothing is written and the next start does it all", () => {
+test("when the list of finished groups can't be saved, the next start keeps a choice made since", () => {
   const fixture = makePreferenceFixture();
   fixture.set(P("sticky-tabs-enabled"), false);
+  fixture.set(P("middle-click-delete"), false);
   const prefs = fixture.host.Services.prefs;
   const setStringPref = prefs.setStringPref;
   prefs.setStringPref = (name, value) => {
@@ -212,12 +213,78 @@ test("when the record of finished groups can't be saved, nothing is written and 
     return setStringPref(name, value);
   };
   const first = migrateLegacySettings(prefs);
-  assert.deepEqual(first.migrated, []);
-  assert.ok(first.failed.includes("sticky"));
-  assert.equal(fixture.get(P("sticky")), undefined);
+  assert.deepEqual(first.failed, ["settings-migrated"]);
+  assert.equal(fixture.get(P("sticky")), "folders");
+  assert.equal(fixture.get(SETTINGS_VERSION_PREF), undefined);
   prefs.setStringPref = setStringPref;
-  assert.deepEqual(migrateLegacySettings(prefs).migrated, [["sticky", "folders"]]);
+  fixture.set(P("sticky"), "off");
+  const second = migrateLegacySettings(prefs);
+  assert.deepEqual(second, {migrated: [], failed: [], skipped: false});
+  assert.equal(fixture.get(P("sticky")), "off");
+  assert.equal(fixture.get(P("middle-click-folder")), "off");
   assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
+});
+
+test("a setting that can't be saved and a list that can't be saved: the next start still carries the setting over", () => {
+  const fixture = makePreferenceFixture();
+  fixture.set(P("sticky-tabs-enabled"), false);
+  const prefs = fixture.host.Services.prefs;
+  const setStringPref = prefs.setStringPref;
+  prefs.setStringPref = (name, value) => {
+    if (name === P("sticky") || name === SETTINGS_MIGRATED_PREF) throw new Error("locked");
+    return setStringPref(name, value);
+  };
+  const first = migrateLegacySettings(prefs);
+  assert.deepEqual(first.failed, ["sticky", "settings-migrated"]);
+  assert.equal(fixture.get(SETTINGS_MIGRATED_PREF), undefined);
+  prefs.setStringPref = setStringPref;
+  const second = migrateLegacySettings(prefs);
+  assert.deepEqual(second.migrated, [["sticky", "folders"]]);
+  assert.deepEqual(second.failed, []);
+  assert.ok(JSON.parse(fixture.get(SETTINGS_MIGRATED_PREF)).includes("sticky"));
+  assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
+});
+
+test("Codex's double failure: the setting fails, and any later write of the list fails too", () => {
+  // Before the fix the list was saved first (with Sticky on it) and the write taking
+  // Sticky back off failed, so the next start skipped Sticky for good.
+  const fixture = makePreferenceFixture();
+  fixture.set(P("sticky-tabs-enabled"), false);
+  const prefs = fixture.host.Services.prefs;
+  const setStringPref = prefs.setStringPref;
+  let listWrites = 0;
+  prefs.setStringPref = (name, value) => {
+    if (name === P("sticky")) throw new Error("locked");
+    if (name === SETTINGS_MIGRATED_PREF && ++listWrites > 1) throw new Error("locked");
+    return setStringPref(name, value);
+  };
+  const first = migrateLegacySettings(prefs);
+  assert.deepEqual(first.failed, ["sticky"]);
+  assert.ok(!JSON.parse(fixture.get(SETTINGS_MIGRATED_PREF)).includes("sticky"));
+  prefs.setStringPref = setStringPref;
+  const second = migrateLegacySettings(prefs);
+  assert.deepEqual(second.migrated, [["sticky", "folders"]]);
+  assert.equal(fixture.get(P("sticky")), "folders");
+  assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
+});
+
+test("a migration never replaces a new setting that already holds a choice of its own", () => {
+  const {fixture} = migrate({"sticky-tabs-enabled": false, "custom-palette-enabled": true, "palette-1": "#123456"},
+    {sineFirst: true});
+  // Sine's default ("all") was replaced; now simulate a profile whose new settings were
+  // chosen before the old ones were read (for example a lost list).
+  assert.equal(fixture.get(P("sticky")), "folders");
+  const other = makePreferenceFixture();
+  other.set(P("sticky-tabs-enabled"), false);
+  other.set(P("sticky"), "off");
+  other.set(P("custom-palette-enabled"), true);
+  other.set(P("palette-1"), "#123456");
+  other.set(P("preset-colour-1"), "#654321");
+  const result = migrateLegacySettings(other.host.Services.prefs);
+  assert.deepEqual(result.migrated, []);
+  assert.equal(other.get(P("sticky")), "off");
+  assert.equal(other.get(P("preset-colour-1")), "#654321");
+  assert.equal(other.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
 });
 
 test("a version marker that couldn't be saved is saved at a later start, without touching any setting", () => {

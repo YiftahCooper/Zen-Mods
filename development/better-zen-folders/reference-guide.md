@@ -270,12 +270,14 @@ settings page, before preferences are read.
 - **Each legacy pref is read exactly as 0.3.33 read it:** a wrong type, or a value its
   validation rejected (such as a text `"425"` in an integer timer pref), counts as its
   default.
-- **Each group writes one setting, once.** The list of finished groups
-  (`better-zen-folders.settings-migrated`, JSON) is saved *before* any value, so a
-  value once written is never written again over a later choice. If that list can't
-  be saved, nothing is written and everything is tried at the next start. A group
-  whose own write fails is taken off the list and tried again at the next start. A
-  group with no legacy user value writes nothing: the new pref keeps what it holds.
+- **Each group writes one setting, once.** A group goes on the list of finished
+  groups (`better-zen-folders.settings-migrated`, JSON) only after its value is saved;
+  the list is saved after the values. A group whose write fails stays off the list
+  and is tried again at the next start. A group with no legacy user value writes
+  nothing: the new pref keeps what it holds.
+- **A group writes only while its new pref has no user value, or still holds its
+  default** (what Sine writes when it builds the page). So if the list itself could
+  not be saved, the retry never replaces a choice made since; it just lists the group.
 - `better-zen-folders.settings-version` = 2 is set once every group is finished; if
   that write fails it is retried at each start, without touching any setting.
 - **The runtime never writes the three drag ms prefs** (`READ_ONLY_PREFERENCES`): an
