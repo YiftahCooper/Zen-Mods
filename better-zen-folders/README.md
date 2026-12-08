@@ -257,7 +257,7 @@ shows a tab you're using; it unloads the folder's tabs to free memory.
 Open them from the gear on the mod's card in Sine's mods page. Settings that only
 matter when another one is on are hidden until it is.
 
-![The top of the mod's settings window: the Sticky Tabs and Folders group with What Can Be Sticky, Sticky Marker, Time to Undo Removing Sticky and Subfolders in a Closed Folder, then Folder Colours.](screenshots/settings.png)
+![The top of the mod's settings window: the Sticky Tabs and Folders group with What Can Be Sticky, Sticky Marker, Time to Undo Removing Sticky and Subfolders in a Closed Folder.](screenshots/settings.png)
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -300,10 +300,14 @@ matter when another one is on are hidden until it is.
 | Icons and Colours in Move Menus | On | Icons and colours in Move to Folder and Move to Space. |
 | Outline-Free Icon Size in Move to Folder (%) | 120 | Size of folder icons drawn without an outline, from 75 to 200. 100 is their normal size. |
 
-If a setting was set to a value the window doesn't offer (for example through
-about:config), the window shows it as an extra choice marked **(Custom)**. A size you
-saved before 0.3.37 outside the two size limits keeps working, with a note under its
-box, until you change it.
+In the dropdowns for the two Time to Undo settings, Double-Click a Folder Name to Rename
+It and Drag Wait Times, a value the window doesn't offer (for example one set in
+about:config) shows as an extra choice marked **(Custom)**.
+
+The two size boxes take 10 to 24 px and 75% to 200% when you type in them; a number
+outside becomes the nearest limit. A size outside those limits that was saved before
+0.3.37, or set in about:config, keeps working, with a note under its box, until you
+change it there.
 
 ### Upgrading from 0.3.33 or older
 

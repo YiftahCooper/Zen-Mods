@@ -4591,16 +4591,31 @@ export function installNumericSettingsUi(host, preferences) {
       input.inputMode = integer ? "numeric" : "decimal";
       input.setAttribute("aria-label", row.querySelector(".sineItemPreferenceLabel")?.textContent
         || definition.property);
-      input.value = String(preferences.get(name));
+      input.value = shown(name);
       const message = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
       message.id = `${row.id}-validation`;
       message.setAttribute("role", "alert");
       message.hidden = true;
       row.appendChild(message);
       input.setAttribute("aria-describedby", [attributes.get("aria-describedby"), message.id].filter(Boolean).join(" "));
-      records.set(input, {name, attributes, message, integer});
+      // `edited`: the user has typed, pasted or stepped since the box last showed the
+      // saved size. Only an edited box may save (0.3.37 review): an old size outside the
+      // limits keeps working until it is really changed.
+      records.set(input, {name, attributes, message, integer, edited: false});
       validate(input, records.get(input));
     }
+  };
+  // The saved size as a plain number: a number box shows nothing for spellings such as
+  // "+30" or "30.", which the mod still reads. The stored text is left as it is.
+  const shown = name => {
+    const raw = preferences.get(name), value = parseNumericSetting(name, raw);
+    return value === null ? String(raw ?? "") : String(value);
+  };
+  // Show the saved size again (opening, Escape, a change made elsewhere).
+  const showSaved = (input, record) => {
+    record.edited = false;
+    input.value = shown(record.name);
+    validate(input, record);
   };
   const validate = (input, record) => {
     const limits = NUMERIC_EDIT_LIMITS[record.name];
@@ -4615,9 +4630,8 @@ export function installNumericSettingsUi(host, preferences) {
     input.setCustomValidity(error);
     if (valid) input.removeAttribute("aria-invalid");
     else input.setAttribute("aria-invalid", "true");
-    // A saved size outside the limits, still in the box, gets a quiet note instead.
-    const note = valid && input.value.trim() === String(preferences.get(record.name))
-      ? savedOutsideLimitsNote(record.name, input.value) : "";
+    // While the box shows the saved size, a saved size outside the limits gets a quiet note.
+    const note = valid && !record.edited ? savedOutsideLimitsNote(record.name, preferences.get(record.name)) : "";
     record.message.setAttribute("role", error ? "alert" : "status");
     record.message.textContent = error || note;
     record.message.hidden = !(error || note);
@@ -4626,6 +4640,14 @@ export function installNumericSettingsUi(host, preferences) {
   const onChange = event => {
     const record = records.get(event.target);
     if (!record) return;
+    // Enter or leaving the box without an edit saves nothing, so Sine never rewrites
+    // a saved size (an old one outside the limits would otherwise be clamped).
+    if (!record.edited) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      showSaved(event.target, record);
+      return;
+    }
     if (!validate(event.target, record)) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -4633,6 +4655,7 @@ export function installNumericSettingsUi(host, preferences) {
     }
     const limits = NUMERIC_EDIT_LIMITS[record.name];
     event.target.value = limits ? clampNumericEdit(record.name, event.target.value) : String(Number(event.target.value));
+    record.edited = false;
     record.message.hidden = true;
   };
   const onKey = event => {
@@ -4640,15 +4663,21 @@ export function installNumericSettingsUi(host, preferences) {
     if (!record || (event.key !== "Enter" && event.key !== "Escape")) return;
     event.preventDefault();
     event.stopPropagation();
-    if (event.key === "Escape") {
-      event.target.value = String(preferences.get(record.name));
-      validate(event.target, record);
-    } else event.target.dispatchEvent(new host.Event("change", {bubbles:true, cancelable:true}));
+    if (event.key === "Escape") showSaved(event.target, record);
+    else event.target.dispatchEvent(new host.Event("change", {bubbles:true, cancelable:true}));
   };
   const onInput = event => {
     const record = records.get(event.target);
-    if (record && event.target.hasAttribute("aria-invalid")) validate(event.target, record);
+    if (!record) return;
+    record.edited = true;
+    if (event.target.hasAttribute("aria-invalid")) validate(event.target, record);
+    else if (record.message.getAttribute("role") === "status") record.message.hidden = true;
   };
+  // A size changed elsewhere (about:config, another window) shows in a box the user
+  // isn't editing; an edit in progress is kept.
+  const unsubscribes = [...NUMERIC_FIELD_NAMES].map(name => preferences.subscribe?.(name, () => {
+    for (const [input, record] of records) if (record.name === name && !record.edited) showSaved(input, record);
+  }));
   document.addEventListener("change", onChange, true);
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("input", onInput, true);
@@ -4661,6 +4690,7 @@ export function installNumericSettingsUi(host, preferences) {
     document.removeEventListener("change", onChange, true);
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("input", onInput, true);
+    for (const unsubscribe of unsubscribes) unsubscribe?.();
     for (const [input, record] of records) release(input, record);
   };
 }

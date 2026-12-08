@@ -161,7 +161,8 @@ test('number boxes validate the two size fields and leave the dropdown rows alon
   const input=document.querySelector('#better-zen-folders-folder-name-size input');
   const writes=[];input.addEventListener('change',()=>writes.push(input.value));
   const initial={type:input.type,step:input.step,value:input.value,min:input.min,max:input.max};
-  for(const value of ['14.5','0','-1','14px','16','30']){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
+  // Typed values: each fires input (as typing does), then change.
+  for(const value of ['14.5','0','-1','14px','16','30']){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
   const dropdownInputs=document.querySelectorAll('menulist input').length;
   stopNumbers();stopRows();
   return {initial,writes,type:input.type,dropdownInputs,custom:document.querySelectorAll('menuitem').length};
@@ -175,30 +176,85 @@ test('number boxes validate the two size fields and leave the dropdown rows alon
  assert.equal(result.custom,choices);
 });
 
-test('a size saved outside the limits is shown as it is, with a note, until it is changed',{skip},async()=>{
- const result=await settingsPage(page=>page.evaluate(()=>{
-  const box=id=>document.querySelector('#better-zen-folders-'+id+' input');
-  const note=id=>{const m=document.getElementById('better-zen-folders-'+id+'-validation');return m.hidden?'':m.textContent;};
-  const name=box('folder-name-size'),icon=box('menu-icon-size-percent');
+// 0.3.37 review: the helpers below act as a user and as Sine would. `sine(box)` adds
+// Sine's own change listener, which saves the box's value.
+const SIZE_HELPERS=()=>{
+ window.box=id=>document.querySelector('#better-zen-folders-'+id+' input');
+ window.note=id=>{const m=document.getElementById('better-zen-folders-'+id+'-validation');return m.hidden?'':m.textContent;};
+ window.sine=(id,writes)=>{const b=box(id);b.addEventListener('change',()=>{writes.push(b.value);set('better-zen-folders.'+id,b.value);});};
+ window.type=(b,value)=>{b.value=value;b.dispatchEvent(new Event('input',{bubbles:true}));};
+ window.key=(b,k)=>b.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+ // Leaving the box: the browser sends change only if the value changed, so send it anyway.
+ window.blur=b=>{b.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));b.dispatchEvent(new FocusEvent('blur'));};
+ window.saved=id=>values.get('better-zen-folders.'+id);
+};
+const NOTE30='Your saved size, 30 px, is outside 10 to 24 px. It keeps working until you change it.';
+const NOTE250='Your saved size, 250%, is outside 75 to 200%. It keeps working until you change it.';
+
+test('an old size outside the limits is never saved from a box the user has not edited',{skip},async()=>{
+ const result=await settingsPage(async page=>{await page.evaluate(SIZE_HELPERS);return page.evaluate(()=>{
+  const name=box('folder-name-size'),icon=box('menu-icon-size-percent'),writes=[];
+  sine('folder-name-size',writes);sine('menu-icon-size-percent',writes);
   const first={name:name.value,icon:icon.value,nameNote:note('folder-name-size'),iconNote:note('menu-icon-size-percent'),
    invalid:name.getAttribute('aria-invalid'),role:document.getElementById('better-zen-folders-folder-name-size-validation').getAttribute('role')};
-  const writes=[];name.addEventListener('change',()=>writes.push(name.value));
-  // Escape after typing brings the saved size back, with its note.
-  name.value='12';name.dispatchEvent(new Event('input',{bubbles:true}));
-  name.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-  const escaped={value:name.value,note:note('folder-name-size')};
-  // A new edit outside the limits is brought inside them, and the note goes.
-  name.value='28';name.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));
-  const edited={writes,note:note('folder-name-size'),stored:values.get('better-zen-folders.folder-name-size')};
+  name.focus();key(name,'Enter');blur(name);
+  const untouched={writes:[...writes],saved:saved('folder-name-size'),value:name.value,note:note('folder-name-size')};
+  // Edit, Escape: the saved size and its note come back, and Enter or leaving saves nothing.
+  icon.focus();type(icon,'150');const typing=note('menu-icon-size-percent');
+  key(icon,'Escape');const escaped={value:icon.value,note:note('menu-icon-size-percent')};
+  key(icon,'Enter');blur(icon);
+  const afterEscape={writes:[...writes],saved:saved('menu-icon-size-percent')};
+  // A real edit is saved, inside the limits; typing the old size again is an edit too.
+  type(name,'30');key(name,'Enter');blur(name);
+  const edited={writes:[...writes],saved:saved('folder-name-size'),value:name.value,note:note('folder-name-size')};
+  type(icon,'180');blur(icon);
+  const blurEdit={writes:[...writes],saved:saved('menu-icon-size-percent')};
   stopNumbers();stopRows();
-  return {first,escaped,edited,left:document.querySelectorAll('[id$="-validation"]').length};
- }),{'better-zen-folders.folder-name-size':'30','better-zen-folders.menu-icon-size-percent':'120'});
- assert.deepEqual(result.first,{name:'30',icon:'120',
-  nameNote:'Your saved size, 30 px, is outside 10 to 24 px. It keeps working until you change it.',iconNote:'',invalid:null,role:'status'});
- assert.deepEqual(result.escaped,{value:'30',note:result.first.nameNote});
- // The test page has no Sine handler, so the stored value is only what Sine would save: the box's value.
- assert.deepEqual(result.edited,{writes:['24'],note:'',stored:'30'});
+  return {first,untouched,typing,escaped,afterEscape,edited,blurEdit,left:document.querySelectorAll('[id$="-validation"]').length};
+ });},{'better-zen-folders.folder-name-size':'30','better-zen-folders.menu-icon-size-percent':'250'});
+ assert.deepEqual(result.first,{name:'30',icon:'250',nameNote:NOTE30,iconNote:NOTE250,invalid:null,role:'status'});
+ assert.deepEqual(result.untouched,{writes:[],saved:'30',value:'30',note:NOTE30});
+ assert.equal(result.typing,'');
+ assert.deepEqual(result.escaped,{value:'250',note:NOTE250});
+ assert.deepEqual(result.afterEscape,{writes:[],saved:'250'});
+ assert.deepEqual(result.edited,{writes:['24'],saved:'24',value:'24',note:''});
+ assert.deepEqual(result.blurEdit,{writes:['24','180'],saved:'180'});
  assert.equal(result.left,0);
+});
+
+test('a size changed elsewhere shows in an open box, without discarding an edit in progress',{skip},async()=>{
+ const result=await settingsPage(async page=>{await page.evaluate(SIZE_HELPERS);return page.evaluate(()=>{
+  const name=box('folder-name-size'),icon=box('menu-icon-size-percent');
+  const P='better-zen-folders.';
+  set(P+'folder-name-size','14');const inside={value:name.value,note:note('folder-name-size')};
+  set(P+'folder-name-size','30');const outside={value:name.value,note:note('folder-name-size')};
+  type(icon,'130');set(P+'menu-icon-size-percent','90');const editing={value:icon.value,note:note('menu-icon-size-percent')};
+  key(icon,'Escape');const escaped=icon.value;
+  stopNumbers();
+  set(P+'folder-name-size','12');const afterStop=name.value;
+  stopRows();
+  return {inside,outside,editing,escaped,afterStop};
+ });},{'better-zen-folders.folder-name-size':'20'});
+ assert.deepEqual(result.inside,{value:'14',note:''});
+ assert.deepEqual(result.outside,{value:'30',note:NOTE30});
+ assert.deepEqual(result.editing,{value:'130',note:''});
+ assert.equal(result.escaped,'90');
+ // After unload the mod no longer touches the box.
+ assert.equal(result.afterStop,'30');
+});
+
+test('a saved size spelt +30 or 30. shows as a number, with the note from the saved size',{skip},async()=>{
+ for(const spelling of ['+30','30.']){
+  const result=await settingsPage(async page=>{await page.evaluate(SIZE_HELPERS);return page.evaluate(()=>{
+   const name=box('folder-name-size'),writes=[];sine('folder-name-size',writes);
+   const first={value:name.value,note:note('folder-name-size')};
+   type(name,'12');key(name,'Escape');
+   const escaped={value:name.value,note:note('folder-name-size')};
+   key(name,'Enter');
+   const out={first,escaped,writes,saved:saved('folder-name-size')};stopNumbers();stopRows();return out;
+  });},{'better-zen-folders.folder-name-size':spelling});
+  assert.deepEqual(result,{first:{value:'30',note:NOTE30},escaped:{value:'30',note:NOTE30},writes:[],saved:spelling},spelling);
+ }
 });
 
 test('Drag Wait Times offers Custom only while the about:config waits match no preset',{skip},async()=>{

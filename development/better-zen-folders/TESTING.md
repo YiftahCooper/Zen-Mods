@@ -79,6 +79,10 @@ already using.
 - `tools/readme_screenshots.py`: the user README's pictures.
 - `tools/size_limit_shots.py OUT_DIR [--dark] [--names=...] [--icons=...]`: the pictures behind
   the two size boxes' limits (0.3.37), and the settings box with an old size and a clamped edit.
+- `tools/size_limit_native.py`: the two size boxes with real keys (xdotool): an untouched box,
+  Escape, a real edit, a size changed in about:config, a saved `+30`. Prints PASS or FAIL.
+- `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)
+  and the comparison package (0.3.35, commit 298bcd2, or `NESTED_UNDO_COMPARE_REF`) load.
 
 `tools/native/run.mjs` retains the 0.3.26 folder-plus and earlier Settings-homepage
 reproducers. It requires an installed Zen executable and a clean disposable Sine

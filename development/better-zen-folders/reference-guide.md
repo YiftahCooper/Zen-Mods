@@ -812,3 +812,10 @@ shows it with a note (`savedOutsideLimitsNote`) until it is changed. Why these n
 are cut early). The outline-free menu icon is about 6 px at 50% and can't be recognised;
 from about 70% it reads as its glyph, so the floor is 75%. At 200% it is 26 px in a 33 px
 menu row; at 250% it fills the row.
+
+Each box tracks whether the user has edited it. Only an edited box saves: Enter or a
+change from an untouched box, or one put back with Escape, is stopped before Sine sees
+it, so an old out-of-limits size is never clamped by accident. Each box shows the
+parsed saved number (`+30` shows as 30) and takes its note from the saved value. The
+settings UI subscribes to both preferences: a change made elsewhere refreshes every
+untouched box and its note, and leaves a box being edited alone.

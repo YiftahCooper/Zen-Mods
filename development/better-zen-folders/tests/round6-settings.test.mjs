@@ -40,7 +40,7 @@ test('Sine commits seconds and CSS sizes without changing their storage type; li
    const names=['urlUnpinGraceSeconds','stickyRemovalDelaySeconds','folderNameSize','menuIconSizePercent'];
    const inputs=names.map(name=>mount(schema.find(p=>p.property===api.PREFERENCE_DEFINITIONS[name].property)));
    const release=api.installNumericSettingsUi(window,ui);
-   for(let i=0;i<inputs.length;i++){inputs[i].value=['2','2','15.5','115.5'][i];inputs[i].dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
+   for(let i=0;i<inputs.length;i++){inputs[i].value=['2','2','15.5','115.5'][i];inputs[i].dispatchEvent(new Event('input',{bubbles:true}));inputs[i].dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
    const values=names.map(name=>live.get(name)),saved=names.map(name=>stored.get(api.PREFERENCE_DEFINITIONS[name].property));
    inputs[0].value='0';inputs[0].dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));
    const zero=live.get('urlUnpinGraceSeconds');release();live.destroy();ui.destroy();

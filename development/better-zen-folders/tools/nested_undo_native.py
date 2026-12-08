@@ -2,12 +2,19 @@
 
 Each case starts a fresh profile on a private Xvfb display, builds the test tree
 Outer{A, Sub{B, Deep{C}, D}, E} (Sub collapsed) plus loose tabs Keep and Keep2, deletes,
-undoes and compares the sidebar. "build" is this checkout's better-zen-folders/,
-"main" is the package on the git branch main (exported to .backup-scratch/), for comparison.
+undoes and compares the sidebar. "build" is this checkout's better-zen-folders/; "main"
+is the comparison package: 0.3.35, the last version before nested undo, exported from a
+fixed commit (COMPARE_REF, 298bcd2, the 0.3.35 merge on main; override with
+NESTED_UNDO_COMPARE_REF) into .backup-scratch/, a folder per commit. The versions the cases
+expect are read from the two packages' theme.json, and checked against the build reported
+by the running window.
 Real input (xdotool) is used for Ctrl+Shift+T, the "Leave page?" prompt, the delete question
 and the Recently Closed menu. Never point this at an everyday profile.
 
-    python3 development/better-zen-folders/tools/nested_undo_native.py [--main] [case ...]
+    python3 development/better-zen-folders/tools/nested_undo_native.py [--main] [--versions] [case ...]
+
+--versions only stages both packages, prints their versions and starts one Zen per package
+to read the build it loads.
 
 Cases: outer sub lastsub restart leave badnote records-plain records-reentrant records-sync
 sync2 three menu1 menu2 state lifetime removal between private excluded regress split-sub
@@ -31,6 +38,8 @@ from zenshot import Screen, _env  # noqa: E402
 
 BUILD = WT / 'better-zen-folders'
 MOD_ID = json.loads((BUILD / 'theme.json').read_text())['id']
+BUILD_VERSION = json.loads((BUILD / 'theme.json').read_text())['version']
+COMPARE_REF = os.environ.get('NESTED_UNDO_COMPARE_REF', '298bcd2')
 DISPLAY = os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:91')
 XDO = Path(os.environ.get('XDOTOOL') or zenprobe.SHARED / 'xdo' / 'root' / 'usr' / 'bin' / 'xdotool')
 XENV = _env(DISPLAY)
@@ -223,17 +232,24 @@ class Windows:
 
 
 def main_package():
-    dest = zenprobe.HERE / 'nested-undo-main-package'
+    """The comparison package at COMPARE_REF, cached per resolved commit."""
+    commit = subprocess.run(['git', '-C', str(WT), 'rev-parse', '--verify', COMPARE_REF + '^{commit}'],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    dest = zenprobe.HERE / f'nested-undo-compare-{commit[:12]}'
     if not (dest / 'better-zen-folders' / 'theme.json').exists():
         dest.mkdir(parents=True, exist_ok=True)
-        archive = subprocess.run(['git', '-C', str(WT), 'archive', 'main', 'better-zen-folders'],
+        archive = subprocess.run(['git', '-C', str(WT), 'archive', commit, 'better-zen-folders'],
                                  capture_output=True, check=True).stdout
         subprocess.run(['tar', '-x', '-C', str(dest)], input=archive, check=True)
     return dest / 'better-zen-folders'
 
 
+def compare_version():
+    return json.loads((main_package() / 'theme.json').read_text())['version']
+
+
 # The build actually running in the window: the mod's diagnostics recorder reports the
-# version compiled into the loaded script (0.3.35 and 0.3.36 both have it).
+# version compiled into the loaded script (0.3.35 and later have it).
 LOADED_BUILD = r"""const seen = new Set();
 function find(o, d) { if (!o || typeof o !== 'object' || seen.has(o) || d > 4) return null; seen.add(o);
   if (typeof o.snapshot === 'function' && 'droppedEvents' in o) return o;
@@ -708,7 +724,8 @@ def case_removal(s, pkg, variant):
             # reported); the loaded builds prove the switch. Without the mod Firefox's
             # plain group stays.
             whole = sorted(labels(c.m)) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
-            good = whole and (builds == ['0.3.36', '0.3.35'] if mode == 'downgrade' else after.startswith('Outer[G]{'))
+            good = whole and (builds == [BUILD_VERSION, compare_version()] if mode == 'downgrade'
+                              else after.startswith('Outer[G]{'))
             ok = ok and good
             out.append(f'{mode}: loaded {builds}; after Ctrl+Shift+T: {after}')
         finally:
@@ -1141,7 +1158,7 @@ def case_roundtrip(s, pkg, variant):
         whole = labels(c.m) == ['A', 'B', 'C', 'D', 'E', 'Keep', 'Keep2']
         # 0.3.35's undo leaves the subfolder tabs loose, so the last undo can only bring
         # back what was there before that delete.
-        ok = builds == ['0.3.36', '0.3.35', '0.3.36'] and whole and again == up
+        ok = builds == [BUILD_VERSION, compare_version(), BUILD_VERSION] and whole and again == up
         return verdict(ok, f'loaded builds {builds}\n  deleted on this build, undone on 0.3.35 after a restart: {down}; where {down_where}\n'
                            f'  back on this build after a restart: {up}\n  deleted and undone again: {again}')
     finally:
@@ -1236,7 +1253,26 @@ CASES = {
 }
 
 
+def versions(screen):
+    """Stage both packages, print their versions, and the build each one loads in a window."""
+    ok = True
+    for variant, pkg in (('build', BUILD), ('main', main_package())):
+        expected = json.loads((pkg / 'theme.json').read_text())['version']
+        c = Case(screen, f'nu-versions-{variant}', pkg)
+        try:
+            loaded = c.loaded
+        finally:
+            c.close()
+        ok = ok and loaded == expected
+        print(f'[{"PASS" if loaded == expected else "FAIL"}] versions ({variant}): {pkg} '
+              f'theme.json {expected}, loaded {loaded}', flush=True)
+    return 0 if ok else 1
+
+
 def main(argv):
+    if '--versions' in argv:
+        with Screen(size=(1280, 800), display=DISPLAY) as screen:
+            return versions(screen)
     with_main = '--main' in argv
     names = [a for a in argv if not a.startswith('--')] or list(CASES)
     variants = [('build', BUILD)] + ([('main', main_package())] if with_main else [])

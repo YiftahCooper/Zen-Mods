@@ -21,9 +21,9 @@ test("numeric Sine fields block invalid saves, accept custom values and restore 
       // Sine's target listener must never receive invalid values.
       input.addEventListener("change", () => writes.push(input.value));
       const stop = api.installNumericSettingsUi(window, {get:()=>"14"});
-      input.value="abc"; input.dispatchEvent(new Event("change",{bubbles:true}));
+      input.value="abc"; input.dispatchEvent(new Event("input",{bubbles:true})); input.dispatchEvent(new Event("change",{bubbles:true}));
       const invalid={writes:[...writes], error:input.getAttribute("aria-invalid"), message:document.getElementById(input.getAttribute("aria-describedby")).textContent};
-      input.value="14.5";input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
+      input.value="14.5";input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
       const valid={writes:[...writes],error:input.getAttribute("aria-invalid"),type:input.type};
       input.value="22";input.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
       const escaped=input.value;

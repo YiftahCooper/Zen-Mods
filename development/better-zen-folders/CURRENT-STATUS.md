@@ -12,6 +12,11 @@ testing. Publication, source checks, native checks and user acceptance are disti
   them keeps working until it is changed, with a note under its box. The icon floor is
   75%, not the 50% first suggested: at 50% the icon is about 6 px and unrecognisable.
   Details and evidence: reference-guide.md, Size limits.
+- **Review fixes** (Codex review of round5/bzf): a box saves only after a real edit, so
+  Enter or leaving an untouched box (or one put back with Escape) never turns an old
+  30 px into 24; an open box follows a size changed in about:config unless it is being
+  edited; a saved `+30` or `30.` shows as 30. Proven with real keys by
+  `tools/size_limit_native.py` (the previous build fails four of its six checks).
 - **The first-run question** (and its follow-up alert and the unavailable notice) is
   titled Pinned URLs in Folders, the setting's name. Its button reads Enable Pinned URLs
   in Folders, or Turn Off Startup Reset and Enable when Zen's startup reset is on.

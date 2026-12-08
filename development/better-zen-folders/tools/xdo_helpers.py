@@ -13,6 +13,8 @@ from zenshot import _env  # noqa: E402
 DISPLAY = os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:88')
 XDO = Path(os.environ.get('XDOTOOL') or zenprobe.SHARED / 'xdo' / 'root' / 'usr' / 'bin' / 'xdotool')
 XENV = _env(DISPLAY)
+# The unpacked xdotool needs its own libxdo next to it.
+XENV['LD_LIBRARY_PATH'] = f"{XDO.parents[1] / 'lib' / 'x86_64-linux-gnu'}:{XENV.get('LD_LIBRARY_PATH', '')}"
 
 # Writes Zen's open delete question (text and the Delete button's screen centre) to a file.
 WATCH_QUESTION = r"""const path = arguments[0];
