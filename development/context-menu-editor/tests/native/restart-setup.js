@@ -36,7 +36,7 @@ try{
  ui.move('context_duplicateTab',group);const separator=ui.add('separator');ui.move('context_reloadTab',group);ui.move('context_pinTab',group);
  ui.change(ui.row('context_pinTab').querySelector('[data-action="enabled"]'),false);ui.action('context_bookmarkTab','remove');
  ui.action('context_reloadTab','up');ui.action('context_reloadTab','up');ui.action(separator,'up');
- for(const [key,value]of [['iconPack','zen'],['iconSize',20],['iconAlignment','right'],['iconGap',12],['rowSpacing',4],['rounded',false],['hoverShade',false],['separatorOpacity',65],['monochromeExtensions',true]])ui.option(key,value);
+ for(const [key,value]of [['iconPack','zen'],['iconSize',20],['iconGap',12],['rowSpacing',4],['rounded',false],['hoverShade',false],['separatorOpacity',65],['monochromeExtensions',true]])ui.option(key,value);
  const saved=state(),records=saved.roots[rootId].records,order=[...records[group].children];
  checks.realUINameSaved=records.context_duplicateTab.name==='Duplicate after restart';
  checks.realUIUnicodeSaved=records.context_duplicateTab.icon?.kind==='text'&&records.context_duplicateTab.icon.text==='🦊';
@@ -45,7 +45,7 @@ try{
  checks.realUIOrderSaved=order.join('|')===['context_reloadTab',separator,'context_duplicateTab','context_pinTab'].join('|');
  checks.realUIDisabledSaved=records.context_pinTab.hidden===true;
  checks.realUIRemovedSaved=records.context_bookmarkTab.removed===true&&!ui.row('context_bookmarkTab');
- checks.realUIAppearanceSaved=saved.options.iconSize===20&&saved.options.iconAlignment==='right'&&saved.options.iconGap===12&&saved.options.rowSpacing===4&&saved.options.rounded===false&&saved.options.hoverShade===false&&saved.options.separatorOpacity===0.65&&saved.options.iconPack==='zen'&&saved.options.monochromeExtensions===true;
+ checks.realUIAppearanceSaved=saved.options.iconSize===20&&!('iconAlignment' in saved.options)&&saved.options.iconGap===12&&saved.options.rowSpacing===4&&saved.options.rounded===false&&saved.options.hoverShade===false&&saved.options.separatorOpacity===0.65&&saved.options.iconPack==='zen'&&saved.options.monochromeExtensions===true;
  await openNative();const menu=root.querySelector('menu[label="Restart tools"]'),popup=menu?.querySelector('menupopup');
  if(!popup)throw new Error('Restart setup native custom submenu missing');menu.open=true;await waitFor(()=>popup.state==='open','restart setup submenu');
  checks.nativeSetupUsesOriginalNodes=popup.children[0]===w.document.getElementById('context_reloadTab')&&popup.children[2]===w.document.getElementById('context_duplicateTab');

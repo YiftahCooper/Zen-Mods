@@ -131,3 +131,4 @@ test('clean-link preference keeps ordinary copy accessible when a saved ancestor
   finally{ctl.destroy();dom.window.close();}
  }
 });
+

@@ -10,9 +10,16 @@ const CONTAINERS = new Set(['native-menu', 'submenu']);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 const LIVE_FIELDS = new Set(['label', 'nativeId', 'iconURL', 'available', 'boundary', 'locked', 'restriction', 'dependencyGroup', 'parentKey', 'node', 'source', 'identity']);
 const DEFAULT_OPTIONS = Object.freeze({ enabled: true, showIcons: true, iconPack: 'fluent',
-  iconSize: 16, iconAlignment: 'center', iconGap: 8, rowSpacing: 2, rounded: true,
+  iconSize: 16, iconGap: 8, rowSpacing: 2, rounded: true,
   hoverShade: true, separatorOpacity: 0.5, monochromeExtensions: false,
   hideUnavailable: false, shiftBypass: true, showSeparators: true, preferCleanLinks: false });
+/** Options earlier versions saved that no longer exist. Icon Alignment (Left,
+ * Center or Right) went in 0.2.14: icons sit centred in their space, the old
+ * default. validateState drops these keys on every read, so a saved value (or
+ * one an Undo writes back) has no effect, and the next normal save leaves it
+ * out. Nothing writes the saved settings just to remove it: the raw value may be
+ * formatted by hand or kept for recovery, and rewriting it would change that. */
+export const RETIRED_OPTIONS = Object.freeze(['iconAlignment']);
 
 function fail(message) { throw new Error(message); }
 function object(value) {
@@ -72,13 +79,13 @@ export function validateState(value, limits = READ_LIMITS) {
   if (!object(state.options) || !object(state.roots)) fail('Invalid menu settings.');
   // Defaults permit older version-1 data to omit an option without rewriting it on read.
   state.options = { ...DEFAULT_OPTIONS, ...state.options };
+  for (const key of RETIRED_OPTIONS) delete state.options[key];
   for (const [key, defaultValue] of Object.entries(DEFAULT_OPTIONS)) {
     if (typeof defaultValue === 'boolean' && typeof state.options[key] !== 'boolean') fail('Invalid appearance option.');
   }
   for (const [key, min, max] of [['iconSize', 12, 24], ['iconGap', 0, 16], ['rowSpacing', 0, 8]]) {
     if (!Number.isInteger(state.options[key]) || state.options[key] < min || state.options[key] > max) fail('Icon size or spacing is outside its allowed range.');
   }
-  if (!['left', 'center', 'right'].includes(state.options.iconAlignment)) fail('Invalid icon alignment.');
   if (!['fluent', 'zen'].includes(state.options.iconPack)) fail('Invalid icon pack option.');
   if (typeof state.options.separatorOpacity !== 'number' || state.options.separatorOpacity < 0 ||
     state.options.separatorOpacity > 1) fail('Separator opacity must be between zero and one.');
