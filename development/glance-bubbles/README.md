@@ -355,6 +355,24 @@ window (both mods load, no errors).
     closing with and without another, no work when unchanged) fail on the reviewed script;
     the eighth (the page's light/dark change) passes there and guards the regression this
     rework first had. Native: `preview_check.py` 25 of 25 (worst pixel 6), suite 63 of 63.
+- **One rule for the session (Codex re-check of 0e19478, 2026-12-08), before release.** The
+  same rule and code as Glance Controls' settings script: a session is alive only while
+  the dialog is in the page, open, and its browser window not closed; every callback
+  checks that first and stops the session there and then.
+  - *Sine takes the open dialog away* (rebuilding its list empties `#sineModsList`, and
+    the dialog leaves still marked `open`): `watchDialog` watches the `open` attribute and
+    each ancestor's child list, so the session stops on the next microtask and this copy
+    lets go of that row's slider and preview. Before, the browser observers stayed until
+    a later resize.
+  - *Browser window closing:* stopped in the unload event itself, not on a timer; a window
+    that reports `closed` is never read.
+  - *Copies:* an owner token, this copy's own list of rows, its own style element; its
+    teardown runs once and removes only those (an older copy's late unload callback used
+    to remove the newer copy's slider).
+  - `tests/settings.test.mjs`: 20 tests; all four new ones fail on 0e19478.
+    `preview_check.py` now ends with Sine rebuilding its list with the settings open
+    (counted through `MutationObserver`'s prototype): 26 of 26, and 0e19478 fails that one
+    (`afterRebuild: 1`). Native suite 63 of 63.
 
 ## Round 3 (2026-12-07), in 0.1.13
 

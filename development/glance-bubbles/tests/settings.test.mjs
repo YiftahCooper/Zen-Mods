@@ -81,11 +81,12 @@ function browserWindow() {
 // checkboxes. `others` are further browser windows, behind the most recent one.
 function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, others = [] } = {}) {
   const dom = new JSDOM(`<!doctype html><head></head><body>
-    <dialog ${closed ? '' : 'open'}><div class="sineItemPreferenceDialogContent">
-      <div id="glance-bubbles-bubble-size"><label>Bubble Size<br>In pixels</label><input type="text"></div>
-      <div id="glance-bubbles-animations"><input type="checkbox"></div>
-      <div id="glance-bubbles-pulse"><input type="checkbox"></div>
-    </div></dialog></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
+    <div id="sineModsList"><div class="sineItem" mod-id="glance-bubbles">
+      <dialog ${closed ? '' : 'open'}><div class="sineItemPreferenceDialogContent">
+        <div id="glance-bubbles-bubble-size"><label>Bubble Size<br>In pixels</label><input type="text"></div>
+        <div id="glance-bubbles-animations"><input type="checkbox"></div>
+        <div id="glance-bubbles-pulse"><input type="checkbox"></div>
+      </div></dialog></div></div></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
   const fake = fakePrefs({ [PREF]: 44, ...prefsInit });
   // This page's light/dark media query (jsdom has none): its listeners, to fire by hand.
@@ -95,8 +96,8 @@ function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, o
     getMostRecentWindow: () => win,
     getEnumerator: () => [win, ...others].filter(Boolean)[Symbol.iterator](),
   } };
-  let unload;
-  window.addUnloadListener = fn => { unload = fn; };
+  const unloads = [];   // every copy's unload callback (Sine keeps only the last)
+  window.addUnloadListener = fn => { unloads.push(fn); };
   const errors = [];
   window.console.error = (...a) => errors.push(a.join(' '));
   const doc = window.document;
@@ -104,7 +105,11 @@ function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, o
   return {
     window, doc, win, errors, media, ...fake,
     run: () => window.eval(code),
-    unload: () => unload(),
+    unload: () => unloads.at(-1)(),
+    unloads,
+    // Sine rebuilding its list of mods (loadMods): it empties the list, and the open
+    // dialog goes with it, still marked open.
+    rebuild: () => { q('#sineModsList').innerHTML = ''; },
     box: () => q('#glance-bubbles-bubble-size input[type="text"]'),
     slider: () => q('#glance-bubbles-bubble-size input[type="range"]'),
     output: () => q('#glance-bubbles-bubble-size output'),
@@ -363,4 +368,71 @@ test('Zen applies its light or dark after the setting\'s frame: the preview foll
   assert.equal(page.preview().style.getPropertyValue('--glance-bubbles-scheme'), 'dark');
   page.unload();
   assert.equal(page.media.size, 0, 'media listener removed');
+});
+
+// ---------- the rule: alive only while the dialog is in the page, open, and its window open ----------
+
+test('Sine rebuilding its list takes the open dialog away: everything stops at once, not at the next event', async () => {
+  const page = settingsPage();
+  page.run();
+  const { win } = page;
+  assert.equal(win.observers.length, 1);
+  win.observers[0].callback();   // a redraw is queued
+  page.rebuild();
+  await Promise.resolve();       // observers report on the next microtask
+  assert.equal(win.observers.length, 0, 'no observer on the browser window');
+  assert.equal(win.listenerCount(), 0, 'no listeners on it');
+  assert.equal(page.observers.length, 0, 'no preference observers');
+  const reads = win.reads;
+  await page.settle();
+  assert.equal(win.reads, reads, 'the queued redraw did nothing');
+  assert.deepEqual(page.errors, []);
+  page.unload();
+});
+
+test('the browser window closing tears down in its unload event; a queued redraw never reads it', async () => {
+  const page = settingsPage();
+  page.run();
+  const { win } = page;
+  win.observers[0].callback();   // a redraw is queued
+  const reads = win.reads;
+  win.close();
+  assert.equal(win.observers.length, 0, 'removed during the unload event, not later');
+  assert.equal(win.listenerCount(), 0);
+  await page.settle();
+  assert.equal(win.reads, reads, 'nothing read from the closed window');
+  assert.equal(page.preview().hidden, true);
+  page.unload();
+});
+
+test('a browser window that already reports closed is never read, even before its unload event', async () => {
+  const page = settingsPage();
+  page.run();
+  const { win } = page;
+  const reads = win.reads;
+  win.closed = true;
+  win.observers[0]?.callback();
+  page.api.setIntPref(PREF, 60);
+  await page.settle();
+  assert.equal(win.reads, reads, 'nothing read from the closed window');
+  assert.equal(win.observers.length, 0);
+  assert.equal(win.listenerCount(), 0);
+  assert.equal(page.preview().hidden, true, 'no stale preview');
+  page.unload();
+});
+
+test('an older copy\'s late unload callback leaves the newer copy\'s slider and preview alone', async () => {
+  const page = settingsPage();
+  page.run();
+  page.run();                    // Sine loads the script again; the first copy is replaced
+  page.unloads[0]();             // ...and later calls the first copy's unload callback
+  await page.settle();
+  assert.ok(page.slider(), 'the slider stays');
+  assert.ok(page.preview(), 'the preview stays');
+  assert.ok(page.doc.getElementById('glance-bubbles-settings-style'), 'its style stays');
+  assert.equal(page.box().style.display, 'none');
+  assert.equal(page.win.observers.length, 1, 'still following the browser window');
+  page.unload();
+  assert.equal(page.doc.querySelectorAll('input[type="range"], .glance-bubbles-preview, style').length, 0);
+  assert.equal(page.win.observers.length, 0);
 });

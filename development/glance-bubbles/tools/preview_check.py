@@ -8,10 +8,14 @@ preview bubble and compares them inside the bubble's circle. Then: a saved odd s
 which the slider's steps of 2 can't land on); a Space's text colour and a Space's dark
 toolbar, set on the browser window's root style as Zen does, with nothing else changed;
 and the settings page zoomed to 50%, 90%, 110% and 133% with sizes 80 and 44 (the preview
-at the real bubble's screen size, and wholly inside its box).
+at the real bubble's screen size, and wholly inside its box). Last, Sine rebuilds its list
+of mods while the settings are open (the open dialog leaves the page, still marked open):
+the preview's observer on the browser window must go at once, and come back when the
+settings are opened again.
 
 Pass: within the circle no pixel differs by more than 24 (sum of R, G and B, out of 765).
-On 2026-12-08 (Zen 1.25.1b) all 25 checks passed, worst pixel 6. main's 0.1.13 preview
+On 2026-12-08 (Zen 1.25.1b) all 26 checks passed, worst pixel 6 (0.1.14 at 0e19478 kept
+the observer after the rebuild). main's 0.1.13 preview
 failed every pixel case (black ring and icon instead of Zen's toolbar colour, a half-pixel
 offset, and 48 px instead of 44 at 110% zoom); 0.1.14 as first reviewed failed the four
 later cases (46 px for 45, stale colours twice, clipped at 50%).
@@ -128,6 +132,39 @@ if (value === null) root.style.removeProperty(name); else root.style.setProperty
 await sleep(300); return true;'''
 # Each zoom with the largest and the default size: the sample's size on screen, and
 # whether it lies wholly inside the preview box (not clipped).
+# Sine rebuilding its list of mods (SineAPI.manager.loadMods) while this mod's settings
+# are open: Sine empties the list and the open dialog leaves the page still marked open.
+# The drawing's observer on the browser window's root (the one whose filter includes
+# zen-default-theme) must go at once, with no other event; opening the settings again
+# must bring the drawing and its observer back. Counted through MutationObserver's
+# prototype, restored afterwards.
+REBUILD = r'''
+const [base, modId, drawingSel, sliderSel] = arguments, {prefs} = window.__check;
+gBrowser.selectedTab = prefs; await sleep(500);
+const w = prefs.linkedBrowser.contentWindow, d = w.document, out = {};
+const mine = new Set(), proto = MutationObserver.prototype, observe = proto.observe, disconnect = proto.disconnect;
+proto.observe = function (target, options) {
+  if (target === document.documentElement && options?.attributeFilter?.includes('zen-default-theme')) mine.add(this);
+  return observe.call(this, target, options);
+};
+proto.disconnect = function () { mine.delete(this); return disconnect.call(this); };
+try {
+  const item = () => d.querySelector(`.sineItem[mod-id="${modId}"]`);
+  d.querySelector('dialog[open]')?.close(); await sleep(500);
+  item().querySelector('.sineItemConfigureButton').click(); await sleep(1200);
+  out.open = mine.size;
+  const dialog = item().querySelector('dialog');
+  await SineAPI.manager.loadMods(); await sleep(600);
+  out.detachedStillOpen = !dialog.isConnected && dialog.hasAttribute('open');
+  out.afterRebuild = mine.size;
+  await until(() => item()?.querySelector('.sineItemConfigureButton'), 10000); await sleep(500);
+  item().querySelector('.sineItemConfigureButton').click(); await sleep(1200);
+  out.reopened = mine.size;
+  const drawing = d.querySelector(drawingSel);
+  out.drawing = !!drawing && !drawing.hidden;
+  out.sliders = d.querySelectorAll(sliderSel).length;
+} finally { proto.observe = observe; proto.disconnect = disconnect; }
+return out;'''
 ZOOM = '''
 const {prefs} = window.__check;
 gBrowser.selectedTab = prefs; await sleep(1000);
@@ -201,6 +238,11 @@ def main():
                 failures += not ok
                 print(f'{"ok  " if ok else "FAIL"} settings page at {zoom:.0%} zoom, size {size}: preview {width} px on screen, '
                       f'{"inside its box" if inside else "CLIPPED"}', flush=True)
+
+            r = js(REBUILD, 'glance-bubbles', '.glance-bubbles-preview', '.glance-bubbles-size')
+            ok = r == {'open': 1, 'detachedStillOpen': True, 'afterRebuild': 0, 'reopened': 1, 'drawing': True, 'sliders': 1}
+            failures += not ok
+            print(f'{"ok  " if ok else "FAIL"} Sine rebuilds its list with the settings open: the observer goes at once, and comes back on reopening: {r}', flush=True)
     finally:
         srv.shutdown()
         if not keep:
