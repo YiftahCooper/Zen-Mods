@@ -2,8 +2,8 @@
 in a disposable Zen 1.25.1b with Sine on a private Xvfb screen.
 
 Checks, each asserted (exit 1 on any failure):
-  - searching "ionicons" lists the 8 added icons in the Zen Icons group, and every one
-    draws in the picker;
+  - searching each added icon's name finds it in the Zen Icons group, and it draws in the
+    picker; "ionicons" and "arc" find none of them (no source tags);
   - "star" finds Zen's solid star named Star; "asterisk" finds Zen's star.svg named
     Asterisk; "light bulb" and "albums" find Zen's globe-1.svg and globe.svg;
   - each added icon, put on a tab, is that tab's image, draws (ink in the icon box) and
@@ -61,20 +61,30 @@ def run(s, js, z, out):
     # The picker: the added set, and the renamed files.
     r = js('''
       await T.viaMenu(T.tabs.reading, 'tabContextMenu', 'context_zen-edit-tab-icon');
-      await T.search('ionicons');
-      const found = [...T.root().querySelectorAll('.zen-icons-result[data-provider="zen"]')].map(b => ({
-        id: b.dataset.iconId, title: b.title, drawn: (b.querySelector('img')?.naturalWidth ?? 0) > 0}));
+      const zenResults = () => [...T.root().querySelectorAll('.zen-icons-result[data-provider="zen"]')];
+      const found = [];
+      for (const [id, q] of Object.entries(arguments[0])) {
+        await T.search(q);
+        const b = zenResults().find(b => b.dataset.iconId === 'zen:' + id);
+        if (b) found.push({id: b.dataset.iconId, title: b.title, drawn: (b.querySelector('img')?.naturalWidth ?? 0) > 0});
+      }
+      const sourceWords = {};
+      for (const q of ['ionicons', 'arc']) {
+        await T.search(q);
+        sourceWords[q] = zenResults().map(b => b.dataset.iconId).filter(id => arguments[1].includes(id.slice(4)));
+      }
       const names = {};
       for (const q of ['star', 'asterisk', 'light bulb', 'albums']) {
         await T.search(q);
         names[q] = [...T.root().querySelectorAll('.zen-icons-result[data-provider="zen"]')].slice(0, 3)
           .map(b => b.dataset.iconId + '=' + b.title);
       }
-      await T.search('ionicons');
-      return {found, names, rect: T.rect(T.root())};''')
+      await T.search('cloud outline');
+      return {found, sourceWords, names, rect: T.rect(T.root())};''', NAMES, ADDED)
     print(json.dumps(r), flush=True)
     ids = sorted(f['id'] for f in r['found'])
-    check('"ionicons" lists the 8 added icons', ids == sorted(f'zen:{n}' for n in ADDED), ids)
+    check('each added icon is found by its name', ids == sorted(f'zen:{n}' for n in ADDED), ids)
+    check('"ionicons" and "arc" find none of the added icons', r['sourceWords'] == {'ionicons': [], 'arc': []}, r['sourceWords'])
     check('every added icon draws in the picker', all(f['drawn'] for f in r['found']), r['found'])
     check('Zen star-1.svg is named Star', any(t.startswith('zen:star-1=Star —') for t in r['names']['star']), r['names'])
     check('Zen star.svg is named Asterisk', any(t.startswith('zen:star=Asterisk') for t in r['names']['asterisk']), r['names'])

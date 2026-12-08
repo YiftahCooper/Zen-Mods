@@ -303,8 +303,25 @@ def picker_search(s, js, full):
     js('await T.closeMenus(); return true;')
 
 
+# Where to cut a half of the Filter panel so no category row is cut through: the top
+# half ends just below the last row it shows whole, the bottom half starts just above the
+# first (3 px: half the gap between rows, so no sliver of the next row shows).
+FILTER_CUT = '''
+  const scroller = [T.filter(), ...T.filter().querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 4
+    && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY));
+  if (scroller) scroller.scrollTop = arguments[0] === 'top' ? 0 : scroller.scrollHeight;
+  await sleep(500);
+  const panel = T.screenRect(T.filter()), view = scroller ? T.screenRect(scroller) : panel;
+  const rows = [...T.filter().querySelectorAll('.zen-icons-category-option')].map(T.screenRect.bind(T))
+    .filter(r => r.h > 0 && r.y >= view.y - 0.5 && r.y + r.h <= view.y + view.h + 0.5);
+  const top = arguments[0] === 'top' ? panel.y : Math.max(view.y, Math.min(...rows.map(r => r.y)) - 3);
+  const bottom = arguments[0] === 'top' ? Math.min(view.y + view.h, Math.max(...rows.map(r => r.y + r.h)) + 3) : panel.y + panel.h;
+  return {scrolled: !!scroller, rows: rows.length, rect: {x: panel.x, y: top, w: panel.w, h: bottom - top}};'''
+
+
 def picker_filter(s, js, full):
-    '''The Filter panel scrolls, so show its top and its bottom side by side.'''
+    '''The Filter panel scrolls, so show its top and its bottom side by side, each cut
+    between category rows (Codex review of 0.4.2: the bottom half cut through a row).'''
     r = js('''
       await T.closeMenus();
       gZenFolders.changeFolderUserIcon(T.folder); await T.settle();
@@ -324,15 +341,10 @@ def picker_filter(s, js, full):
     top, bottom = SCRATCH / 'filter-top.png', SCRATCH / 'filter-bottom.png'
     if full:
         s.grab(SCRATCH / 'picker-filter-full.png')
-    s.grab(top, crop=pad(r['rect'], 2))
-    r2 = js('''
-      const scroller = [T.filter(), ...T.filter().querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 4
-        && ['auto', 'scroll'].includes(getComputedStyle(e).overflowY));
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
-      await sleep(500);
-      return {scrolled: !!scroller, rect: T.screenRect(T.filter())};''')
-    print(r2, flush=True)
-    s.grab(bottom, crop=pad(r2['rect'], 2))
+    for half, path in (('top', top), ('bottom', bottom)):
+        cut = js(FILTER_CUT, half)
+        print(half, cut, flush=True)
+        s.grab(path, crop=pad(cut['rect'], 2))
     side_by_side(top, bottom, OUT / 'picker-filter.png', gap=16 * s.scale)
     js('await T.closeMenus(); return true;')
 

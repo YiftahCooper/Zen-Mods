@@ -22,8 +22,9 @@ The icons come in three sets: **Emojis**, **Zen Icons** and **Lucide** (about 1,
 line icons from [lucide.dev](https://lucide.dev)), plus **Custom Icons**, your own pictures.
 Zen Icons are Zen's own solid icons plus 8 in the same style that Arc browser users will
 know and Zen lacks: server, calendar, bandage, receipt, thumbs up, train, an outline cloud
-and a single musical note (from [Ionicons](https://ionic.io/ionicons), like Zen's own). They are grouped in categories such as Animals or Weather; click a category's
-heading to fold it.
+and a single musical note (from [Ionicons](https://ionic.io/ionicons), like Zen's own).
+They are grouped in categories such as Animals or Weather; click a category's heading to
+fold it.
 
 To change icons faster, turn on **Double-Click an Icon to Change It** in the settings.
 Then a double-click on a tab's, folder's or Space's icon opens the picker. A single click
@@ -50,10 +51,11 @@ The button beside the search box opens **Filter**. Untick an icon set or a categ
 it, or click a category's name to jump to it. In a folder's picker, **Show Folder Outline**
 is here too (see [Folders](#folders)).
 
-What you change in Filter lasts until the picker closes. To start with the same choice
-every time, click **Save as Defaults for Tabs** (or Folders, or Spaces). The tab, folder
-and Space pickers each keep their own defaults, and you can also change them in the
-settings under [Picker Defaults](#settings).
+Ticking or unticking icon sets and categories lasts until the picker closes. To start
+with the same choice every time, click **Save as Defaults for Tabs** (or Folders, or
+Spaces). The tab, folder and Space pickers each keep their own defaults, and you can also
+change them in the settings under [Picker Defaults](#settings). **Show Folder Outline** is
+different: it changes that folder at once and stays that way.
 
 ![The Filter panel of a folder's picker, its top and bottom side by side: Icon Sets, Show Folder Outline, categories with Animals unticked, Open Custom Icons Folder and Save as Defaults for Folders](screenshots/picker-filter.png)
 
@@ -194,9 +196,10 @@ These settings change what the picker shows next time, not icons you already cho
   find Zen's picker, Zen keeps its own.
 - Zen's little pop-up windows have no sidebar, so there is nothing to change there.
 - If you turn the mod off or remove it, Zen keeps your choices and emoji and Zen's own icons
-  keep showing. Lucide icons, your own pictures and the Default blank square need the mod,
-  so tabs, folders and Spaces that use them show nothing there until you turn it back on or
-  choose other icons.
+  keep showing. Lucide icons, the 8 icons Zen Icons adds to the Zen Icons set (from
+  Ionicons), your own pictures and the Default blank square need the mod, so tabs, folders
+  and Spaces that use them show nothing there until you turn it back on or choose other
+  icons.
 
 ## Troubleshooting
 

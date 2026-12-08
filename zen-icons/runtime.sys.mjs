@@ -59,7 +59,8 @@ const ROOT_ID = "zen-icons-sine-root";
 const FILTER_PANEL_ID = "zen-icons-sine-filter-panel";
 const ADD_SECTION_ID = "zen-icons-sine-add-picture";
 const ADD_PICTURE_HINT = "Right-click a picture you added to remove it.";
-const FILTER_UNSAVED = "These choices last until the picker closes. Save them to keep them.";
+// Only icon sets and categories wait for Save; Show Folder Outline saves at once.
+const FILTER_UNSAVED = "Icon sets and categories you change here last until the picker closes. Save them to keep them.";
 const XHTML = "http://www.w3.org/1999/xhtml";
 const FOLDER_SHAPE_PREF = "zen.icons.folder-shapes";
 const INITIAL_RECORD_BATCH = 30;

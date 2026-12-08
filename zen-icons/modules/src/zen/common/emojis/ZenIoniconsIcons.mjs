@@ -72,7 +72,9 @@ export const IONICON_ICONS = Object.freeze(
       provider: "zen",
       name: name ?? titleFromFilename(filename),
       aliases,
-      tags: [category, ...id.split("-"), "ionicons", "arc", ...tags],
+      // No "arc" or "ionicons" tag: searches find them by what they show, as
+      // Zen's own icons (also Ionicons drawings) are found.
+      tags: [category, ...id.split("-"), ...tags],
       categories: [category],
       source: `${SOURCE_ROOT}${filename}`,
       kind: "svg",

@@ -89,3 +89,18 @@ test("Zen's misnamed files are named for their drawings and keep their ids", () 
   assert.equal(top("thumbs up"), "zen:thumbs-up");
   assert.equal(top("cloud outline"), "zen:cloud-outline");
 });
+
+test("the added icons are found by what they show, not by where they come from", () => {
+  for (const record of IONICON_ICONS) {
+    for (const word of ["arc", "ionicons"]) {
+      assert.ok(!record.tags.includes(word) && !record.aliases.includes(word), `${record.id} has no "${word}" tag`);
+    }
+  }
+  const all = [...ZEN_BUILT_IN_ICONS, ...IONICON_ICONS];
+  assert.deepEqual(searchIconRecords(all, "ionicons").map((r) => r.id), [], '"ionicons" finds nothing');
+  assert.ok(!searchIconRecords(all, "arc").some((r) => IONICON_ICONS.includes(r)), '"arc" finds none of the added icons');
+  for (const [query, id] of [["server", "server"], ["calendar", "calendar"], ["bandage", "bandage"], ["receipt", "receipt"],
+    ["thumbs up", "thumbs-up"], ["train", "train"], ["cloud outline", "cloud-outline"], ["musical note", "musical-note"]]) {
+    assert.ok(searchIconRecords(all, query).slice(0, 3).some((r) => r.id === `zen:${id}`), query);
+  }
+});

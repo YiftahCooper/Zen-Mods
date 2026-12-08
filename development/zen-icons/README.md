@@ -406,6 +406,11 @@ colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
   Folders) checks the picker, all 8 on tabs (ink colour equal to Zen's rocket), two on
   folders with the outline on and off (one coloured by Better Zen Folders) and one on
   the Space.
+- After the Codex review of 88afc15: the added icons have no "arc" or "ionicons" search
+  tag (they are found by what they show, like Zen's own); the Filter note and README say
+  only icon sets and categories wait for Save, since Show Folder Outline saves per folder
+  at once; the README's Limits list the 8 added icons among those that need the mod; and
+  `picker-filter.png` is recropped so no category name is cut.
 
 ## 0.4.1 (December 2026, round 4: README and settings)
 
