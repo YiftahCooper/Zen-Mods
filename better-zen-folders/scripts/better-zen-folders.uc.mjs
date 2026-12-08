@@ -4598,10 +4598,7 @@ export function installNumericSettingsUi(host, preferences) {
       message.hidden = true;
       row.appendChild(message);
       input.setAttribute("aria-describedby", [attributes.get("aria-describedby"), message.id].filter(Boolean).join(" "));
-      // `edited`: the user has typed, pasted or stepped since the box last showed the
-      // saved size. Only an edited box may save (0.3.37 review): an old size outside the
-      // limits keeps working until it is really changed.
-      records.set(input, {name, attributes, message, integer, edited: false});
+      records.set(input, {name, attributes, message, integer});
       validate(input, records.get(input));
     }
   };
@@ -4611,9 +4608,23 @@ export function installNumericSettingsUi(host, preferences) {
     const raw = preferences.get(name), value = parseNumericSetting(name, raw);
     return value === null ? String(raw ?? "") : String(value);
   };
-  // Show the saved size again (opening, Escape, a change made elsewhere).
+  // The saved number right now, read from the preference itself; the stored text when
+  // it is a number, otherwise what the mod uses in its place.
+  const savedNumber = name => {
+    const definition = PREFERENCE_DEFINITIONS[name];
+    let raw;
+    try { raw = preferences.adapters?.read?.(definition.kind, definition.property); } catch {}
+    return parseNumericSetting(name, raw) ?? parseNumericSetting(name, preferences.get(name));
+  };
+  // A box holding the saved number has nothing to save (0.3.37 review): Enter or leaving
+  // a box nobody changed, or changed back, never rewrites a saved size, so an old size
+  // outside the limits keeps working until a different number is typed.
+  const holdsSaved = (input, record) => {
+    const typed = parseNumericSetting(record.name, input.value);
+    return typed !== null && typed === savedNumber(record.name);
+  };
+  // Show the saved size again (Escape, a change made elsewhere).
   const showSaved = (input, record) => {
-    record.edited = false;
     input.value = shown(record.name);
     validate(input, record);
   };
@@ -4630,8 +4641,8 @@ export function installNumericSettingsUi(host, preferences) {
     input.setCustomValidity(error);
     if (valid) input.removeAttribute("aria-invalid");
     else input.setAttribute("aria-invalid", "true");
-    // While the box shows the saved size, a saved size outside the limits gets a quiet note.
-    const note = valid && !record.edited ? savedOutsideLimitsNote(record.name, preferences.get(record.name)) : "";
+    // While the box holds the saved size, a saved size outside the limits gets a quiet note.
+    const note = valid && holdsSaved(input, record) ? savedOutsideLimitsNote(record.name, preferences.get(record.name)) : "";
     record.message.setAttribute("role", error ? "alert" : "status");
     record.message.textContent = error || note;
     record.message.hidden = !(error || note);
@@ -4640,27 +4651,20 @@ export function installNumericSettingsUi(host, preferences) {
   const onChange = event => {
     const record = records.get(event.target);
     if (!record) return;
-    // Enter or leaving the box without an edit saves nothing, so Sine never rewrites
-    // a saved size (an old one outside the limits would otherwise be clamped).
-    if (!record.edited) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      showSaved(event.target, record);
-      return;
-    }
-    if (!validate(event.target, record)) {
+    if (!validate(event.target, record) || holdsSaved(event.target, record)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
     }
     const limits = NUMERIC_EDIT_LIMITS[record.name];
     event.target.value = limits ? clampNumericEdit(record.name, event.target.value) : String(Number(event.target.value));
-    record.edited = false;
     record.message.hidden = true;
   };
   const onKey = event => {
     const record = records.get(event.target);
     if (!record || (event.key !== "Enter" && event.key !== "Escape")) return;
+    // An input method's own Enter and Escape (confirm or cancel a composition).
+    if (event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.key === "Escape") showSaved(event.target, record);
@@ -4669,14 +4673,23 @@ export function installNumericSettingsUi(host, preferences) {
   const onInput = event => {
     const record = records.get(event.target);
     if (!record) return;
-    record.edited = true;
-    if (event.target.hasAttribute("aria-invalid")) validate(event.target, record);
-    else if (record.message.getAttribute("role") === "status") record.message.hidden = true;
+    // Errors only update while one shows; the note follows whether the box holds the
+    // saved size.
+    if (event.target.hasAttribute("aria-invalid") || parseNumericSetting(record.name, event.target.value) !== null) {
+      validate(event.target, record);
+    } else record.message.hidden = true;
   };
-  // A size changed elsewhere (about:config, another window) shows in a box the user
-  // isn't editing; an edit in progress is kept.
+  // A size changed elsewhere (about:config, another window) shows in every box that
+  // doesn't have focus; a focused box keeps its text (Enter then saves only a number
+  // different from the new saved one) and only its note is brought up to date. A page
+  // Tabbed out of keeps the box as its active element, so check the page has focus too.
+  const focused = input => input.ownerDocument.activeElement === input && input.ownerDocument.hasFocus?.() !== false;
   const unsubscribes = [...NUMERIC_FIELD_NAMES].map(name => preferences.subscribe?.(name, () => {
-    for (const [input, record] of records) if (record.name === name && !record.edited) showSaved(input, record);
+    for (const [input, record] of records) {
+      if (record.name !== name) continue;
+      if (!focused(input)) showSaved(input, record);
+      else if (!input.hasAttribute("aria-invalid")) validate(input, record);
+    }
   }));
   document.addEventListener("change", onChange, true);
   document.addEventListener("keydown", onKey, true);

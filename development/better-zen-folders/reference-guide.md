@@ -813,9 +813,15 @@ are cut early). The outline-free menu icon is about 6 px at 50% and can't be rec
 from about 70% it reads as its glyph, so the floor is 75%. At 200% it is 26 px in a 33 px
 menu row; at 250% it fills the row.
 
-Each box tracks whether the user has edited it. Only an edited box saves: Enter or a
-change from an untouched box, or one put back with Escape, is stopped before Sine sees
-it, so an old out-of-limits size is never clamped by accident. Each box shows the
-parsed saved number (`+30` shows as 30) and takes its note from the saved value. The
-settings UI subscribes to both preferences: a change made elsewhere refreshes every
-untouched box and its note, and leaves a box being edited alone.
+A box has no edit state. On Enter, or the change event when it loses focus, the box's
+number is compared with the size saved at that moment (read from the preference). Equal
+(also `30` over a saved `+30`): the change is stopped before Sine sees it, so an old
+out-of-limits size is never clamped by accident. Different: it is clamped and Sine saves
+it. Text that isn't a number is refused as before. Escape shows the saved size again;
+Enter and Escape during an input method's composition (`isComposing`, keyCode 229) are
+left to it. The note shows while the box holds the saved size and that size is outside
+the limits. Each box shows the parsed saved number (`+30` shows as 30). The settings UI
+subscribes to both preferences: a change made elsewhere refreshes every box that doesn't
+have focus (focus meaning its page has focus and the box is the page's active element: a
+page Tabbed out of keeps the box as its active element). A focused box keeps its text and
+only its note is updated; the comparison on Enter protects the saved size.

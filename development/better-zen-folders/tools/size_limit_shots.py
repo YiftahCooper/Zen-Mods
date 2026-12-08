@@ -6,7 +6,7 @@ development/tools/zenshot.py), at double resolution, and saves to OUT_DIR:
 - names-<size>.png: the sidebar at each folder name size, same crop;
 - menu-icon-<percent>.png: Move to Folder with an outline-free folder icon at each size;
 - settings-saved-30.png / settings-clamped.png: the Folder Name Size box holding a size
-  saved before 0.3.37 (30), then after typing 30 again (brought to 24).
+  saved before 0.3.37 (30), then after typing 31 (brought to 24).
 
     ZENSHOT_DISPLAY=127.0.0.1:88 python3 development/better-zen-folders/tools/size_limit_shots.py OUT_DIR [--dark]
         [--names=8,10,14,24,28] [--icons=40,50,120,200,250]
@@ -126,13 +126,13 @@ def main():
             js(MENU, size)
             s.grab(out / f'menu-icon-{size}.png', crop=(left, top, right - left, bottom - top))
         js("await T.closeMenus(); Services.prefs.clearUserPref('better-zen-folders.menu-icon-size-percent'); return true;")
-        # The settings window with a size saved before 0.3.37, then a new edit.
+        # The settings window with a size saved before 0.3.37, then a new edit (31, saved as 24).
         z.m.chrome("Services.prefs.setStringPref('better-zen-folders.folder-name-size', '30'); return true;")
         js(rs.OPEN_SETTINGS, json.loads((rs.MOD / 'theme.json').read_text())['id'])
         r = js(rs.SETTINGS_RECT, ['#better-zen-folders-folder-state-chevron', '#better-zen-folders-show-empty-folder-active-indicator'])
         s.grab(out / 'settings-saved-30.png', crop=(r['x'], r['top'] - 8, r['w'], r['bottom'] - r['top'] + 16))
         print(js(r"""const d = T.settings.w.document, input = d.querySelector('#better-zen-folders-folder-name-size input');
-          input.focus(); input.value = '30'; input.dispatchEvent(new Event('input', {bubbles: true}));
+          input.focus(); input.value = '31'; input.dispatchEvent(new Event('input', {bubbles: true}));
           input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
           await sleep(800); input.blur(); await sleep(300);
           return {box: input.value, saved: Services.prefs.getStringPref('better-zen-folders.folder-name-size')};"""), flush=True)

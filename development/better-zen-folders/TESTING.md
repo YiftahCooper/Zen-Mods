@@ -79,8 +79,10 @@ already using.
 - `tools/readme_screenshots.py`: the user README's pictures.
 - `tools/size_limit_shots.py OUT_DIR [--dark] [--names=...] [--icons=...]`: the pictures behind
   the two size boxes' limits (0.3.37), and the settings box with an old size and a clamped edit.
-- `tools/size_limit_native.py`: the two size boxes with real keys (xdotool): an untouched box,
-  Escape, a real edit, a size changed in about:config, a saved `+30`. Prints PASS or FAIL.
+- `tools/size_limit_native.py`: the two size boxes with real keys (xdotool), 12 steps, each
+  with its own starting size and a focus check: Enter and Tab separately on an untouched box
+  and after Escape, the saved size typed again, real edits, Codex's Tab-away sequence, Tab out
+  of the page, sizes changed in about:config, a saved `+30`. Prints PASS or FAIL per step.
 - `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)
   and the comparison package (0.3.35, commit 298bcd2, or `NESTED_UNDO_COMPARE_REF`) load.
 
