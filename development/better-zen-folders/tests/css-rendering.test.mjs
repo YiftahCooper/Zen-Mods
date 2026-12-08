@@ -21,7 +21,7 @@ test("numeric Sine fields block invalid saves, accept custom values and restore 
       // Sine's target listener must never receive invalid values.
       input.addEventListener("change", () => writes.push(input.value));
       const stop = api.installNumericSettingsUi(window, {get:()=>"14"});
-      input.value="0"; input.dispatchEvent(new Event("change",{bubbles:true}));
+      input.value="abc"; input.dispatchEvent(new Event("change",{bubbles:true}));
       const invalid={writes:[...writes], error:input.getAttribute("aria-invalid"), message:document.getElementById(input.getAttribute("aria-describedby")).textContent};
       input.value="14.5";input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
       const valid={writes:[...writes],error:input.getAttribute("aria-invalid"),type:input.type};
@@ -32,7 +32,7 @@ test("numeric Sine fields block invalid saves, accept custom values and restore 
     },source);
     assert.equal(result.missing, undefined, "production settings enhancer exists");
     assert.deepEqual(result.invalid.writes, []);
-    assert.equal(result.invalid.error,"true");assert.match(result.invalid.message,/greater than 0/);
+    assert.equal(result.invalid.error,"true");assert.match(result.invalid.message,/from 10 to 24/);
     assert.deepEqual(result.valid,{writes:["14.5"],error:null,type:"number"});
     assert.equal(result.escaped,"14");assert.equal(result.typeAfter,"text");
     assert.equal(result.describedAfter,null);assert.equal(result.unrelated,"text");

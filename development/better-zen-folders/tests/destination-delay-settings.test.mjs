@@ -160,18 +160,45 @@ test('number boxes validate the two size fields and leave the dropdown rows alon
  const result=await settingsPage(page=>page.evaluate(()=>{
   const input=document.querySelector('#better-zen-folders-folder-name-size input');
   const writes=[];input.addEventListener('change',()=>writes.push(input.value));
-  const initial={type:input.type,step:input.step,value:input.value};
-  for(const value of ['14.5','0','-1','14px','16']){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
+  const initial={type:input.type,step:input.step,value:input.value,min:input.min,max:input.max};
+  for(const value of ['14.5','0','-1','14px','16','30']){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
   const dropdownInputs=document.querySelectorAll('menulist input').length;
   stopNumbers();stopRows();
   return {initial,writes,type:input.type,dropdownInputs,custom:document.querySelectorAll('menuitem').length};
  }),{'better-zen-folders.rename-on-double-click':'450'});
- assert.deepEqual(result.initial,{type:'number',step:'any',value:'14'});
- assert.deepEqual(result.writes,['14.5','16']);
+ assert.deepEqual(result.initial,{type:'number',step:'any',value:'14',min:'10',max:'24'});
+ // 0.3.37: numbers outside 10 to 24 are brought inside; text is still refused.
+ assert.deepEqual(result.writes,['14.5','10','10','16','24']);
  assert.equal(result.type,'text');assert.equal(result.dropdownInputs,0);
  // Cleanup removes the added custom choice.
  const choices=rows.filter(r=>r.type==='dropdown').reduce((n,r)=>n+r.options.length,0);
  assert.equal(result.custom,choices);
+});
+
+test('a size saved outside the limits is shown as it is, with a note, until it is changed',{skip},async()=>{
+ const result=await settingsPage(page=>page.evaluate(()=>{
+  const box=id=>document.querySelector('#better-zen-folders-'+id+' input');
+  const note=id=>{const m=document.getElementById('better-zen-folders-'+id+'-validation');return m.hidden?'':m.textContent;};
+  const name=box('folder-name-size'),icon=box('menu-icon-size-percent');
+  const first={name:name.value,icon:icon.value,nameNote:note('folder-name-size'),iconNote:note('menu-icon-size-percent'),
+   invalid:name.getAttribute('aria-invalid'),role:document.getElementById('better-zen-folders-folder-name-size-validation').getAttribute('role')};
+  const writes=[];name.addEventListener('change',()=>writes.push(name.value));
+  // Escape after typing brings the saved size back, with its note.
+  name.value='12';name.dispatchEvent(new Event('input',{bubbles:true}));
+  name.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  const escaped={value:name.value,note:note('folder-name-size')};
+  // A new edit outside the limits is brought inside them, and the note goes.
+  name.value='28';name.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));
+  const edited={writes,note:note('folder-name-size'),stored:values.get('better-zen-folders.folder-name-size')};
+  stopNumbers();stopRows();
+  return {first,escaped,edited,left:document.querySelectorAll('[id$="-validation"]').length};
+ }),{'better-zen-folders.folder-name-size':'30','better-zen-folders.menu-icon-size-percent':'120'});
+ assert.deepEqual(result.first,{name:'30',icon:'120',
+  nameNote:'Your saved size, 30 px, is outside 10 to 24 px. It keeps working until you change it.',iconNote:'',invalid:null,role:'status'});
+ assert.deepEqual(result.escaped,{value:'30',note:result.first.nameNote});
+ // The test page has no Sine handler, so the stored value is only what Sine would save: the box's value.
+ assert.deepEqual(result.edited,{writes:['24'],note:'',stored:'30'});
+ assert.equal(result.left,0);
 });
 
 test('Drag Wait Times offers Custom only while the about:config waits match no preset',{skip},async()=>{

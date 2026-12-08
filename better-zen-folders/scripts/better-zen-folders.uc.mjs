@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.36
+// Better Zen Folders 0.3.37
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -1848,8 +1848,8 @@ export class FolderPinRuntime {
     notice.className = 'better-zen-folders-url-pin-status';
     notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.setAttribute('data-bzf-error','true');
     notice.textContent = reason === 'unsupported-window-mode'
-      ? 'Folder URL Pins are not available in private or unsynchronised windows. Native Zen pin behaviour remains in effect here; saved choices have not been changed.'
-      : 'Folder URL Pins are not available with this window’s native browser capabilities. Native Zen pin behaviour remains in effect here; saved choices have not been changed.';
+      ? 'Pinned URLs in Folders is not available in private or unsynchronised windows. Native Zen pin behaviour remains in effect here; saved choices have not been changed.'
+      : 'Pinned URLs in Folders is not available with this window’s native browser capabilities. Native Zen pin behaviour remains in effect here; saved choices have not been changed.';
     const dismiss = document.createElementNS('http://www.w3.org/1999/xhtml','button');
     dismiss.type = 'button';dismiss.textContent = 'Dismiss';dismiss.setAttribute('aria-label','Dismiss URL pin message');
     dismiss.addEventListener('click',()=>notice.remove());notice.appendChild(dismiss);
@@ -1893,8 +1893,8 @@ export class FolderPinRuntime {
             + 'Not Now keeps Zen\u2019s own behaviour; you can turn this on later with the Pinned URLs in Folders setting. If you turn it off later, Zen\u2019s startup setting stays as it is and your Pin URL choices are kept.';
           const flags = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING
             + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_IS_STRING + prompt.BUTTON_POS_1_DEFAULT;
-          const accepted = prompt.confirmEx(host,'Folder URL Pins',message,flags,
-            startupReset ? 'Turn Off Startup Reset and Enable' : 'Enable Folder URL Pins','Not Now',null,null,{value:false}) === 0;
+          const accepted = prompt.confirmEx(host,'Pinned URLs in Folders',message,flags,
+            startupReset ? 'Turn Off Startup Reset and Enable' : 'Enable Pinned URLs in Folders','Not Now',null,null,{value:false}) === 0;
           resolve(accepted);
         } catch (error) { resolve(false);throw error; }
         finally { if (a.coordinator.consentPrompt === pending) delete a.coordinator.consentPrompt; }
@@ -1933,9 +1933,9 @@ export class FolderPinRuntime {
     if (!this.active || this.generation !== generation) return;
     this.result = result;this.presentation?.refresh();
     if ((result.ok && result.unresolved) || (!result.ok && !['declined','cancelled'].includes(result.reason))) {
-      host.Services.prompt.alert(host,'Folder URL Pins',result.ok
+      host.Services.prompt.alert(host,'Pinned URLs in Folders',result.ok
         ? `${result.unresolved} folder tab(s) have unreadable or unsaved URL-pin data. Those tabs have not been converted. Their pin commands are unavailable until the problem is resolved.`
-        : `Folder URL Pins could not be enabled (${result.reason}). Do not rely on ordinary-folder pin behaviour in this window. Saved choices have been retained.`);
+        : `Pinned URLs in Folders could not be turned on (${result.reason}). Do not rely on ordinary-folder pin behaviour in this window. Saved choices have been retained.`);
     }
   }
   disable() {
@@ -3465,7 +3465,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.36", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.37", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -4100,6 +4100,35 @@ export function parseNumericSetting(name, raw) {
   return null;
 }
 
+// Limits for the two size boxes in the settings window (0.3.37). They apply only to a
+// size typed there: a size saved earlier outside them keeps working (the reader above
+// still takes any number above 0) until it is changed, and about:config is not limited.
+export const NUMERIC_EDIT_LIMITS = Object.freeze({
+  folderNameSize: Object.freeze({min: 10, max: 24, unit: " px"}),
+  menuIconSizePercent: Object.freeze({min: 75, max: 200, unit: "%"}),
+});
+
+// A size typed in the settings window, brought inside its limits, as text; null when
+// it isn't a number at all.
+export function clampNumericEdit(name, raw) {
+  const limits = NUMERIC_EDIT_LIMITS[name];
+  if (!limits || (typeof raw !== "string" && typeof raw !== "number")) return null;
+  const text = String(raw).trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value)) return null;
+  return String(Math.min(limits.max, Math.max(limits.min, value)));
+}
+
+// The note shown under a size box whose saved size is outside its limits; "" otherwise.
+export function savedOutsideLimitsNote(name, raw) {
+  const limits = NUMERIC_EDIT_LIMITS[name];
+  const value = parseNumericSetting(name, raw);
+  if (!limits || value === null || (value >= limits.min && value <= limits.max)) return "";
+  return `Your saved size, ${value}${limits.unit}, is outside ${limits.min} to ${limits.max}${limits.unit}. `
+    + "It keeps working until you change it.";
+}
+
 // "off", or a whole number of milliseconds as text.
 export function parseRenameOnDoubleClick(raw) {
   if (raw === "off") return raw;
@@ -4552,8 +4581,10 @@ export function installNumericSettingsUi(host, preferences) {
       if (!input || records.has(input)) continue;
       const attributes = new Map(ownedAttributes.map(key => [key, input.getAttribute(key)]));
       const integer = definition.kind === "number";
+      const limits = NUMERIC_EDIT_LIMITS[name];
       input.type = "number";
-      input.min = "0";
+      input.min = limits ? String(limits.min) : "0";
+      if (limits) input.max = String(limits.max);
       if (integer) input.max = "2147483647";
       if (name === 'stickyRemovalDelaySeconds' || name === 'urlUnpinGraceSeconds') input.max = '2147483.647';
       input.step = integer ? "1" : "any";
@@ -4568,11 +4599,15 @@ export function installNumericSettingsUi(host, preferences) {
       row.appendChild(message);
       input.setAttribute("aria-describedby", [attributes.get("aria-describedby"), message.id].filter(Boolean).join(" "));
       records.set(input, {name, attributes, message, integer});
+      validate(input, records.get(input));
     }
   };
   const validate = (input, record) => {
-    const valid = parseNumericSetting(record.name, input.value) !== null;
-    const error = valid ? "" : record.integer
+    const limits = NUMERIC_EDIT_LIMITS[record.name];
+    const valid = (limits ? clampNumericEdit(record.name, input.value) : parseNumericSetting(record.name, input.value)) !== null;
+    const error = valid ? "" : limits
+      ? `Enter a number from ${limits.min} to ${limits.max}. Your previous setting is unchanged.`
+      : record.integer
       ? "Enter a whole number from 0 to 2147483647 milliseconds. Your previous setting is unchanged."
       : (record.name === 'stickyRemovalDelaySeconds' || record.name === 'urlUnpinGraceSeconds')
         ? "Enter seconds from 0 to 2147483.647. Decimals are allowed. Your previous setting is unchanged."
@@ -4580,8 +4615,12 @@ export function installNumericSettingsUi(host, preferences) {
     input.setCustomValidity(error);
     if (valid) input.removeAttribute("aria-invalid");
     else input.setAttribute("aria-invalid", "true");
-    record.message.textContent = error;
-    record.message.hidden = valid;
+    // A saved size outside the limits, still in the box, gets a quiet note instead.
+    const note = valid && input.value.trim() === String(preferences.get(record.name))
+      ? savedOutsideLimitsNote(record.name, input.value) : "";
+    record.message.setAttribute("role", error ? "alert" : "status");
+    record.message.textContent = error || note;
+    record.message.hidden = !(error || note);
     return valid;
   };
   const onChange = event => {
@@ -4592,7 +4631,9 @@ export function installNumericSettingsUi(host, preferences) {
       event.stopImmediatePropagation();
       return;
     }
-    event.target.value = String(Number(event.target.value));
+    const limits = NUMERIC_EDIT_LIMITS[record.name];
+    event.target.value = limits ? clampNumericEdit(record.name, event.target.value) : String(Number(event.target.value));
+    record.message.hidden = true;
   };
   const onKey = event => {
     const record = records.get(event.target);
@@ -10472,7 +10513,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.36 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.37 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

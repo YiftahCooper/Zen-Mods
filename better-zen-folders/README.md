@@ -219,7 +219,7 @@ reload or close the tab.
 
 The first time the mod starts, Zen asks whether to switch this on:
 
-![The Folder URL Pins question: tabs in folders can work like ordinary tabs; only tabs you mark with Pin URL keep an address to return to. Buttons: Not Now and Turn Off Startup Reset and Enable.](screenshots/first-run.png)
+![The Pinned URLs in Folders question: tabs in folders can work like ordinary tabs; only tabs you mark with Pin URL keep an address to return to. Buttons: Not Now and Turn Off Startup Reset and Enable (Enable Pinned URLs in Folders when Zen's startup reset is off).](screenshots/first-run.png)
 
 Saying yes changes two things. Folder tabs without a Pin URL choice yet become ordinary
 tabs, because Zen can't tell which ones you meant to pin; pin the ones you want again.
@@ -244,7 +244,7 @@ too; clicking it unpins the tab, which moves it down to your other tabs.
 ### Folder rows
 
 A few smaller settings change how folder rows look. **Folder Name Size (px)** sets the
-text size of folder names (14 by default; decimals such as 14.5 work). **Open or
+text size of folder names (14 by default; from 10 to 24, and decimals such as 14.5 work). **Open or
 Closed Arrow** adds a small arrow at the end of a folder's row: by default only on
 folders without an outline (a [Zen Icons](../zen-icons/) option, so without Zen Icons
 you see no arrows), or **On All Folders**, or **Off**. **Dots on Closed Folders
@@ -293,15 +293,17 @@ matter when another one is on are hidden until it is.
 | **Looks** | | |
 | Folder Lines | On | The coloured line down the side of an open folder. |
 | Open or Closed Arrow | Only on Folders Without an Outline | Or On All Folders, or Off. |
-| Folder Name Size (px) | 14 | Text size of [folder names](#folder-rows). |
+| Folder Name Size (px) | 14 | Text size of [folder names](#folder-rows), from 10 to 24. |
 | Dots on Closed Folders Without an Icon | Off | Shows … while some of its tabs are in view. |
 | **Menus** | | |
 | Menu Icons | On | Off, On, or On, Context Menu Icons Style. |
 | Icons and Colours in Move Menus | On | Icons and colours in Move to Folder and Move to Space. |
-| Outline-Free Icon Size in Move to Folder (%) | 120 | Size of folder icons drawn without an outline. 100 is their normal size. |
+| Outline-Free Icon Size in Move to Folder (%) | 120 | Size of folder icons drawn without an outline, from 75 to 200. 100 is their normal size. |
 
 If a setting was set to a value the window doesn't offer (for example through
-about:config), the window shows it as an extra choice marked **(Custom)**.
+about:config), the window shows it as an extra choice marked **(Custom)**. A size you
+saved before 0.3.37 outside the two size limits keeps working, with a note under its
+box, until you change it.
 
 ### Upgrading from 0.3.33 or older
 
@@ -332,7 +334,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.36, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
+- Version 0.3.37, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
   Version 0.3.32 was also tested with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons; the two work alone or
   together. Later versions were tested with this mod alone.

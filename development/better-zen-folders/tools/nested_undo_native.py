@@ -36,7 +36,7 @@ XDO = Path(os.environ.get('XDOTOOL') or zenprobe.SHARED / 'xdo' / 'root' / 'usr'
 XENV = _env(DISPLAY)
 XENV['LD_LIBRARY_PATH'] = f"{XDO.parents[1] / 'lib' / 'x86_64-linux-gnu'}:{XENV.get('LD_LIBRARY_PATH', '')}"
 OUT = zenprobe.HERE / 'nested-undo-native'
-# Default configuration, with Pin URL consent given as after "Enable Folder URL Pins".
+# Default configuration, with Pin URL consent given as after "Enable Pinned URLs in Folders".
 PREFS = {'better-zen-folders.folder-url-pins-consent-version': 1,
          'zen.pinned-tab-manager.restore-pinned-tabs-to-pinned-url': False,
          'zen.window-sync.enabled': True}
