@@ -95,6 +95,11 @@ class Screen:
     def __enter__(self):
         if not (BIN / 'Xvfb').exists():
             raise RuntimeError(f'Xvfb not found under {ROOT}; see this file\'s docstring')
+        # A screen already answering on this display belongs to another run: drawing there
+        # would put this Zen over (and steal clicks from) someone else's test.
+        if subprocess.run([str(BIN / 'xwd'), '-root', '-silent'], env=_env(self.display),
+                          capture_output=True).returncode == 0:
+            raise RuntimeError(f'display {self.display} is already in use by another run')
         w, h = self.size
         env = dict(os.environ, ZENSHOT_XVFB=str(ROOT))
         self.p = subprocess.Popen([str(Path(__file__).resolve().parent / 'xvfb' / 'run-xvfb.sh'),
