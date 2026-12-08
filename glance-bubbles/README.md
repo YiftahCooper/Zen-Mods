@@ -1,147 +1,136 @@
 # Glance Bubbles
 
-Glance Bubbles lets you put a Glance aside without closing it. One click shrinks the
-Glance into a small round bubble at the edge of your tab, and the page keeps loading
-there while you go on reading. Click the bubble when you're ready and the page comes back
-as a Glance, just as you left it. Handy for links you want to read in a moment, or pages
-that take a while to load. **Version 0.1.13.**
+Put a Glance (Zen's pop-up preview of a link) aside without closing it. Click **Minimise**
+and the Glance shrinks into a small round bubble at the edge of your tab, where the page
+keeps loading. Click the bubble and the page is back as a Glance, just as you left it.
+**Version 0.1.14.**
 
-![A tab with two bubbles on the left edge of the page, next to the tab sidebar: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
+![A tab with two bubbles at the left edge of the page, next to the tab sidebar: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
 
-## What Glance is
+## Features
 
-Glance is Zen's link preview. Open a link with Glance (by default, hold Shift and click
-it) and the page floats in a panel over the tab you were reading. Normally you can only
-close it, expand it into a tab, or split it beside your tab. This mod adds a fourth
-choice: **Minimise**. Glance itself is unchanged; it opens the same way and keeps its own
-buttons.
+### Minimise a Glance
 
-## Install
-
-Install it in [Sine](https://github.com/CosmoCreeper/Sine) from this folder URL:
-
-```text
-https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles
-```
-
-The mod needs Sine's **Enable installing JS from unofficial sources** setting turned on.
-Its settings open from the gear on its card in Sine Mods. In Zen 1.25 the **Mods** button
-in Zen's Settings window opens a blank page; choose **More settings** there, then **Sine
-Mods** in the list on the left.
-
-## Using it
-
-**Minimise a Glance.** Click **Minimise**, the button with two arrows pointing at a line
-beside the Glance; it starts at the bottom of the column. The Glance shrinks into a circle
-and lands as a bubble at the edge of the page. ([Glance Controls](../glance-controls/) can
-move or hide this button.)
+Open a link in a Glance (by default, hold Shift and click it). Its buttons now include
+**Minimise**, the two arrows pointing at a line, at the bottom of the column. Click it and
+the Glance shrinks into a circle and lands as a bubble at the edge of the page.
 
 ![The right part of an open Glance and its button column: Close, Expand, Split, and Minimise at the bottom](screenshots/minimise-button.png)
 
-**Or click beside it.** A click on the dimmed tab around the Glance also minimises it.
-(In Zen that click closes the Glance; a setting brings that back.)
+A click on the dimmed tab around the Glance minimises it too. In Zen that click closes the
+Glance; turn off **Click Beside a Glance to Minimise It** to get that back.
 
-**Read the bubble.** It shows the page's icon; point at it to see the page's title. While
-the page loads, an arc spins around it. The arc has two tones: in light Zen a dark line,
-tinted with your accent colour, with a light edge; in dark Zen a light line with a dark
-edge. So it shows on dark, light and grey pages alike, whatever accent colour you use (over
-a busy picture it can be harder to see). With animations off, the arc stands still but
-stays fully visible. When loading finishes, the bubble pulses twice.
+With **Animations** off, the Glance turns into its bubble at once instead of shrinking.
+[Glance Controls](../glance-controls/) can move or hide the Minimise button.
 
-**Bring the page back.** Click the bubble and the page opens again as a Glance over the
-same tab. A tab shows one Glance at a time: if another Glance is already open there, the
-two swap places: the open one becomes a bubble where the one you clicked was.
+### Read a bubble
 
-**Move bubbles.** Drag a bubble anywhere. When you let go it snaps to the nearest side
-(left or right), at the height you dropped it. Each bubble keeps its own place, even
-after a restart. New bubbles start near where you last dropped one, in the nearest free
-spot above or below the bubbles already there.
+A bubble shows the page's icon; point at it to see the page's title. While the page loads,
+an arc spins around the bubble. The arc is a line edged in the opposite shade, so you can
+see it on light, dark and grey pages alike, in any accent colour. When the page has loaded, the
+bubble pulses twice (**Pulse When a Page Has Loaded**). With **Animations** off, the arc
+stands still and there is no pulse.
 
-New bubbles keep clear of the Glance's buttons. When the buttons are on the right of the
-Glance (where Zen puts them when your tabs are on the left), a new bubble that would
-start on the right half starts at the left edge instead, at about the same height (a
-little higher or lower if another bubble is there). Bubbles you have placed stay where
-they are.
+**Bubble Size** sets how big bubbles are, from 28 to 80 pixels (44 by default). Here are
+the same two bubbles at 28, 44 and 80:
 
-**Close a page.** Point at its bubble and click the small × on its corner. The page closes
-straight away. Only a page that would ask "Leave this page?" (for example a half-filled
-form) opens first, so you can answer it.
+| 28 px | 44 px (default) | 80 px |
+| :---: | :---: | :---: |
+| ![Two small bubbles](screenshots/size-28.png) | ![Two bubbles at the default size](screenshots/size-44.png) | ![Two large bubbles](screenshots/size-80.png) |
+
+In the settings, a slider sets the size and a preview shows a bubble at exactly the size
+and colours you'll get, on a light page and on a dark page. Open bubbles change size as
+you drag the slider.
+
+### Bring the page back
+
+Click the bubble and the page opens again as a Glance over the same tab. A tab shows one
+Glance at a time: if another Glance is open there, the two swap places, and the open one
+becomes a bubble where the one you clicked was.
+
+### Move bubbles
+
+Drag a bubble anywhere. When you let go, it moves to the nearer side of the page, left or
+right, at the height you dropped it. Turn off **Snap Bubbles to the Side** and it stays
+exactly where you drop it. Each bubble keeps its place, even after a restart.
+
+New bubbles start near where you last dropped one, in the nearest free spot. When the
+Glance's buttons are on the right (Zen puts them there when your tabs are on the left), new
+bubbles start at the left edge instead, so they don't cover the buttons.
+
+### Close a page
+
+Point at a bubble and click the small × on its corner. The page closes straight away,
+unless it would ask "Leave this page?" (a half-filled form, say): then it opens first so
+you can answer.
 
 ![A bubble under the pointer, with a small × on its top-right corner](screenshots/bubble-close.png)
 
-**Right-click a bubble** for **Open as Glance**, **Open as tab** (the page becomes a
-normal tab next to yours, and you switch to it) and **Close page**.
+Right-click a bubble for **Open as Glance**, **Open as tab** (the page becomes a normal tab
+next to yours) and **Close page**.
 
 ![A bubble's right-click menu: Open as Glance, Open as tab, Close page](screenshots/right-click-menu.png)
 
-**Keyboard.** Press Tab to reach a bubble, then Enter or Space to bring the page back, or
+With the keyboard: press Tab to reach a bubble, Enter or Space to bring the page back,
 Delete or Backspace to close it.
 
-## Where bubbles belong
+### Bubbles stay with their tab
 
 A Glance belongs to the tab you opened it from, and so do its bubbles. Switch to another
-tab or Space and the bubbles hide; come back and they're there again. Each tab can hold
-several bubbles.
+tab or Space (Zen's sets of tabs) and the bubbles hide; come back and they're there. A tab
+can hold several bubbles.
 
-Closing a tab closes its minimised pages, just as closing a tab closes its Glance. A page
-that would ask "Leave this page?" becomes a normal tab instead, so nothing you typed is
-lost.
-
-After a restart, minimised pages come back as bubbles on their tab. Like any tab after a
-restart, a page loads again when you open it.
+Closing a tab closes its bubbles, just as it would close its Glance. A page that would ask
+"Leave this page?" becomes a normal tab instead, so nothing you typed is lost. After a
+restart, bubbles come back on their tab, and a page loads again when you open it.
 
 ## Settings
 
-![Glance Bubbles settings in Sine: a size slider above a preview of a bubble on a light and a dark page, then four checkboxes](screenshots/settings.png)
+![Glance Bubbles settings: a Bubble Size slider above a preview of a bubble on a light and a dark page, then four checkboxes](screenshots/settings.png)
 
 Every change applies at once.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Bubble Size** | 44 px | A slider from 28 to 80 pixels, with a preview of a bubble on a light and a dark page. Open bubbles change size as you drag. |
-| **Click Outside a Glance to Minimise It Instead of Closing It** | On | Off: a click beside the Glance closes it, as in Zen. |
-| **Snap Bubbles to the Nearest Edge When You Drop Them** | On | Off: a bubble stays exactly where you drop it. |
-| **Pulse a Bubble When Its Page Finishes Loading** | On | Off: no pulse. |
-| **Animate Minimising and Bubbles** | On | Off: the Glance turns into its bubble at once, the loading arc stands still, and bubbles don't pulse. Turn it off if minimising feels slow on your computer. |
+| **Bubble Size** | 44 px | Bubble size, 28 to 80 pixels, with a live preview. See [Read a bubble](#read-a-bubble). |
+| **Click Beside a Glance to Minimise It** | On | Off: a click beside the Glance closes it, as in Zen. See [Minimise a Glance](#minimise-a-glance). |
+| **Snap Bubbles to the Side** | On | Off: a bubble stays where you drop it. See [Move bubbles](#move-bubbles). |
+| **Animations** | On | Off: the Glance turns into its bubble at once and the loading arc stands still. Your system's "reduce motion" setting does the same. |
+| **Pulse When a Page Has Loaded** | On | Off: no pulse. Shown only while Animations is on. |
 
-If the slider can't be added (for example after a change to Sine's settings page), a
-number box labelled **Bubble Size (28 to 80 Pixels)** appears instead and works the same
-way. Your system's "reduce motion" setting has the same effect as turning animations off.
+## Limits and tips
 
-## Tips, limits and compatibility
-
-- Tested on Zen 1.25.1b (December 2026): tab sidebar on either side, compact mode, Spaces,
-  a Glance opened from a tab in split view, light and dark themes, restarts, and next to
-  [Glance Controls](../glance-controls/), which sizes Minimise like its other buttons and
-  can move or hide it.
-- Bubbles float over pages and over an open Glance, so you can swap pages, but Zen's
-  sidebar and address bar cover them. They hide while a page is full screen (for
-  example a video).
-- A bubble you drag next to the Glance's buttons can cover them while a Glance is open
-  (bubbles float over the Glance, so you can swap pages). Drag it away from them.
-- In split view, a bubble belongs to the half you opened it from and hides while the other
-  half is selected.
+- Bubbles float over pages and over an open Glance, but under Zen's sidebar and address
+  bar. They hide while a page is full screen (a video, say).
+- A bubble you drag next to the Glance's buttons can cover them while a Glance is open.
+  Drag it away.
+- In split view, a bubble belongs to the side you opened it from.
 - You can't minimise a page that is using your camera, microphone or screen.
-- Made for one window. If you move a tab to another window, its minimised pages stay
-  behind as normal tabs.
-- A minimised page is a hidden tab: it uses as much memory as an open tab, and like any
-  background tab its timers run a little slower.
+- Made for one window. If you move a tab to another window, its bubbles stay behind as
+  normal tabs.
+- A minimised page is a hidden tab: it uses as much memory as an open one.
+- If a Zen update changes Glance in a way the mod doesn't expect, the mod switches itself
+  off (no button, no bubbles) rather than break Glance. Check for a newer version.
+- Turning the mod off turns every bubble into a normal tab next to its tab, about 3
+  seconds later. No page is lost.
+- Tested on Zen 1.25.1b (December 2026): sidebar on either side, compact mode, Spaces,
+  split view, light and dark themes, restarts, and with
+  [Glance Controls](../glance-controls/).
 
-## Troubleshooting
+## Install
 
-- **No Minimise button:** Sine's **Enable installing JS from unofficial sources** is off,
-  or a Zen update changed Glance. When the mod can't find what it needs in Zen, it stays
-  switched off (no button, no bubbles) rather than break Glance; check for a newer version.
-- **A page I minimised is gone:** look at the tab you opened it from; bubbles only show
-  on their own tab.
-- **Clicking beside a Glance doesn't close it any more:** that's the mod; turn off **Click
-  Outside a Glance to Minimise It Instead of Closing It** to get Zen's behaviour back.
-- **Turning the mod off:** about 3 seconds later every minimised page becomes a normal tab
-  next to the tab it came from. No page is lost.
+In Sine, install from this folder URL:
+
+```text
+https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles
+```
+
+The mod needs Sine's **Enable installing JS from unofficial sources**. See
+[Installation](../README.md#installation) for the rest, including where to find the
+settings in Zen 1.25.
 
 ## Licence
 
 [Mozilla Public License 2.0](LICENSE). [All mods in this collection](../README.md).
-
-Development notes and tests:
+Design notes and tests:
 [development/glance-bubbles](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-bubbles).

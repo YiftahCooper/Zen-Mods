@@ -2,7 +2,7 @@
   {
     "type": "string",
     "property": "glance.bubbles.bubble-size",
-    "label": "Bubble Size (28 to 80 Pixels)",
+    "label": "Bubble Size\nIn pixels, from 28 to 80. The default is 44.",
     "defaultValue": 44,
     "value": "num",
     "placeholder": "44"
@@ -10,25 +10,26 @@
   {
     "type": "checkbox",
     "property": "glance.bubbles.click-outside",
-    "label": "Click Outside a Glance to Minimise It Instead of Closing It",
+    "label": "Click Beside a Glance to Minimise It\nOff: a click beside the Glance closes it, as it does in Zen.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.snap",
-    "label": "Snap Bubbles to the Nearest Edge When You Drop Them",
-    "defaultValue": true
-  },
-  {
-    "type": "checkbox",
-    "property": "glance.bubbles.pulse",
-    "label": "Pulse a Bubble When Its Page Finishes Loading",
+    "label": "Snap Bubbles to the Side\nA bubble you drop moves to the nearer side. Off: it stays where you drop it.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.animations",
-    "label": "Animate Minimising and Bubbles",
+    "label": "Animations\nOff: a Glance turns into its bubble at once, and the loading arc stands still.",
     "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "property": "glance.bubbles.pulse",
+    "label": "Pulse When a Page Has Loaded\nThe bubble pulses twice when its page finishes loading.",
+    "defaultValue": true,
+    "conditions": [{ "if": { "property": "glance.bubbles.animations", "value": true } }]
   }
 ]

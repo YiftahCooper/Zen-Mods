@@ -518,7 +518,8 @@ def run_checks(z):
 
     # Sine's settings for the mod: the number box becomes a slider with a preview; turning
     # the mod off gives the number box back.
-    r = js('''const P = Services.prefs; const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;
+    r = js('''const P = Services.prefs; P.setBoolPref('glance.bubbles.animations', false);
+        const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;
         const item = () => tab.linkedBrowser.contentWindow?.document?.querySelector('.sineItem[mod-id="glance-bubbles"]');
         // Wait for Sine to draw the size row too: a click before that finds nothing to turn into a slider.
         const open = async () => { await until(() => item()?.querySelector('.sineItemConfigureButton') && item().querySelector('#glance-bubbles-bubble-size'), 10000);
@@ -528,6 +529,9 @@ def run_checks(z):
         const slider = row?.querySelector('input[type=range]'), box = row?.querySelector('input:not([type=range])');
         const out = {slider: !!slider, start: slider?.value, boxShown: !!box && w.getComputedStyle(box).display !== 'none',
                      label: row?.querySelector('label')?.textContent};
+        // Pulse shows only while Animations is on, from the first time the settings are drawn.
+        const pulse = () => d.getElementById('glance-bubbles-pulse')?.getBoundingClientRect().height > 0;
+        out.pulseOff = pulse(); P.setBoolPref('glance.bubbles.animations', true); await sleep(100); out.pulseOn = pulse();
         if (!slider) return out;
         slider.value = 60; slider.dispatchEvent(new w.Event('input', {bubbles: true})); await sleep(100);
         out.pref = P.getIntPref('glance.bubbles.bubble-size'); out.box = String(box.value);
@@ -543,6 +547,8 @@ def run_checks(z):
     check("the mod's settings show a size slider with a preview that sets the size",
           r['slider'] and r['start'] == '44' and not r['boxShown'] and r['label'] == 'Bubble Size' and r.get('pref') == 60
           and r.get('box') == '60' and r.get('samples') == [60, 60], r)
+    check('Pulse When a Page Has Loaded is hidden while Animations is off, from the first time the settings show',
+          r.get('pulseOff') is False and r.get('pulseOn') is True, r)
     check('turning the mod off removes the slider; turning it on brings it back',
           r.get('offScript') is False and r.get('offStyle') is False and r.get('onSlider'), r)
 

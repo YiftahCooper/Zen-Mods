@@ -121,7 +121,8 @@ runs its own local test pages, then four browser sessions: the main checks, a re
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
 passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux), 50 of 50 on 2026-12-07 (Zen
 1.25.1b, with the split view checks of 0.1.10 and the refused-hide check of 0.1.11), and
-60 of 60 with 0.1.12 (Round 2, after its review), and 62 of 62 with 0.1.13 (Round 3, after its review).
+60 of 60 with 0.1.12 (Round 2, after its review), 62 of 62 with 0.1.13 (Round 3, after its review),
+and 63 of 63 with 0.1.14 (Round 4).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -259,6 +260,46 @@ window (both mods load, no errors).
   buttons on the right (Zen's default with the sidebar on the left, or Glance Controls set
   to right) a bubble at the right edge can cover them in narrower windows (seen at 900
   and 1000 px wide, not at 1280 px).
+
+## Round 4 (2026-12-08), in 0.1.14: settings and README
+
+- **Settings wording.** Labels are short and in Title Case; a second line (after `\n`, which
+  Sine shows under the label) says what the setting does or what Off does, in sentence
+  case. Animations now comes before Pulse, and Pulse shows only while Animations is on
+  (`conditions`), because the pulse is an animation. Sine applies `conditions` only when a
+  preference changes, not when it first draws the settings (checked on Zen 1.25.1b: with
+  Animations already off, Pulse showed), so the settings script also hides Pulse when it
+  starts while Animations is off. Preference names and values are
+  unchanged, so nothing migrates.
+- **Bubble Size stays a slider** (28 to 80, step 2) with the size and "(default)" beside
+  it. Size is a continuous visual choice, and a live preview at the real size answers it
+  better than a number field or a menu of sizes.
+- **The preview is now exact.** Measured against a real bubble on 0.1.13, it was wrong in
+  three ways, all fixed in `glance-bubbles-settings.uc.js`:
+  - *Colours.* The ring and icon used `--toolbox-textcolor`, which `about:preferences`
+    doesn't define, so they fell back to black or white. The script now copies the bubble's
+    colours (`--zen-dialog-background`, `--toolbox-textcolor` and the others in `COLOURS`)
+    from the browser window's root, and copies them again when Zen's theme changes.
+  - *Zoom.* The settings page's zoom scaled the preview but not the real bubbles (48 px
+    for a 44 px bubble at 110%). The samples get CSS `zoom` = browser window
+    `devicePixelRatio` / settings page `devicePixelRatio`, updated on `resize`.
+  - *Half pixels.* The preview could sit half a pixel off the device grid and blur its
+    edges. Each sample is nudged to whole screen pixels with `left`/`top` (position:
+    relative). A `translate` nudge does not work: WebRender snaps the layout box first and
+    then applies the transform.
+  The two halves are labelled "Light page" and "Dark page", since a bubble sits on the page.
+- **`tools/preview_check.py`** (needs numpy, so `python3 development/glance-bubbles/tools/preview_check.py`)
+  grabs a real bubble and the preview at sizes 28, 44 and 80, in light and dark Zen, over a
+  light and a dark page, and compares them inside the circle; then it zooms the settings
+  page to 90%, 110% and 133%. On 2026-12-08 (Zen 1.25.1b) every case passed: worst pixel
+  6 of 765 (sum of R, G, B), sizes exact at every zoom. On 0.1.13 the worst pixel was up to
+  576 and the mean up to 76.
+- **README** rewritten in the collection's new outline (Features, then Settings, Limits,
+  Install). `tools/readme_screenshots.py` now also writes `size-28.png`, `size-44.png` and
+  `size-80.png` (the same bubbles at each size), and crops `bubble-close.png` 24 px taller so
+  the lower bubble's arc is not cut.
+- Native suite: 63 of 63 (new: Pulse hidden while Animations is off, from the first time
+  the settings show).
 
 ## Round 3 (2026-12-07), in 0.1.13
 
