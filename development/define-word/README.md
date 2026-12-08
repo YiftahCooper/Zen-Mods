@@ -17,6 +17,35 @@ release notes, dictionary-adapter details and test records.
   private Xvfb screen (Linux/WSL; see its docstring). It looks words up live, so it needs
   internet access.
 
+## New in 0.4.0
+
+Settings window review (Round 4 of the December 2026 polish).
+- **Shortcut saves at once.** Recording a shortcut saves it as soon as the keys are
+  pressed (modifier keys alone are ignored; Escape or leaving the box cancels). **Turn
+  off** and **Reset to Ctrl+Alt+D** also save at once. The separate **Save shortcut**
+  button is gone. A conflict names the command the way Zen's menus do (the label of the
+  menu item whose `key` attribute points at the clashing `<key>`), falling back to the
+  key's id.
+- **Popup Text Size is a slider** (10–32, step 1) with a live sample drawn the way the
+  popup draws text: `font: menu`, the heading 1.35 em and weight 600. It writes the same
+  string preference on `change` (release), never on load, so a saved half size such as
+  15.5 stays exact until the slider moves. `tests/native/settings_probe.py` compares the
+  sample's computed font family, size and weight with the real popup's.
+- **Sine lists without "None".** The dictionary dropdowns set `"placeholder": false`.
+  Before, Sine added a "None" entry that stored `""` (which already meant the default).
+  `migrateSettings` (startup, every window) clears a stored English or Hebrew default
+  that is not a dictionary of that language: `""`, `lexicala-he`, or anything else
+  unknown. Real choices are kept.
+- Plainer labels and descriptions: dictionary dropdowns carry a one-line description,
+  keyed Merriam-Webster entries say "(Needs a Key)", the icon checkbox is "Show the Book
+  Icon in the Right-Click Menu", and the key section is "Merriam-Webster API Keys".
+- The user README was rewritten features first.
+
+Native check (Zen 1.25.1b, disposable profile, display :94, real key events):
+`python3 development/define-word/tests/native/settings_probe.py [<out>]` (16 checks:
+migration, lists, text fit, text size live in the popup, icon, shortcut record/use/
+conflict/reset/off, sample font = popup font; it also saves the dialog in light and dark).
+
 ## New in 0.3.9
 
 - **Lexicala removed** (a small free limit, and better dictionaries are available). The

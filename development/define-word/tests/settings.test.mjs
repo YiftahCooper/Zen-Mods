@@ -20,3 +20,13 @@ test('popup font preference supports typed sizes throughout its bounds without r
     p.values.set('extension.define-word.text-size',raw);assert.equal(readSettings(p).textSize,want,raw);assert.equal(p.values.get('extension.define-word.text-size'),raw);
   }
 });
+
+test('0.4.0: startup clears a dictionary default the settings list cannot show, and keeps real choices',async()=>{
+  const {migrateSettings}=await import('../src/settings.mjs');
+  const values=new Map([['extension.define-word.english',''],['extension.define-word.hebrew','lexicala-he']]),cleared=[];
+  const prefs={getStringPref:(k,d)=>values.get(k)??d,prefHasUserValue:k=>values.has(k),clearUserPref:k=>{cleared.push(k);values.delete(k);}};
+  migrateSettings(prefs);assert.deepEqual(cleared.sort(),['extension.define-word.english','extension.define-word.hebrew']);
+  values.set('extension.define-word.english','free-en');values.set('extension.define-word.hebrew','milog-he');cleared.length=0;migrateSettings(prefs);
+  assert.deepEqual(cleared,[]);assert.equal(values.get('extension.define-word.english'),'free-en');assert.equal(values.get('extension.define-word.hebrew'),'milog-he');
+  values.set('extension.define-word.english','academy-he');migrateSettings(prefs);assert.deepEqual(cleared,['extension.define-word.english'],'a Hebrew dictionary is not an English default');
+});

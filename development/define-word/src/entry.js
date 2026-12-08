@@ -1,7 +1,7 @@
 import {providers} from './providers/registry.mjs';
 import {createLookupService} from './lookup.mjs';
 import {createController} from './controller.mjs';
-import {readSettings,PREF} from './settings.mjs';
+import {readSettings,migrateSettings,PREF} from './settings.mjs';
 import {createSineSettingsBridge} from './sine-settings.mjs';
 import {createCredentials} from './credentials.sys.mjs';
 import {createShortcut} from './shortcut.mjs';
@@ -44,8 +44,9 @@ function cleanRetiredKeys(credentials){
 function start(){
   if(disposed||controller||settingsBridge)return;
   let selection;
-  // Lexicala was removed in 0.3.9: a Hebrew default set to it goes back to the default (the Academy).
-  try{if(Services.prefs.getStringPref(`${PREF}hebrew`,'')==='lexicala-he')Services.prefs.clearUserPref(`${PREF}hebrew`);}catch{}
+  // A dictionary default the settings can't show (Lexicala, removed in 0.3.9, or a
+  // blank "None") goes back to the default.
+  migrateSettings(Services.prefs);
   try {
     const credentials=createCredentials(Services.logins,fields=>{
       const login=Cc['@mozilla.org/login-manager/loginInfo;1'].createInstance(Ci.nsILoginInfo);

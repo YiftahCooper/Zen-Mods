@@ -67,7 +67,12 @@
 [mod-id="define-word"] .dw-settings .dw-actions { display: flex !important; flex-wrap: wrap; gap: 6px !important; margin: 0 !important; }
 [mod-id="define-word"] .dw-settings button, [mod-id="define-word"] .dw-settings input { font: inherit; color: inherit; background: color-mix(in srgb,currentColor 7%,transparent); border: 1px solid color-mix(in srgb,currentColor 30%,transparent); border-radius: 5px; padding: 6px 8px; margin: 0; }
 [mod-id="define-word"] .dw-key-help { justify-self: start; }
-[mod-id="define-word"] .dw-settings #dw-text-size { width: 8em; justify-self: start; }
+[mod-id="define-word"] .dw-size-slider { display: flex !important; align-items: center; gap: 12px !important; }
+[mod-id="define-word"] .dw-settings #dw-text-size { flex: 1; width: auto; padding: 0; border: 0; background: none; accent-color: AccentColor; }
+[mod-id="define-word"] #dw-text-size-value { flex: none; min-width: 7.5em; text-align: end; font-variant-numeric: tabular-nums; }
+/* The sample draws text the way the popup does: menu font, heading 1.35 times larger. */
+[mod-id="define-word"] .dw-size-sample { font: menu; line-height: 1.5; padding: 10px 14px; border: 1px solid color-mix(in srgb,currentColor 22%,transparent); border-radius: 8px; overflow-wrap: anywhere; }
+[mod-id="define-word"] .dw-size-sample-head { font-size: 1.35em; font-weight: 600; line-height: 1.3; margin-bottom: 4px; }
 [mod-id="define-word"] .dw-key-field { position: relative; width: 100%; }
 [mod-id="define-word"] .dw-key-field input { padding-inline-end: 40px; }
 [mod-id="define-word"] .dw-key-field > input { appearance: textfield; }

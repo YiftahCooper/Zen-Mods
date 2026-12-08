@@ -5,6 +5,12 @@ export function validateBinding(value){
   return {code:value.code,ctrl:value.ctrl,alt:value.alt,shift:value.shift,meta:value.meta};
 }
 export function bindingLabel(binding){return binding?[binding.ctrl?'Ctrl':null,binding.alt?'Alt':null,binding.shift?'Shift':null,binding.meta?'Meta':null,binding.code.replace(/^Key|^Digit/,'')].filter(Boolean).join('+'):'Disabled';}
+// Name a conflicting command the way Zen's menus name it (0.4.0), falling back
+// to the key element's id, which is all some commands have.
+function commandName(document,key){
+  const id=key.id,item=id?[...document.querySelectorAll('[key]')].find(node=>node.getAttribute('key')===id&&node.localName!=='key'&&node.getAttribute('label')):null;
+  return item?`“${item.getAttribute('label')}”`:id?`another command (${id})`:'another command';
+}
 export function findConflict(window,binding){
   if(!binding)return '';
   const isMac=/Mac/.test(window.navigator.platform);
@@ -14,7 +20,7 @@ export function findConflict(window,binding){
     const actual=binding.code.replace(/^Key|^Digit/,'');if(name!==actual&&code!==actual)continue;
     const mods=new Set((key.getAttribute('modifiers')||'').split(/[ ,]+/));
     const flags={ctrl:mods.has('control')||(!isMac&&mods.has('accel')),meta:mods.has('meta')||(isMac&&mods.has('accel')),alt:mods.has('alt'),shift:mods.has('shift')};
-    if(['ctrl','meta','alt','shift'].every(k=>flags[k]===binding[k]))return `Shortcut is already used by ${key.id||'a browser command'}. Choose another.`;
+    if(['ctrl','meta','alt','shift'].every(k=>flags[k]===binding[k]))return `Zen already uses ${bindingLabel(binding)} for ${commandName(window.document,key)}. Choose other keys.`;
   }return '';
 }
 export function createShortcut(window,{binding,onInvoke,onConflict}){

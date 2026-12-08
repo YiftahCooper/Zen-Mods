@@ -16,7 +16,7 @@ function fixture(){
 test('Sine Configure autosaves masked keys on change, keeps values, and conceals revealed keys on close',async t=>{
   const h=fixture();t.after(()=>h.dom.window.close());const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());h.addCard();await tick();
   const root=h.window.document.querySelector('[data-define-word-settings]');assert(root);assert.equal(root.querySelectorAll('input[type=password]').length,2);
-  const buttons=[...root.querySelectorAll('button')];assert(buttons.some(b=>b.textContent==='Record shortcut'));assert(buttons.some(b=>b.textContent==='Save shortcut'));
+  const buttons=[...root.querySelectorAll('button')];assert(buttons.some(b=>b.textContent==='Record new shortcut'));assert(!buttons.some(b=>b.textContent==='Save shortcut'),'0.4.0: no separate Save step');
   assert(!buttons.some(b=>/^(Save|Remove) key$/.test(b.textContent)));
   const input=root.querySelector('input[type=password]');input.value='synthetic-test-key';input.dispatchEvent(new h.window.Event('change'));await tick();assert.equal(h.keys.get('mw-collegiate'),'synthetic-test-key');assert.equal(input.value,'synthetic-test-key');assert.deepEqual(h.changes,['mw-collegiate']);assert(![...h.values.values()].includes('synthetic-test-key'));
   const reveal=root.querySelector('button[aria-label^="Show"]');reveal.click();assert.equal(input.type,'text');assert.equal(reveal.getAttribute('aria-pressed'),'true');h.window.document.querySelector('dialog').dispatchEvent(new h.window.Event('close'));assert.equal(input.type,'password');
@@ -25,9 +25,13 @@ test('Sine Configure autosaves masked keys on change, keeps values, and conceals
 test('shortcut editing saves only the shortcut and checks conflicts in browser chrome',async t=>{
   const h=fixture();t.after(()=>h.dom.window.close());h.addCard();const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());
   await tick();
-  const root=h.window.document.querySelector('[data-define-word-settings]'),buttons=[...root.querySelectorAll('button')];buttons.find(b=>b.textContent==='Record shortcut').click();
-  const field=root.querySelector('input[readonly]');field.dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'י',code:'KeyH',ctrlKey:true,altKey:true,bubbles:true}));
-  buttons.find(b=>b.textContent==='Save shortcut').click();assert.equal(JSON.parse(h.values.get('extension.define-word.shortcut')).code,'KeyH');assert.equal(h.values.size,1);
+  const root=h.window.document.querySelector('[data-define-word-settings]'),buttons=[...root.querySelectorAll('button')];buttons.find(b=>b.textContent==='Record new shortcut').click();
+  const field=root.querySelector('input[readonly]');field.dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'Control',code:'ControlLeft',ctrlKey:true,bubbles:true}));assert.equal(h.values.size,0,'a modifier alone records nothing');
+  field.dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'י',code:'KeyH',ctrlKey:true,altKey:true,bubbles:true}));
+  assert.equal(JSON.parse(h.values.get('extension.define-word.shortcut')).code,'KeyH','0.4.0: a recorded shortcut saves at once');assert.equal(h.values.size,1);assert.equal(field.value,'Ctrl+Alt+H');
+  buttons.find(b=>b.textContent==='Turn off').click();assert.equal(h.values.get('extension.define-word.shortcut'),'null');assert.equal(field.value,'Disabled');
+  buttons.find(b=>b.textContent==='Reset to Ctrl+Alt+D').click();assert.deepEqual(JSON.parse(h.values.get('extension.define-word.shortcut')),{code:'KeyD',ctrl:true,alt:true,shift:false,meta:false});assert.equal(field.value,'Ctrl+Alt+D');
+  buttons.find(b=>b.textContent==='Record new shortcut').click();field.dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}));assert.equal(field.value,'Ctrl+Alt+D','Escape cancels recording');
 });
 
 test('settings navigation opens the Sine dialog once without rewriting an about URL',t=>{
@@ -51,7 +55,7 @@ test('0.3.9: Configure has no Lexicala field or link, deletes a leftover Lexical
   const root=h.window.document.querySelector('[data-define-word-settings]');
   assert(!/Lexicala|RapidAPI/i.test(root.textContent));assert(!h.keys.has('lexicala-he'));
   const labels=[...root.querySelectorAll('label,h3')].map(n=>n.firstChild?.textContent?.trim()).filter(Boolean);
-  for(const label of ['Popup Base Text Size (px)','Keyboard Shortcut','Current Shortcut','Dictionary API Keys','Merriam-Webster Collegiate API Key','Merriam-Webster Learner\'s API Key'])assert(labels.includes(label),label);
+  for(const label of ['Popup Text Size','Keyboard Shortcut','Current Shortcut','Merriam-Webster API Keys','Merriam-Webster Collegiate API Key','Merriam-Webster Learner\'s API Key'])assert(labels.includes(label),label);
 });
 
 test('loading existing credentials cannot clear them and saved values return when Configure reopens',async t=>{
@@ -107,15 +111,17 @@ test('a stale credential read cannot overwrite a newer Configure refresh',async 
 test('recorder checks the browser window keys even when preferences has no key elements',t=>{
   const h=fixture(),chrome=new JSDOM('<key id="existing-command" key="H" modifiers="control,alt"></key>');t.after(()=>{h.dom.window.close();chrome.window.close();});h.addCard();
   const bridge=createSineSettingsBridge(h.window,{...h.options,browserWindow:()=>chrome.window});t.after(()=>bridge.destroy());
-  const root=h.window.document.querySelector('[data-define-word-settings]');[...root.querySelectorAll('button')].find(b=>b.textContent==='Record shortcut').click();
+  const root=h.window.document.querySelector('[data-define-word-settings]');[...root.querySelectorAll('button')].find(b=>b.textContent==='Record new shortcut').click();
   root.querySelector('input[readonly]').dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'h',code:'KeyH',ctrlKey:true,altKey:true,bubbles:true}));
   assert(root.textContent.includes('existing-command'));assert.equal(h.values.size,0);
+  [...root.querySelectorAll('button')].find(b=>b.textContent==='Reset to Ctrl+Alt+D').click();assert.equal(JSON.parse(h.values.get('extension.define-word.shortcut')).code,'KeyD','Reset saves when the default is free');
 });
 
 test('settings warn when the saved shortcut is inactive due to a browser conflict',t=>{
   const h=fixture(),chrome=new JSDOM('<key id="existing-command" key="D" modifiers="control,alt"></key>');t.after(()=>{h.dom.window.close();chrome.window.close();});h.addCard();
   const bridge=createSineSettingsBridge(h.window,{...h.options,browserWindow:()=>chrome.window});t.after(()=>bridge.destroy());
-  const root=h.window.document.querySelector('[data-define-word-settings]');assert.match(root.querySelector('[role=status]:not([data-key-status]):not([data-text-size-status])').textContent,/inactive.*existing-command/i);
+  const root=h.window.document.querySelector('[data-define-word-settings]');assert.match(root.querySelector('[role=status]:not([data-key-status]):not([data-text-size-status])').textContent,/does nothing.*existing-command/i);
+  [...root.querySelectorAll('button')].find(b=>b.textContent==='Reset to Ctrl+Alt+D').click();assert.equal(h.values.size,0,'Reset refuses a taken default');assert.match(root.querySelector('[data-shortcut-status]').textContent,/existing-command/);
   chrome.window.document.querySelector('key').remove();h.window.document.querySelector('dialog').dispatchEvent(new h.window.Event('close'));assert.equal(root.querySelector('[role=status]:not([data-key-status]):not([data-text-size-status])').textContent,'');
 });
 
@@ -131,15 +137,15 @@ test('the actual Sine Configure class stays capped despite Sine viewport and int
   const unrelated=h.window.document.createElement('dialog');unrelated.className='sineItemPreferenceDialog';h.window.document.body.append(unrelated);assert.equal(h.window.getComputedStyle(unrelated).minWidth,'60vw');
 });
 
-test('typed popup size saves valid values while empty and out-of-range edits preserve the saved preference',async t=>{
+test('0.4.0: the text-size slider shows a live sample and saves when released',async t=>{
   const h=fixture();t.after(()=>h.dom.window.close());h.values.set('extension.define-word.text-size','20');h.addCard();
   const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());await tick();
-  const input=h.window.document.querySelector('input[type=number]');assert(input,'Configure needs a typed numeric size input');assert.equal(input.value,'20');
-  for(const value of ['', '9.9','32.1']){
-    input.value=value;input.dispatchEvent(new h.window.Event('change'));assert.equal(h.values.get('extension.define-word.text-size'),'20');assert.equal(input.getAttribute('aria-invalid'),'true');
-  }
-  input.value='15.5';input.dispatchEvent(new h.window.Event('change'));assert.equal(h.values.get('extension.define-word.text-size'),'15.5');assert.equal(input.getAttribute('aria-invalid'),'false');
-  h.values.set('extension.define-word.text-size','17');h.window.document.querySelector('dialog').setAttribute('open','');await tick();assert.equal(input.value,'17');
+  const input=h.window.document.querySelector('#dw-text-size'),sample=h.window.document.querySelector('.dw-size-sample'),value=h.window.document.querySelector('#dw-text-size-value');
+  assert.equal(input.type,'range');assert.equal(input.min,'10');assert.equal(input.max,'32');assert.equal(input.value,'20');assert.equal(sample.style.fontSize,'20px');assert.equal(value.textContent,'20 px');
+  input.value='14';input.dispatchEvent(new h.window.Event('input'));assert.equal(sample.style.fontSize,'14px','the sample follows while dragging');assert.equal(value.textContent,'14 px (default)');assert.equal(h.values.get('extension.define-word.text-size'),'20','nothing saves before release');
+  input.dispatchEvent(new h.window.Event('change'));assert.equal(h.values.get('extension.define-word.text-size'),'14');assert.equal(input.getAttribute('aria-invalid'),'false');
+  h.values.set('extension.define-word.text-size','17');h.window.document.querySelector('dialog').setAttribute('open','');await tick();assert.equal(input.value,'17');assert.equal(sample.style.fontSize,'17px');
+  h.values.set('extension.define-word.text-size','15.5');h.window.document.querySelector('dialog').dispatchEvent(new h.window.Event('close'));assert.equal(sample.style.fontSize,'15.5px','a saved half size shows exactly until the slider moves');assert.equal(h.values.get('extension.define-word.text-size'),'15.5','opening never rewrites it');
 });
 
 test('credential inputs suppress the native eye while retaining password masking and one accessible custom toggle',async t=>{
@@ -157,7 +163,15 @@ test('shortcut messages sit right under the shortcut buttons, before the API key
   const h=fixture();t.after(()=>h.dom.window.close());h.addCard();
   const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());
   const root=h.window.document.querySelector('[data-define-word-settings]'),status=root.querySelector('[data-shortcut-status]');
-  const shortcutRow=[...root.querySelectorAll('button')].find(b=>b.textContent==='Save shortcut').closest('.dw-setting-row');
+  const shortcutRow=[...root.querySelectorAll('button')].find(b=>b.textContent==='Record new shortcut').closest('.dw-setting-row');
   assert.equal(shortcutRow.nextElementSibling,status);
   assert(status.compareDocumentPosition(root.querySelector('#dw-key-mw-collegiate'))&h.window.Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+test("0.4.0: a conflict names the command the way Zen's menus do",t=>{
+  const h=fixture(),chrome=new JSDOM('<key id="key_fixture" key="H" modifiers="control,alt"></key><menuitem key="key_fixture" label="Fixture Command"></menuitem>');t.after(()=>{h.dom.window.close();chrome.window.close();});h.addCard();
+  const bridge=createSineSettingsBridge(h.window,{...h.options,browserWindow:()=>chrome.window});t.after(()=>bridge.destroy());
+  const root=h.window.document.querySelector('[data-define-word-settings]');[...root.querySelectorAll('button')].find(b=>b.textContent==='Record new shortcut').click();
+  root.querySelector('input[readonly]').dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'h',code:'KeyH',ctrlKey:true,altKey:true,bubbles:true}));
+  assert.match(root.querySelector('[data-shortcut-status]').textContent,/Zen already uses Ctrl\+Alt\+H for “Fixture Command”/);assert.equal(h.values.size,0);
 });
