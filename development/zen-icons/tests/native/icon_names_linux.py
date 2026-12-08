@@ -3,22 +3,22 @@ disposable Zen 1.25.1b with Sine on a private Xvfb screen.
 
 Checks, each asserted (exit 1 on any failure):
   - the tab picker's search shows the expected icon among its first Zen and Lucide
-    results (emoji come first in a tab's picker) for a handful of queries: an exact
+    results for a handful of queries: an exact
     name, an old name, another everyday name, a spelling variant;
   - Lucide's code and rss stay hidden; restored Lucide icons (heart, star, globe, earth,
     bolt, music, brush, gamepad-2) are listed and draw in the picker (ink in the tile);
   - Lucide's heart, put on a tab, is that tab's image (its display-lucide copy) and draws;
   - the Codex review's searches (8 Dec 2026): celebration, love, cash, sterling, telly,
     trash and right arrow signpost find their icon first (Lucide Trash second, after
-    Zen's; Zen's heart second for "love", after Clover, as in 0.4.2), "sterling" shows no punch emoji, "telly" no Tuvalu flag, "cash" no Bar
-    Chart, and "love" puts the heart emoji found through "heart" in an "Other Names"
-    group after the direct matches;
-  - the second review's (8 Dec 2026): "bin" lists the wastebasket emoji before Lucide's
-    Binary File; "copy" shows Zen's Overlapping Squares second, right after Lucide Copy,
-    and Copy's weaker copy-* icons under "Other: More Matches" after it; searching a
-    restored Lucide icon's name shows Zen's own version among the first 3 icons.
+    Zen's), "sterling" shows no punch emoji, "telly" no Tuvalu flag, "cash" no Bar
+    Chart; since 0.4.4 "love" shows Zen's heart first and each category under one
+    heading by its own name;
+  - the second review's (8 Dec 2026), as changed in 0.4.4: "bin" lists Zen's Trash
+    before the wastebasket emoji; "copy" shows Zen's Overlapping Squares second, right
+    after Lucide Copy, in Layout, before Other with Copy's weaker copy-* icons;
+    searching a restored Lucide icon's name shows Zen's own version among the first 3.
 
-Pictures go to <out>/ (picker-heart.png, picker-bin.png, picker-love-other-names.png,
+Pictures go to <out>/ (picker-heart.png, picker-bin.png, picker-love.png,
 tab-heart.png, restored.png).
 Run from a Linux/WSL checkout after publishing the build to zen-icons/ (numpy needed):
 
@@ -49,8 +49,8 @@ FIRST = {
     'mobile': ('lucide:smartphone', 3),
     'aeroplane': ('zen:airplane', 1),
     'celebration': ('zen:tada', 1),
-    # Second, as in 0.4.2: Clover's Nature group comes before Symbols.
-    'love': ('zen:heart', 2),
+    # 0.4.4: icons first on an equal match.
+    'love': ('zen:heart', 1),
     'cash': ('zen:coins', 1),
     'sterling': ('lucide:pound-sterling', 1),
     'telly': ('lucide:tv', 1),
@@ -69,7 +69,7 @@ FIRST = {
 }
 # query -> (a, b): a comes before b in the whole picker, emoji included
 BEFORE = {
-    'bin': ('emoji:u-1f5d1-fe0f', 'lucide:file-digit'),
+    'bin': ('zen:trash', 'emoji:u-1f5d1-fe0f'),
     'copy': ('zen:squares', 'lucide:copy-check'),
 }
 # query -> ids that must not be found at all (another meaning of a word)
@@ -151,32 +151,31 @@ def run(s, js, z, out):
       return {rect: T.rect(T.root())};''')
     s.grab(out / 'picker-heart.png', crop=rs.pad(r['rect']))
 
-    # "love": the emoji found only through "heart" come after the direct matches,
-    # under their category marked "Other Names".
+    # "love" (0.4.4): Zen's heart is the first tile, under Symbols, the first heading;
+    # each category has one heading, by its own name.
     r = js('''
       await T.search('love');
       const headers = [...T.root().querySelectorAll('.zen-icons-group-header')].map(h => h.textContent.trim());
-      const other = [...T.root().querySelectorAll('.zen-icons-group-header')].find(h => h.textContent.includes('Other Names'));
-      other?.scrollIntoView({block: 'center'}); await sleep(400);
-      return {headers, rect: T.rect(T.root())};''')
+      const first = T.root().querySelector('.zen-icons-result[data-icon-id]')?.dataset.iconId;
+      return {headers, first, rect: T.rect(T.root())};''')
     print(json.dumps(r, ensure_ascii=False), flush=True)
-    s.grab(out / 'picker-love-other-names.png', crop=rs.pad(r['rect']))
-    h = r['headers']
-    first_other = next((i for i, t in enumerate(h) if 'Other Names' in t), -1)
-    symbols = next((i for i, t in enumerate(h) if 'Symbols (' in t), -1)
-    check('"love": an "Other Names" group comes after the Symbols group with Zen\'s heart',
-          first_other > symbols >= 0, h)
+    s.grab(out / 'picker-love.png', crop=rs.pad(r['rect']))
+    names = [t.rsplit(' (', 1)[0] for t in r['headers']]
+    check('"love": Zen\'s heart first, under Symbols, the first heading',
+          r['first'] == 'zen:heart' and 'Symbols' in names[0], r)
+    check('"love": each category once, by its own name',
+          len(set(names)) == len(names) and not any(':' in n for n in names), names)
 
-    # "copy": Lucide Copy's group holds only the exact match; its weaker copy-*
-    # icons come after Zen's Overlapping Squares, under "Other: More Matches".
+    # "copy": Lucide Copy and Zen's Overlapping Squares share Layout (a twin takes its
+    # Zen icon's category, 0.4.4); Copy's weaker copy-* icons come after, under Other.
     r = js('''
       await T.search('copy');
       return [...T.root().querySelectorAll('.zen-icons-group-header')].map(h => h.textContent.trim());''')
     print(json.dumps(r, ensure_ascii=False), flush=True)
     layout = next((i for i, t in enumerate(r) if 'Layout (' in t), -1)
-    more = next((i for i, t in enumerate(r) if 'Other: More Matches' in t), -1)
-    check('"copy": "Other: More Matches" comes after the Layout group with Overlapping Squares',
-          more > layout >= 0, r)
+    other = next((i for i, t in enumerate(r) if 'Other (' in t), -1)
+    check('"copy": the Layout group with Lucide Copy and Overlapping Squares comes before Other',
+          other > layout >= 0, r)
     js('await T.closeMenus(); return true;')
 
     r = js('''

@@ -5675,7 +5675,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "lodging"
     ],
     "categories": [
-      "Travel"
+      "Home"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/bed.svg",
     "kind": "svg",
@@ -5688,7 +5688,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "bedroom",
       "rest",
       "lodging",
-      "travel"
+      "home"
     ]
   },
   {
@@ -7338,7 +7338,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "bookshelf"
     ],
     "categories": [
-      "Buildings"
+      "Reading"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/book.svg",
     "kind": "svg",
@@ -7374,8 +7374,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "documentation",
       "hardcover",
       "textbook",
-      "bookshelf",
-      "buildings"
+      "bookshelf"
     ]
   },
   {
@@ -8971,7 +8970,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "reading list"
     ],
     "categories": [
-      "Files"
+      "Reading"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/bookmark.svg",
     "kind": "svg",
@@ -8993,8 +8992,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "favourite",
       "ribbon",
       "reading",
-      "list",
-      "files"
+      "list"
     ]
   },
   {
@@ -9910,7 +9908,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "workbag"
     ],
     "categories": [
-      "Files"
+      "Work"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/briefcase.svg",
     "kind": "svg",
@@ -9922,8 +9920,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "baggage",
       "folder",
       "attache",
-      "workbag",
-      "files"
+      "workbag"
     ]
   },
   {
@@ -9942,7 +9939,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "office"
     ],
     "categories": [
-      "Files"
+      "Work"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/briefcase-business.svg",
     "kind": "svg",
@@ -9957,8 +9954,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "portfolio",
       "attache",
       "satchel",
-      "office",
-      "files"
+      "office"
     ]
   },
   {
@@ -16769,7 +16765,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "schedule"
     ],
     "categories": [
-      "Notifications"
+      "Time"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/clock.svg",
     "kind": "svg",
@@ -16781,8 +16777,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "alarm",
       "analog",
       "analogue",
-      "schedule",
-      "notifications"
+      "schedule"
     ]
   },
   {
@@ -19026,7 +19021,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "replicate"
     ],
     "categories": [
-      "Other"
+      "Layout"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/copy.svg",
     "kind": "svg",
@@ -19038,7 +19033,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "multiple",
       "clipboard",
       "replicate",
-      "other"
+      "layout"
     ]
   },
   {
@@ -21766,7 +21761,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "humidity"
     ],
     "categories": [
-      "Weather"
+      "Nature"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/droplet.svg",
     "kind": "svg",
@@ -21783,7 +21778,8 @@ export const LUCIDE_ICONS = Object.freeze([
       "bead",
       "globule",
       "rain",
-      "humidity"
+      "humidity",
+      "nature"
     ]
   },
   {
@@ -22211,7 +22207,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "yolk"
     ],
     "categories": [
-      "Animals"
+      "Food & Drink"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/egg.svg",
     "kind": "svg",
@@ -22233,7 +22229,8 @@ export const LUCIDE_ICONS = Object.freeze([
       "easter",
       "white",
       "yolk",
-      "animals"
+      "food",
+      "drink"
     ]
   },
   {
@@ -22837,7 +22834,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "unhide"
     ],
     "categories": [
-      "Time"
+      "Design"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/eye.svg",
     "kind": "svg",
@@ -22858,7 +22855,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "read",
       "inspect",
       "unhide",
-      "time"
+      "design"
     ]
   },
   {
@@ -25791,7 +25788,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "hot"
     ],
     "categories": [
-      "Other"
+      "Nature"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/flame.svg",
     "kind": "svg",
@@ -25816,7 +25813,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "emergency",
       "trending",
       "hot",
-      "other"
+      "nature"
     ]
   },
   {
@@ -27788,7 +27785,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "gaming"
     ],
     "categories": [
-      "Other"
+      "Entertainment"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/gamepad.svg",
     "kind": "svg",
@@ -27798,7 +27795,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "console",
       "controller",
       "gaming",
-      "other"
+      "entertainment"
     ]
   },
   {
@@ -27814,7 +27811,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "gaming"
     ],
     "categories": [
-      "Other"
+      "Entertainment"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/gamepad-2.svg",
     "kind": "svg",
@@ -27827,7 +27824,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "console",
       "controller",
       "gaming",
-      "other"
+      "entertainment"
     ],
     "formerNames": [
       "gamepad 2"
@@ -30605,7 +30602,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "favourite"
     ],
     "categories": [
-      "Other"
+      "Symbols"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/heart.svg",
     "kind": "svg",
@@ -30620,7 +30617,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "cards",
       "favorite",
       "favourite",
-      "other"
+      "symbols"
     ]
   },
   {
@@ -31494,7 +31491,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "graphic"
     ],
     "categories": [
-      "Photography"
+      "Media"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/image.svg",
     "kind": "svg",
@@ -31505,7 +31502,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "photo",
       "illustration",
       "graphic",
-      "photography"
+      "media"
     ]
   },
   {
@@ -33015,7 +33012,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "overlap"
     ],
     "categories": [
-      "Other"
+      "Design"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/layers.svg",
     "kind": "svg",
@@ -33030,7 +33027,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "copies",
       "copy",
       "overlap",
-      "other"
+      "design"
     ]
   },
   {
@@ -39576,7 +39573,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "dark mode"
     ],
     "categories": [
-      "Other"
+      "Weather"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/moon.svg",
     "kind": "svg",
@@ -39588,7 +39585,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "crescent",
       "sleep",
       "mode",
-      "other"
+      "weather"
     ]
   },
   {
@@ -40630,7 +40627,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "quavers"
     ],
     "categories": [
-      "Media"
+      "Entertainment"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/music.svg",
     "kind": "svg",
@@ -40644,7 +40641,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "sheet",
       "rhythm",
       "quavers",
-      "media"
+      "entertainment"
     ],
     "formerNames": [
       "music"
@@ -40665,7 +40662,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "rhythm"
     ],
     "categories": [
-      "Media"
+      "Entertainment"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/music-2.svg",
     "kind": "svg",
@@ -40680,7 +40677,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "eighth",
       "sheet",
       "rhythm",
-      "media"
+      "entertainment"
     ],
     "formerNames": [
       "music 2"
@@ -44787,7 +44784,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "aviation"
     ],
     "categories": [
-      "Transportation"
+      "Travel"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/plane.svg",
     "kind": "svg",
@@ -44799,7 +44796,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "aeroplane",
       "flight",
       "aviation",
-      "transportation"
+      "travel"
     ]
   },
   {
@@ -45722,7 +45719,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "extension"
     ],
     "categories": [
-      "Other"
+      "Development"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/puzzle.svg",
     "kind": "svg",
@@ -45738,7 +45735,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "on",
       "plugin",
       "extension",
-      "other"
+      "development"
     ]
   },
   {
@@ -45933,7 +45930,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "ionizing"
     ],
     "categories": [
-      "Other"
+      "Science"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/radiation.svg",
     "kind": "svg",
@@ -45952,7 +45949,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "trefoil",
       "ionising",
       "ionizing",
-      "other"
+      "science"
     ]
   },
   {
@@ -47741,7 +47738,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "liftoff"
     ],
     "categories": [
-      "Other"
+      "Science"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/rocket.svg",
     "kind": "svg",
@@ -47757,7 +47754,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "spaceship",
       "startup",
       "liftoff",
-      "other"
+      "science"
     ]
   },
   {
@@ -53452,7 +53449,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "poison"
     ],
     "categories": [
-      "Other"
+      "Symbols"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/skull.svg",
     "kind": "svg",
@@ -53466,7 +53463,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "cranium",
       "pirate",
       "poison",
-      "other"
+      "symbols"
     ]
   },
   {
@@ -54568,7 +54565,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "box"
     ],
     "categories": [
-      "Media"
+      "Shapes"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/square.svg",
     "kind": "svg",
@@ -54586,7 +54583,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "shape",
       "outline",
       "box",
-      "media"
+      "shapes"
     ]
   },
   {
@@ -55404,7 +55401,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "checkmark"
     ],
     "categories": [
-      "Shapes"
+      "Symbols"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/square-check.svg",
     "kind": "svg",
@@ -55419,7 +55416,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "task",
       "checkbox",
       "checkmark",
-      "shapes"
+      "symbols"
     ]
   },
   {
@@ -57710,7 +57707,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "favourite"
     ],
     "categories": [
-      "Other"
+      "Symbols"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/star.svg",
     "kind": "svg",
@@ -57723,7 +57720,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "review",
       "rating",
       "favourite",
-      "other"
+      "symbols"
     ]
   },
   {
@@ -62414,7 +62411,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "hazard"
     ],
     "categories": [
-      "Notifications"
+      "Symbols"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/triangle-alert.svg",
     "kind": "svg",
@@ -62429,7 +62426,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "linter",
       "caution",
       "hazard",
-      "notifications"
+      "symbols"
     ]
   },
   {
@@ -65028,7 +65025,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "visibility"
     ],
     "categories": [
-      "Other"
+      "Design"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/view.svg",
     "kind": "svg",
@@ -65040,7 +65037,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "preview",
       "viewfinder",
       "visibility",
-      "other"
+      "design"
     ]
   },
   {
@@ -66898,7 +66895,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "fast"
     ],
     "categories": [
-      "Photography"
+      "Weather"
     ],
     "source": "chrome://browser/skin/zen-icons/lucide/zap.svg",
     "kind": "svg",
@@ -66915,7 +66912,7 @@ export const LUCIDE_ICONS = Object.freeze([
       "quick",
       "thunderbolt",
       "fast",
-      "photography"
+      "weather"
     ],
     "formerNames": [
       "zap"

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createIconRecord } from "../../src/zen/common/emojis/ZenIconRegistry.mjs";
+import { createIconRecord, searchIconRecords } from "../../src/zen/common/emojis/ZenIconRegistry.mjs";
 import { reconcileNativeIcons } from "../../src/zen-icons-sine/native-reconciler.mjs";
 
 const KNOWN = createIconRecord({
@@ -44,4 +44,26 @@ test("ignores empty and malformed live values without changing the catalog", () 
 
   assert.deepEqual(result.records, [KNOWN]);
   assert.deepEqual(result.unknownValues, []);
+});
+
+test("an unknown native icon is found by its file name, not by words in its folders (0.4.4)", () => {
+  const unknown = "chrome://browser/skin/zen-icons/selectable/new-thing.svg";
+  const { records } = reconcileNativeIcons([KNOWN], [unknown]);
+  const found = (query) => searchIconRecords(records, query).some((record) => record.source === unknown);
+  assert.equal(found("new thing"), true);
+  assert.equal(found("thing"), true);
+  for (const query of ["browser", "selectable", "svg", "skin", "chrome"]) {
+    assert.equal(found(query), false, `"${query}" must not find it`);
+  }
+});
+
+test("equal custom pictures sort by their raw id, whatever the language's collation (0.4.4)", () => {
+  const picture = (path, order) => createIconRecord({
+    id: `custom:${path}`, provider: "custom", name: "Star", pack: path.split("/")[0], path,
+    source: `file:///${path}`, kind: "image", order,
+  });
+  const a = picture("Neg-atives/star.png", 0);
+  const b = picture("Negatives/star.png", 1);
+  const ids = (list) => searchIconRecords(list, "star").map((record) => record.id);
+  assert.deepEqual(ids([a, b]), ids([b, a]));
 });
