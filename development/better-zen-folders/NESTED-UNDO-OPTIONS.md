@@ -29,6 +29,21 @@ its proof, ship E.
 
 ## Result: C built and proven (0.3.36, `bzf/nested-undo-v3`, on 0.3.35)
 
+### Revision 4 (after Codex held `3bcd986`): fall back when anything is unusual
+
+- **Two undos of the same folder build nothing.** The step falls back to 0.3.35's
+  result when another native group with the folder's id is open in any window (when
+  the group appears or when the step runs), when another record seen when it appeared
+  has gone, or when another tab opened in the step names the folder. The exception
+  for another record's own tabs is gone. `3bcd986` rebuilt one tree and left empty Sub
+  and Deep shells in the first window (`twoundo`). Unit tests fail on `3bcd986`.
+- **A copy can't stand in for a tab that lost both values.** Any other tab opened in
+  the step with the page of a recorded tab stops it (unit test failing on `3bcd986`;
+  natively `substitute`).
+- **An unload mid-build leaves no empty folders.** Folders a path built are registered
+  for rollback before the cancellation check (unit test failing on `3bcd986`).
+- README: "the last tab Zen kept", matching the delete question.
+
 ### Revision 3 (after Codex held `8411f55`)
 
 - **A copy can't stand in for a recorded tab.** Each record entry now pairs with one

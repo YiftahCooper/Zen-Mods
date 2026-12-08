@@ -7223,6 +7223,21 @@ function browserClosedGroupRecords(host, id) {
     })));
 }
 
+// Other native (not folder) tab groups with this group's id, in any open
+// window: another undo of the same folder under way.
+export function browserOtherNativeGroupCount(host, group) {
+  const id = group?.id;
+  if (!isNonEmptyString(id)) return 1;
+  let count = 0;
+  for (const win of host.Services?.wm?.getEnumerator?.("navigator:browser") ?? [host]) {
+    if (win?.closed === true) continue;
+    for (const other of win?.gBrowser?.tabGroups ?? []) {
+      if (other !== group && other?.id === id && other?.isZenFolder !== true) count++;
+    }
+  }
+  return count;
+}
+
 // The page SessionStore holds for a reopened (still unloaded) tab.
 function browserRestoredTabUrl(host, tab) {
   const raw = host.SessionStore?.getTabState?.(tab);
@@ -7649,17 +7664,25 @@ export class FolderRestoreManager {
   // any doubt returns [], which leaves every subfolder tab loose as before.
   nestedRestoreEntries(state, group, entries, validationOptions) {
     const records = state?.closedRecords;
-    if (!Array.isArray(records)) return [];
+    // Another undo of the same folder, in any window, around this step: fall
+    // back. Its group was already open when this one appeared ...
+    if (!Array.isArray(records) || state.peerGroupsAtCreate !== 0) return [];
     // Each synced window records its own copy under the same id, each copy with
     // its own deletion's tokens: exactly one record must match.
     let found = null;
     for (const record of records) {
-      const match = this.nestedRestoreMatch(state, group, entries, record, records, validationOptions);
+      const match = this.nestedRestoreMatch(state, group, entries, record, validationOptions);
       if (!match) continue;
       if (found) return [];
-      found = match;
+      found = { ...match, record };
     }
     if (!found) return [];
+    // ... or it opened since, or it took another record seen then.
+    if (this.adapters.countOtherNativeGroups(group) !== 0) return [];
+    const now = this.adapters.readClosedGroupRecords(group);
+    if (!Array.isArray(now)) return [];
+    const left = new Set(now.map(record => JSON.stringify(record)));
+    if (records.some(record => record !== found.record && !left.has(JSON.stringify(record)))) return [];
     state.deletionTokenTabs = found.tabs;
     state.deletionNonce = found.nonce;
     return found.nested;
@@ -7667,7 +7690,7 @@ export class FolderRestoreManager {
 
   // One closed record against the tabs opened in this step: its subfolder
   // entries, nonce and tabs if everything matches, else null.
-  nestedRestoreMatch(state, group, entries, expected, records, validationOptions) {
+  nestedRestoreMatch(state, group, entries, expected, validationOptions) {
     const opened = state?.openedWith;
     const urlOf = this.adapters.getRestoredTabUrl;
     if (!(opened instanceof Set) || !Array.isArray(expected) || expected.length === 0
@@ -7706,20 +7729,15 @@ export class FolderRestoreManager {
       if (tabs.has(tab)) continue;
       if (expectedByToken.has(store.getCustomTabValue(tab, DELETION_KEY))) return null;
     }
-    // Any other tab opened in this step with a note naming this folder must be
-    // another record's own tab (another undo of the same id in the same step);
-    // one without a token, or with an unknown one, could be a recorded tab whose
-    // token went elsewhere.
+    // No other tab opened in this step has a note naming this folder or the page
+    // of one of the record's tabs: it could be a recorded tab that lost its
+    // values while a copy took them, or another undo of the same folder.
     const quotedId = JSON.stringify(id);
+    const recordedPages = new Set(expected.map(item => item.url));
     for (const tab of opened) {
       if (tabs.has(tab)) continue;
       const raw = store.getCustomTabValue(tab, RESTORE_KEY);
-      if (typeof raw !== "string" || !raw.includes(quotedId)) continue;
-      const token = store.getCustomTabValue(tab, DELETION_KEY);
-      const known = typeof token === "string" && !token.startsWith(`${nonce}:`) && records.some(record =>
-        record !== expected && Array.isArray(record)
-        && record.some(item => item?.token === token && item.note === raw));
-      if (!known) return null;
+      if ((typeof raw === "string" && raw.includes(quotedId)) || recordedPages.has(urlOf(tab))) return null;
     }
     const pathTo = record => {
       const index = record.folders.findIndex(folder => folder.id === id);
@@ -7842,9 +7860,22 @@ export class FolderRestoreManager {
     state.openedWith = this.openedTabs;
     // Firefox forgets the closed group only after this step, so its record of
     // which tabs it is reopening can still be read (a copy; nothing is written).
+    // Other native groups with this id, in any window, mean another undo of the
+    // same folder is under way.
     state.closedRecords = null;
-    if (state.openedWith && typeof this.adapters.readClosedGroupRecords === "function") {
-      try { state.closedRecords = this.adapters.readClosedGroupRecords(group); } catch (error) { this.reportError(error); }
+    state.peerGroupsAtCreate = null;
+    if (
+      state.openedWith
+      && typeof this.adapters.readClosedGroupRecords === "function"
+      && typeof this.adapters.countOtherNativeGroups === "function"
+    ) {
+      try {
+        state.closedRecords = this.adapters.readClosedGroupRecords(group);
+        state.peerGroupsAtCreate = this.adapters.countOtherNativeGroups(group);
+      } catch (error) {
+        state.closedRecords = null;
+        this.reportError(error);
+      }
     }
     const boundaryError = this.nativeGroupRestoreBoundaryError();
     if (boundaryError) {
@@ -8128,10 +8159,13 @@ export class FolderRestoreManager {
           resolvedFolders,
           holdPopulation: folder => this.adapters.populationRegistry?.hold(folder),
         });
-        if (ensured.cancelled || isCancelled()) throw RESTORE_TAB_CANCELLED;
-        if (!ensured.leaf) throw new Error("unable to reconstruct native group folder path");
+        // Register what this path created before any cancellation check, so
+        // the rollback below removes it (an unload here must not leave empty
+        // folders behind).
         created.push(...ensured.created);
         populationReleases.push(...ensured.populationReleases);
+        if (ensured.cancelled || isCancelled()) throw RESTORE_TAB_CANCELLED;
+        if (!ensured.leaf) throw new Error("unable to reconstruct native group folder path");
         collapseSnapshots.push(...snapshotRestoreCollapseStates(record, ensured));
         ensuredPaths.set(pathKey, ensured);
       }
@@ -12192,6 +12226,7 @@ export function createBrowserRestoreAdapters(
     queueMicrotask: callback => host.queueMicrotask(callback),
     newDeletionNonce: () => host.crypto.randomUUID(),
     readClosedGroupRecords: group => browserClosedGroupRecords(host, group?.id),
+    countOtherNativeGroups: group => browserOtherNativeGroupCount(host, group),
     getRestoredTabUrl: tab => browserRestoredTabUrl(host, tab),
     tabContainer: () => host.gBrowser?.tabContainer ?? null,
     listTabs: () => Array.from(host.gBrowser?.tabs ?? []),

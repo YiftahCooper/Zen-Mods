@@ -733,12 +733,16 @@ keys (0.3.32, December 2026):
   tokens, and exactly one must match). `restoreNativeGroupTransaction` then
   adds, via `nestedRestoreEntries`/`nestedRestoreMatch`, the recorded subfolder
   tabs, if and only if each record entry pairs with one opened tab by token,
-  note and page, no other tab in the window carries a recorded token, every
-  other opened tab whose note names the folder is another record's own tab, and
-  the group's own tabs are exactly the recorded direct ones; the existing
-  per-path rebuild (`ensureFolderPath`) recreates the subfolders. Otherwise every
-  subfolder tab stays loose (the 0.3.35 result). The matched tabs' tokens are
-  removed when the step settles.
+  note and page, no other tab in the window carries a recorded token, no other
+  opened tab has a note naming the folder or a recorded page, the group's own
+  tabs are exactly the recorded direct ones, and no other undo of the same folder
+  is under way (`browserOtherNativeGroupCount`: no other native group with that
+  id in any open window, read at `TabGroupCreate` and again in the step; every
+  other record read at `TabGroupCreate` is still there); the existing per-path
+  rebuild (`ensureFolderPath`) recreates the subfolders, each registered for
+  rollback before the step checks for cancellation. Otherwise every subfolder
+  tab stays loose (the 0.3.35 result). The matched tabs' tokens are removed when
+  the step settles.
   The group's own last tab still moves last, so the native group's removal is
   awaited as before. Firefox's records are compared with `main`'s by
   `tools/nested_undo_native.py records-*`.

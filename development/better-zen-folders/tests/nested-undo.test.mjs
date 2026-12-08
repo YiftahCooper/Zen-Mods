@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  browserOtherNativeGroupCount,
   browserOtherSynchronizedWindowCount,
   canonicalizeFolderSnapshotsById,
   folderDeletionQuestion,
@@ -253,12 +254,13 @@ test("0.3.36: a tab of this deletion reopened on its own earlier doesn't stop th
   assert.deepEqual(looseIds(fixture), ["loose-3"]);
 });
 
-test("0.3.36: two undos of the same folder id in one step don't erase each other's tokens (Codex, 8411f55)", async () => {
+test("0.3.36: two undos of the same folder id in one step build nothing and keep every token (Codex, 8411f55 and 3bcd986)", async () => {
   // loose-3 and loose-4 belong to a second record with the same id (another
   // window's copy, undone in the same step): its own deletion and tokens.
+  // 8411f55 erased its tokens; 3bcd986 still rebuilt Sub from this record.
   const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 4 });
   const store = fixture.adapters.sessionStore;
-  const [, , third, fourth] = fixture.looseTabs;
+  const [first, , third, fourth] = fixture.looseTabs;
   fixture.tokens.set(third, "deletion-nonce-2:0");
   fixture.tokens.set(fourth, "deletion-nonce-2:1");
   fixture.closedRecord(list => list.slice(0, 4));
@@ -267,11 +269,10 @@ test("0.3.36: two undos of the same folder id in one step don't erase each other
     note: store.getCustomTabValue(tab, "betterZenFolders.restore.v1"), token: `deletion-nonce-2:${index}`,
   }))]);
   await undoStep(fixture);
-  assert.deepEqual(subTabIds(fixture), ["loose-1", "loose-2"]);
-  assert.deepEqual(looseIds(fixture), ["loose-3", "loose-4"]);
+  assertAllLoose(fixture, "two undos", ["loose-1", "loose-2", "loose-3", "loose-4"]);
   assert.equal(fixture.tokens.get(third), "deletion-nonce-2:0", "the second undo's tokens are left alone");
   assert.equal(fixture.tokens.get(fourth), "deletion-nonce-2:1");
-  assert.equal(fixture.tokens.has(fixture.looseTabs[0]), false, "this undo's own tokens are removed");
+  assert.equal(fixture.tokens.get(first), "deletion-nonce-1:2", "a refused step keeps its own tokens too");
 });
 
 test("0.3.36: a stranger carrying this deletion's token stops the whole step", async () => {
@@ -548,4 +549,92 @@ test("0.3.36: other synced windows are counted without SessionStore's window mar
   assert.equal(browserOtherSynchronizedWindowCount(host), 1);
   host.Services.wm.getEnumerator = () => { throw new Error("gone"); };
   assert.equal(browserOtherSynchronizedWindowCount(host), 1);
+});
+
+// --- Revision 4 (Codex held 3bcd986).
+
+test("0.3.36: an unload just after the subfolder is built leaves no empty folders", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  const place = fixture.adapters.placeFolder;
+  fixture.adapters.placeFolder = (folder, parent, placement) => {
+    place(folder, parent, placement);
+    // The mod unloads in the gap after the subfolder's path is complete.
+    if (folder.id === "folder-sub") queueMicrotask(() => fixture.manager.destroy());
+  };
+  await undoStep(fixture);
+  assert.deepEqual(fixture.realFolderIds(), [], "every folder the step built is removed");
+  assert.deepEqual(fixture.nativeTabIds(), ["restored-1", "restored-2"]);
+  assert.deepEqual(looseIds(fixture), ["loose-1", "loose-2"]);
+});
+
+test("0.3.36: a copy never stands in for a recorded tab that lost both its values (Codex, 3bcd986)", async () => {
+  // loose-2 (B) lost its token and note; loose-3 (L), opened in the same step,
+  // carries B's token, note and page. 3bcd986 moved L into Sub and left B loose.
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 3 });
+  const [, real, copy] = fixture.looseTabs;
+  const store = fixture.adapters.sessionStore;
+  const token = fixture.tokens.get(real);
+  const note = store.getCustomTabValue(real, "betterZenFolders.restore.v1");
+  fixture.closedRecord(list => list.slice(0, -1).map((item, index) => index === 3 ? { ...item, token, note } : item));
+  fixture.tokens.set(copy, token);
+  store.setCustomTabValue(copy, "betterZenFolders.restore.v1", note);
+  fixture.urls.set(copy, "https://example.test/loose-2");
+  fixture.tokens.delete(real);
+  store.deleteCustomTabValue(real, "betterZenFolders.restore.v1");
+  await undoStep(fixture);
+  assertAllLoose(fixture, "both values lost", ["loose-1", "loose-2", "loose-3"]);
+});
+
+test("0.3.36: another undo of the same folder in any window builds nothing (Codex, 3bcd986)", async () => {
+  // 3bcd986 rebuilt Sub and Deep in one window while the other window's undo
+  // of the same folder ran, leaving empty copies.
+  const cases = {
+    "its group was already open (and gone by the move)": fixture => {
+      let calls = 0;
+      fixture.otherNativeGroups(() => (calls++ === 0 ? 1 : 0));
+    },
+    "its group opened after this one": fixture => {
+      let calls = 0;
+      fixture.otherNativeGroups(() => (calls++ === 0 ? 0 : 1));
+    },
+    "it took another record seen when this group opened": fixture => {
+      const store = fixture.adapters.sessionStore;
+      const peer = [{ groupId: "folder-project", url: "https://example.test/peer",
+        note: store.getCustomTabValue(fixture.tabs[0], "betterZenFolders.restore.v1"), token: "deletion-nonce-2:0" }];
+      fixture.otherRecords([peer]);
+      const read = fixture.adapters.readClosedGroupRecords;
+      let calls = 0;
+      fixture.adapters.readClosedGroupRecords = group => {
+        const list = read(group);
+        return calls++ === 0 ? list : list.filter(record => record !== peer);
+      };
+    },
+  };
+  for (const [label, change] of Object.entries(cases)) {
+    const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+    change(fixture);
+    await undoStep(fixture);
+    assertAllLoose(fixture, label);
+    assert.equal(fixture.tokens.get(fixture.looseTabs[0]), "deletion-nonce-1:2", `${label}: tokens kept`);
+  }
+});
+
+test("0.3.36: with no peer-group check available nothing is built", async () => {
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  delete fixture.adapters.countOtherNativeGroups;
+  await undoStep(fixture);
+  assertAllLoose(fixture, "no check");
+});
+
+test("0.3.36: other native groups with the folder's id are counted in every open window", () => {
+  const group = { id: "outer" };
+  const host = { gBrowser: { tabGroups: [group, { id: "outer", isZenFolder: true }, { id: "other" }] } };
+  const peer = { gBrowser: { tabGroups: [{ id: "outer" }, { id: "outer", isZenFolder: true }] } };
+  const closed = { closed: true, gBrowser: { tabGroups: [{ id: "outer" }] } };
+  assert.equal(browserOtherNativeGroupCount(host, group), 0, "no window list: this window only");
+  host.Services = { wm: { getEnumerator: () => [host, peer, closed][Symbol.iterator]() } };
+  assert.equal(browserOtherNativeGroupCount(host, group), 1, "folders and closed windows don't count");
+  host.gBrowser.tabGroups.push({ id: "outer" });
+  assert.equal(browserOtherNativeGroupCount(host, group), 2);
+  assert.equal(browserOtherNativeGroupCount(host, { id: "" }), 1, "no id: treated as a peer");
 });

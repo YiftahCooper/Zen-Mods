@@ -1268,7 +1268,8 @@ export function makeLazyDeletedGroupRestoreFixture({
   // them, every tab carries a deletion token and Firefox's closed record is
   // readable (built from the tabs' current values when the group appears;
   // `closedRecord(edit)` may change it, null for none; `otherRecords(list)`
-  // adds records another synced window made under the same id).
+  // adds records another synced window made under the same id;
+  // `otherNativeGroups(fn)` counts other native groups with the group's id).
   looseNested = 0,
 } = {}) {
   const deferred = [];
@@ -1280,6 +1281,7 @@ export function makeLazyDeletedGroupRestoreFixture({
   const urls = new Map();
   let editClosedRecord = list => list;
   let otherRecords = [];
+  let otherNativeGroups = () => 0;
   const validRestoreValues = new Map();
   const workspaceItems = [];
   const providerStartSnapshots = [];
@@ -1596,6 +1598,7 @@ export function makeLazyDeletedGroupRestoreFixture({
         })));
         return [...(own ? [own] : []), ...otherRecords];
       },
+      countOtherNativeGroups: group => otherNativeGroups(group),
     } : {}),
     providerValidators: liveFolder ? { rss: validateLiveProviderState } : {},
     validateMissingLiveFolder: snapshot => liveFolder
@@ -1807,6 +1810,7 @@ export function makeLazyDeletedGroupRestoreFixture({
     urls,
     closedRecord(edit) { editClosedRecord = edit; },
     otherRecords(list) { otherRecords = list; },
+    otherNativeGroups(count) { otherNativeGroups = count; },
     errors,
     liveManager,
     providerStartSnapshots,

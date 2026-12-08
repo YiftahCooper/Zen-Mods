@@ -171,7 +171,8 @@ back in one step, right after you delete it: in the same place, with its colour,
 icon, tabs, subfolders and Sticky choices. It can't bring back an empty folder, an
 empty subfolder or new tabs that never had a page.
 
-If the folder's last tab is inside a subfolder, Ctrl+Shift+T brings back nothing.
+If the last tab Zen kept from the folder is inside a subfolder, Ctrl+Shift+T brings
+back nothing (Zen doesn't keep new tabs that never had a page).
 Open Zen's menu, then **History** › **Recently Closed Tabs**, point at the folder's
 name and choose **Reopen tab group**. The question tells you when to do this.
 

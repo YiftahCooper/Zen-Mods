@@ -36,16 +36,20 @@ testing. Publication, source checks, native checks and user acceptance are disti
     reopened on its own earlier keeps its token, but Firefox took it out of the record;
     other windows are left out: Zen's sync keeps copies of the same tabs there, and
     they can't be moved by this step anyway);
-  - any other tab opened in the step whose note names the folder must be another
-    record's own tab with the same id (two undos in one step); one without a token,
-    or with an unknown one, could be a recorded tab whose token went elsewhere, so it
-    stops the step (Codex's substitution case, and a separate restore in the same
-    call);
+  - no other tab opened in the step has a note naming the folder or the page of a
+    recorded tab: it could be a recorded tab that lost its values while a copy took
+    them (Codex's substitution cases, including a tab that lost both), a separate
+    restore in the same call, or another undo of the same folder;
+  - no other undo of the same folder is under way in any window: no other native
+    (not folder) group with that id in any open window, when the group appears or
+    when the step runs, and every other record seen when it appeared is still there;
   - the recorded tabs filed under the group are exactly the group's own tabs, and each
     subfolder tab's note places it below the group, at its recorded direct folder.
   All or none: anything else (a recorded tab without a note, no matching record or two
   matching, a loaded, grouped, split or duplicate tab, a live subfolder, disagreeing
-  notes) leaves every subfolder tab loose, as in 0.3.35.
+  notes) leaves every subfolder tab loose and builds no subfolder, as in 0.3.35. If
+  the mod unloads while it builds the subfolders, every folder the step built is
+  removed (they are registered for removal before the step checks for an unload).
 - Why this design, and what was tried before (the 0.3.34 collector override, held
   after three Codex rounds; the v3 first draft, which took every tab opened in the
   step): `NESTED-UNDO-OPTIONS.md`.
@@ -88,9 +92,10 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - **Two undos of the same id in one call** (`twoundo`, two synced windows, each undoing
   its own record; the test first forgets the empty echo records, on which Firefox's
   `undoCloseTabGroup` throws with or without the mod): both versions end with each tab
-  twice, as each window's record holds its own copies. 0.3.36 rebuilt one of the two
-  trees and left the other's subfolder tabs loose; 0.3.35 left both loose. 0.3.36 also
-  left empty Sub and Deep shells in the first window (0.3.35: empty Outer shells only).
+  twice, as each window's record holds its own copies. 0.3.35 leaves every subfolder
+  tab loose. The 3bcd986 build rebuilt one of the two trees and left empty Sub and Deep
+  shells in the first window (0.3.35: empty Outer shells only); since revision 4 a
+  second undo of the same folder makes both steps fall back to 0.3.35's result.
 - **Left as it was (pre-existing since 0.3.19):** `browserSynchronizedWindows`
   requires `__SSi`, which Zen 1.25 windows don't have, so it only ever returns the
   current window. The saved address of a folder tab is not affected: it goes through
