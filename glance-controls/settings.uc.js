@@ -5,6 +5,9 @@
 (() => {
   const INSTANCE = '__glanceControlsSettings';
   try { window[INSTANCE]?.(); } catch (e) { console.error('[Glance Controls]', e); }
+  // This copy of the script (Sine can load it twice, Sine #790): it changes and removes
+  // only what carries this token.
+  const owner = {};
   if (window.gBrowser) return;   // this file is for the settings page only
 
   const P = Services.prefs;
@@ -32,18 +35,27 @@
     scale: { row: 'glance-position-scale', label: 'Size', min: 0.25, max: 3, step: 0.05, fallback: 1,
       text: v => v === 1 ? '100% (Zen\'s size)' : `${Math.round(v * 100)}%` },
   };
-  // Same reading as chrome.css, where Sine's value lands in a <number> property: a plain
-  // CSS number (37.5, .5, +2, 1e1) counts, anything else ("37.5px", "abc", "") is the
-  // default; out of range is held to the range.
+  // Read the saved text as chrome.css does: Sine puts it into a registered <number>
+  // property. This page registers the same kind of property (in CSS below) and lets the
+  // browser read the text there, on a hidden probe in the drawing, so "calc(25 + 25)" is
+  // 50 and "37.5px" or "abc" is the default, exactly as in Zen; out of range is held to the
+  // range, as chrome.css's clamp() does. Without the probe the text must be a plain number.
   const CSS_NUMBER = /^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/;
   function parse(text, s) {
     const t = String(text).trim();
     const n = CSS_NUMBER.test(t) ? Number(t) : NaN;
     return Number.isFinite(n) ? Math.min(s.max, Math.max(s.min, n)) : s.fallback;
   }
+  function resolve(key, text) {
+    const probe = mounted?.probe;
+    if (!probe?.isConnected) return text;
+    const name = `--glance-controls-${key}`;
+    probe.style.setProperty(name, text);
+    return getComputedStyle(probe).getPropertyValue(name) || text;
+  }
   function value(key) {
     const pref = `glance.position.${key}`;
-    return parse(P.getPrefType(pref) === P.PREF_STRING ? P.getStringPref(pref) : '', SLIDERS[key]);
+    return parse(resolve(key, P.getPrefType(pref) === P.PREF_STRING ? P.getStringPref(pref) : ''), SLIDERS[key]);
   }
   const live = {};   // slider values while dragging, before Sine saves them
 
@@ -55,6 +67,8 @@
   }
 
   const CSS = `
+    @property --glance-controls-percent { syntax: "<number>"; inherits: false; initial-value: 0; }
+    @property --glance-controls-scale { syntax: "<number>"; inherits: false; initial-value: 1; }
     .glance-controls-slider { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
     .glance-controls-slider input[type="range"] { width: 180px; margin: 0; accent-color: var(--zen-primary-color, AccentColor); }
     .glance-controls-slider output { min-width: 8.5em; text-align: end; font-variant-numeric: tabular-nums; }
@@ -99,15 +113,17 @@
   }
 
   // ---------- one session while the drawing is on screen ----------
-  // Everything that follows the browser window runs only while this mod's settings dialog
-  // is open with the drawing in it: listeners on the browser window, an observer on its
-  // root, preference observers, queued frames and timers. They all go into one list, and
-  // stop() empties it. Each start has its own generation; a callback queued by an older
-  // one does nothing. Opening the dialog starts a session and draws from scratch, which
-  // also catches anything that changed while it was closed (Glance Bubbles turned off).
-  function createSession({ prefs, rootAttributes, draw, onError }) {
+  // Everything that follows the browser window (listeners on it, an observer on its root,
+  // preference observers, queued frames) belongs to one session. A session is alive only
+  // while all three hold: the settings dialog is in the page, it is open, and the browser
+  // window is not closed. Every callback checks that first; when it fails, the session
+  // stops there and then, and stop() removes everything at once. A callback from an
+  // earlier session does nothing. Opening the dialog starts a session that draws from
+  // scratch, which also catches what changed while it was closed. This block is the same
+  // in Glance Bubbles' and Glance Controls' settings scripts.
+  function createSession({ prefs, rootAttributes, shown, draw, onError }) {
     let gen = 0, cleanups = [], win = null, request = () => {}, later = () => {};
-    const gone = new WeakSet();   // browser windows that closed during a session
+    const gone = new WeakSet();   // browser windows that closed
     function pickWindow() {
       const usable = w => !!w && w !== window && !w.closed && !gone.has(w) && !!w.document?.documentElement;
       const recent = Services.wm.getMostRecentWindow('navigator:browser');
@@ -124,24 +140,35 @@
     }
     function start() {
       stop();
+      if (!shown()) return;
       const mine = gen;
-      const live = () => mine === gen;
-      const on = (target, type, fn, options) => {
-        target.addEventListener(type, fn, options);
-        cleanups.push(() => target.removeEventListener(type, fn, options));
+      // The rule. False for an earlier session. If it no longer holds, this session stops
+      // here; if only the browser window closed, a new one starts on another window (or
+      // with none, which hides the drawing) so no stale drawing is left on screen.
+      const alive = () => {
+        if (mine !== gen) return false;
+        if (!shown()) { stop(); return false; }
+        if (win?.closed) { gone.add(win); start(); return false; }
+        return true;
       };
-      let frame = 0, slot = 0, timer = 0, force = false;
-      cleanups.push(() => { cancelAnimationFrame(frame); cancelAnimationFrame(slot); clearTimeout(timer); });
+      const guard = fn => (...args) => { if (alive()) fn(...args); };
+      const on = (target, type, fn, options) => {
+        const g = guard(fn);
+        target.addEventListener(type, g, options);
+        cleanups.push(() => target.removeEventListener(type, g, options));
+      };
+      let frame = 0, slot = 0, force = false;
+      cleanups.push(() => { cancelAnimationFrame(frame); cancelAnimationFrame(slot); });
       later = fn => {
         cancelAnimationFrame(slot);
-        slot = requestAnimationFrame(() => { if (live()) fn(); });
+        slot = requestAnimationFrame(guard(fn));
       };
       const run = f => { try { draw(win, f); } catch (e) { onError(e); } };
       request = (f = false) => {
-        if (!live()) return;
+        if (!alive()) return;
         force ||= f;
         cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => { if (!live()) return; const f2 = force; force = false; run(f2); });
+        frame = requestAnimationFrame(guard(() => { const f2 = force; force = false; run(f2); }));
       };
       // This page: its zoom resizes it (and can move the drawing off whole pixels).
       on(window, 'resize', () => request(true), { passive: true });
@@ -149,12 +176,8 @@
       // pref observer's redraw, and the browser window's own media query doesn't change
       // (Zen 1.25.1b). This page's does, once it has been applied.
       const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
-      if (dark) {
-        const onDark = () => request();
-        dark.addEventListener('change', onDark);
-        cleanups.push(() => dark.removeEventListener('change', onDark));
-      }
-      const observer = { observe: () => request() };
+      if (dark) on(dark, 'change', () => request());
+      const observer = { observe: guard(() => request()) };
       for (const p of prefs) {
         Services.prefs.addObserver(p, observer);
         cleanups.push(() => Services.prefs.removeObserver(p, observer));
@@ -163,16 +186,18 @@
       if (win) {
         const w = win;
         on(w, 'resize', () => request(), { passive: true });
-        // The browser window closes: start again with another one, or none (then hidden).
-        on(w, 'unload', () => {
-          if (!live()) return;
+        // The browser window closes: stop now, so nothing reads it again, then start
+        // again with another open browser window, or none (the drawing hides).
+        const onUnload = () => {
+          if (mine !== gen) return;
           gone.add(w);
-          clearTimeout(timer);
-          timer = setTimeout(() => { if (live()) start(); }, 0);
-        });
+          start();
+        };
+        w.addEventListener('unload', onUnload);
+        cleanups.push(() => w.removeEventListener('unload', onUnload));
         // Its screen's scale (a different display, or the system's scale setting).
         let query = null;
-        const onScale = () => { arm(); request(); };
+        const onScale = guard(() => { arm(); request(); });
         const arm = () => {
           query?.removeEventListener('change', onScale);
           query = w.matchMedia?.(`(resolution: ${w.devicePixelRatio}dppx)`) || null;
@@ -181,7 +206,7 @@
         arm();
         cleanups.push(() => query?.removeEventListener('change', onScale));
         // A Space's theme: Zen sets the toolbar colours on the root's style.
-        const mo = new w.MutationObserver(() => request());
+        const mo = new w.MutationObserver(guard(() => request()));
         mo.observe(w.document.documentElement, { attributes: true, attributeFilter: rootAttributes });
         cleanups.push(() => mo.disconnect());
       }
@@ -194,6 +219,17 @@
       // Work for the next frame (one at a time); a stop cancels it.
       frame: fn => later(fn),
     };
+  }
+
+  // Calls back when a dialog opens or closes, or leaves the page: Sine rebuilds its list
+  // of mods by emptying it, which takes an open dialog away without closing it. Watches
+  // the dialog's "open" attribute and the child list of each of its ancestors, nothing
+  // inside the dialog.
+  function watchDialog(dialog, onChange) {
+    const mo = new MutationObserver(onChange);
+    mo.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+    for (let n = dialog; n.parentNode; n = n.parentNode) mo.observe(n.parentNode, { childList: true });
+    return mo;
   }
 
 
@@ -333,7 +369,7 @@
   function slider(key) {
     const s = SLIDERS[key], row = document.getElementById(s.row);
     const box = row?.querySelector('input');
-    if (!box || row._glanceControls) return;
+    if (!box || row._glanceControls) return;   // done already (by this copy or a live one)
     const input = el('input');
     Object.assign(input, { type: 'range', min: s.min, max: s.max, step: s.step });
     input.setAttribute('aria-label', s.label);
@@ -361,18 +397,27 @@
       delete live[key];
     });
     show();
-    row._glanceControls = {
-      show,
+    const record = {
+      owner, row, show,
       undo() {
         wrap.remove();
         box.style.display = '';
         label?.replaceChildren(...oldLabel);
-        delete row._glanceControls;
+        if (row._glanceControls === record) delete row._glanceControls;
+        sliders.delete(record);
       },
     };
+    row._glanceControls = record;
+    sliders.add(record);
   }
+  const sliders = new Set();   // this copy's sliders, in the page or left behind by Sine
+  // This copy's slider for a row, if it has one there.
+  const mine = key => {
+    const record = document.getElementById(SLIDERS[key].row)?._glanceControls;
+    return record?.owner === owner ? record : null;
+  };
 
-  let mounted = null;
+  let mounted = null, style = null;
   // Zen has no official API: if its window changes so that the drawing can't be made,
   // hide the drawing and keep the sliders.
   function onError(e) {
@@ -391,26 +436,36 @@
     // zen.view.window.scheme: Zen's light or dark, which changes the button colours.
     prefs: ['glance.position.', 'zen.tabs.vertical.right-side', 'zen.view.compact.', 'zen.view.window.scheme'],
     rootAttributes: ROOT_ATTRIBUTES,
+    shown: visible,
     onError,
     draw(win, force) {
-      if (!visible()) { session.stop(); return; }   // Sine took the dialog away
-      if (force) for (const key of Object.keys(SLIDERS)) document.getElementById(SLIDERS[key].row)?._glanceControls?.show();
-      else for (const key of Object.keys(SLIDERS)) if (!(key in live)) document.getElementById(SLIDERS[key].row)?._glanceControls?.show();
+      for (const key of Object.keys(SLIDERS)) if (force || !(key in live)) mine(key)?.show();
       drawNow(mounted.preview, win, force);
     },
   });
-  // Start or stop following the browser window as the dialog opens and closes.
+  // Start or stop following the browser window as the dialog opens, closes or leaves.
   function sync() {
-    if (visible()) { if (!session.active) { last = null; session.start(); } }
-    else if (session.active) session.stop();
+    if (visible()) { if (!session.active) { last = null; session.start(); } return; }
+    if (session.active) session.stop();
+    if (mounted && !mounted.preview.isConnected) unmount();   // Sine took the dialog away
+  }
+  // Let go of the drawing and of this copy's sliders that are no longer in the page
+  // (all of them when `all`). A click on Configure mounts again.
+  function unmount(all = false) {
+    mounted?.watcher?.disconnect();
+    mounted?.preview.remove();
+    for (const record of [...sliders]) if (all || !record.row.isConnected) record.undo();
+    mounted = null;
+    last = null;
   }
 
   function mount() {
     if (mounted?.preview.isConnected) return sync();
+    unmount();   // an older dialog that Sine replaced
     const size = document.getElementById(SLIDERS.scale.row);
     if (!size || !document.getElementById(SLIDERS.percent.row)) return;
-    if (!document.getElementById(STYLE_ID)) {
-      const style = el('style');
+    if (!style?.isConnected) {
+      style = el('style');
       style.id = STYLE_ID;
       style.textContent = CSS;
       (document.head || document.documentElement).append(style);
@@ -422,15 +477,15 @@
     frame.setAttribute('role', 'img');
     el('div', 'gcp-actual', preview).setAttribute('aria-hidden', 'true');
     el('div', 'gcp-caption', preview).textContent = 'Your window, scaled down, and the buttons at their actual size (top one first)';
+    const probe = el('span', 'gcp-probe', preview);
+    probe.hidden = true;
     size.after(preview);
+    mounted = { preview, probe, watcher: null };
     slider('percent');
     slider('scale');
-    // The dialog's "open" attribute says whether it shows.
-    mounted?.watcher?.disconnect();   // an older dialog that Sine replaced
+    // Whether the dialog shows: its "open" attribute and its place in the page.
     const dialog = preview.closest('dialog');
-    const watcher = dialog ? new MutationObserver(sync) : null;
-    watcher?.observe(dialog, { attributes: true, attributeFilter: ['open'] });
-    mounted = { preview, watcher };
+    mounted.watcher = dialog ? watchDialog(dialog, sync) : null;
     sync();
   }
 
@@ -443,17 +498,19 @@
   mount();
 
   // The one teardown: loaded again (Sine #790), the mod turned off, or the page closing.
+  // It removes only what this copy made, so a late call (Sine keeping an older copy's
+  // unload callback) can't take a newer copy's sliders away.
+  let destroyed = false;
   function destroy() {
+    if (destroyed) return;
+    destroyed = true;
     if (window[INSTANCE] === destroy) delete window[INSTANCE];
     session.stop();
     window.removeEventListener('unload', destroy);
     document.removeEventListener('click', onClick, true);
-    mounted?.watcher?.disconnect();
-    for (const key of Object.keys(SLIDERS)) document.getElementById(SLIDERS[key].row)?._glanceControls?.undo();
-    mounted?.preview.remove();
-    mounted = null;
-    last = null;
-    document.getElementById(STYLE_ID)?.remove();
+    unmount(true);
+    style?.remove();
+    style = null;
   }
   window[INSTANCE] = destroy;
   window.addEventListener('unload', destroy, { once: true });

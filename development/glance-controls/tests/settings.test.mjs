@@ -82,12 +82,12 @@ const settle = async page => { await frameOf(page); await new Promise(r => setTi
 // save on "change". `others` are further browser windows, behind the most recent one.
 function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, others = [] } = {}) {
   const dom = new JSDOM(`<!doctype html><head></head><body>
-    <div id="sineModsList"><div class="sineItem" mod-id="glance-button-position"></div><div class="sineItem" mod-id="glance-bubbles"></div></div>
-    <dialog ${closed ? '' : 'open'}><div class="sineItemPreferenceDialogContent">
-      <div id="glance-position-percent"><label>Height<br>Where the buttons sit</label><input type="text"></div>
-      <div id="glance-position-scale"><label>Size<br>1 is Zen's size</label><input type="text"></div>
-      <div id="glance-button-controls"></div>
-    </div></dialog></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
+    <div id="sineModsList"><div class="sineItem" mod-id="glance-button-position">
+      <dialog ${closed ? '' : 'open'}><div class="sineItemPreferenceDialogContent">
+        <div id="glance-position-percent"><label>Height<br>Where the buttons sit</label><input type="text"></div>
+        <div id="glance-position-scale"><label>Size<br>1 is Zen's size</label><input type="text"></div>
+        <div id="glance-button-controls"></div>
+      </div></dialog></div><div class="sineItem" mod-id="glance-bubbles"></div></div></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
   const fake = fakePrefs({ 'glance.position.percent': '0', 'glance.position.scale': '1.0', ...prefsInit });
   window.Services = { prefs: fake.api, wm: {
@@ -102,8 +102,9 @@ function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, o
     box.value = fake.prefs.get(`glance.position.${key}`);
     box.addEventListener('change', () => { saves++; fake.api.setStringPref(`glance.position.${key}`, box.value); });
   }
-  let unload;
-  window.addUnloadListener = fn => { unload = fn; };
+  const unloads = [];   // every copy's unload callback (Sine keeps only the last)
+  window.addUnloadListener = fn => { unloads.push(fn); };
+  const unload = () => unloads.at(-1)();
   const run = () => window.eval(code);
   const buttons = () => {
     const frame = window.document.querySelector('#glance-controls-preview .gcp-window');
@@ -116,7 +117,10 @@ function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, o
   const dialog = window.document.querySelector('dialog');
   const open = async () => { dialog.setAttribute('open', ''); await settle({ window }); };
   const close = async () => { dialog.removeAttribute('open'); await settle({ window }); };
-  return { window, doc: window.document, ...fake, run, buttons, unload: () => unload(), saves: () => saves, errors, open, close };
+  // Sine rebuilding its list of mods (loadMods): it empties the list, and the open
+  // dialog goes with it, still marked open.
+  const rebuild = () => { window.document.getElementById('sineModsList').innerHTML = ''; };
+  return { window, doc: window.document, ...fake, run, buttons, unload, unloads, saves: () => saves, errors, open, close, rebuild };
 }
 const near = (actual, expected, what, within = 0.05) => assert.ok(Math.abs(actual - expected) < within, `${what}: ${actual} vs ${expected}`);
 
@@ -407,5 +411,94 @@ test('a redraw with nothing changed does no work; buttons are rebuilt only when 
   await settle(page);
   assert.notEqual(page.doc.querySelector('.gcp-button'), first, 'rebuilt for the new order');
   assert.equal(page.buttons()[0].icon, 'link.svg');
+  page.unload();
+});
+
+// ---------- the rule: alive only while the dialog is in the page, open, and its window open ----------
+
+test('Sine rebuilding its list takes the open dialog away: everything stops at once, not at the next event', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  assert.equal(win.observers.length, 1);
+  win.observers[0].callback();   // a redraw is queued
+  page.rebuild();
+  await Promise.resolve();       // observers report on the next microtask
+  assert.equal(win.observers.length, 0, 'no observer on the browser window');
+  assert.equal(win.listenerCount(), 0, 'no listeners on it');
+  assert.equal(page.observers.length, 0, 'no preference observers');
+  const reads = win.reads;
+  await settle(page);
+  assert.equal(win.reads, reads, 'the queued redraw did nothing');
+  assert.deepEqual(page.errors, []);
+  page.unload();
+});
+
+test('the browser window closing tears down in its unload event; a queued redraw never reads it', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  win.observers[0].callback();   // a redraw is queued
+  const reads = win.reads;
+  win.close();
+  assert.equal(win.observers.length, 0, 'removed during the unload event, not later');
+  assert.equal(win.listenerCount(), 0);
+  await settle(page);
+  assert.equal(win.reads, reads, 'nothing read from the closed window');
+  assert.equal(page.doc.getElementById('glance-controls-preview').hidden, true);
+  page.unload();
+});
+
+test('a browser window that already reports closed is never read, even before its unload event', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  const reads = win.reads;
+  win.closed = true;
+  win.observers[0]?.callback();
+  page.api.setStringPref('glance.position.percent', '50');
+  await settle(page);
+  assert.equal(win.reads, reads, 'nothing read from the closed window');
+  assert.equal(win.observers.length, 0);
+  assert.equal(win.listenerCount(), 0);
+  assert.equal(page.doc.getElementById('glance-controls-preview').hidden, true, 'no stale drawing');
+  page.unload();
+});
+
+test('an older copy\'s late unload callback leaves the newer copy\'s sliders and drawing alone', async () => {
+  const page = settingsPage();
+  page.run();
+  page.run();                    // Sine loads the script again; the first copy is replaced
+  page.unloads[0]();             // ...and later calls the first copy's unload callback
+  await settle(page);
+  assert.equal(page.doc.querySelectorAll('input[type="range"]').length, 2, 'the sliders stay');
+  assert.ok(page.doc.getElementById('glance-controls-preview'), 'the drawing stays');
+  assert.ok(page.doc.getElementById('glance-controls-settings-style'), 'its style stays');
+  assert.equal(page.doc.querySelector('#glance-position-percent input[type="text"]').style.display, 'none');
+  page.unload();
+  assert.equal(page.doc.querySelectorAll('input[type="range"], #glance-controls-preview, style').length, 0);
+});
+
+test('a Height Zen works out with calc() is drawn where Zen puts it: the browser reads the value', () => {
+  const page = settingsPage({ 'glance.position.side': 'right', 'glance.position.percent': 'calc(25 + 25)' });
+  // A stand-in for the browser: the page's registered <number> properties resolve calc()
+  // as Gecko does; jsdom has no @property.
+  const plain = page.window.getComputedStyle.bind(page.window);
+  page.window.getComputedStyle = (node, ...rest) => {
+    const style = plain(node, ...rest);
+    return new Proxy(style, { get(target, key) {
+      if (key !== 'getPropertyValue') { const v = Reflect.get(target, key); return typeof v === 'function' ? v.bind(target) : v; }
+      return name => {
+        if (!name.startsWith('--glance-controls-')) return target.getPropertyValue(name);
+        const text = node.style.getPropertyValue(name).trim();
+        const sum = /^calc\(([\d.]+) \+ ([\d.]+)\)$/.exec(text);
+        return sum ? String(+sum[1] + +sum[2]) : /^[+-]?(\d+\.?\d*|\.\d+)$/.test(text) ? text : name.endsWith('scale') ? '1' : '0';
+      };
+    } });
+  };
+  page.run();
+  const b = page.buttons();
+  near(b[0].left, 1175.4, 'left'); near(b[0].top, 296, 'top, as at 50');
+  assert.equal(page.doc.querySelector('#glance-position-percent output').value, 'Middle');
   page.unload();
 });

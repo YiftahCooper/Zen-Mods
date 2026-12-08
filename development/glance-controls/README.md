@@ -22,7 +22,7 @@ The percentage positions the centre of the visible stack along the Glance panel,
 
 `tests/observers.test.mjs` runs both scripts in jsdom with stubbed `Services.prefs`, `ResizeObserver` and unload hook. It needs Node 20+ and no browser. It checks that unrelated tab-panel mutations trigger no document-wide search and that each new Glance container is arranged exactly once; loading twice; the settings list (the Minimise row only with Glance Bubbles installed, arrows that skip hidden rows); the 0.4.7 Follow the Sidebar checkbox carried over; Glance Bubbles' Minimise button in the saved order in either load order; and the arithmetic that keeps large buttons inside the window (with stubbed sizes). It proves nothing about native geometry or Sine. 14 tests on 2026-12-07.
 
-`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), the drawing hiding while the sliders keep working when the browser window can't be read, Minimise drawn only while Glance Bubbles' button exists, heights and sizes parsed as CSS parses them, the preview hidden with no browser window, the drawing following the browser window (resize, a Space's theme, the toolbar's colour scheme), and its lifecycle: nothing watched while the dialog is closed, a fresh drawing on reopening, loading twice and Sine's unload with a redraw queued, the browser window closing (with and without another one), and no work when nothing changed. 34 tests in all (19 here, 15 in `observers.test.mjs`) on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
+`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), the drawing hiding while the sliders keep working when the browser window can't be read, Minimise drawn only while Glance Bubbles' button exists, heights and sizes parsed as CSS parses them, the preview hidden with no browser window, the drawing following the browser window (resize, a Space's theme, the toolbar's colour scheme), and its lifecycle: nothing watched while the dialog is closed, a fresh drawing on reopening, loading twice and Sine's unload with a redraw queued, the browser window closing (with and without another one), and no work when nothing changed; the session's rule (Sine taking the open dialog away, the browser window closing or reporting closed, an older copy's late unload) and a Height of `calc(25 + 25)` read as the browser reads it. 39 tests in all (24 here, 15 in `observers.test.mjs`) on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
 
 ```powershell
 npm install --prefix .backup-scratch/glance-controls/unit-deps --no-audit --no-fund --ignore-scripts jsdom@26.1.0
@@ -195,9 +195,38 @@ Each layout finding was reproduced in a disposable Zen 1.25.1b first, and has a 
   - Zen's light or dark is applied a frame after its setting changes, and the browser
     window's own `prefers-color-scheme` query does not change (checked natively on
     1.25.1b); the settings page's does, so the session listens there.
-  - Unit tests: 34 of 34; six of the seven new ones fail on the reviewed script (the
-    double-load and unload ones pass there: that leak was in Glance Bubbles). Native:
-    `preview_check.py` all 23 ok, native suite 71 of 71.
+  - Unit tests: 34 of 34. On the reviewed script five of the seven new ones fail (closed
+    dialog, reopening, the window closing with and without another, no work when
+    unchanged), and so does the existing no-window test, which now also reopens the
+    dialog. The double-load and unload ones pass there: that leak was in Glance Bubbles.
+    Native: `preview_check.py` all 23 ok, native suite 71 of 71.
+- **One rule for the session (Codex re-check of 642c629, 2026-12-08), before release.** A
+  session is alive only while the dialog is in the page, open, and its browser window not
+  closed. Every callback (frames, listeners, observers) checks that first, and the session
+  stops there and then when it fails; if only the browser window closed, a new session
+  starts on another window or hides the drawing.
+  - *Sine takes the open dialog away.* Rebuilding its list (`loadMods`) empties
+    `#sineModsList`; the dialog leaves the page still marked `open`, and the old session
+    kept its browser observers until a later resize. `watchDialog` now watches the
+    dialog's `open` attribute and the child list of each of its ancestors, so the
+    removal stops the session on the next microtask; the drawing and this copy's sliders
+    there are let go, and Configure mounts again.
+  - *Browser window closing.* The unload handler stops the session in the event itself
+    (it used a timer, and a frame queued before it read the closed window), then starts
+    again on another window or none. A window that reports `closed` is never read.
+  - *Copies.* Each copy of the script has an owner token and its own list of sliders, its
+    own style element and drawing; its teardown removes only those and runs once. An older
+    copy's late unload callback used to remove the newer copy's sliders.
+  - *Height and Size read by the browser.* The settings page registers
+    `--glance-controls-percent` and `--glance-controls-scale` as `<number>`, like
+    `chrome.css`, and reads the saved text back from a hidden probe in the drawing:
+    `calc(25 + 25)` is 50 as in Zen (the old parser gave 0). Out of range is clamped as
+    `chrome.css` does. The hand-written parser stays only as the fallback without a probe.
+  - Unit tests: 39 of 39; all five new ones fail on 642c629 (the calc() one uses a small
+    stand-in for the browser's reading, as jsdom has no `@property`). Native:
+    `preview_check.py` 24 checks, all passed; 642c629 fails the two new ones (calc() drawn
+    261 px too high; observer kept after the rebuild, `afterRebuild: 1`). Native suite
+    71 of 71.
 
 ## Installation and migration tests
 

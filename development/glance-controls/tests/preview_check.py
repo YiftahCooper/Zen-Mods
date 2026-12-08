@@ -10,14 +10,16 @@ window, the sidebar on the right):
   drawn button, scaled back up to the window, lands within 1.5 px of the real one;
 - checks the row of actual-size buttons is as wide as the real buttons on screen.
 
-Three more layouts: a height typed into Sine's box as "37.5px" (CSS can't read it, so the
-column is at the top), and Glance Bubbles turned off (no Minimise, a shorter column) and
+Four more layouts: a height typed into Sine's box as "37.5px" (CSS can't read it, so the
+column is at the top) and as "calc(25 + 25)" (CSS works it out: the middle), and Glance Bubbles turned off (no Minimise, a shorter column) and
 on again. Then the browser window is resized with nothing else changed, and the drawing
 must take its shape. (With the settings in a tab of that window the page resizes too, so
 this passes on 0.6.0 as reviewed; the unit tests cover a separate settings window.)
 
 At the end it turns the mod off in Sine (the sliders and drawing must go) and on again
-(they must come back).
+(they must come back), then has Sine rebuild its list of mods with the settings open (the
+open dialog leaves the page, still marked open): the drawing's observer on the browser
+window must go at once, and come back when the settings are opened again.
 
 Then, in light and dark and at size 1 and 1.5, it grabs the first and fourth actual-size
 button and the real one and compares them pixel by pixel inside the circle (worst pixel
@@ -31,6 +33,8 @@ turn light grey and the preview must follow.
 On 2026-12-08 (Zen 1.25.1b) the worst position error was 1.13 px (in a 1280 x 420 window,
 where one drawn pixel is 2.9 window pixels) and the buttons were identical (worst pixel 0),
 22 checks in all; 0.6.0 as reviewed failed three (typed height, Bubbles off, Space colours).
+With the calc() height and the rebuild, 24 checks; 642c629 failed both (the column drawn
+261 px too high, and the observer kept after the rebuild).
 
 Run (WSL; numpy needed, so no -I):
     python3 development/glance-controls/tests/preview_check.py [--keep]
@@ -154,6 +158,39 @@ window.resizeTo(width, height); await sleep(1000);
 gBrowser.selectedTab = prefs; await sleep(800);
 const f = prefs.linkedBrowser.contentWindow.document.querySelector('#glance-controls-preview .gcp-window').getBoundingClientRect();
 return [f.width, f.height, innerWidth, innerHeight];'''
+# Sine rebuilding its list of mods (SineAPI.manager.loadMods) while this mod's settings
+# are open: Sine empties the list and the open dialog leaves the page still marked open.
+# The drawing's observer on the browser window's root (the one whose filter includes
+# zen-default-theme) must go at once, with no other event; opening the settings again
+# must bring the drawing and its observer back. Counted through MutationObserver's
+# prototype, restored afterwards.
+REBUILD = r'''
+const [base, modId, drawingSel, sliderSel] = arguments, {prefs} = window.__check;
+gBrowser.selectedTab = prefs; await sleep(500);
+const w = prefs.linkedBrowser.contentWindow, d = w.document, out = {};
+const mine = new Set(), proto = MutationObserver.prototype, observe = proto.observe, disconnect = proto.disconnect;
+proto.observe = function (target, options) {
+  if (target === document.documentElement && options?.attributeFilter?.includes('zen-default-theme')) mine.add(this);
+  return observe.call(this, target, options);
+};
+proto.disconnect = function () { mine.delete(this); return disconnect.call(this); };
+try {
+  const item = () => d.querySelector(`.sineItem[mod-id="${modId}"]`);
+  d.querySelector('dialog[open]')?.close(); await sleep(500);
+  item().querySelector('.sineItemConfigureButton').click(); await sleep(1200);
+  out.open = mine.size;
+  const dialog = item().querySelector('dialog');
+  await SineAPI.manager.loadMods(); await sleep(600);
+  out.detachedStillOpen = !dialog.isConnected && dialog.hasAttribute('open');
+  out.afterRebuild = mine.size;
+  await until(() => item()?.querySelector('.sineItemConfigureButton'), 10000); await sleep(500);
+  item().querySelector('.sineItemConfigureButton').click(); await sleep(1200);
+  out.reopened = mine.size;
+  const drawing = d.querySelector(drawingSel);
+  out.drawing = !!drawing && !drawing.hidden;
+  out.sliders = d.querySelectorAll(sliderSel).length;
+} finally { proto.observe = observe; proto.disconnect = disconnect; }
+return out;'''
 SHOW_PREFS = 'gBrowser.selectedTab = window.__check.prefs; await sleep(1200); return true;'
 SHOW_HOME = 'gBrowser.selectedTab = window.__check.home; await sleep(1200); return true;'
 
@@ -169,6 +206,8 @@ CONFIGS = [
     dict(name='short window', side='right', percent=50, scale=3, win=[1280, 420]),
     # A height typed with a unit: chrome.css can't read it, so the column is at the top.
     dict(name='height typed as "37.5px"', side='right', percent='37.5px', scale=1, win=[1280, 800], typed={'percent': '37.5px'}),
+    # A height CSS works out: Zen puts the column in the middle.
+    dict(name='height typed as "calc(25 + 25)"', side='right', percent='calc(25 + 25)', scale=1, typed={'percent': 'calc(25 + 25)'}),
     # Glance Bubbles installed but turned off: no Minimise, a shorter column.
     dict(name='Glance Bubbles turned off', side='left', percent=100, scale=3, bubbles=False),
     dict(name='Glance Bubbles back on', side='left', percent=100, scale=3, bubbles=True),
@@ -245,6 +284,11 @@ def main():
             ok = r['off'] == {'script': False, 'style': False, 'drawing': False, 'sliders': 0} and r['on']['drawing'] and r['on']['sliders'] == 2
             failures += not ok
             print(f'{"ok  " if ok else "FAIL"} turning the mod off in Sine removes the sliders and drawing; on brings them back: {r}', flush=True)
+
+            r = js(REBUILD, 'glance-button-position', '#glance-controls-preview', '.glance-controls-slider')
+            ok = r == {'open': 1, 'detachedStillOpen': True, 'afterRebuild': 0, 'reopened': 1, 'drawing': True, 'sliders': 2}
+            failures += not ok
+            print(f'{"ok  " if ok else "FAIL"} Sine rebuilds its list with the settings open: the observer goes at once, and comes back on reopening: {r}', flush=True)
     finally:
         srv.shutdown()
         if not keep:
