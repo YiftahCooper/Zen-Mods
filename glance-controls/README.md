@@ -52,11 +52,13 @@ lower down and smaller, with Copy URL first and Split hidden:
 
 ### See it before you open a Glance
 
-The settings draw your window as it is when you open them, scaled down, with the buttons
-where they will sit, and below it the buttons themselves at their actual size, colours and
-order. The drawing changes as you move a slider, pick a side, reorder or hide a button, move
-your sidebar, resize the window or switch a Space's colours. It is measured against real Glances: each drawn button lands within
-about a pixel of where Zen draws it.
+The settings draw your current browser window, scaled down, with the buttons where they will
+sit, and below it the buttons themselves at their actual size, colours and order. While the
+settings are open, the drawing changes as you move a slider, pick a side, reorder or hide a
+button, move your sidebar, resize the window or switch a Space's colours. If no browser
+window can be read (for example, the last one was closed), the drawing hides; the sliders
+still work. It is measured against real Glances: each drawn button lands within about a
+pixel of where Zen draws it.
 
 ### Copy URL
 

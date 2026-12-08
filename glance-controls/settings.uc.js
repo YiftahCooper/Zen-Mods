@@ -84,59 +84,118 @@
     #${PREVIEW_ID} .gcp-actual > span { position: relative; flex-shrink: 0; }
   `;
 
-  function browserWindow() {
-    return Services.wm.getMostRecentWindow('navigator:browser');
-  }
   // The real buttons sit in the content area: read their inherited values there.
   function buttonHome(doc) {
     return doc.getElementById('tabbrowser-tabbox') || doc.documentElement;
   }
   // Glance Bubbles' Minimise is drawn only when that mod has really added it (installed
   // in Sine but turned off, it has removed it, and the column is one button shorter).
+  // Zen's Glance template holds it while Glance Bubbles runs; without the template, its
+  // window object says whether it runs.
   function minimiseShown(win) {
     const template = win.document.getElementById?.('zen-glance-sidebar-template');
     if (template?.content) return !!template.content.querySelector('.glance-bubbles-minimise');
-    return !!win.gGlanceBubbles;
+    return !!win.gGlanceBubbles?.minimise;
   }
 
-  // Follow the browser window while the drawing shows: its size, its screen's scale, a
-  // Space's theme, the sidebar. Redraws once per frame at most.
-  function watchBrowser(onChange) {
-    let win = null, observer = null, resolution = null, frame = 0;
-    const fire = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(onChange); };
-    const onResolution = () => { arm(); fire(); };
-    function arm() {
-      resolution?.removeEventListener('change', onResolution);
-      resolution = win?.matchMedia?.(`(resolution: ${win.devicePixelRatio}dppx)`) || null;
-      resolution?.addEventListener('change', onResolution);
+  // ---------- one session while the drawing is on screen ----------
+  // Everything that follows the browser window runs only while this mod's settings dialog
+  // is open with the drawing in it: listeners on the browser window, an observer on its
+  // root, preference observers, queued frames and timers. They all go into one list, and
+  // stop() empties it. Each start has its own generation; a callback queued by an older
+  // one does nothing. Opening the dialog starts a session and draws from scratch, which
+  // also catches anything that changed while it was closed (Glance Bubbles turned off).
+  function createSession({ prefs, rootAttributes, draw, onError }) {
+    let gen = 0, cleanups = [], win = null, request = () => {}, later = () => {};
+    const gone = new WeakSet();   // browser windows that closed during a session
+    function pickWindow() {
+      const usable = w => !!w && w !== window && !w.closed && !gone.has(w) && !!w.document?.documentElement;
+      const recent = Services.wm.getMostRecentWindow('navigator:browser');
+      if (usable(recent)) return recent;
+      const list = Services.wm.getEnumerator?.('navigator:browser');
+      for (const w of list || []) if (usable(w)) return w;
+      return null;
     }
-    function detach() {
-      if (!win) return;
-      try {
-        win.removeEventListener('resize', fire);
-        win.removeEventListener('unload', detach);
-        resolution?.removeEventListener('change', onResolution);
-        observer?.disconnect();
-      } catch {}
-      win = observer = resolution = null;
-      cancelAnimationFrame(frame);
+    function stop() {
+      gen++;
+      win = null;
+      request = later = () => {};
+      for (const undo of cleanups.splice(0).reverse()) { try { undo(); } catch {} }
     }
-    function attach() {
-      const w = browserWindow();
-      if (w === win || w === window) return;
-      detach();
-      if (!w?.document?.documentElement) return;
-      win = w;
-      try {
-        win.addEventListener('resize', fire, { passive: true });
-        win.addEventListener('unload', detach);
+    function start() {
+      stop();
+      const mine = gen;
+      const live = () => mine === gen;
+      const on = (target, type, fn, options) => {
+        target.addEventListener(type, fn, options);
+        cleanups.push(() => target.removeEventListener(type, fn, options));
+      };
+      let frame = 0, slot = 0, timer = 0, force = false;
+      cleanups.push(() => { cancelAnimationFrame(frame); cancelAnimationFrame(slot); clearTimeout(timer); });
+      later = fn => {
+        cancelAnimationFrame(slot);
+        slot = requestAnimationFrame(() => { if (live()) fn(); });
+      };
+      const run = f => { try { draw(win, f); } catch (e) { onError(e); } };
+      request = (f = false) => {
+        if (!live()) return;
+        force ||= f;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => { if (!live()) return; const f2 = force; force = false; run(f2); });
+      };
+      // This page: its zoom resizes it (and can move the drawing off whole pixels).
+      on(window, 'resize', () => request(true), { passive: true });
+      // Zen's light or dark is applied a frame after its setting changes, too late for the
+      // pref observer's redraw, and the browser window's own media query doesn't change
+      // (Zen 1.25.1b). This page's does, once it has been applied.
+      const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
+      if (dark) {
+        const onDark = () => request();
+        dark.addEventListener('change', onDark);
+        cleanups.push(() => dark.removeEventListener('change', onDark));
+      }
+      const observer = { observe: () => request() };
+      for (const p of prefs) {
+        Services.prefs.addObserver(p, observer);
+        cleanups.push(() => Services.prefs.removeObserver(p, observer));
+      }
+      win = pickWindow();
+      if (win) {
+        const w = win;
+        on(w, 'resize', () => request(), { passive: true });
+        // The browser window closes: start again with another one, or none (then hidden).
+        on(w, 'unload', () => {
+          if (!live()) return;
+          gone.add(w);
+          clearTimeout(timer);
+          timer = setTimeout(() => { if (live()) start(); }, 0);
+        });
+        // Its screen's scale (a different display, or the system's scale setting).
+        let query = null;
+        const onScale = () => { arm(); request(); };
+        const arm = () => {
+          query?.removeEventListener('change', onScale);
+          query = w.matchMedia?.(`(resolution: ${w.devicePixelRatio}dppx)`) || null;
+          query?.addEventListener('change', onScale);
+        };
         arm();
-        observer = new win.MutationObserver(fire);
-        observer.observe(win.document.documentElement, { attributes: true, attributeFilter: ROOT_ATTRIBUTES });
-      } catch (e) { console.error('[Glance Controls]', e); }
+        cleanups.push(() => query?.removeEventListener('change', onScale));
+        // A Space's theme: Zen sets the toolbar colours on the root's style.
+        const mo = new w.MutationObserver(() => request());
+        mo.observe(w.document.documentElement, { attributes: true, attributeFilter: rootAttributes });
+        cleanups.push(() => mo.disconnect());
+      }
+      run(true);
     }
-    return { attach, detach };
+    return {
+      start, stop,
+      get active() { return cleanups.length > 0; },
+      request: f => request(f),
+      // Work for the next frame (one at a time); a stop cancels it.
+      frame: fn => later(fn),
+    };
   }
+
 
   // Where the column sits in the browser window, in its CSS pixels: the same arithmetic
   // as chrome.css (side, height, size) and copy-url.uc.js (fit to a short or narrow window).
@@ -189,56 +248,69 @@
     return img;
   }
 
-  // Redraw the preview from the browser window and the current settings. Returns false
-  // when there is nothing true to draw (no browser window).
-  function drawNow(preview) {
-    const win = browserWindow();
-    if (!win?.document?.documentElement) return false;
+  // Nodes kept between redraws: the frame's areas move; buttons are rebuilt only when
+  // their list or order changes.
+  function keep(parent, cls) {
+    return parent.querySelector(`:scope > .${cls}`) || el('div', cls, parent);
+  }
+
+  // Draw the preview from the browser window and the current settings. Nothing is redone
+  // when what it reads hasn't changed since the last time.
+  let last = null;
+  function drawNow(preview, win, force) {
+    if (!win) { preview.hidden = true; last = null; return; }
     const style = win.getComputedStyle(buttonHome(win.document));
-    for (const name of VARS) {
-      const v = style.getPropertyValue(name).trim();
-      if (v) preview.style.setProperty(name, v);
-      else preview.style.removeProperty(name);
-    }
+    const vars = VARS.map(name => style.getPropertyValue(name).trim());
     const L = layout(win);
+    const zoom = win.devicePixelRatio && window.devicePixelRatio ? win.devicePixelRatio / window.devicePixelRatio : 1;
+    const width = preview.clientWidth || 440;
+    const key = JSON.stringify([vars, L, zoom, width]);
+    if (!force && last && key === last.key && !preview.hidden) return;
+    const listChanged = !last || last.list !== L.shown.join();
+    last = { key, list: L.shown.join() };
+
+    VARS.forEach((name, i) => vars[i] ? preview.style.setProperty(name, vars[i]) : preview.style.removeProperty(name));
     // The drawing: the whole window, scaled to fit the dialog.
     const frame = preview.querySelector('.gcp-window');
-    const max = Math.min(440, (preview.clientWidth || 440) - 2);
+    const max = Math.min(440, width - 2);
     const k = Math.round(Math.min(max / L.W, 180 / L.H) * L.W) / L.W;
     frame.style.width = `${Math.round(L.W * k)}px`;
     frame.style.height = `${Math.round(L.H * k)}px`;
     const place = (node, r) => Object.assign(node.style, { left: `${r.left * k}px`, top: `${r.top * k}px`, width: `${r.width * k}px`, height: `${r.height * k}px` });
-    frame.replaceChildren();
-    if (L.sidebar) {
-      const bar = el('div', 'gcp-sidebar', frame);
-      place(bar, L.sidebar);
+    let bar = frame.querySelector(':scope > .gcp-sidebar');
+    if (L.sidebar && !bar) {
+      bar = el('div', 'gcp-sidebar');
+      frame.prepend(bar);
       for (let i = 0; i < 4; i++) el('span', 'gcp-tab', bar).style.top = `${14 + i * 8}%`;
     }
-    place(el('div', 'gcp-area', frame), L.area);
-    place(el('div', 'gcp-page', frame), L.page);
-    for (const b of L.buttons) {
-      const node = el('div', 'gcp-button', frame);
-      place(node, { left: b.left, top: b.top, width: b.size, height: b.size });
-      icon(b.key, node);
+    if (L.sidebar) place(bar, L.sidebar);
+    else bar?.remove();
+    place(keep(frame, 'gcp-area'), L.area);
+    const page = keep(frame, 'gcp-page');
+    place(page, L.page);
+    if (listChanged) {
+      frame.querySelectorAll(':scope > .gcp-button').forEach(n => n.remove());
+      for (const key of L.shown) icon(key, el('div', 'gcp-button', frame));
     }
+    const drawn = frame.querySelectorAll(':scope > .gcp-button');
+    L.buttons.forEach((b, i) => place(drawn[i], { left: b.left, top: b.top, width: b.size, height: b.size }));
     frame.setAttribute('aria-label', `Glance buttons: ${L.shown.join(', ')}`);
 
     // The buttons at the size they will have, drawn at the browser window's scale (this
     // page's own zoom doesn't change the real buttons).
-    const zoom = win.devicePixelRatio && window.devicePixelRatio ? win.devicePixelRatio / window.devicePixelRatio : 1;
     const actual = preview.querySelector('.gcp-actual');
-    const item = parseFloat(style.getPropertyValue('--size-item-large')) || 32;
+    const item = parseFloat(vars[VARS.indexOf('--size-item-large')]) || 32;
     actual.style.gap = `${PAD * L.scale * zoom}px`;
-    actual.replaceChildren();
-    for (const key of L.shown) {
-      const node = el('span', '', actual);
-      Object.assign(node.style, { zoom: String(+zoom.toFixed(4)), width: `${item * L.scale}px`, height: `${item * L.scale}px`, padding: `${8 * L.scale}px` });
-      const img = icon(key, node);
-      Object.assign(img.style, { width: `${16 * L.scale}px`, height: `${16 * L.scale}px` });
+    if (listChanged) {
+      actual.replaceChildren();
+      for (const key of L.shown) icon(key, el('span', '', actual));
     }
-    cancelAnimationFrame(preview._frame);
-    preview._frame = requestAnimationFrame(() => { try { snap(actual); } catch {} });
-    return true;
+    for (const node of actual.children) {
+      Object.assign(node.style, { zoom: String(+zoom.toFixed(4)), width: `${item * L.scale}px`, height: `${item * L.scale}px`, padding: `${8 * L.scale}px` });
+      Object.assign(node.firstChild.style, { width: `${16 * L.scale}px`, height: `${16 * L.scale}px` });
+    }
+    preview.hidden = false;
+    session.frame(() => snap(actual));
   }
 
   // Real buttons sit on whole screen pixels; nudge the samples there too (a layout
@@ -258,7 +330,7 @@
 
   // Replace one of Sine's text boxes with a slider. Sine's own box stays (hidden) and
   // saves the value, so Sine updates the mod's style as it does for a typed value.
-  function slider(key, preview) {
+  function slider(key) {
     const s = SLIDERS[key], row = document.getElementById(s.row);
     const box = row?.querySelector('input');
     if (!box || row._glanceControls) return;
@@ -281,7 +353,7 @@
     input.addEventListener('input', () => {
       live[key] = Number(input.value);
       show();
-      draw(preview);
+      session.request();
     });
     input.addEventListener('change', () => {
       box.value = String(Number(input.value));
@@ -300,21 +372,41 @@
     };
   }
 
+  let mounted = null;
   // Zen has no official API: if its window changes so that the drawing can't be made,
   // hide the drawing and keep the sliders.
-  function draw(preview) {
-    if (!preview.isConnected) return;
-    try {
-      preview.hidden = !drawNow(preview);
-    } catch (e) {
-      preview.hidden = true;
-      console.error('[Glance Controls] settings drawing', e);
-    }
+  function onError(e) {
+    if (mounted) mounted.preview.hidden = true;
+    last = null;
+    console.error('[Glance Controls] settings drawing', e);
+  }
+  // On screen: in the page, and its dialog (if Sine uses one) open.
+  function visible() {
+    const p = mounted?.preview;
+    if (!p?.isConnected) return false;
+    const dialog = p.closest('dialog');
+    return !dialog || dialog.hasAttribute('open');
+  }
+  const session = createSession({
+    // zen.view.window.scheme: Zen's light or dark, which changes the button colours.
+    prefs: ['glance.position.', 'zen.tabs.vertical.right-side', 'zen.view.compact.', 'zen.view.window.scheme'],
+    rootAttributes: ROOT_ATTRIBUTES,
+    onError,
+    draw(win, force) {
+      if (!visible()) { session.stop(); return; }   // Sine took the dialog away
+      if (force) for (const key of Object.keys(SLIDERS)) document.getElementById(SLIDERS[key].row)?._glanceControls?.show();
+      else for (const key of Object.keys(SLIDERS)) if (!(key in live)) document.getElementById(SLIDERS[key].row)?._glanceControls?.show();
+      drawNow(mounted.preview, win, force);
+    },
+  });
+  // Start or stop following the browser window as the dialog opens and closes.
+  function sync() {
+    if (visible()) { if (!session.active) { last = null; session.start(); } }
+    else if (session.active) session.stop();
   }
 
-  let mounted = null;
   function mount() {
-    if (mounted?.preview.isConnected) return;
+    if (mounted?.preview.isConnected) return sync();
     const size = document.getElementById(SLIDERS.scale.row);
     if (!size || !document.getElementById(SLIDERS.percent.row)) return;
     if (!document.getElementById(STYLE_ID)) {
@@ -325,47 +417,42 @@
     }
     const preview = el('div');
     preview.id = PREVIEW_ID;
+    preview.hidden = true;   // until it has been drawn
     const frame = el('div', 'gcp-window', preview);
     frame.setAttribute('role', 'img');
     el('div', 'gcp-actual', preview).setAttribute('aria-hidden', 'true');
     el('div', 'gcp-caption', preview).textContent = 'Your window, scaled down, and the buttons at their actual size (top one first)';
     size.after(preview);
-    slider('percent', preview);
-    slider('scale', preview);
-    mounted = { preview };
-    browser.attach();
-    draw(preview);
-  }
-  function refresh() {
-    if (!mounted?.preview.isConnected) return;
-    browser.attach();
-    for (const key of Object.keys(SLIDERS)) document.getElementById(SLIDERS[key].row)?._glanceControls?.show();
-    draw(mounted.preview);
+    slider('percent');
+    slider('scale');
+    // The dialog's "open" attribute says whether it shows.
+    mounted?.watcher?.disconnect();   // an older dialog that Sine replaced
+    const dialog = preview.closest('dialog');
+    const watcher = dialog ? new MutationObserver(sync) : null;
+    watcher?.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+    mounted = { preview, watcher };
+    sync();
   }
 
   // Sine builds its list of mods and their settings bit by bit: mount when a mod's
-  // settings are opened, and redraw on any change that moves the buttons.
+  // settings are opened (Sine opens the dialog after this click).
   function onClick(event) {
-    if (event.target.closest?.('.sineItemConfigureButton')) { mount(); refresh(); }
+    if (event.target.closest?.('.sineItemConfigureButton')) mount();
   }
-  const browser = watchBrowser(refresh);
-  const prefObserver = { observe: refresh };
-  // zen.view.window.scheme: Zen's light or dark, which changes the button colours.
-  const watched = ['glance.position.', 'zen.tabs.vertical.right-side', 'zen.view.compact.', 'zen.view.window.scheme'];
   document.addEventListener('click', onClick, true);
-  window.addEventListener('resize', refresh, { passive: true });
-  for (const p of watched) P.addObserver(p, prefObserver);
   mount();
 
+  // The one teardown: loaded again (Sine #790), the mod turned off, or the page closing.
   function destroy() {
     if (window[INSTANCE] === destroy) delete window[INSTANCE];
+    session.stop();
+    window.removeEventListener('unload', destroy);
     document.removeEventListener('click', onClick, true);
-    window.removeEventListener('resize', refresh);
-    for (const p of watched) P.removeObserver(p, prefObserver);
-    browser.detach();
+    mounted?.watcher?.disconnect();
     for (const key of Object.keys(SLIDERS)) document.getElementById(SLIDERS[key].row)?._glanceControls?.undo();
     mounted?.preview.remove();
     mounted = null;
+    last = null;
     document.getElementById(STYLE_ID)?.remove();
   }
   window[INSTANCE] = destroy;

@@ -45,7 +45,7 @@ function fakePrefs(initial) {
 // and the events the drawing follows (resize, and changes to the root, counted here).
 function browserWindow({ width = 1280, height = 800, rightSide = false, bubbles = true } = {}) {
   const win = {
-    devicePixelRatio: 1, bubbles, listeners: {}, observers: [],
+    devicePixelRatio: 1, bubbles, listeners: {}, observers: [], closed: false, reads: 0,
     vars: { '--size-item-large': '32px', '--zen-primary-color': 'rgb(27, 127, 255)', '--toolbar-color-scheme': 'dark' },
     resize(w, h) {
       win.innerWidth = w; win.innerHeight = h;
@@ -53,11 +53,14 @@ function browserWindow({ width = 1280, height = 800, rightSide = false, bubbles 
       const area = { left: rightSide ? 8 : 186, top: 8, width: w - 194, height: h - 16 };
       win.rects = { 'navigator-toolbox': sidebar, 'tabbrowser-tabbox': area };
     },
-    getComputedStyle: () => ({ getPropertyValue: name => win.vars[name] || '' }),
+    getComputedStyle: () => { win.reads++; return { getPropertyValue: name => win.vars[name] || '' }; },
+    listenerCount: () => Object.values(win.listeners).reduce((n, set) => n + set.size, win.media.size),
+    close() { win.closed = true; win.dispatch('unload'); },
     addEventListener(type, fn) { (win.listeners[type] ||= new Set()).add(fn); },
     removeEventListener(type, fn) { win.listeners[type]?.delete(fn); },
     dispatch(type) { for (const fn of [...(win.listeners[type] || [])]) fn(); },
-    matchMedia: () => ({ addEventListener() {}, removeEventListener() {} }),
+    media: new Set(),   // listeners on its media queries (scale, light or dark)
+    matchMedia: () => ({ addEventListener(t, fn) { win.media.add(fn); }, removeEventListener(t, fn) { win.media.delete(fn); } }),
     MutationObserver: class {
       constructor(callback) { this.callback = callback; }
       observe(node, options) { this.options = options; win.observers.push(this); }
@@ -72,19 +75,27 @@ function browserWindow({ width = 1280, height = 800, rightSide = false, bubbles 
   return win;
 }
 const frameOf = page => new Promise(r => page.window.requestAnimationFrame(() => page.window.requestAnimationFrame(r)));
+// Frames, a timer and observer callbacks: enough for anything queued to have run.
+const settle = async page => { await frameOf(page); await new Promise(r => setTimeout(r, 5)); await frameOf(page); };
 
-// Sine's dialog for this mod: Height and Size are text boxes that save on "change".
-function settingsPage(prefsInit = {}, win = browserWindow()) {
+// Sine's dialog for this mod (open unless `closed`): Height and Size are text boxes that
+// save on "change". `others` are further browser windows, behind the most recent one.
+function settingsPage(prefsInit = {}, win = browserWindow(), { closed = false, others = [] } = {}) {
   const dom = new JSDOM(`<!doctype html><head></head><body>
     <div id="sineModsList"><div class="sineItem" mod-id="glance-button-position"></div><div class="sineItem" mod-id="glance-bubbles"></div></div>
-    <div class="sineItemPreferenceDialogContent">
+    <dialog ${closed ? '' : 'open'}><div class="sineItemPreferenceDialogContent">
       <div id="glance-position-percent"><label>Height<br>Where the buttons sit</label><input type="text"></div>
       <div id="glance-position-scale"><label>Size<br>1 is Zen's size</label><input type="text"></div>
       <div id="glance-button-controls"></div>
-    </div></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
+    </div></dialog></body>`, { runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
   const fake = fakePrefs({ 'glance.position.percent': '0', 'glance.position.scale': '1.0', ...prefsInit });
-  window.Services = { prefs: fake.api, wm: { getMostRecentWindow: () => win } };
+  window.Services = { prefs: fake.api, wm: {
+    getMostRecentWindow: () => win,
+    getEnumerator: () => [win, ...others].filter(Boolean)[Symbol.iterator](),
+  } };
+  const errors = [];
+  window.console.error = (...a) => errors.push(a.join(' '));
   let saves = 0;
   for (const key of ['percent', 'scale']) {
     const box = window.document.querySelector(`#glance-position-${key} input`);
@@ -102,7 +113,10 @@ function settingsPage(prefsInit = {}, win = browserWindow()) {
       left: parseFloat(b.style.left) / k, top: parseFloat(b.style.top) / k, size: parseFloat(b.style.width) / k,
     }));
   };
-  return { window, doc: window.document, ...fake, run, buttons, unload: () => unload(), saves: () => saves };
+  const dialog = window.document.querySelector('dialog');
+  const open = async () => { dialog.setAttribute('open', ''); await settle({ window }); };
+  const close = async () => { dialog.removeAttribute('open'); await settle({ window }); };
+  return { window, doc: window.document, ...fake, run, buttons, unload: () => unload(), saves: () => saves, errors, open, close };
 }
 const near = (actual, expected, what, within = 0.05) => assert.ok(Math.abs(actual - expected) < within, `${what}: ${actual} vs ${expected}`);
 
@@ -160,13 +174,14 @@ test('the drawing puts the buttons where Zen did (measured): Follow the Sidebar,
   page.unload();
 });
 
-test('the drawing matches Zen on the right, in the middle, and at size 3 (measured)', () => {
+test('the drawing matches Zen on the right, in the middle, and at size 3 (measured)', async () => {
   const page = settingsPage({ 'glance.position.side': 'right', 'glance.position.percent': '50' });
   page.run();
   let b = page.buttons();
   near(b[0].left, 1175.4, 'left'); near(b[0].top, 296, 'top');
   page.prefs.set('glance.position.scale', '3');
-  page.api.setStringPref('glance.position.side', 'right');   // any change redraws
+  page.api.setStringPref('glance.position.side', 'right');   // any change redraws, on the next frame
+  await settle(page);
   b = page.buttons();
   near(b[0].left, 1139.4, 'left at size 3'); near(b[0].top, 88, 'top at size 3'); near(b[0].size, 96, 'size 3');
   page.unload();
@@ -238,14 +253,16 @@ test('a height or size CSS can\'t read as a plain number is drawn as chrome.css 
   page.unload();
 });
 
-test('with no browser window the drawing hides, caption included; it comes back with one', () => {
+test('with no browser window the drawing hides, caption included; reopening with one draws it', async () => {
   let win = null;
   const page = settingsPage({}, browserWindow());
   page.window.Services.wm.getMostRecentWindow = () => win;
+  page.window.Services.wm.getEnumerator = () => [win].filter(Boolean)[Symbol.iterator]();
   page.run();
   assert.equal(page.doc.getElementById('glance-controls-preview').hidden, true);
   win = browserWindow();
-  page.api.setStringPref('glance.position.percent', '50');
+  await page.close();
+  await page.open();
   assert.equal(page.doc.getElementById('glance-controls-preview').hidden, false);
   page.unload();
 });
@@ -275,4 +292,120 @@ test('the drawing follows the browser window: its size, a Space\'s theme, and th
   page.unload();
   assert.equal(win.observers.length, 0, 'stops watching on unload');
   assert.equal([...(win.listeners.resize || [])].length, 0);
+});
+
+// ---------- lifecycle: one session while the dialog is open ----------
+
+test('while the dialog is closed nothing watches the browser window, and changes there cost nothing', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win, { closed: true });
+  page.run();
+  assert.equal(win.observers.length, 0);
+  assert.equal(win.listenerCount(), 0);
+  assert.equal(win.reads, 0, 'nothing read from the browser window');
+  assert.equal(page.observers.length, 0, 'no preference observers');
+  await page.open();
+  assert.equal(win.observers.length, 1, 'watching while open');
+  const reads = win.reads;
+  await page.close();
+  assert.equal(win.observers.length, 0, 'stopped when closed');
+  assert.equal(win.listenerCount(), 0);
+  assert.equal(page.observers.length, 0);
+  win.vars['--zen-primary-color'] = 'rgb(1, 2, 3)';
+  page.api.setStringPref('glance.position.percent', '50');
+  await settle(page);
+  assert.equal(win.reads, reads, 'no redraw while closed');
+  page.unload();
+});
+
+test('reopening draws from scratch: Glance Bubbles turned off while it was closed', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  assert.equal(page.buttons().length, 5);
+  await page.close();
+  win.bubbles = false;   // only the Glance template changed: no event reaches the drawing
+  await page.open();
+  assert.deepEqual(page.buttons().map(x => x.icon), ['close.svg', 'fullscreen.svg', 'split.svg', 'link.svg']);
+  page.unload();
+});
+
+test('loading twice after a setting change queued a redraw leaves one watcher and nothing stale', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  page.api.setStringPref('zen.view.window.scheme', '0');   // queues a redraw for the next frame
+  page.run();                                                // Sine loads the script again
+  await settle(page);
+  assert.equal(win.observers.length, 1, 'one root observer');
+  assert.equal(win.listeners.resize?.size, 1, 'one resize listener');
+  assert.equal(win.listeners.unload?.size, 1, 'one unload listener');
+  assert.equal(page.doc.querySelectorAll('#glance-controls-preview').length, 1);
+  assert.deepEqual(page.errors, []);
+  page.unload();
+  assert.equal(win.observers.length, 0);
+  assert.equal(win.listenerCount(), 0);
+});
+
+test('Sine unloading the script with a redraw queued: everything stops, nothing runs later', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  win.observers[0].callback();   // a Space's theme changed: a redraw is queued
+  page.unload();
+  const reads = win.reads;
+  await settle(page);
+  assert.equal(win.reads, reads, 'the queued redraw did nothing');
+  assert.equal(win.observers.length, 0);
+  assert.equal(win.listenerCount(), 0);
+  assert.equal(page.observers.length, 0);
+  assert.equal(page.doc.getElementById('glance-controls-preview'), null);
+  assert.deepEqual(page.errors, []);
+});
+
+test('the browser window closes: the drawing moves to another open window', async () => {
+  const first = browserWindow(), second = browserWindow({ width: 900, height: 700 });
+  const page = settingsPage({}, first, { others: [second] });
+  page.run();
+  const wide = page.doc.querySelector('.gcp-window').style.width;
+  first.close();
+  await settle(page);
+  assert.equal(first.observers.length, 0);
+  assert.equal(first.listenerCount(), 0, 'nothing left on the closed window');
+  assert.equal(second.observers.length, 1, 'watching the other window');
+  assert.equal(page.doc.getElementById('glance-controls-preview').hidden, false);
+  assert.notEqual(page.doc.querySelector('.gcp-window').style.width, wide, 'drawn from the other window');
+  page.unload();
+  assert.equal(second.listenerCount(), 0);
+});
+
+test('the last browser window closes: the drawing hides instead of going stale', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  win.close();
+  await settle(page);
+  assert.equal(page.doc.getElementById('glance-controls-preview').hidden, true);
+  assert.equal(win.listenerCount(), 0);
+  page.unload();
+});
+
+test('a redraw with nothing changed does no work; buttons are rebuilt only when their list changes', async () => {
+  const win = browserWindow();
+  const page = settingsPage({}, win);
+  page.run();
+  const first = page.doc.querySelector('.gcp-button');
+  page.doc.querySelector('.gcp-button').style.left = '999px';   // would be overwritten by a redraw
+  win.observers[0].callback();   // the root's style changed, but nothing the drawing uses
+  await settle(page);
+  assert.equal(page.doc.querySelector('.gcp-button').style.left, '999px', 'not redrawn');
+  page.api.setStringPref('glance.position.percent', '50');   // moves the buttons
+  await settle(page);
+  assert.equal(page.doc.querySelector('.gcp-button'), first, 'same nodes, moved');
+  assert.notEqual(first.style.left, '999px');
+  page.api.setStringPref('glance.position.order', 'copy,close,expand,split,minimise');
+  await settle(page);
+  assert.notEqual(page.doc.querySelector('.gcp-button'), first, 'rebuilt for the new order');
+  assert.equal(page.buttons()[0].icon, 'link.svg');
+  page.unload();
 });

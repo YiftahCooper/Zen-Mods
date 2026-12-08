@@ -22,7 +22,7 @@ The percentage positions the centre of the visible stack along the Glance panel,
 
 `tests/observers.test.mjs` runs both scripts in jsdom with stubbed `Services.prefs`, `ResizeObserver` and unload hook. It needs Node 20+ and no browser. It checks that unrelated tab-panel mutations trigger no document-wide search and that each new Glance container is arranged exactly once; loading twice; the settings list (the Minimise row only with Glance Bubbles installed, arrows that skip hidden rows); the 0.4.7 Follow the Sidebar checkbox carried over; Glance Bubbles' Minimise button in the saved order in either load order; and the arithmetic that keeps large buttons inside the window (with stubbed sizes). It proves nothing about native geometry or Sine. 14 tests on 2026-12-07.
 
-`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), the drawing hiding while the sliders keep working when the browser window can't be read, Minimise drawn only while Glance Bubbles' button exists, heights and sizes parsed as CSS parses them, the preview hidden with no browser window, and the drawing following the browser window (resize, a Space's theme, the toolbar's colour scheme). 27 tests in all on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
+`tests/settings.test.mjs` runs `settings.uc.js` against a stubbed Sine settings dialog: loading twice and unloading (Sine's text boxes come back), the sliders saving through Sine's box only when let go, a typed value such as 37.5 or `abc` read the way `chrome.css` reads it and left alone, and the drawing's arithmetic against positions measured in a real Zen (five layouts, including a narrow window and size 3), the drawing hiding while the sliders keep working when the browser window can't be read, Minimise drawn only while Glance Bubbles' button exists, heights and sizes parsed as CSS parses them, the preview hidden with no browser window, the drawing following the browser window (resize, a Space's theme, the toolbar's colour scheme), and its lifecycle: nothing watched while the dialog is closed, a fresh drawing on reopening, loading twice and Sine's unload with a redraw queued, the browser window closing (with and without another one), and no work when nothing changed. 34 tests in all (19 here, 15 in `observers.test.mjs`) on 2026-12-08. Install jsdom once into ignored scratch, then run from the collection checkout:
 
 ```powershell
 npm install --prefix .backup-scratch/glance-controls/unit-deps --no-audit --no-fund --ignore-scripts jsdom@26.1.0
@@ -176,6 +176,28 @@ Each layout finding was reproduced in a disposable Zen 1.25.1b first, and has a 
   resizes too, which the old script already followed; the unit test covers the browser
   window's own resize, for settings shown in another window.
 - Native suite: 71 of 71. Unit tests: 27 of 27.
+- **Lifecycle rework (Codex re-check, 2026-12-08), before release.** The drawing's watchers
+  are one *session* (`createSession` in `settings.uc.js`; Glance Bubbles' settings script
+  has the same pattern):
+  - It runs only while the settings dialog is open with the drawing in it: a
+    MutationObserver on the dialog's `open` attribute starts and stops it. Opening draws
+    from scratch, which also catches what changed while it was closed (Glance Bubbles
+    turned off changes only Zen's Glance template, which nothing can watch).
+  - One teardown (`stop()`) cancels the queued frame, the snap frame and the window-switch
+    timer, and removes every listener and observer. A generation number makes anything
+    queued before a stop or a restart do nothing. Loading twice, Sine's unload, the
+    settings page closing and the browser window closing all go through it.
+  - The browser window closing: the session starts again on another open browser window
+    (`Services.wm`), or hides the drawing if there is none.
+  - Cheap redraws: the values read from the browser window (variables, layout, zoom, size)
+    are compared with the last ones, and nothing is redrawn when they match; the buttons
+    are rebuilt only when their list or order changes, otherwise moved.
+  - Zen's light or dark is applied a frame after its setting changes, and the browser
+    window's own `prefers-color-scheme` query does not change (checked natively on
+    1.25.1b); the settings page's does, so the session listens there.
+  - Unit tests: 34 of 34; six of the seven new ones fail on the reviewed script (the
+    double-load and unload ones pass there: that leak was in Glance Bubbles). Native:
+    `preview_check.py` all 23 ok, native suite 71 of 71.
 
 ## Installation and migration tests
 
