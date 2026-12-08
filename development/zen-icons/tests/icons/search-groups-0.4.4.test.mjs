@@ -134,13 +134,60 @@ test("a record given twice is still shown once", () => {
   }
   // The same picture in two packs is two icons.
   assert.deepEqual(ids(model, "heart").sort(), ["custom:cards:heart.png", "custom:love:heart.png", "zen:heart"]);
-  // Two of Zen's unknown icons with the same file name get the same id.
-  const { records } = reconcileNativeIcons([], [
-    "chrome://browser/skin/zen-icons/selectable/new-thing.svg",
-    "chrome://browser/skin/zen-icons/other/new-thing.svg",
-  ]);
-  assert.equal(records.length, 2);
-  assert.deepEqual(ids(createPickerModel(records), ""), ["zen:native-new-thing"]);
+});
+
+test("two of Zen's unknown icons with one file name are two icons; one URL given twice is one", () => {
+  const first = "chrome://browser/skin/zen-icons/selectable/new-thing.svg";
+  const second = "chrome://browser/skin/zen-icons/other/new-thing.svg";
+  const { records } = reconcileNativeIcons([], [first, second, first]);
+  assert.deepEqual(records.map((record) => record.source), [first, second]);
+  assert.equal(new Set(records.map((record) => record.id)).size, 2);
+  const model = createPickerModel(records);
+  for (const query of ["", "new thing"]) {
+    model.setQuery(query);
+    const shown = model.snapshot().groups.flatMap((group) => group.records.map((record) => record.source));
+    assert.deepEqual(shown.sort(), [second, first].sort(), `"${query}"`);
+  }
+});
+
+test("equal matches among your own pictures keep one order, however the folders were read", () => {
+  const picture = (pack, path, category, order) =>
+    createIconRecord({
+      id: `custom:${pack}:${path}`, provider: "custom", name: "Star", tags: [pack],
+      categories: [category], source: `${pack}/${path}`, kind: "raster", pack, path, order,
+    });
+  const records = [
+    picture("sky", "star.png", "Night", 0),
+    picture("cards", "star.png", "Games", 0),
+    picture("badges", "gold/star.png", "Awards", 0),
+  ];
+  const order = (input) => {
+    const model = createPickerModel(input);
+    model.setQuery("star");
+    const snapshot = model.snapshot();
+    return [snapshot.groups.map((group) => group.categoryName), ids(model, "star")];
+  };
+  const forward = order(records);
+  assert.deepEqual(order([...records].reverse()), forward);
+  assert.deepEqual(forward[1], ["custom:badges:gold/star.png", "custom:cards:star.png", "custom:sky:star.png"]);
+});
+
+// A Lucide twin now sits in its Zen icon's category (0.4.4), so Hidden
+// Categories follows it there: hiding Other no longer hides Lucide's Heart
+// (now under Symbols), and hiding Symbols hides both hearts.
+test("Hidden Categories follows the twins into their Zen icon's category", () => {
+  const heart = (hidden) => {
+    const model = createPickerModel(all, { disabledCategories: hidden });
+    return ids(model, "heart").filter((id) => id === "zen:heart" || id === "lucide:heart");
+  };
+  assert.deepEqual(heart([]), ["zen:heart", "lucide:heart"]);
+  assert.deepEqual(heart(["Other"]), ["zen:heart", "lucide:heart"]);
+  assert.deepEqual(heart(["Symbols"]), []);
+  // Browsing too: Lucide's Heart is listed under Symbols, not Other.
+  const model = createPickerModel(all);
+  model.setQuery("");
+  const where = model.snapshot().groups.find((group) => group.records.some((record) => record.id === "lucide:heart"));
+  assert.equal(where.category, "Symbols");
 });
 
 test("a Lucide twin is listed in its Zen icon's category", () => {

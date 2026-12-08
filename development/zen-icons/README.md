@@ -400,13 +400,19 @@ The owner's answers of 8 Dec 2026 (Round 4 cards r4-zi-emoji, r4-zi-headings, r4
 - Lucide twins take their Zen icon's category (generator, `twinCategories`): 30 of the
   82 twins were elsewhere, often the catch-all Other, whose weaker matches then came
   before Zen's icon ("square check": Zen's Checkbox 38th; now 2nd, after Lucide's).
+  Hidden Categories follows them: hiding Other no longer hides Lucide's Heart (now
+  under Symbols); hiding Symbols hides both hearts (tested, and said in the README).
 - No icon twice. `groupIconRecords` lists each id once (first, best-ranked copy wins).
-  Nothing repeated before 0.4.4 (no duplicate ids or emoji, one category per record);
-  this guards a record given twice, such as two of Zen's unknown native icons with the
-  same file name (`native-reconciler.mjs`).
+  Nothing repeated before 0.4.4 (no duplicate ids or emoji, one category per record).
+- Zen's unknown native icons (`native-reconciler.mjs`) are identified by their whole
+  URL (`zen:native-<url>`), so two SVGs with one file name in different folders are two
+  icons; the same URL twice is one. The id is never saved (choosing one stores its URL).
+- Search ties between your own pictures go by their id (pack and path), not by the
+  order the folder scan found them in.
 - Tests: `tests/icons/search-groups-0.4.4.test.mjs`; `search-vs-0.4.2.test.mjs` now
   checks one group per category, best match first, ranked order inside a group, and
-  allows "lorry" two places. Native: `tests/native/search_groups_linux.py` (tab, folder
+  allows "lorry" two places with emoji only (the three truck emoji pinned first; icons
+  only, Truck stays first). Native: `tests/native/search_groups_linux.py` (tab, folder
   and Space pickers: first tiles, one heading per category, no tile twice, browsing and
   searching), which also takes the round's pictures (`--shots love,star`).
 

@@ -406,6 +406,12 @@ function rankIconRecords(
         b.score - a.score ||
         (providerOrder.get(a.record.provider) ?? 99) -
           (providerOrder.get(b.record.provider) ?? 99) ||
+        // Your own pictures get their order from the folder scan, which can
+        // change between runs; while searching, equal ones go by their stable
+        // id (pack and path) instead.
+        (queryTerms.length && a.record.provider === "custom" && b.record.provider === "custom"
+          ? a.record.id.localeCompare(b.record.id)
+          : 0) ||
         a.record.order - b.record.order ||
         a.index - b.index ||
         a.record.id.localeCompare(b.record.id),

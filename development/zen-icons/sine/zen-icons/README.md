@@ -209,6 +209,10 @@ and Space Picker groups each have these. **Save as Defaults** in the picker's
 
 These settings change what the picker shows next time, not icons you already chose.
 
+Since 0.4.4, a Lucide icon that draws the same thing as one of Zen's sits in Zen's
+category: Lucide's Heart is under Symbols, not Other. So hiding Other no longer hides
+Lucide's Heart, and hiding Symbols hides both hearts.
+
 ## Limits
 
 - Tested on Zen 1.25.1b (December 2026), on its own and with Better Zen Folders. Zen has

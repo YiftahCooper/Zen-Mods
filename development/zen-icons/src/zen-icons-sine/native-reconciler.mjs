@@ -24,7 +24,10 @@ function unknownNativeRecord(source) {
   const stem = filenameStem(source);
   const normalizedStem = normalizeSearchText(stem);
   return createIconRecord({
-    id: `native-${normalizedStem.replace(/\s+/g, "-")}`,
+    // Identified by its whole URL, so two SVGs with the same file name in
+    // different folders are two icons (0.4.4). The id is never saved: choosing
+    // a native icon stores its URL.
+    id: `native-${source}`,
     provider: "zen",
     name: titleFromStem(stem),
     aliases: [],

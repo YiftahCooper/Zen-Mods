@@ -35,7 +35,8 @@ const TWINS_BEFORE = JSON.parse(
 );
 const TWINS_NOW = ranksFor(pickers, TWIN_QUERIES);
 
-// Worse for another reason, by at most the places given.
+// Worse for another reason, by at most the places given (in the pickers
+// given, or both).
 const EXCEPTIONS = {
   // Lucide's Baseline is now named for its drawing, Text Colour, so it has
   // the word in its name; Palette comes second.
@@ -49,7 +50,8 @@ const EXCEPTIONS = {
   // emoji (tagged "lorry") opens Travel & Places, which now also holds the
   // pickup and delivery truck emoji (found through "truck"), so Lucide's
   // Truck, in the next group, is 4th instead of 2nd.
-  lorry: [2, "the truck emoji share the lorry emoji's group, ahead of Lucide's Truck"],
+  // With emoji only: icons only, Truck stays first.
+  lorry: [2, "the truck emoji share the lorry emoji's group, ahead of Lucide's Truck", ["withEmoji"]],
 };
 // Searching a restored Lucide icon's own name lists that icon before its Zen
 // twin, which it is named exactly while Zen's has the name as an alias, so
@@ -85,8 +87,9 @@ test("no query finds its icon lower than 0.4.2 did, with or without emoji", () =
     assert.equal(now.id, before.id, query);
     for (const picker of PICKERS) {
       if (!before[picker]) continue;
+      const exception = EXCEPTIONS[query];
       const slack = Math.max(
-        EXCEPTIONS[query]?.[0] ?? 0,
+        exception && (!exception[2] || exception[2].includes(picker)) ? exception[0] : 0,
         TWIN_SLIPS.includes(query) && twinAhead(query, now.id, picker) ? 1 : 0,
       );
       if (!now[picker] || now[picker] > before[picker] + slack) {
@@ -95,6 +98,12 @@ test("no query finds its icon lower than 0.4.2 did, with or without emoji", () =
     }
   }
   assert.deepEqual(worse, []);
+  // What the lorry exception rests on: the lorry, pickup truck and delivery
+  // truck emoji, all in Travel & Places, then Lucide's Truck; icons only,
+  // Truck is first.
+  assert.deepEqual(pickers.withEmojiResults("lorry").slice(0, 4),
+    ["emoji:u-1f69b", "emoji:u-1f6fb", "emoji:u-1f69a", "lucide:truck"]);
+  assert.equal(pickers.iconsOnlyResults("lorry")[0], "lucide:truck");
 });
 
 test("a folder's picker with emoji (the default) searches exactly like a tab's", () => {
@@ -216,6 +225,11 @@ test("every restored twin's Zen icon is as high as in 0.4.2, or one lower behind
   pickers.tab.setQuery("construction");
   const tools = pickers.tab.snapshot().groups.find((group) => group.category === "Tools");
   assert.ok(!tools.records.some((record) => record.id === "lucide:construction"), "construction");
+  const barrier = pickers.tab.snapshot().groups.find((group) =>
+    group.records.some((record) => record.id === "lucide:construction"));
+  const record = pickers.icons.find((icon) => icon.id === "lucide:construction");
+  assert.ok(barrier, "Lucide's road barrier is still found by construction");
+  assert.equal(barrier.category, record.categories[0], "under its own category");
 });
 
 test("the first review's queries: celebration, love, cash, sterling, telly", () => {
