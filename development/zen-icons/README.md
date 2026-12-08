@@ -31,7 +31,9 @@ To publish, copy `dist/sine/zen-icons/` (without `package-inventory.json`) over
   inventory checked by the installer.
 - `npm run check:sine` builds and runs the full icon suite.
 - `node scripts/generate_zen_icon_catalog.mjs --check` verifies the pinned Lucide
-  assets/catalogue without rewriting them.
+  assets/catalogue without rewriting them. The catalogue is built from
+  lucide-static's `tags.json` plus `data/lucide-overrides.json` (names, aliases and
+  search words); edit the overrides, then run the script without `--check`.
 
 See [custom packs](docs/zen-icon-packs.md) for supported images, naming, categories
 and optional tags. No account or network service is needed. Images retain colour
@@ -379,6 +381,47 @@ Folders (option E, round 3): with the outline on, the inner icon is black, or
 white when black would have less than 3:1 contrast with the folder colour
 (near-black, navy, dark red). The Better Zen Folders presets and other mid
 colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
+
+## 0.4.3 (December 2026, round 4: icon names, search words, restored Lucide icons)
+
+- Duplicate rule: a Lucide icon is hidden only when a Zen record lists it in
+  `lucideEquivalentIds`, now only `zen:code` (Lucide code) and `zen:logo-rss` (Lucide
+  rss), the owner's choice. The other 90 hidden Lucide icons are back as the line-style
+  versions of Zen's solid ones: 1,774 Lucide icons (lucide-static 1.33.0 has 1,776).
+  The name-collision check and `lucideAllowedIds` / `allowConceptVariant` are gone,
+  since a Lucide icon named like a Zen icon is now intended.
+- Names: Codex agents audited all 1,868 icons in six slices (names, aliases, search
+  words, categories). Lucide changes live in `data/lucide-overrides.json` (one icon a
+  line; 1,715 icons, 236 renamed), applied by the generator, which rejects unknown ids,
+  search words Lucide doesn't have, names not in Title Case and two Lucide icons with
+  one name. Zen and Ionicons changes are in their hand-written records
+  (`formerNames`, `removeTags`). Ids never change. Lucide's own name (its id words)
+  stays as an alias of a renamed icon, and so do Zen's former names.
+- One Title Case rule for every name (`titleCaseName` in the generator): each word
+  capitalised; a/an/the/and/or/of/in/on/to/from/with/for/at/by lower case unless first
+  or last ("Log In", "Picture-in-Picture"); the rest of a word is kept, so acronyms stay.
+- Search (`ZenIconRegistry.mjs`): British and American spellings match (colour/color,
+  favourite/favorite, centre/center, grey/gray, organise/organize); a hyphenated or
+  apostrophised name also matches as one word (Wi-Fi as `wifi`); and
+  `ZenIconSynonyms.mjs` lists everyday synonym groups (bin/trash/garbage,
+  couch/sofa, mobile/smartphone, aeroplane/airplane, ...). A query that is another
+  name for an icon's whole name scores 8,000 (between an exact alias and a name that
+  contains the query), a synonym of a name word 900 and of a search word 550.
+  Categories don't trigger synonyms. Words with two meanings (bolt, tablet, mouse,
+  cell) are added to the right icons instead.
+- Tests: `icon-names.test.mjs` (Title Case, no repeated name within a set, old names
+  find renamed icons, the coordinator's queries, spelling pairs, a spot check per audit
+  slice, the generated catalogue matches the overrides) and `discoverability.test.mjs`
+  (108 everyday queries, read in the picker model's own grouped order: each icon among
+  the first 10 of a folder's picker, nearly all among the first 5, and found in a tab's
+  picker, where matching emoji come first because their tags are aliases).
+- Native: `tests/native/icon_names_linux.py` (disposable Zen on Xvfb) checks the first
+  Zen/Lucide results for ten queries in a tab's picker, that Lucide code and rss stay
+  hidden, that eight restored Lucide icons draw in the picker, and Lucide heart on a
+  tab. `arc_icons_linux.py` now searches "music note" (the Ionicons note's new name).
+- The package list in `build_sine_mod.mjs` gained `ZenIconSynonyms.mjs`;
+  `sine-package.test.mjs` now checks that every relative import in the built package
+  resolves, which caught the missing file.
 
 ## 0.4.2 (December 2026, round 4: Arc's missing icons)
 

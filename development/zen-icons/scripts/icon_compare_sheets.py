@@ -6,7 +6,8 @@ Two sheets, both for the owner to judge by eye:
           among all of Zen's own selectable icons (measured overlap), then all of
           Zen's icons in one grid. Zen's file names don't always match the drawing.
   lucide  Every Lucide icon that Zen Icons hides because a Zen icon claims it
-          (`lucideEquivalentIds` in ZenBuiltInIcons.mjs): Zen's icon, the Lucide
+          (`lucideEquivalentIds` in ZenBuiltInIcons.mjs; since 0.4.3 only code and
+          rss, so this sheet was made for 0.4.2's 92 pairs): Zen's icon, the Lucide
           icon, the two drawn on top of each other, and how much of their inked
           area they share (intersection over union, 0-100%, measured at 64 px).
 

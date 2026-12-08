@@ -2,7 +2,7 @@
 
 Zen lets you give a tab, a folder or a Space (Zen's separate sets of tabs, such as Work
 and Home) its own small icon. Zen Icons swaps Zen's short list of plain icons for a picker
-with about 3,700 emoji and icons, a search box, and room for your own pictures.
+with about 3,800 emoji and icons, a search box, and room for your own pictures.
 
 ![The Zen Icons picker opened from a tab: a search box and Filter button at the top, Reset Icon and the Default tile below, then the Accessibility and Activities categories](screenshots/picker-overview.png)
 
@@ -18,11 +18,13 @@ and choose **Change Icon…**. Zen Icons opens in place of Zen's picker, beside 
 Click an icon to use it. The picker stays open so you can try a few; click outside it or
 press Esc to close it.
 
-The icons come in three sets: **Emojis**, **Zen Icons** and **Lucide** (about 1,700 simple
-line icons from [lucide.dev](https://lucide.dev)), plus **Custom Icons**, your own pictures.
-Zen Icons are Zen's own solid icons plus 8 in the same style that Arc browser users will
-know and Zen lacks: server, calendar, bandage, receipt, thumbs up, train, an outline cloud
-and a single musical note (from [Ionicons](https://ionic.io/ionicons), like Zen's own).
+The icons come in three sets: **Emojis** (1,923), **Zen Icons** (94) and **Lucide** (1,774
+simple line icons from [lucide.dev](https://lucide.dev)), plus **Custom Icons**, your own
+pictures. Zen Icons are Zen's own 86 solid icons plus 8 in the same style that Arc browser
+users will know and Zen lacks: server, calendar, bandage, receipt, thumbs up, train, an
+outline cloud and a single music note (from [Ionicons](https://ionic.io/ionicons), like
+Zen's own). Lucide also has line-style versions of everyday icons in Zen's set, such as
+heart, star, bell, book and globe, so you can choose the solid or the line look.
 They are grouped in categories such as Animals or Weather; click a category's heading to
 fold it.
 
@@ -39,9 +41,14 @@ search box, so you can keep typing to search again.
 ### Search
 
 Type in the box at the top. Search finds icons by name and by related words: `camera`
-finds cameras, video cameras and photo icons. Exact names come first. You can also paste
-an emoji to find it. The built-in icons have English names, so search in English; your
-own pictures can have names in any language.
+finds cameras, video cameras and photo icons. Exact names come first, so `heart` shows
+Zen's solid heart and then Lucide's line heart. A name is only a label: search also
+knows the other everyday names for things, so `bin` or `rubbish` finds Trash, `couch`
+finds Sofa, `mobile` finds Smartphone and `screw` finds Hex Nut. An icon's old name still
+finds it (`zap`, `nut`), British and American spellings both work (`colour` or `color`,
+`favourite` or `favorite`), and `wifi` finds Wi-Fi. You can also paste an emoji to find
+it. The built-in icons have English names, so search in English; your own pictures can
+have names in any language.
 
 ![The picker after typing "camera": camera emoji first, then camera and video icons, each group under its category](screenshots/picker-search.png)
 
@@ -225,7 +232,7 @@ These settings change what the picker shows next time, not icons you already cho
 
 ## Credits and licence
 
-Version 0.4.2. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
+Version 0.4.3. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
 like the Zen code it builds on. Lucide and its Feather-derived artwork keep their complete
 [ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants. The 8 added
 icons in the Zen Icons set come from [Ionicons](https://github.com/ionic-team/ionicons)

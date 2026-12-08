@@ -31,7 +31,7 @@ test("the added Arc icons join the Zen Icons group without clashing with Zen's o
     assert.equal(record.provider, "zen");
     assert.ok(!zenIds.has(record.id), `${record.id} is not one of Zen's ids`);
     assert.equal(record.source, `chrome://sine/content/zen-icons-local/ionicons/${record.id.slice(4)}.svg`);
-    assert.ok(record.categories.length === 1 && record.aliases.length > 0, record.id);
+    assert.ok(record.categories.length === 1 && record.tags.length > 2, record.id);
     assert.ok(isRecolorableFolderIconSource(record.source), `${record.id} takes the folder colour`);
     // Nothing here hides a Lucide icon: the owner wants both styles shown.
     assert.equal(record.lucideEquivalentIds, undefined);
@@ -73,7 +73,7 @@ test("Zen's misnamed files are named for their drawings and keep their ids", () 
   const byId = new Map(ZEN_BUILT_IN_ICONS.map((r) => [r.id, r]));
   assert.equal(byId.get("zen:star-1").name, "Star");
   assert.equal(byId.get("zen:star").name, "Asterisk");
-  assert.equal(byId.get("zen:globe-1").name, "Light bulb");
+  assert.equal(byId.get("zen:globe-1").name, "Light Bulb");
   assert.equal(byId.get("zen:globe").name, "Albums");
   for (const id of ["zen:star", "zen:globe-1", "zen:globe"]) {
     const record = byId.get(id);
@@ -100,7 +100,8 @@ test("the added icons are found by what they show, not by where they come from",
   assert.deepEqual(searchIconRecords(all, "ionicons").map((r) => r.id), [], '"ionicons" finds nothing');
   assert.ok(!searchIconRecords(all, "arc").some((r) => IONICON_ICONS.includes(r)), '"arc" finds none of the added icons');
   for (const [query, id] of [["server", "server"], ["calendar", "calendar"], ["bandage", "bandage"], ["receipt", "receipt"],
-    ["thumbs up", "thumbs-up"], ["train", "train"], ["cloud outline", "cloud-outline"], ["musical note", "musical-note"]]) {
+    ["thumbs up", "thumbs-up"], ["train", "train"], ["cloud outline", "cloud-outline"], ["musical note", "musical-note"],
+    ["music note", "musical-note"]]) {
     assert.ok(searchIconRecords(all, query).slice(0, 3).some((r) => r.id === `zen:${id}`), query);
   }
 });

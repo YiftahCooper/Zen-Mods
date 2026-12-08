@@ -21,57 +21,58 @@ const SOURCE_ROOT = "chrome://sine/content/zen-icons-local/ionicons/";
 
 const ICONS = [
   ["server.svg", "Development", {
-    aliases: ["database", "storage", "data"],
-    tags: ["hosting", "backend", "computer"],
+    aliases: ["database"],
+    tags: ["hosting", "backend", "computer", "SQL", "storage", "data"],
   }],
   ["calendar.svg", "Events", {
     aliases: ["date", "schedule", "agenda"],
-    tags: ["month", "planner", "day"],
+    tags: ["month", "planner", "day", "appointment"],
   }],
   ["bandage.svg", "Medical", {
-    aliases: ["plaster", "band aid", "first aid"],
+    aliases: ["plaster", "band aid", "first aid", "bandaid"],
     tags: ["injury", "health", "care"],
   }],
   ["receipt.svg", "Finance", {
-    aliases: ["bill", "invoice"],
-    tags: ["purchase", "expense", "shopping", "payment"],
+    tags: ["purchase", "expense", "shopping", "payment", "bill", "invoice"],
   }],
   ["thumbs-up.svg", "Symbols", {
-    name: "Thumbs up",
-    aliases: ["like", "approve", "good"],
-    tags: ["yes", "vote", "agree"],
+    aliases: ["like", "approve"],
+    tags: ["yes", "vote", "agree", "upvote", "good"],
   }],
   ["train.svg", "Travel", {
     aliases: ["railway", "rail", "metro", "subway"],
-    tags: ["commute", "transit", "station"],
+    tags: ["commute", "transit", "station", "locomotive"],
   }],
   ["cloud-outline.svg", "Weather", {
-    name: "Cloud outline",
     aliases: ["cloud"],
-    tags: ["sky", "online", "storage", "line"],
+    tags: ["sky", "online", "storage", "overcast"],
   }],
   ["musical-note.svg", "Entertainment", {
-    name: "Musical note",
-    aliases: ["note", "music", "song"],
-    tags: ["audio", "listen", "single"],
+    name: "Music Note",
+    tags: ["audio", "listen", "single", "music", "eighth note", "quaver", "song"],
+    formerNames: ["Musical Note"],
   }],
 ];
 
 export const IONICON_FILES = Object.freeze(ICONS.map(([filename]) => filename));
 
 function titleFromFilename(filename) {
-  const words = filename.replace(/\.svg$/, "").split("-");
-  return [words[0][0].toUpperCase() + words[0].slice(1), ...words.slice(1)].join(" ");
+  return filename
+    .replace(/\.svg$/, "")
+    .split("-")
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ");
 }
 
 export const IONICON_ICONS = Object.freeze(
-  ICONS.map(([filename, category, { name, aliases = [], tags = [] }]) => {
+  ICONS.map(([filename, category, { name, aliases = [], tags = [], formerNames = [] }]) => {
     const id = filename.replace(/\.svg$/, "");
     return createIconRecord({
       id,
       provider: "zen",
       name: name ?? titleFromFilename(filename),
-      aliases,
+      // A former name stays an alias, so a search by it still finds the icon.
+      aliases: [...aliases, ...formerNames],
       // No "arc" or "ionicons" tag: searches find them by what they show, as
       // Zen's own icons (also Ionicons drawings) are found.
       tags: [category, ...id.split("-"), ...tags],

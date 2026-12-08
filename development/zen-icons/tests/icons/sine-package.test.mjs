@@ -14,7 +14,7 @@ test("builds a self-contained Sine mod with Sine-local Lucide sources", async ()
     outputDirectory,
   });
 
-  assert.equal(result.lucideCount, 1684);
+  assert.equal(result.lucideCount, 1774);
   for (const required of [
     "theme.json",
     "preferences.json",
@@ -73,4 +73,24 @@ test("builds a self-contained Sine mod with Sine-local Lucide sources", async ()
     assert.equal(preferences.filter(p => p.property?.startsWith(`zen-icons.${kind}.show-`) && p.type === "checkbox" && p.defaultValue === true).length, 4);
     assert.ok(preferences.some(p => p.property === `zen-icons.${kind}.hidden-categories` && p.type === "string"));
   }
+});
+
+// 0.4.3: ZenIconRegistry.mjs imported a new module the package list missed.
+// Every relative import of every packaged module must resolve in the package.
+test("every relative import in the built package resolves inside it", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const outputDirectory = await scratchDirectory('package-imports-');
+  await buildSineMod({ projectRoot: path.resolve(import.meta.dirname, "../.."), outputDirectory });
+  const files = (await readdir(outputDirectory, { recursive: true }))
+    .filter((name) => /\.(mjs|js)$/.test(name) && !name.includes("lucide/"));
+  const missing = [];
+  for (const file of files) {
+    const source = await readFile(path.join(outputDirectory, file), "utf8");
+    for (const [, specifier] of source.matchAll(/(?:^|\n)\s*(?:import|export)[^'"]*?from\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const target = path.resolve(path.dirname(path.join(outputDirectory, file)), specifier);
+      try { await stat(target); } catch { missing.push(`${file} -> ${specifier}`); }
+    }
+  }
+  assert.ok(files.length > 10, String(files.length));
+  assert.deepEqual(missing, []);
 });

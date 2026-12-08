@@ -9,6 +9,7 @@ const DEFAULT_PROJECT_ROOT = path.resolve(path.dirname(SCRIPT_PATH), "..");
 
 const MODULE_FILES = [
   "src/zen/common/emojis/ZenIconRegistry.mjs",
+  "src/zen/common/emojis/ZenIconSynonyms.mjs",
   "src/zen/common/emojis/ZenIconCategories.mjs",
   "src/zen/common/emojis/ZenCategoryArtwork.mjs",
   "src/zen/common/emojis/ZenBuiltInIcons.mjs",
