@@ -443,13 +443,19 @@ original nodes and removes the editor's owned containers and styles.
 - **Settings controls (round 4, 0.2.13).** One feature, one control. Icon Size,
   Space After Icons and Row Spacing are range sliders that update their readout on
   `input` and save on `change` (one Undo step per drag). Icon Style is a radio
-  group whose two choices draw five real catalogue icons (`STYLE_SAMPLES`) with the
+  group (native `<input type=radio>` in each card, so one Tab stop and arrow keys,
+  after the Codex review of 88afc15) whose two choices draw five real catalogue icons (`STYLE_SAMPLES`) with the
   same CSS fill as the menus, at the current Icon Size (`--cme-sample-size`, also
   updated while the size slider moves). **Separator Lines** replaces Show
   Separators plus Separator Strength: 0 saves `showSeparators:false` and keeps the
   stored opacity; any other value saves `showSeparators:true` and
   `separatorOpacity:v/100`. Both stored options are unchanged, so there is no
-  migration. Menu Options is grouped into All Menus, This Menu and Menus Saved by
+  migration: the slider moves in 1% steps so an older value such as 0.33 shows as
+  33%, and the menu treats `separatorOpacity:0` like `showSeparators:false`
+  (`data-cme-separators="off"`), so an older save with lines on at 0% leaves no
+  gap where the transparent lines were. The icon editor's preview draws at the
+  Icon Size (`--cme-icon-size` on `.cme-icon-preview`) and is empty while Show This
+  Icon or Show Icons is off, as the row will be. Menu Options is grouped into All Menus, This Menu and Menus Saved by
   Older Versions; `enabled` is labelled **Use My Changes**. Menu names in
   `ROOTS` are Title Case. `tools/native-appearance-check.py` opens the editor
   through Sine's settings, moves the sliders and Icon Style, and reads the real Tab

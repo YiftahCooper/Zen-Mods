@@ -8,6 +8,10 @@ Opens the editor through Sine's settings (as a user would), moves the round 4 co
 the events a user's input fires (Icon Size and Separator Lines sliders, the Icon Style
 choices), then opens the real Tab menu and reads what it draws: the icon's size, the
 separators' visibility and strength, and which pack's picture the Reload Tab row uses.
+After the Codex review of 88afc15 it also checks: older saves (lines on at 0%, lines at
+33%) against the slider and the menu, including the menu's height; Icon Style with real
+key presses (one Tab stop, arrow keys change the style); and the icon editor's preview
+against the real Reload Tab row (same size, and empty exactly when the row has no icon).
 With an out folder it also saves the Tab menu at each step as PNGs. Prints PASS/FAIL per
 check and exits non-zero on any failure. Uses context-menu-editor/ (npm run build first)
 and a fresh disposable profile; touches nothing else.
@@ -37,7 +41,8 @@ const img = reload?.querySelector('.cme-decoration img');
 const seps = [...tabMenu.children].filter(n => n.localName === 'menuseparator' && !n.hidden);
 const shown = seps.filter(s => getComputedStyle(s).display !== 'none');
 return {icon: img ? Math.round(img.getBoundingClientRect().width) : 0, src: img?.getAttribute('src') || '',
-        separators: seps.length, shown: shown.length, opacity: shown.length ? Number(getComputedStyle(shown[0]).opacity) : null};
+        separators: seps.length, shown: shown.length, opacity: shown.length ? Number(getComputedStyle(shown[0]).opacity) : null,
+        height: Math.round(tabMenu.getBoundingClientRect().height)};
 '''
 
 
@@ -109,6 +114,78 @@ def main():
             check('Fluent sample for Reload is what the menu showed', samples['fluent'][0] == strong['src'], (samples['fluent'][0], strong['src']))
             zen = menu('zenui')
             check('choosing ZenUI switches the real menu to the ZenUI picture shown in its sample', zen['src'] == samples['zen'][0] and zen['src'] != strong['src'], (zen['src'], samples['zen'][0]))
+
+            # Older saves, written straight to the pref as an older version left them.
+            def legacy(show, opacity):
+                return js(shots.EDITOR + '''
+                    const P = 'extension.context-menu-editor.settings', state = JSON.parse(Services.prefs.getStringPref(P));
+                    state.options.showSeparators = arguments[0]; state.options.separatorOpacity = arguments[1];
+                    Services.prefs.setStringPref(P, JSON.stringify(state)); await sleep(800);
+                    if (!popover() || popover().dataset.cmePopover !== 'appearance') ed().querySelector('[data-cme-toolbar="appearance"]').click(); await sleep(300);
+                    const el = ed().querySelector('[data-option="separatorOpacity"]');
+                    return {value: el.value, text: el.nextElementSibling.textContent};''', show, opacity)
+            set_controls("slider('separatorOpacity', 0);")
+            off = menu('lines-off')
+            panel0 = legacy(True, 0)
+            old0 = menu('legacy-on-at-0')
+            check('older save, lines on at 0%: the slider reads Hidden', panel0 == {'value': '0', 'text': 'Hidden'}, panel0)
+            check('older save, lines on at 0%: no separator is drawn and the menu is as tall as with lines off',
+                  old0['shown'] == 0 and old0['height'] == off['height'], (old0, off['height']))
+            panel33 = legacy(True, 0.33)
+            old33 = menu('legacy-33')
+            check('older save, lines at 33%: the slider keeps 33%', panel33 == {'value': '33', 'text': '33%'}, panel33)
+            check('older save, lines at 33%: the menu draws them at 0.33', old33['shown'] == old33['separators'] > 0 and abs(old33['opacity'] - 0.33) < 0.01, old33)
+
+            # Icon Style with real key presses (nsITextInputProcessor, as a keyboard sends them).
+            keys = js(shots.EDITOR + '''
+                if (!popover() || popover().dataset.cmePopover !== 'appearance') ed().querySelector('[data-cme-toolbar="appearance"]').click(); await sleep(300);
+                window.focus(); win.focus();
+                const tip = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
+                if (!tip.beginInputTransactionForTests(win)) throw new Error('no key input');
+                const press = async (k, shift) => { const code = {Tab: 9, ArrowRight: 39, ArrowLeft: 37}[k];
+                  if (shift) tip.keydown(new win.KeyboardEvent('', {key: 'Shift', code: 'ShiftLeft', keyCode: 16}));
+                  const e = new win.KeyboardEvent('', {key: k, code: k, keyCode: code}); tip.keydown(e); tip.keyup(e);
+                  if (shift) tip.keyup(new win.KeyboardEvent('', {key: 'Shift', code: 'ShiftLeft', keyCode: 16}));
+                  await sleep(500); };
+                const where = () => { const a = d.activeElement; return a?.dataset?.optionRadio ? 'radio:' + a.dataset.optionRadio + (a.checked ? ':checked' : '') : (a?.dataset?.option || a?.dataset?.focus || a?.localName || ''); };
+                const pack = () => JSON.parse(Services.prefs.getStringPref('extension.context-menu-editor.settings')).options.iconPack || 'fluent';
+                const focusables = [...popover().querySelectorAll('input, button, select, summary')].filter(e => !e.disabled && e.getClientRects().length);
+                const radios = focusables.filter(e => e.dataset.optionRadio), before = focusables[focusables.indexOf(radios[0]) - 1];
+                before.focus(); await sleep(200);
+                const r = {start: pack(), before: where()};
+                await press('Tab'); r.tab1 = where();
+                await press('Tab'); r.tab2 = where();
+                await press('Tab', true); r.back = where();
+                await press(r.start === 'zen' ? 'ArrowLeft' : 'ArrowRight'); r.arrow = where(); r.saved = pack();
+                await press(r.start === 'zen' ? 'ArrowRight' : 'ArrowLeft'); r.arrowBack = where(); r.savedBack = pack();
+                return r;''')
+            print('keys', keys, flush=True)
+            other = 'fluent' if keys['start'] == 'zen' else 'zen'
+            check('Tab reaches Icon Style once, on the chosen style', keys['tab1'] == f"radio:{keys['start']}:checked", keys)
+            check('the next Tab leaves Icon Style (one Tab stop for both cards)', not keys['tab2'].startswith('radio:'), keys)
+            check('Shift+Tab comes back to the chosen style', keys['back'] == f"radio:{keys['start']}:checked", keys)
+            check('an arrow key picks the other style, saves it and keeps the focus on it',
+                  keys['arrow'] == f'radio:{other}:checked' and keys['saved'] == other, keys)
+            check('the opposite arrow key goes back and saves that', keys['arrowBack'] == f"radio:{keys['start']}:checked" and keys['savedBack'] == keys['start'], keys)
+
+            # The icon editor's preview against the real Reload Tab row.
+            shown_menu = menu('before-preview')
+            preview = js(shots.EDITOR + '''
+                popover()?.querySelector('[data-cme-popover-close], [data-action="close"]')?.click(); await sleep(200);
+                change(ed().querySelector('[data-cme-menu]'), 'tabContextMenu'); await sleep(600);
+                row('context_reloadTab').querySelector('[data-action="icon"]').click(); await sleep(800);
+                const box = () => ed().querySelector('.cme-icon-preview'), img = () => box().querySelector('img');
+                const r = {size: img() ? Math.round(img().getBoundingClientRect().width) : 0, src: img()?.getAttribute('src') || ''};
+                const show = ed().querySelector('[data-icon-show]'); change(show, false); await sleep(300);
+                r.hiddenChildren = box().children.length; r.hiddenMarked = box().hasAttribute('data-icon-hidden');
+                ed().querySelector('[data-icon-action="save"]').click(); await sleep(800);
+                return r;''')
+            hidden_menu = menu('reload-icon-hidden')
+            print('preview', preview, flush=True)
+            check('the preview draws Reload Tab at the size the menu does (22 px)', preview['size'] == shown_menu['icon'] == 22, (preview, shown_menu['icon']))
+            check('the preview shows the picture the menu shows', preview['src'] == shown_menu['src'], (preview['src'], shown_menu['src']))
+            check('unticking Show This Icon empties the preview', preview['hiddenChildren'] == 0 and preview['hiddenMarked'], preview)
+            check('and the saved row has no icon in the real menu either', hidden_menu['icon'] == 0 and hidden_menu['src'] == '', hidden_menu)
     finally:
         srv.shutdown()
     print('all appearance checks passed' if all(results) else 'SOME CHECKS FAILED')

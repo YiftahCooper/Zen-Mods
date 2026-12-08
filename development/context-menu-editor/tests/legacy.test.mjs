@@ -91,6 +91,16 @@ test('clean-link preference selects the usable action and restores native nodes 
  }finally{ctl.destroy();dom.window.close();}
 });
 
+test('an older save with lines on at 0% removes the lines, not only their colour (Codex review)',async()=>{
+ for(const [showSeparators,separatorOpacity,expected] of [[true,0,'off'],[true,0.33,'on'],[false,0.5,'off']]){
+  const dom=makeDOM('<menupopup id="tabContextMenu"><menuitem id="context_reloadTab" label="Reload"></menuitem><menuseparator id="sep"></menuseparator></menupopup>'),w=dom.window,root=w.document.getElementById('tabContextMenu');
+  const state=createState();Object.assign(state.options,{showSeparators,separatorOpacity});const ctl=createMenuController(w,{getState:()=>state});
+  try{root.dispatchEvent(new w.Event('popupshowing',{bubbles:true}));await wait();assert.equal(root.getAttribute('data-cme-separators'),expected,`${showSeparators} ${separatorOpacity}`);
+   if(expected==='on')assert.equal(root.style.getPropertyValue('--cme-separator-opacity'),String(separatorOpacity));}
+  finally{ctl.destroy();dom.window.close();}
+ }
+});
+
 test('controller honors late legacy records, per-menu disabled rows and reversible separator presentation',async()=>{
  const dom=makeDOM('<menupopup id="tabContextMenu"><menuitem id="context_reloadTab" label="Reload"></menuitem><menuseparator id="sep"></menuseparator><menuitem id="ordinary" label="Disabled" disabled="true"></menuitem></menupopup>'),w=dom.window,root=w.document.getElementById('tabContextMenu');
  const state=createState();state.options.showSeparators=false;state.roots.tabContextMenu={children:[],records:{},legacyHiddenIds:['context_reloadTab'],hideUnavailable:true};const ctl=createMenuController(w,{getState:()=>state});

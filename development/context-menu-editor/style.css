@@ -124,12 +124,16 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 /* Icon Style: one choice per pack, each drawing five of that pack's real icons
    at the Icon Size being chosen, in the text colour as in the menus. */
 .cme-style-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.cme-style-choices .cme-style-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; background-color: transparent; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
-.cme-style-choices .cme-style-choice[aria-checked="true"], .cme-style-choices .cme-style-choice[aria-checked="true"]:hover {
+.cme-style-choices .cme-style-choice { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; border-radius: var(--button-border-radius, 6px); border: 1px solid color-mix(in srgb, currentColor 18%, transparent); cursor: pointer; }
+.cme-style-choices .cme-style-choice:hover { background-color: color-mix(in srgb, currentColor 6%, transparent); }
+/* The radio stays focusable for the keyboard; the card shows its state. */
+.cme-style-radio { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.cme-style-choices .cme-style-choice:has(.cme-style-radio:checked) {
   outline: 2px solid var(--color-accent-primary, AccentColor); outline-offset: -2px; border-color: transparent;
-  background-color: color-mix(in srgb, var(--color-accent-primary, AccentColor) 14%, transparent) !important;
+  background-color: color-mix(in srgb, var(--color-accent-primary, AccentColor) 14%, transparent);
 }
-.cme-style-choice[aria-checked="true"] .cme-style-name { font-weight: 600; }
+.cme-style-choices .cme-style-choice:has(.cme-style-radio:focus-visible) { box-shadow: 0 0 0 2px var(--focus-outline-color, var(--color-accent-primary, AccentColor)); }
+.cme-style-choice:has(.cme-style-radio:checked) .cme-style-name { font-weight: 600; }
 .cme-style-icons { display: flex; gap: 6px; align-items: center; min-height: 24px; }
 .cme-style-icons img { width: var(--cme-sample-size, 16px); height: var(--cme-sample-size, 16px); object-fit: contain;
   -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity; fill: currentColor; stroke: currentColor; fill-opacity: 1; stroke-opacity: 1; }
@@ -142,8 +146,11 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 /* One row: preview, Show this icon, Automatic (0.2.11: one button, so it fits beside them). */
 .cme-icon-preview-bar label { flex: 1 1 auto; }
 .cme-icon-editor label { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin: 7px 0; }
-.cme-icon-preview { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 26px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: var(--border-radius-small, 4px); overflow: hidden; }
-.cme-icon-preview img { width: 28px; height: 28px; object-fit: contain; }
+.cme-icon-preview { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--cme-icon-size, 16px); line-height: 1; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: var(--border-radius-small, 4px); overflow: hidden; }
+.cme-icon-preview img { width: var(--cme-icon-size, 16px); height: var(--cme-icon-size, 16px); object-fit: contain; }
+.cme-icon-preview img[data-cme-monochrome] { filter: grayscale(1); }
+/* Show This Icon off: the row has no icon, so the preview is an empty slot. */
+.cme-icon-preview[data-icon-hidden] { border-style: dashed; }
 .cme-icon-tabs { display: flex; gap: 2px; margin: 9px 0; padding: 2px; border-radius: var(--button-border-radius, 6px); background: color-mix(in srgb, currentColor 7%, transparent); }
 .cme-icon-tabs button { flex: 1; background-color: transparent; min-height: 28px; }
 .cme-icon-tabs button[aria-selected="true"], .cme-icon-tabs button[aria-selected="true"]:hover { background-color: var(--background-color-box, Canvas) !important; box-shadow: 0 1px 2px #0002; }

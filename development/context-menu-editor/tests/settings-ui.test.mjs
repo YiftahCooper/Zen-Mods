@@ -127,6 +127,7 @@ test('appearance edits remain open for further changes and every global option i
   let control=f.el.querySelector('[data-option="iconSize"]');control.value='20';fire(f,control);
   assert.equal(f.state.options.iconSize,20);assert.ok(f.el.querySelector('[data-cme-popover="appearance"]'));
   control=f.el.querySelector('[data-option="iconGap"]');control.value='12';fire(f,control);assert.equal(f.state.options.iconGap,12);
+  assert.match(f.el.querySelector('.cme-appearance-more').textContent,/For the menus you can edit\. Menus that only get icons/,'Rows and Lines says where it applies');
   f.el.querySelector('.cme-appearance-more').open=true;control=f.el.querySelector('[data-option="rowSpacing"]');control.value='4';fire(f,control);assert.equal(f.el.querySelector('.cme-appearance-more').open,true);
   f.el.querySelector('[data-cme-toolbar="options"]').click();
   for(const option of ['enabled','hideUnavailable','shiftBypass'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
@@ -135,7 +136,7 @@ test('appearance edits remain open for further changes and every global option i
 test('Icon Style draws each pack\'s real icons at the chosen size and saves the pack (round 4)',()=>{
   const f=fixture({realIcons:true});f.el.querySelector('[data-cme-toolbar="appearance"]').click();
   const zen=f.el.querySelector('[data-option-choice="zen"]'),fluent=f.el.querySelector('[data-option-choice="fluent"]');
-  assert.equal(fluent.getAttribute('aria-checked'),'true');assert.equal(zen.getAttribute('aria-checked'),'false');
+  assert.equal(fluent.querySelector('input[type="radio"]').checked,true);assert.equal(zen.querySelector('input[type="radio"]').checked,false);
   for(const choice of [zen,fluent]){
     const images=[...choice.querySelectorAll('.cme-style-icons img')];
     assert.equal(images.length,5,'five sample icons');
@@ -148,7 +149,20 @@ test('Icon Style draws each pack\'s real icons at the chosen size and saves the 
   assert.equal(f.el.querySelector('[data-option="iconSize"]').nextElementSibling.textContent,'22 px');
   assert.equal(f.state.options.iconSize,16,'nothing saves until the slider is released');
   f.el.querySelector('[data-option-choice="zen"]').click();
-  assert.equal(f.state.options.iconPack,'zen');assert.equal(f.el.querySelector('[data-option-choice="zen"]').getAttribute('aria-checked'),'true');
+  assert.equal(f.state.options.iconPack,'zen');assert.equal(f.el.querySelector('[data-option-radio="zen"]').checked,true);
+  f.ui.destroy();
+});
+test('Icon Style is a native radio group: one name, one Tab stop, arrow keys move the choice (Codex review)',()=>{
+  const f=fixture({realIcons:true});f.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  const radios=[...f.el.querySelectorAll('.cme-style-choices input')];
+  assert.deepEqual(radios.map(r=>[r.type,r.value]),[['radio','fluent'],['radio','zen']]);
+  assert.equal(new Set(radios.map(r=>r.name)).size,1,'one group, so the browser gives it one Tab stop and arrow keys');
+  assert.ok(radios.every(r=>r.closest('label[data-option-choice]')===r.parentElement),'each radio sits in its card, so clicking the card picks it');
+  assert.ok(radios.every(r=>!r.hasAttribute('tabindex')&&!r.closest('label').hasAttribute('tabindex')),'no extra Tab stops');
+  // What an arrow key does in a browser: the next radio becomes checked and fires change.
+  radios[1].focus();radios[1].checked=true;radios[1].dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));
+  assert.equal(f.state.options.iconPack,'zen');assert.equal(f.saves,1);
+  const focused=f.dom.window.document.activeElement;assert.equal(focused?.dataset.optionRadio,'zen','focus stays on the chosen radio after the redraw');
   f.ui.destroy();
 });
 test('Separator Lines is one control: all the way left hides them, otherwise it sets their strength (round 4)',()=>{
@@ -160,11 +174,18 @@ test('Separator Lines is one control: all the way left hides them, otherwise it 
   slider=f.el.querySelector('[data-option="separatorOpacity"]');assert.equal(slider.value,'0');assert.equal(slider.nextElementSibling.textContent,'Hidden');
   slider.value='35';fire(f,slider);
   assert.equal(f.state.options.showSeparators,true);assert.equal(f.state.options.separatorOpacity,0.35);
+  assert.equal(f.el.querySelector('[data-option="separatorOpacity"]').step,'1','every whole percent is a position, so older values such as 33% are not rounded');
   f.ui.destroy();
   // Saved settings from 0.2.12 with separators switched off show as Hidden.
   const g=fixture({initial:{...createState(),options:{...createState().options,showSeparators:false,separatorOpacity:0.8}}});
   g.el.querySelector('[data-cme-toolbar="appearance"]').click();
   assert.equal(g.el.querySelector('[data-option="separatorOpacity"]').value,'0');g.ui.destroy();
+  // Older saves: lines on at 0% read as Hidden; lines at 33% keep 33%.
+  for(const [opacity,value,text] of [[0,'0','Hidden'],[0.33,'33','33%']]){
+    const h=fixture({initial:{...createState(),options:{...createState().options,showSeparators:true,separatorOpacity:opacity}}});
+    h.el.querySelector('[data-cme-toolbar="appearance"]').click();const legacy=h.el.querySelector('[data-option="separatorOpacity"]');
+    assert.equal(legacy.value,value);assert.equal(legacy.nextElementSibling.textContent,text);assert.equal(h.saves,0,'opening does not rewrite the save');h.ui.destroy();
+  }
 });
 test('an explicit global icon change reclaims previously yielded icons',()=>{
  let state=mergeInventory(createState(),'content',items);state.roots.content.records.copy.iconOwner=true;const f=fixture({initial:state});
@@ -207,6 +228,24 @@ test('0.2.11: one Automatic button picks the suggested icon and shows it; the ga
   f.el.querySelector('[data-icon-action="automatic"]').click();assert.equal(f.el.querySelector('[data-icon-show]').checked,true);
   f.el.querySelector('[data-icon-action="save"]').click();
   assert.equal(f.state.roots.content?.records.copy.icon,undefined);assert.notEqual(f.state.roots.content?.records.copy.showIcon,false);f.ui.destroy();
+});
+test('the icon preview is the row as the menu draws it: Icon Size, and empty when hidden (Codex review)',()=>{
+  const initial=createState();initial.options.iconSize=22;
+  const f=fixture({initial,realIcons:true});action(f,'copy','icon').click();
+  const preview=()=>f.el.querySelector('.cme-icon-preview');
+  assert.equal(preview().style.getPropertyValue('--cme-icon-size'),'22px','the picture is drawn at the chosen Icon Size, not a fixed 28 px');
+  assert.ok(preview().querySelector('img'),'the suggested icon shows');
+  const show=f.el.querySelector('[data-icon-show]');show.checked=false;fire(f,show,'change');
+  assert.equal(preview().children.length,0,'unticking Show This Icon empties the preview at once');assert.ok(preview().hasAttribute('data-icon-hidden'));
+  assert.equal(f.saves,0,'nothing saves until Save Icon');
+  show.checked=true;fire(f,show,'change');assert.ok(preview().querySelector('img'),'ticking it again brings the icon back');
+  const text=f.el.querySelector('[data-icon-text]');text.value='★';fire(f,text,'input');
+  assert.equal(preview().querySelector('.cme-symbol')?.dataset.cmeSymbolSize,'22','a symbol is drawn at the Icon Size too');
+  f.ui.destroy();
+  const off=createState();off.options.showIcons=false;
+  const g=fixture({initial:off,realIcons:true});action(g,'copy','icon').click();
+  assert.equal(g.el.querySelector('.cme-icon-preview').children.length,0,'with Show Icons off the menu has no icon, and neither does the preview');
+  assert.match(g.el.querySelector('[data-icon-editor]').textContent,/Icons are off in Appearance/);g.ui.destroy();
 });
 test('0.2.11: the gallery mark and the preview agree, for shared artwork and for a mod-owned icon',()=>{
   const rows=[{key:'context_closeTab',kind:'command',label:'Close Tab',nativeId:'context_closeTab',parentKey:null,available:true},
@@ -436,13 +475,13 @@ test('a submenu created inside a native owner accepts that owner child without c
 });
 test('adding inside a locked native group is disabled with a clear restriction',()=>{
   const original=items[2];items[2]={...original,locked:true,restriction:'This group keeps its native children.'};
-  try{const f=fixture();action(f,'owner','name').focus();for(const label of ['Add Submenu','Add Separator'])assert.equal(addButton(f,label==='Add submenu'?'submenu':'separator').disabled,true);assert.match(f.el.textContent,/keeps its native children/);assert.equal(f.saves,0);f.ui.destroy();}
+  try{const f=fixture();action(f,'owner','name').focus();for(const label of ['Add Submenu','Add Separator'])assert.equal(addButton(f,label==='Add Submenu'?'submenu':'separator').disabled,true);assert.match(f.el.textContent,/keeps its native children/);assert.equal(f.saves,0);f.ui.destroy();}
   finally{items[2]=original;}
 });
 test('adding a submenu or separator between a protected native pair preserves the prior state',()=>{
   items.push({key:'ai-head',kind:'command',label:'AI tools',parentKey:null,available:true,locked:true,dependencyGroup:'ai-head'},
     {key:'ai-divider',kind:'separator',label:'AI divider',parentKey:null,available:true,locked:true,dependencyGroup:'ai-head'});
-  try{for(const label of ['Add Submenu','Add Separator']){const f=fixture();const before=serializeState(f.state);action(f,'ai-head','name').focus();addButton(f,label==='Add submenu'?'submenu':'separator').click();
+  try{for(const label of ['Add Submenu','Add Separator']){const f=fixture();const before=serializeState(f.state);action(f,'ai-head','name').focus();addButton(f,label==='Add Submenu'?'submenu':'separator').click();
     assert.equal(serializeState(f.state),before);assert.equal(f.saves,0);assert.match(f.el.querySelector('[data-cme-status]').textContent,/group together/);f.ui.destroy();}}
   finally{items.splice(-2);}
 });

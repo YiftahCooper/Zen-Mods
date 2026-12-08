@@ -478,7 +478,9 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   attr(c,c.root,'data-cme-root',c.root.id);
   attr(c,c.root,'data-cme-rounded',String(options.rounded!==false));
   attr(c,c.root,'data-cme-hover',String(options.hoverShade!==false));
-  attr(c,c.root,'data-cme-separators',options.showSeparators===false?'off':'on');
+  // Opacity 0 (saved by 0.2.12 and older) hides the lines too, so they leave no
+  // empty gap, as the Separator Lines slider's Hidden says.
+  attr(c,c.root,'data-cme-separators',options.showSeparators===false||options.separatorOpacity===0?'off':'on');
   style(c,c.root,'--cme-icon-size',`${options.iconSize??16}px`);
   style(c,c.root,'--cme-icon-gap',`${options.iconGap??8}px`);
   style(c,c.root,'--cme-row-spacing',`${options.rowSpacing??2}px`);

@@ -2023,7 +2023,7 @@
       attr(c, c.root, "data-cme-root", c.root.id);
       attr(c, c.root, "data-cme-rounded", String(options.rounded !== false));
       attr(c, c.root, "data-cme-hover", String(options.hoverShade !== false));
-      attr(c, c.root, "data-cme-separators", options.showSeparators === false ? "off" : "on");
+      attr(c, c.root, "data-cme-separators", options.showSeparators === false || options.separatorOpacity === 0 ? "off" : "on");
       style(c, c.root, "--cme-icon-size", `${options.iconSize ?? 16}px`);
       style(c, c.root, "--cme-icon-gap", `${options.iconGap ?? 8}px`);
       style(c, c.root, "--cme-row-spacing", `${options.rowSpacing ?? 2}px`);
@@ -2785,20 +2785,19 @@
       const size = view.options.iconSize ?? 16;
       for (const [pack, name] of [["fluent", "FluentUI"], ["zen", "ZenUI (Zen's own)"]]) {
         const chosen = (view.options.iconPack || "fluent") === pack;
-        const choice = button(
-          "",
-          () => {
-            if ((view.options.iconPack || "fluent") !== pack) commitOptions({ iconPack: pack }, "Icon Style");
-          },
-          { role: "radio", "aria-checked": String(chosen), "data-option-choice": pack, "data-focus": `option:iconPack:${pack}`, class: "cme-style-choice" }
-        );
+        const choice = node("label", null, { "data-option-choice": pack, class: "cme-style-choice" });
+        const radio = node("input", null, { type: "radio", name: `${id2}-pack`, value: pack, class: "cme-style-radio", "data-option-radio": pack, "data-focus": `option:iconPack:${pack}` });
+        radio.checked = chosen;
+        radio.addEventListener("change", () => {
+          if (radio.checked && (view.options.iconPack || "fluent") !== pack) commitOptions({ iconPack: pack }, "Icon Style");
+        });
         const strip = node("span", null, { class: "cme-style-icons", "aria-hidden": "true" });
         strip.style.setProperty("--cme-sample-size", `${size}px`);
         for (const sample of STYLE_SAMPLES) {
           const asset = icons.catalog().find((item) => item.pack === pack && item.id === sample);
           if (asset) strip.append(iconImage(asset.src, asset.fallbackSrc));
         }
-        choice.append(strip, node("span", name, { class: "cme-style-name" }));
+        choice.append(radio, strip, node("span", name, { class: "cme-style-name" }));
         choices.append(choice);
       }
       group.classList.add("cme-setting-wide");
@@ -2811,7 +2810,7 @@
         "separatorOpacity",
         "Separator Lines",
         "The lines between groups of rows. All the way left hides them.",
-        [0, 100, 5],
+        [0, 100, 1],
         (value) => value === 0 ? "Hidden" : `${value}%`,
         read,
         (value) => value === 0 ? { showSeparators: false } : { showSeparators: true, separatorOpacity: Math.round(value) / 100 }
@@ -2901,12 +2900,17 @@
       }
       fitSymbols();
     }
+    const previewSize = () => view.options.iconSize ?? 16;
     function decorateIcon(target, descriptor, record) {
       target.replaceChildren();
       try {
         const resolved = icons.resolve(descriptor, { ...record, showIcon: true }, { ...view.options, showIcons: true });
-        if (resolved?.type === "image") target.append(iconImage(resolved.src, resolved.fallbackSrc));
-        else appendFittedSymbol(window2, target, resolved?.text || "◇", target.classList.contains("cme-icon-preview") ? 32 : 17);
+        const preview = target.classList.contains("cme-icon-preview");
+        if (resolved?.type === "image") {
+          const image = iconImage(resolved.src, resolved.fallbackSrc);
+          if (preview && resolved.monochrome) image.setAttribute("data-cme-monochrome", "true");
+          target.append(image);
+        } else appendFittedSymbol(window2, target, resolved?.text || "◇", preview ? previewSize() : 17);
       } catch {
         target.append(node("span", "◇", { "aria-hidden": "true" }));
       }
@@ -3200,7 +3204,12 @@
         markGallery();
         preview.replaceChildren();
         const value = local.value;
-        if (value?.kind === "text") appendFittedSymbol(window2, preview, value.text, 32);
+        preview.style.setProperty("--cme-icon-size", `${previewSize()}px`);
+        const hidden = !local.show || view.options.showIcons === false;
+        preview.toggleAttribute("data-icon-hidden", hidden);
+        preview.setAttribute("aria-label", hidden ? "Icon preview: no icon in the menu" : "Icon preview");
+        if (hidden) return;
+        if (value?.kind === "text") appendFittedSymbol(window2, preview, value.text, previewSize());
         else if (value?.kind === "image") preview.append(iconImage(value.data));
         else if (value?.kind === "asset") {
           const asset = icons.catalog().find((item) => item.pack === value.pack && item.id === value.id);
@@ -3225,6 +3234,7 @@
       show.checked = local.show;
       show.addEventListener("change", () => {
         local.show = show.checked;
+        draw();
       });
       const showLabel = node("label", "Show This Icon");
       showLabel.prepend(show);
@@ -3415,7 +3425,7 @@
         sliderControl(panel, "iconGap", "Space After Icons", "The gap between an icon and the row's name.", [0, 16], px);
         optionControl(panel, "iconAlignment", "Icon Alignment", "Where an icon smaller than 20 px sits in its space. No effect at 20 px or more.", "select", [["left", "Left"], ["center", "Center"], ["right", "Right"]]);
         const more = node("details", null, { class: "cme-appearance-more" });
-        more.append(node("summary", "Rows and Lines"));
+        more.append(node("summary", "Rows and Lines"), node("p", "For the menus you can edit. Menus that only get icons, such as the address bar's, keep Zen's own spacing and lines.", { class: "cme-help" }));
         more.addEventListener("toggle", positionPopover);
         sliderControl(more, "rowSpacing", "Row Spacing", "Extra space above and below each row.", [0, 8], px);
         optionControl(more, "rounded", "Rounded Corners", "Round the corners of the highlight on the row under the mouse.");

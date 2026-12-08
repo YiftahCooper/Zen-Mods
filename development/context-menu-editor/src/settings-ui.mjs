@@ -221,8 +221,10 @@ export function createSettingsUI(window, {store, registry, icons}) {
     group.classList.add('cme-setting-wide'); group.append(title, row, helpText);
     return control;
   }
-  // Icon Style: one button per pack, each drawing the same five rows' real icons
+  // Icon Style: one card per pack, each drawing the same five rows' real icons
   // from that pack at the current Icon Size, so the choice shows what it does.
+  // Each card holds a native radio, so the pair is one Tab stop and the arrow
+  // keys move the choice, as in any radio group.
   const px = value => `${value} px`;
   const STYLE_SAMPLES = ['reload', 'edit-copy', 'bookmark-hollow', 'duplicate-tab', 'close'];
   function iconStyleControl(parent) {
@@ -232,15 +234,17 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const size = view.options.iconSize ?? 16;
     for (const [pack, name] of [['fluent','FluentUI'],['zen','ZenUI (Zen\'s own)']]) {
       const chosen = (view.options.iconPack || 'fluent') === pack;
-      const choice = button('', () => { if ((view.options.iconPack || 'fluent') !== pack) commitOptions({iconPack:pack}, 'Icon Style'); },
-        {role:'radio', 'aria-checked':String(chosen), 'data-option-choice':pack, 'data-focus':`option:iconPack:${pack}`, class:'cme-style-choice'});
+      const choice = node('label', null, {'data-option-choice':pack, class:'cme-style-choice'});
+      const radio = node('input', null, {type:'radio', name:`${id}-pack`, value:pack, class:'cme-style-radio', 'data-option-radio':pack, 'data-focus':`option:iconPack:${pack}`});
+      radio.checked = chosen;
+      radio.addEventListener('change', () => { if (radio.checked && (view.options.iconPack || 'fluent') !== pack) commitOptions({iconPack:pack}, 'Icon Style'); });
       const strip = node('span', null, {class:'cme-style-icons', 'aria-hidden':'true'});
       strip.style.setProperty('--cme-sample-size', `${size}px`);
       for (const sample of STYLE_SAMPLES) {
         const asset = icons.catalog().find(item => item.pack === pack && item.id === sample);
         if (asset) strip.append(iconImage(asset.src, asset.fallbackSrc));
       }
-      choice.append(strip, node('span', name, {class:'cme-style-name'}));
+      choice.append(radio, strip, node('span', name, {class:'cme-style-name'}));
       choices.append(choice);
     }
     group.classList.add('cme-setting-wide'); group.append(title, choices, helpText);
@@ -250,7 +254,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function separatorControl(parent) {
     const read = () => view.options.showSeparators === false ? 0 : Math.round((view.options.separatorOpacity ?? 0.5) * 100);
     sliderControl(parent, 'separatorOpacity', 'Separator Lines', 'The lines between groups of rows. All the way left hides them.',
-      [0, 100, 5], value => value === 0 ? 'Hidden' : `${value}%`, read,
+      [0, 100, 1], value => value === 0 ? 'Hidden' : `${value}%`, read,
       value => value === 0 ? {showSeparators:false} : {showSeparators:true, separatorOpacity:Math.round(value) / 100});
   }
   function optionControl(parent, key, label, help, kind = 'checkbox', values) {
@@ -318,12 +322,14 @@ export function createSettingsUI(window, {store, registry, icons}) {
     }
     fitSymbols();
   }
+  const previewSize = () => view.options.iconSize ?? 16;
   function decorateIcon(target, descriptor, record) {
     target.replaceChildren();
     try {
       const resolved = icons.resolve(descriptor, {...record,showIcon:true}, {...view.options,showIcons:true});
-      if (resolved?.type === 'image') target.append(iconImage(resolved.src,resolved.fallbackSrc));
-      else appendFittedSymbol(window,target,resolved?.text||'◇',target.classList.contains('cme-icon-preview')?32:17);
+      const preview = target.classList.contains('cme-icon-preview');
+      if (resolved?.type === 'image') { const image = iconImage(resolved.src,resolved.fallbackSrc); if (preview && resolved.monochrome) image.setAttribute('data-cme-monochrome','true'); target.append(image); }
+      else appendFittedSymbol(window,target,resolved?.text||'◇',preview?previewSize():17);
     } catch { target.append(node('span', '◇', {'aria-hidden':'true'})); }
   }
   function dragStart(event, key) {
@@ -491,8 +497,15 @@ export function createSettingsUI(window, {store, registry, icons}) {
         tile.classList.toggle('cme-chosen', on);tile.setAttribute('aria-pressed', String(on));
       }
     };
+    // The preview is the row's icon as the menu will draw it: at the Icon Size
+    // from Appearance, and empty when Show This Icon or Show Icons is off.
     const draw = () => { markGallery();preview.replaceChildren();const value=local.value;
-      if (value?.kind === 'text') appendFittedSymbol(window,preview,value.text,32);
+      preview.style.setProperty('--cme-icon-size', `${previewSize()}px`);
+      const hidden = !local.show || view.options.showIcons === false;
+      preview.toggleAttribute('data-icon-hidden', hidden);
+      preview.setAttribute('aria-label', hidden ? 'Icon preview: no icon in the menu' : 'Icon preview');
+      if (hidden) return;
+      if (value?.kind === 'text') appendFittedSymbol(window,preview,value.text,previewSize());
       else if (value?.kind === 'image') preview.append(iconImage(value.data));
       else if (value?.kind === 'asset') {const asset=icons.catalog().find(item=>item.pack===value.pack&&item.id===value.id);if(asset)preview.append(iconImage(asset.src,asset.fallbackSrc));}
       else decorateIcon(preview,descriptors().find(item=>item.key===key),draftRecord());
@@ -502,7 +515,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     // (suggested icon, visibility kept) and Reset icon (the same, and shown).
     const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save Icon.');});
     automatic.title='Use the icon the editor suggests for this row, and show it.';
-    const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;});
+    const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;draw();});
     const showLabel=node('label','Show This Icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic);editor.append(previewBar);
     const tabs=node('div',null,{role:'tablist','aria-label':'Icon source',class:'cme-icon-tabs'}),panels={};
     const selectTab=id=>{for(const [name,panel] of Object.entries(panels)){panel.hidden=name!==id;const tab=tabs.querySelector(`[data-icon-tab="${name}"]`);tab.setAttribute('aria-selected',String(name===id));tab.tabIndex=name===id?0:-1;}positionPopover();};
@@ -584,7 +597,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       sliderControl(panel,'iconSize','Icon Size','How big the icons are.',[12,24],px);
       sliderControl(panel,'iconGap','Space After Icons','The gap between an icon and the row\'s name.',[0,16],px);
       optionControl(panel,'iconAlignment','Icon Alignment','Where an icon smaller than 20 px sits in its space. No effect at 20 px or more.','select',[['left','Left'],['center','Center'],['right','Right']]);
-      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Rows and Lines'));
+      const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Rows and Lines'),node('p','For the menus you can edit. Menus that only get icons, such as the address bar\'s, keep Zen\'s own spacing and lines.',{class:'cme-help'}));
       more.addEventListener('toggle',positionPopover);
       sliderControl(more,'rowSpacing','Row Spacing','Extra space above and below each row.',[0,8],px);
       optionControl(more,'rounded','Rounded Corners','Round the corners of the highlight on the row under the mouse.');

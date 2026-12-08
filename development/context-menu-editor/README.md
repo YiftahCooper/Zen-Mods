@@ -121,7 +121,8 @@ icon the mod picks for that row. Click **Save Icon** to keep your choice, or
 
 Row spacing, rounded corners, the shade under the mouse, the separator lines and
 grey extension icons can all be changed under **Appearance → Rows and Lines**.
-They apply to every menu.
+They apply to the menus you can edit. The menus that only get icons, such as the
+address bar's, keep Zen's own spacing and lines.
 
 ### Zen's normal menu, one click away
 
@@ -190,7 +191,8 @@ to, so you can compare them before you choose.
 | Space After Icons | The gap between an icon and the row's name, 0 to 16 px. | 8 px |
 | Icon Alignment | Where an icon smaller than 20 px sits in its space: Left, Center or Right. No effect at 20 px or more. | Center |
 
-Under **Rows and Lines**:
+Under **Rows and Lines** (for the menus you can edit; the menus that only get
+icons keep Zen's own spacing and lines):
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -292,8 +294,11 @@ Developer notes and test records are in
   **Separator Lines** slider. Menu Options is grouped into All Menus, This Menu
   and Menus Saved by Older Versions, and **Enable Customization** is now
   called **Use My Changes**. Menu names, buttons and settings are in Title Case,
-  and the help lines say what each setting does. Your saved settings carry
-  over unchanged.
+  and the help lines say what each setting does. The arrow keys move between
+  the two icon styles. The icon preview shows the icon at your Icon Size, and
+  shows none while **Show This Icon** is off. Your saved settings carry over
+  unchanged; separator lines that an older version set to 0% are now removed
+  rather than drawn invisible.
 - **0.2.12:** Built-in icons follow their row's text colour, so the icon on
   the highlighted row is as easy to see as its words. New **⋯ → Tidy Saved
   Menus…** lists the menus older versions saved with no changes of yours found,
