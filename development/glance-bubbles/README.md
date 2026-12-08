@@ -288,18 +288,48 @@ window (both mods load, no errors).
     relative). A `translate` nudge does not work: WebRender snaps the layout box first and
     then applies the transform.
   The two halves are labelled "Light page" and "Dark page", since a bubble sits on the page.
+- **Review fixes (Codex, 2026-12-08), before release:**
+  - *Stale preview.* It redrew only when the settings page itself resized. It now also
+    follows the browser window: its `resize`, a change of its screen's scale (a
+    `(resolution: Ndppx)` media query, re-armed after each change), `zen.view.window.scheme`,
+    and a MutationObserver on the browser window's root (`style` and Zen's theme attributes
+    only), because a Space's theme sets `--toolbox-textcolor` and `--toolbar-color-scheme`
+    on the root's style (`ZenGradientGenerator.mjs`) without any light/dark media change.
+    Redraws are coalesced to one per frame, attached only while the preview exists, and
+    removed on unload or when that window closes.
+  - *Colour scheme.* `--zen-dialog-background` is a `light-dark()`; the preview now takes
+    the computed `color-scheme` of the bubbles' layer (`#glance-bubbles-layer`, else the
+    content area) and reads the colours there, so a Space that darkens the toolbar in light
+    Zen gives the same bubble.
+  - *Saved odd sizes.* The slider steps by 2; a saved 45 (typed without the script, or set
+    in about:config) used to be redrawn as the slider's 44 or 46. The preview and the value
+    now show the saved size, and nothing is written until the slider moves.
+  - *Clipping at low zoom.* The box was 120 CSS px, 60 screen px at 50% zoom, under an 80 px
+    bubble. Its height is now `calc(80px * zoom + 40px)`.
+  - *Failures.* The slider writes the size before drawing; drawing errors hide the preview
+    and are logged; if adding the slider fails part way, Sine's box and label come back.
+- **`tests/settings.test.mjs`** (jsdom; uses Glance Controls' jsdom install, see that
+  folder's README): the saved odd size, the box height, colours and scheme following a
+  Space's theme, the three failure paths, loading twice and unloading, and the Pulse
+  condition. 8 tests; all 8 fail on the reviewed script (the last two only because it
+  called `matchMedia` unguarded, which jsdom lacks).
 - **`tools/preview_check.py`** (needs numpy, so `python3 development/glance-bubbles/tools/preview_check.py`)
   grabs a real bubble and the preview at sizes 28, 44 and 80, in light and dark Zen, over a
-  light and a dark page, and compares them inside the circle; then it zooms the settings
-  page to 90%, 110% and 133%. On 2026-12-08 (Zen 1.25.1b) every case passed: worst pixel
-  6 of 765 (sum of R, G, B), sizes exact at every zoom. On 0.1.13 the worst pixel was up to
-  576 and the mean up to 76.
+  light and a dark page, and compares them inside the circle; then a saved 45; then a
+  Space's text colour and a Space's dark toolbar applied to the browser window's root while
+  the settings stay open (the size is set first, so the theme is the only change); then the
+  settings page at 50%, 90%, 110% and 133% zoom with sizes 80 and 44 (size on screen, and the
+  bubble wholly inside its box). On 2026-12-08 (Zen 1.25.1b) all 25 passed: worst pixel
+  6 of 765 (sum of R, G, B). The reviewed script failed the four new cases (46 px for 45,
+  stale colours twice, clipped at 50%). On 0.1.13 the worst pixel was up to 576. Crops
+  round half up: Python's `round()` rounds half to even, which put two crops of an odd-size
+  bubble a pixel apart.
 - **README** rewritten in the collection's new outline (Features, then Settings, Limits,
   Install). `tools/readme_screenshots.py` now also writes `size-28.png`, `size-44.png` and
   `size-80.png` (the same bubbles at each size), and crops `bubble-close.png` 24 px taller so
   the lower bubble's arc is not cut.
 - Native suite: 63 of 63 (new: Pulse hidden while Animations is off, from the first time
-  the settings show).
+  the settings show). Unit tests: 8 of 8.
 
 ## Round 3 (2026-12-07), in 0.1.13
 

@@ -4,20 +4,24 @@ Runs a disposable Zen with Glance Bubbles on a private Xvfb screen (development/
 zenshot.py), minimises a Glance into a real bubble, opens the mod's settings in a tab, and
 for each size (28, 44, 80), Zen theme (light, dark) and page (light #f4f4f5 like the
 preview's left half, dark #1c1c1f like its right half) grabs the real bubble and the
-preview bubble and compares them inside the bubble's circle. Then it zooms the settings
-page to 110% and checks the preview still draws at the real bubble's screen size.
+preview bubble and compares them inside the bubble's circle. Then: a saved odd size (45,
+which the slider's steps of 2 can't land on); a Space's text colour and a Space's dark
+toolbar, set on the browser window's root style as Zen does, with nothing else changed;
+and the settings page zoomed to 50%, 90%, 110% and 133% with sizes 80 and 44 (the preview
+at the real bubble's screen size, and wholly inside its box).
 
 Pass: within the circle no pixel differs by more than 24 (sum of R, G and B, out of 765).
-On 2026-12-08 (Zen 1.25.1b) the worst pixel was 6 in all 12 cases; main's 0.1.13 preview
-failed every case (black ring and icon instead of Zen's toolbar colour, a half-pixel
-offset, and 48 px instead of 44 at 110% zoom).
+On 2026-12-08 (Zen 1.25.1b) all 25 checks passed, worst pixel 6. main's 0.1.13 preview
+failed every pixel case (black ring and icon instead of Zen's toolbar colour, a half-pixel
+offset, and 48 px instead of 44 at 110% zoom); 0.1.14 as first reviewed failed the four
+later cases (46 px for 45, stale colours twice, clipped at 50%).
 
 Run (WSL; numpy needed, so no -I):
     python3 development/glance-bubbles/tools/preview_check.py [--keep]
 --keep saves the crops and an 8x side-by-side (real | preview | difference) per case in
 .backup-scratch/gb-preview-check/. ZENSHOT_DISPLAY picks the screen (default 127.0.0.1:93).
 """
-import http.server, os, socketserver, struct, sys, threading, time, zlib
+import http.server, math, os, socketserver, struct, sys, threading, time, zlib
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -116,14 +120,27 @@ const w = prefs.linkedBrowser.contentWindow, o = prefs.linkedBrowser.getBounding
 const r = w.document.querySelectorAll('.glance-bubbles-sample')[half].getBoundingClientRect();
 const k = w.devicePixelRatio / devicePixelRatio;   // this page's zoom
 return [(r.left + r.width / 2) * k + o.left + mozInnerScreenX, (r.top + r.height / 2) * k + o.top + mozInnerScreenY, r.width * k];'''
+# A Space's theme, as Zen applies one: a property on the browser window's root style
+# (ZenGradientGenerator sets --toolbox-textcolor and --toolbar-color-scheme there).
+THEME = '''
+const [base, name, value] = arguments, root = document.documentElement;
+if (value === null) root.style.removeProperty(name); else root.style.setProperty(name, value);
+await sleep(300); return true;'''
+# Each zoom with the largest and the default size: the sample's size on screen, and
+# whether it lies wholly inside the preview box (not clipped).
 ZOOM = '''
-const {prefs} = window.__check; Services.prefs.setIntPref('glance.bubbles.bubble-size', 44);
+const {prefs} = window.__check;
 gBrowser.selectedTab = prefs; await sleep(1000);
 const b = prefs.linkedBrowser, w = b.contentWindow, out = [];
-for (const z of [1.1, 0.9, 1.33, 1]) {
-  b.fullZoom = z; await sleep(1200);
-  const r = w.document.querySelector('.glance-bubbles-sample').getBoundingClientRect();
-  out.push([z, +(r.width * w.devicePixelRatio / devicePixelRatio).toFixed(2)]);
+for (const size of [80, 44]) {
+  Services.prefs.setIntPref('glance.bubbles.bubble-size', size);
+  for (const z of [0.5, 0.9, 1.1, 1.33, 1]) {
+    b.fullZoom = z; await sleep(1200);
+    const r = w.document.querySelector('.glance-bubbles-sample').getBoundingClientRect();
+    const box = w.document.querySelector('.glance-bubbles-preview').getBoundingClientRect();
+    const inside = r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+    out.push([size, z, +(r.width * w.devicePixelRatio / devicePixelRatio).toFixed(2), inside]);
+  }
 }
 return out;'''
 
@@ -147,26 +164,43 @@ def main():
 
             def crop(name, centre, half):
                 path = OUT / f'{name}.png'
-                s.grab(path, crop=(round(centre[0] - half), round(centre[1] - half), 2 * half, 2 * half))
+                # Half up, not Python's half to even: an odd size centres on .5 for both.
+                s.grab(path, crop=(math.floor(centre[0] - half + 0.5), math.floor(centre[1] - half + 0.5), 2 * half, 2 * half))
                 return load_png(path)
+
+            def case(name, scheme, size, page, half_index):
+                half = size // 2 + 14
+                real = js(REAL, scheme, size, page)
+                a = crop(f'real-{name}', real, half)
+                prev = js(PREVIEW, half_index)
+                b = crop(f'preview-{name}', prev, half)
+                worst, mean = compare(a, b, size, OUT / f'compare-{name}.png' if keep else None)
+                ok = worst <= LIMIT and abs(real[2] - prev[2]) < 0.05
+                print(f'{"ok  " if ok else "FAIL"} {name}: real {real[2]} px, preview {prev[2]:.2f} px, '
+                      f'worst pixel {worst}/765, mean {mean}', flush=True)
+                return ok
 
             for scheme, theme in ((1, 'light'), (0, 'dark')):
                 for size in (28, 44, 80):
                     for half_index, page in ((0, 'f4f4f5'), (1, '1c1c1f')):
-                        name, half = f'{theme}-{size}-{page}', size // 2 + 14
-                        real = js(REAL, scheme, size, page)
-                        a = crop(f'real-{name}', real, half)
-                        prev = js(PREVIEW, half_index)
-                        b = crop(f'preview-{name}', prev, half)
-                        worst, mean = compare(a, b, size, OUT / f'compare-{name}.png' if keep else None)
-                        ok = worst <= LIMIT and abs(real[2] - prev[2]) < 0.05
-                        failures += not ok
-                        print(f'{"ok  " if ok else "FAIL"} {name}: real {real[2]} px, preview {prev[2]:.2f} px, '
-                              f'worst pixel {worst}/765, mean {mean}', flush=True)
-            for zoom, width in js(ZOOM):
-                ok = abs(width - 44) < 0.05
+                        failures += not case(f'{theme}-{size}-{page}', scheme, size, page, half_index)
+            # A saved odd size: the slider moves in steps of 2, the preview shows 45.
+            failures += not case('light-45-f4f4f5 (odd size)', 1, 45, 'f4f4f5', 0)
+            # A Space's theme changes the toolbar text colour, then the colour scheme, while
+            # the settings stay open; the preview must follow without a light/dark switch.
+            # (The size is set first, so the theme is the only change the preview sees.)
+            js("Services.prefs.setIntPref('glance.bubbles.bubble-size', 44); await sleep(800); return true;")
+            js(THEME, '--toolbox-textcolor', 'rgba(190, 40, 70, 0.9)')
+            failures += not case('light-44-f4f4f5 (Space text colour)', 1, 44, 'f4f4f5', 0)
+            js(THEME, 'color-scheme', 'dark')
+            failures += not case('light-44-1c1c1f (Space dark scheme)', 1, 44, '1c1c1f', 1)
+            js(THEME, 'color-scheme', None)
+            js(THEME, '--toolbox-textcolor', None)
+            for size, zoom, width, inside in js(ZOOM):
+                ok = abs(width - size) < 0.05 and inside
                 failures += not ok
-                print(f'{"ok  " if ok else "FAIL"} settings page at {zoom:.0%} zoom: preview {width} px on screen (real: 44)', flush=True)
+                print(f'{"ok  " if ok else "FAIL"} settings page at {zoom:.0%} zoom, size {size}: preview {width} px on screen, '
+                      f'{"inside its box" if inside else "CLIPPED"}', flush=True)
     finally:
         srv.shutdown()
         if not keep:

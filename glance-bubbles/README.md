@@ -38,9 +38,10 @@ the same two bubbles at 28, 44 and 80:
 | :---: | :---: | :---: |
 | ![Two small bubbles](screenshots/size-28.png) | ![Two bubbles at the default size](screenshots/size-44.png) | ![Two large bubbles](screenshots/size-80.png) |
 
-In the settings, a slider sets the size and a preview shows a bubble at exactly the size
-and colours you'll get, on a light page and on a dark page. Open bubbles change size as
-you drag the slider.
+In the settings, a slider sets the size in steps of 2 pixels, and a preview shows a bubble
+on a light page and on a dark page, at the size and in the colours it has in your browser
+window. It keeps up when you switch Zen's theme or a Space's colours, or zoom the settings
+page. Open bubbles change size as you drag the slider.
 
 ### Bring the page back
 
@@ -117,6 +118,12 @@ Every change applies at once.
   split view, light and dark themes, restarts, and with
   [Glance Controls](../glance-controls/).
 
+## Licence
+
+[Mozilla Public License 2.0](LICENSE). [All mods in this collection](../README.md).
+Design notes and tests:
+[development/glance-bubbles](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-bubbles).
+
 ## Install
 
 In Sine, install from this folder URL:
@@ -128,9 +135,3 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles
 The mod needs Sine's **Enable installing JS from unofficial sources**. See
 [Installation](../README.md#installation) for the rest, including where to find the
 settings in Zen 1.25.
-
-## Licence
-
-[Mozilla Public License 2.0](LICENSE). [All mods in this collection](../README.md).
-Design notes and tests:
-[development/glance-bubbles](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/glance-bubbles).
