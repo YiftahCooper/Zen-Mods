@@ -567,7 +567,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const packFilter=node('select',null,{'aria-label':'Built-in icon pack'});packFilter.append(node('option','All Packs',{value:''}),node('option','FluentUI',{value:'fluent'}),node('option','ZenUI',{value:'zen'}));
     const renderGallery=()=>{galleryItems.replaceChildren();const search=gallerySearch.value.toLocaleLowerCase();
       for(const asset of icons.catalog().filter(asset=>(!packFilter.value||asset.pack===packFilter.value)&&`${asset.label} ${(asset.tags||[]).join(' ')}`.toLocaleLowerCase().includes(search))) {
-        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save Icon.');},{'data-icon-asset':asset.id,'data-icon-pack':asset.pack,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
+        const pick=button('',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save Icon.');},{'data-icon-asset':asset.id,'data-icon-pack':asset.pack,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
       }
       markGallery();
     };gallerySearch.addEventListener('input',renderGallery);packFilter.addEventListener('change',renderGallery);gallery.append(gallerySearch,packFilter,galleryItems);panels['built-in'].append(gallery);renderGallery();

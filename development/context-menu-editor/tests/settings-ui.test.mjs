@@ -734,7 +734,12 @@ test('the gallery marks the resolved icon for a saved choice, not the raw choice
    assert.equal(galleryShows(f),await galleryShould(saved,f.state.options,false,kind),'the gallery marks what the menu shows');
    if(menu!==null)assert.equal(galleryShows(f),menu);f.ui.destroy();}
   // A mod still owns the row over a saved Copy choice: the menu shows the mod's artwork, so the gallery marks nothing.
-  {const f=savedChoiceFixture({kind,owned:true,art:true,global:true},{kind:'asset',pack:'zen',id:'copy'});
+  {const f=savedChoiceFixture({kind,owned:true,art:true,global:true},{kind:'asset',pack:'zen',id:'edit-copy'});
    const saved={...f.state.roots.content.records[key]};assert.equal(await menuShows(saved,f.state.options,true,kind),PNG,'the menu keeps the mod\'s artwork');
-   action(f,key,'icon').click();assert.equal(galleryShows(f),null,'no tile is marked while the mod keeps the row');f.ui.destroy();}
+   action(f,key,'icon').click();assert.equal(galleryShows(f),null,'no tile is marked while the mod keeps the row');
+   // Clicking the saved tile is a real choice: it is marked, and Save ends the mod's ownership (Codex re-check of ba8ddfb).
+   const tile=f.el.querySelector('[data-icon-pack="zen"][data-icon-asset="edit-copy"]');assert.ok(tile,'the saved icon has a tile');tile.click();
+   assert.equal(galleryShows(f),tile.querySelector('img').getAttribute('src'),'the clicked tile is marked');
+   f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,1,'Save writes the choice');
+   assert.equal(f.state.roots.content.records[key].iconOwner,undefined,'the mod no longer owns the row');f.ui.destroy();}
 });

@@ -3309,6 +3309,7 @@
           const pick = button("", () => {
             local.controller?.abort();
             local.pending = false;
+            local.touched = true;
             local.value = { kind: "asset", pack: asset.pack, id: asset.id };
             local.valid = true;
             local.error = "";
