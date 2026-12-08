@@ -129,9 +129,10 @@
   // window is not closed. Every callback checks that first; when it fails, the session
   // stops there and then, and stop() removes everything at once. A callback from an
   // earlier session does nothing. Opening the dialog starts a session that draws from
-  // scratch, which also catches what changed while it was closed. This block is the same
-  // in Glance Bubbles' and Glance Controls' settings scripts.
-  function createSession({ prefs, rootAttributes, shown, draw, onError }) {
+  // scratch, which also catches what changed while it was closed; onStart runs first on
+  // every start (the dialog opening, or a move to another browser window). Glance Bubbles'
+  // settings script has the same block, without onStart.
+  function createSession({ prefs, rootAttributes, shown, draw, onError, onStart = () => {} }) {
     let gen = 0, cleanups = [], win = null, request = () => {}, later = () => {};
     const gone = new WeakSet();   // browser windows that closed
     function pickWindow() {
@@ -151,6 +152,7 @@
     function start() {
       stop();
       if (!shown()) return;
+      onStart();
       const mine = gen;
       // The rule. False for an earlier session. If it no longer holds, this session stops
       // here; if only the browser window closed, a new one starts on another window (or
@@ -447,6 +449,8 @@
     prefs: ['glance.position.', 'zen.tabs.vertical.right-side', 'zen.view.compact.', 'zen.view.window.scheme'],
     rootAttributes: ROOT_ATTRIBUTES,
     shown: visible,
+    // Each start draws from the saved values: a drag not let go of stays behind.
+    onStart() { dropDrag(); last = null; },
     onError,
     draw(win, force) {
       for (const key of Object.keys(SLIDERS)) if (force || !(key in live)) mine(key)?.show();
@@ -455,7 +459,7 @@
   });
   // Start or stop following the browser window as the dialog opens, closes or leaves.
   function sync() {
-    if (visible()) { if (!session.active) { dropDrag(); last = null; session.start(); } return; }
+    if (visible()) { if (!session.active) session.start(); return; }
     if (session.active) session.stop();
     if (mounted && !mounted.preview.isConnected) unmount();   // Sine took the dialog away
   }

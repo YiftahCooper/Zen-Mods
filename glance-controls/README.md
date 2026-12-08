@@ -79,7 +79,8 @@ the buttons.
 
 ![Glance Controls settings: Side, Height and Size, a drawing of the window with the buttons at the top left of the Glance, the five buttons at actual size, then the list of buttons with up and down arrows](screenshots/settings.png)
 
-Every change applies at once.
+Every change applies at once. If a change to Height or Size doesn't show, close and reopen
+the window to apply it (a Sine bug can keep an older value in force).
 
 | Setting | Default | What it does |
 | --- | --- | --- |

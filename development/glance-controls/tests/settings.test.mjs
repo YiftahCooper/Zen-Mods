@@ -569,3 +569,22 @@ test('a drag not let go of is dropped when Sine rebuilds the dialog: reopened, i
   near(page.buttons()[0].top, 296, 'drawn at the saved Middle');
   page.unload();
 });
+
+test('a drag not let go of is dropped when the drawing moves to another browser window', async () => {
+  const first = browserWindow(), second = browserWindow();
+  const page = settingsPage({ 'glance.position.side': 'right', 'glance.position.percent': '50' }, first, { others: [second] });
+  page.run();
+  const slider = () => page.doc.querySelector('#glance-position-percent input[type="range"]');
+  const output = () => page.doc.querySelector('#glance-position-percent output');
+  slider().value = '100';
+  slider().dispatchEvent(new page.window.Event('input'));   // dragged to Bottom, not let go
+  assert.equal(output().value, 'Bottom');
+  first.close();
+  await settle(page);
+  assert.equal(second.observers.length, 1, 'following the other window');
+  assert.equal(page.prefs.get('glance.position.percent'), '50', 'nothing was saved');
+  assert.equal(output().value, 'Middle');
+  assert.equal(slider().value, '50');
+  near(page.buttons()[0].top, 296, 'drawn at the saved Middle');
+  page.unload();
+});
