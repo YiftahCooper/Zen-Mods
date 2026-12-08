@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name           Zen Icons
-// @version        0.4.3
+// @version        0.4.4
 // @description    Tagged and categorized icon providers for Zen's normal picker.
 // @include        chrome://browser/content/browser.xhtml
 // ==/UserScript==

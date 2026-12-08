@@ -303,6 +303,17 @@ export function buildLucideCatalog({
       claims.set(lucideId, zenIcon.id);
     }
   }
+  // A Lucide twin draws the same thing as a Zen icon, so it is listed in that
+  // icon's category: Lucide's Heart beside Zen's Heart under Symbols. Search
+  // groups results by category, so a twin in another category (often the
+  // catch-all Other) would carry that category's weaker matches ahead of
+  // Zen's icon (0.4.4).
+  const twinCategories = new Map();
+  for (const zenIcon of zenIcons) {
+    for (const twin of zenIcon.lucideTwins ?? []) {
+      if (zenIcon.categories?.[0]) twinCategories.set(twin, zenIcon.categories[0]);
+    }
+  }
   const unknown = Object.keys(overrides).filter((id) => !(id in tags));
   if (unknown.length) {
     throw new Error(`Lucide overrides for unknown icons: ${unknown.join(", ")}`);
@@ -350,8 +361,9 @@ export function buildLucideCatalog({
         // icon as if it still had that name.
         formerNames: renamed ? [lucideName] : [],
         tags: iconTags,
-        // From Lucide's own words, so renaming an icon doesn't move it.
-        categories: [categoryForLucideIcon(id, lucideTags)],
+        // A twin's Zen icon's category; otherwise from Lucide's own words, so
+        // renaming an icon doesn't move it.
+        categories: [twinCategories.get(id) ?? categoryForLucideIcon(id, lucideTags)],
         source: sourceFor(id),
         kind: "svg",
         order: output.length,

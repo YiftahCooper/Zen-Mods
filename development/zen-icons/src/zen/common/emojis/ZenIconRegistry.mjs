@@ -15,6 +15,13 @@ export const ICON_PROVIDERS = Object.freeze([
 const PROVIDER_ORDER = new Map(
   ICON_PROVIDERS.map((provider, index) => [provider, index]),
 );
+// While searching, icons come before emoji that match equally well (owner,
+// 8 Dec 2026): "love" lists Zen's Heart before the emoji tagged "love". An
+// emoji that matches better still comes first. Browsing keeps ICON_PROVIDERS'
+// order.
+const SEARCH_PROVIDER_ORDER = new Map(
+  ["zen", "lucide", "custom", "emoji"].map((provider, index) => [provider, index]),
+);
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
@@ -383,6 +390,7 @@ function rankIconRecords(
     return bySymbol(searchBySymbol(records, symbol, providers));
   }
 
+  const providerOrder = queryTerms.length ? SEARCH_PROVIDER_ORDER : PROVIDER_ORDER;
   return records
     .filter((record) => providers.has(record.provider))
     .map((record, index) => ({
@@ -396,8 +404,8 @@ function rankIconRecords(
         b.matchedTerms - a.matchedTerms ||
         b.level - a.level ||
         b.score - a.score ||
-        (PROVIDER_ORDER.get(a.record.provider) ?? 99) -
-          (PROVIDER_ORDER.get(b.record.provider) ?? 99) ||
+        (providerOrder.get(a.record.provider) ?? 99) -
+          (providerOrder.get(b.record.provider) ?? 99) ||
         a.record.order - b.record.order ||
         a.index - b.index ||
         a.record.id.localeCompare(b.record.id),
@@ -417,39 +425,39 @@ export function groupIconRecords(records, options = {}) {
   const results = rankIconRecords(records, query, {
     providers: options.providers ?? new Set(ICON_PROVIDERS),
   });
-  // Search results arrive best first. A group is created at its best match,
-  // so while searching the groups keep that order and the closest matches
-  // (an icon named exactly what was typed) come first. Without a search the
-  // groups are listed alphabetically. While searching, a group holds one
-  // tier of match (MATCH_TIERS), so a weaker match never comes before a
-  // stronger one: "copy" shows Lucide Copy and Zen's Overlapping Squares
-  // (aliased "copy") before the Copy Check, Copy Plus, ... icons, and "love"
-  // the icons tagged "love" before the heart emoji found through "heart". A
-  // category can then have a group in each tier; the group says its tier.
+  // One group per category, under the category's own name, and each icon
+  // once (owner, 8 Dec 2026). Search results arrive best first (exact, then
+  // other direct matches, other names, partial), so while searching a group
+  // is created at its category's best match and the groups keep that order:
+  // a category whose best match is weak comes after every category with a
+  // better one. Inside a group the results keep that order too. Each group
+  // records the tier of its best match. Without a search the groups are
+  // listed alphabetically.
   const searching = String(query).trim() !== "";
   const groups = new Map();
   const names = [];
+  const shown = new Set();
 
   for (const { record, tier } of results) {
+    // The same icon (same set, pack and id) is never listed twice.
+    if (shown.has(record.id)) continue;
+    shown.add(record.id);
     const category = canonicalCategoryName(record.categories[0], names);
     if (!names.includes(category)) names.push(category);
-    const key = searching ? `${tier}:${category}` : category;
-    if (!groups.has(key)) {
-      groups.set(key, { category, records: [], ...(searching ? { tier } : {}) });
+    if (!groups.has(category)) {
+      groups.set(category, { category, records: [], ...(searching ? { tier } : {}) });
     }
-    groups.get(key).records.push(record);
+    groups.get(category).records.push(record);
   }
 
-  const entries = [...groups.values()].map((group) => [group.category, group]);
+  const entries = [...groups.values()];
   if (searching) {
-    return entries.map(([, group]) => group);
+    return entries;
   }
-  return entries
-    .sort(([left], [right]) =>
-      String(left).localeCompare(String(right), "en", {
-        sensitivity: "base",
-        numeric: true,
-      }),
-    )
-    .map(([, group]) => group);
+  return entries.sort((left, right) =>
+    String(left.category).localeCompare(String(right.category), "en", {
+      sensitivity: "base",
+      numeric: true,
+    }),
+  );
 }

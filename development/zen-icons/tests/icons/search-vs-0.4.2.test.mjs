@@ -13,7 +13,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { ZEN_BUILT_IN_ICONS } from "../../src/zen/common/emojis/ZenBuiltInIcons.mjs";
-import { MATCH_TIERS } from "../../src/zen/common/emojis/ZenIconRegistry.mjs";
+import { MATCH_TIERS, searchIconRecords } from "../../src/zen/common/emojis/ZenIconRegistry.mjs";
+import { categoryDisplayName } from "../../src/zen/common/emojis/ZenIconCategories.mjs";
 import {
   DISCOVERABILITY_QUERIES,
   REVIEW_QUERIES,
@@ -34,16 +35,21 @@ const TWINS_BEFORE = JSON.parse(
 );
 const TWINS_NOW = ranksFor(pickers, TWIN_QUERIES);
 
-// Worse for another reason, one place at most.
+// Worse for another reason, by at most the places given.
 const EXCEPTIONS = {
   // Lucide's Baseline is now named for its drawing, Text Colour, so it has
   // the word in its name; Palette comes second.
-  colour: "Lucide's Text Colour (renamed from Baseline) now comes first",
-  color: "Lucide's Text Colour (renamed from Baseline) now comes first",
+  colour: [1, "Lucide's Text Colour (renamed from Baseline) now comes first"],
+  color: [1, "Lucide's Text Colour (renamed from Baseline) now comes first"],
   // Award and Trophy match "prize" equally (both tagged it; Award first by
   // name). 0.4.2 listed Trophy third only because the trophy emoji's group
   // pulled it in; a group now holds one kind of match.
-  prize: "Award, an equal match, comes before Trophy",
+  prize: [1, "Award, an equal match, comes before Trophy"],
+  // 0.4.4: one group per category (owner, 8 Dec 2026). The articulated lorry
+  // emoji (tagged "lorry") opens Travel & Places, which now also holds the
+  // pickup and delivery truck emoji (found through "truck"), so Lucide's
+  // Truck, in the next group, is 4th instead of 2nd.
+  lorry: [2, "the truck emoji share the lorry emoji's group, ahead of Lucide's Truck"],
 };
 // Searching a restored Lucide icon's own name lists that icon before its Zen
 // twin, which it is named exactly while Zen's has the name as an alias, so
@@ -79,8 +85,10 @@ test("no query finds its icon lower than 0.4.2 did, with or without emoji", () =
     assert.equal(now.id, before.id, query);
     for (const picker of PICKERS) {
       if (!before[picker]) continue;
-      const slack =
-        query in EXCEPTIONS || (TWIN_SLIPS.includes(query) && twinAhead(query, now.id, picker)) ? 1 : 0;
+      const slack = Math.max(
+        EXCEPTIONS[query]?.[0] ?? 0,
+        TWIN_SLIPS.includes(query) && twinAhead(query, now.id, picker) ? 1 : 0,
+      );
       if (!now[picker] || now[picker] > before[picker] + slack) {
         worse.push(`${query} (${picker}): ${before[picker]} -> ${now[picker]}`);
       }
@@ -95,32 +103,44 @@ test("a folder's picker with emoji (the default) searches exactly like a tab's",
   }
 });
 
-test("the picker's groups never put a weaker match before a stronger one", () => {
+test("each category heads one group, by its own name, ordered by its best match", () => {
   for (const model of [pickers.tab, pickers.iconsOnly]) {
-    for (const [query] of [...QUERIES, ["heart"], ["camera"], ["music"]]) {
+    for (const [query] of [...QUERIES, ["heart"], ["camera"], ["music"], ["star"], ["key"]]) {
       model.setQuery(query);
-      const groups = model.snapshot().groups;
-      const tiers = groups.map((group) => MATCH_TIERS.indexOf(group.tier));
-      assert.ok(tiers.every((tier) => tier >= 0), query);
-      assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), `${query}: ${groups.map((g) => `${g.categoryName}/${g.tier}`)}`);
-      // A category's first group is named for it; a later one (always after
-      // it) says what it holds: "Objects: Other Names".
-      const seen = new Set();
+      const snapshot = model.snapshot();
+      const groups = snapshot.groups;
+      const where = `${query}: ${groups.map((g) => `${g.categoryName}/${g.tier}`)}`;
+      // One group per category, headed by the category's own name only.
+      const categories = groups.map((group) => group.category);
+      assert.equal(new Set(categories).size, categories.length, where);
       for (const group of groups) {
-        const later = seen.has(group.category);
-        seen.add(group.category);
-        assert.equal(/: (More Matches|Other Names|Partial Matches)$/.test(group.categoryName), later, `${query}: ${group.categoryName}`);
+        assert.equal(group.categoryName, categoryDisplayName(group.category, snapshot.availableCategories), where);
+        assert.doesNotMatch(group.categoryName, /: (More Matches|Other Names|Partial Matches)$/, where);
+      }
+      // A group's tier is its best match; groups come best match first, so a
+      // category whose best match is weak comes after every stronger one.
+      const tiers = groups.map((group) => MATCH_TIERS.indexOf(group.tier));
+      assert.ok(tiers.every((tier) => tier >= 0), where);
+      assert.deepEqual(tiers, [...tiers].sort((a, b) => a - b), where);
+      // Inside a group, results keep the search's own order (exact, other
+      // direct, other names, partial).
+      const ranked = searchIconRecords(
+        model === pickers.tab ? [...pickers.emoji, ...pickers.icons] : pickers.icons,
+        query,
+      ).map((record) => record.id);
+      for (const group of groups) {
+        const at = group.records.map((record) => ranked.indexOf(record.id));
+        assert.ok(at.every((index) => index >= 0), `${query}/${group.categoryName}`);
+        assert.deepEqual(at, [...at].sort((a, b) => a - b), `${query}/${group.categoryName}`);
       }
     }
   }
-  // The review's cases: "bin" lists Wastebasket (another name) before Binary
-  // File (a prefix); "love" Zen's Heart before the heart emoji found
-  // through "heart".
-  const bin = pickers.withEmojiResults("bin");
-  assert.ok(bin.indexOf("emoji:u-1f5d1-fe0f") < bin.indexOf("lucide:file-digit"), "bin");
-  assert.ok(bin.indexOf("zen:trash") < bin.indexOf("lucide:binary"), "bin");
+  // "bin" lists Zen's Trash and both Lucide Trash icons first, in Files;
+  // "love" Zen's Heart first, before the emoji tagged "love".
+  assert.deepEqual(pickers.withEmojiResults("bin").slice(0, 3), ["zen:trash", "lucide:trash", "lucide:trash-2"]);
   const love = pickers.withEmojiResults("love");
-  assert.ok(love.indexOf("zen:heart") < love.indexOf("emoji:u-1f496"), "love");
+  assert.equal(love[0], "zen:heart", "love");
+  assert.ok(love.indexOf("zen:heart") < love.indexOf("emoji:u-1f970"), "love");
 });
 
 // 0.4.2 hid 92 Lucide icons as copies of Zen's own; 0.4.3 shows all but code
@@ -189,7 +209,13 @@ test("every restored twin's Zen icon is as high as in 0.4.2, or one lower behind
   // "orbit" and "construction" are not twins: Zen's Planet and Construction
   // are no exact match for them.
   assert.ok(!pickers.withEmojiResults("orbit").slice(0, 3).includes("zen:planet"), "orbit");
-  assert.ok(!pickers.withEmojiResults("construction").slice(0, 1).includes("zen:construct"), "construction");
+  // Zen's Construction is named exactly that, as is the 🚧 emoji, so it
+  // comes first (icons first on an equal match, 0.4.4). Lucide's road barrier
+  // is no twin of it and stays out of its group.
+  assert.equal(pickers.withEmojiResults("construction")[0], "zen:construct", "construction");
+  pickers.tab.setQuery("construction");
+  const tools = pickers.tab.snapshot().groups.find((group) => group.category === "Tools");
+  assert.ok(!tools.records.some((record) => record.id === "lucide:construction"), "construction");
 });
 
 test("the first review's queries: celebration, love, cash, sterling, telly", () => {

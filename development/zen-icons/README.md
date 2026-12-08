@@ -382,6 +382,34 @@ white when black would have less than 3:1 contrast with the folder colour
 (near-black, navy, dark red). The Better Zen Folders presets and other mid
 colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
 
+## 0.4.4 (December 2026, round 5: search order and headings)
+
+The owner's answers of 8 Dec 2026 (Round 4 cards r4-zi-emoji, r4-zi-headings, r4-zi-star):
+
+- Icons before emoji on an equal match. While searching, `rankIconRecords` breaks ties
+  (same matched words, match level and score) by `SEARCH_PROVIDER_ORDER`: Zen, Lucide,
+  custom, then emoji. An emoji that matches better still comes first; browsing keeps
+  `ICON_PROVIDERS` order (emoji first). Same in the tab, folder and Space pickers.
+- One heading per category. `groupIconRecords` makes one group per category, created at
+  the category's best match, so groups come best match first and a group's `tier` is
+  its best match; inside a group results keep the ranked order. The "More Matches",
+  "Other Names" and "Partial Matches" headings are gone (`TIER_LABELS` removed from
+  `picker-model.mjs`). Trade-off, by design: a category carries its weaker matches with
+  it, so a loose match can come before the next category's first icon ("lorry": the
+  truck emoji share the lorry emoji's group, so Lucide Truck is 4th, not 2nd).
+- Lucide twins take their Zen icon's category (generator, `twinCategories`): 30 of the
+  82 twins were elsewhere, often the catch-all Other, whose weaker matches then came
+  before Zen's icon ("square check": Zen's Checkbox 38th; now 2nd, after Lucide's).
+- No icon twice. `groupIconRecords` lists each id once (first, best-ranked copy wins).
+  Nothing repeated before 0.4.4 (no duplicate ids or emoji, one category per record);
+  this guards a record given twice, such as two of Zen's unknown native icons with the
+  same file name (`native-reconciler.mjs`).
+- Tests: `tests/icons/search-groups-0.4.4.test.mjs`; `search-vs-0.4.2.test.mjs` now
+  checks one group per category, best match first, ranked order inside a group, and
+  allows "lorry" two places. Native: `tests/native/search_groups_linux.py` (tab, folder
+  and Space pickers: first tiles, one heading per category, no tile twice, browsing and
+  searching), which also takes the round's pictures (`--shots love,star`).
+
 ## 0.4.3 (December 2026, round 4: icon names, search words, restored Lucide icons)
 
 - Duplicate rule: a Lucide icon is hidden only when a Zen record lists it in

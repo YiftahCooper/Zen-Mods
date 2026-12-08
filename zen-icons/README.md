@@ -45,21 +45,25 @@ finds cameras, video cameras and photo icons. A name is only a label: search als
 the other everyday names for things, so `bin` or `rubbish` finds Trash, `couch` finds
 Sofa, `mobile` finds Smartphone and `screw` finds Hex Nut.
 
-Results come in four kinds, best first: icons named (or also called) exactly what you
-typed, other icons that match all your words, icons found only through another name, and icons that match only
-part of what you typed. Within each kind, results are grouped by category, and the group
-with the best icon comes first, so `heart` shows Zen's solid heart and then Lucide's line
-heart. When a category already has a group higher up, its later group is marked
-**More Matches**, **Other Names** or **Partial Matches**. So `bin` shows the litter-in-bin
-emoji and Zen's Trash, then Lucide's trash cans under Files: More Matches, then the
-wastebasket emoji, and only then Binary.
+Results are grouped by category, and each category appears once, under its own name. The
+category with the best match comes first. Inside a category the best matches come first:
+icons named (or also called) exactly what you typed, then other icons that match all your
+words, then icons found only through another name, then icons that match only part of a
+word. When an icon and an emoji match equally well, the icon comes first. So `heart` shows
+Zen's solid heart and Lucide's line heart under Symbols, then the heart emoji under Smileys
+& Emotion. A category keeps its weaker matches with it, so it can show a few loose matches
+before the next category starts: `bin` shows Zen's Trash, Lucide's two trash cans and then
+File Digit (a partial match) under Files, before the litter-in-bin emoji under Symbols.
+
+No icon is shown twice. Zen's Heart and Lucide's Heart are different drawings, so both are
+listed. A Lucide icon that draws the same thing as one of Zen's sits in the same category.
 
 An icon's old name still finds it (`zap`, `nut`), British and American spellings both work
 (`colour` or `color`, `favourite` or `favorite`), and `wifi` finds Wi-Fi. You can also paste an emoji to find
 it. The built-in icons have English names, so search in English; your own pictures can
 have names in any language.
 
-![The picker after typing "camera": camera emoji first, then camera and video icons, each group under its category](screenshots/picker-search.png)
+![The picker after typing "camera": Media first, with Lucide's camera, Zen's video camera and other camera and video icons, then the camera emoji under Objects](screenshots/picker-search.png)
 
 ### Filter
 
@@ -241,7 +245,7 @@ These settings change what the picker shows next time, not icons you already cho
 
 ## Credits and licence
 
-Version 0.4.3. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
+Version 0.4.4. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
 like the Zen code it builds on. Lucide and its Feather-derived artwork keep their complete
 [ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants. The 8 added
 icons in the Zen Icons set come from [Ionicons](https://github.com/ionic-team/ionicons)
