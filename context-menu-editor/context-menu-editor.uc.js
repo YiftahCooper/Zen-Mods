@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.13 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.14 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -14,7 +14,6 @@
     showIcons: true,
     iconPack: "fluent",
     iconSize: 16,
-    iconAlignment: "center",
     iconGap: 8,
     rowSpacing: 2,
     rounded: true,
@@ -26,6 +25,7 @@
     showSeparators: true,
     preferCleanLinks: false
   });
+  var RETIRED_OPTIONS = Object.freeze(["iconAlignment"]);
   function fail(message) {
     throw new Error(message);
   }
@@ -87,13 +87,13 @@
     const state = jsonCopy(value);
     if (!object(state.options) || !object(state.roots)) fail("Invalid menu settings.");
     state.options = { ...DEFAULT_OPTIONS, ...state.options };
+    for (const key of RETIRED_OPTIONS) delete state.options[key];
     for (const [key, defaultValue] of Object.entries(DEFAULT_OPTIONS)) {
       if (typeof defaultValue === "boolean" && typeof state.options[key] !== "boolean") fail("Invalid appearance option.");
     }
     for (const [key, min, max] of [["iconSize", 12, 24], ["iconGap", 0, 16], ["rowSpacing", 0, 8]]) {
       if (!Number.isInteger(state.options[key]) || state.options[key] < min || state.options[key] > max) fail("Icon size or spacing is outside its allowed range.");
     }
-    if (!["left", "center", "right"].includes(state.options.iconAlignment)) fail("Invalid icon alignment.");
     if (!["fluent", "zen"].includes(state.options.iconPack)) fail("Invalid icon pack option.");
     if (typeof state.options.separatorOpacity !== "number" || state.options.separatorOpacity < 0 || state.options.separatorOpacity > 1) fail("Separator opacity must be between zero and one.");
     let count = 0;
@@ -1990,7 +1990,6 @@
       attr(d, popup, "data-cme-decorated", menuKey);
       style(d, popup, "--cme-icon-size", `${options.iconSize ?? 16}px`);
       style(d, popup, "--cme-icon-gap", `${options.iconGap ?? 8}px`);
-      style(d, popup, "--cme-icon-align", options.iconAlignment || "center");
       for (const [node, icon] of rows) {
         attr(d, node, "data-cme-item", "true");
         attr(d, node, "data-cme-icons", "on");
@@ -2039,7 +2038,6 @@
       style(c, c.root, "--cme-icon-size", `${options.iconSize ?? 16}px`);
       style(c, c.root, "--cme-icon-gap", `${options.iconGap ?? 8}px`);
       style(c, c.root, "--cme-row-spacing", `${options.rowSpacing ?? 2}px`);
-      style(c, c.root, "--cme-icon-align", options.iconAlignment || "center");
       style(c, c.root, "--cme-separator-opacity", String(options.separatorOpacity ?? 0.5));
       const seen = /* @__PURE__ */ new Set(), usedMenus = /* @__PURE__ */ new Set(), containers = /* @__PURE__ */ new Set([c.root]), desired = /* @__PURE__ */ new Map(), baseline = /* @__PURE__ */ new Map();
       for (const parent of [c.root, ...c.root.querySelectorAll("menupopup,menugroup")]) baseline.set(parent, [...parent.children]);
@@ -2753,7 +2751,7 @@
     function commitOptions(patch, label) {
       return commit((state) => {
         const next = { ...state, options: { ...state.options, ...patch } };
-        if (Object.keys(patch).some((key) => ["showIcons", "iconPack", "iconSize", "iconAlignment", "iconGap", "monochromeExtensions"].includes(key))) {
+        if (Object.keys(patch).some((key) => ["showIcons", "iconPack", "iconSize", "iconGap", "monochromeExtensions"].includes(key))) {
           next.roots = Object.fromEntries(Object.entries(state.roots).map(([id2, root]) => [id2, { ...root, records: Object.fromEntries(Object.entries(root.records).map(([item, record]) => {
             const copy = { ...record };
             delete copy.iconOwner;
@@ -3463,7 +3461,6 @@
         iconStyleControl(panel);
         sliderControl(panel, "iconSize", "Icon Size", "How big the icons are.", [12, 24], px);
         sliderControl(panel, "iconGap", "Space After Icons", "The gap between an icon and the row's name.", [0, 16], px);
-        optionControl(panel, "iconAlignment", "Icon Alignment", "Where an icon smaller than 20 px sits in its space. No effect at 20 px or more.", "select", [["left", "Left"], ["center", "Center"], ["right", "Right"]]);
         const more = node("details", null, { class: "cme-appearance-more" });
         more.append(node("summary", "Rows and Lines"), node("p", "For the menus you can edit. Menus that only get icons, such as the address bar's, keep Zen's own spacing and lines.", { class: "cme-help" }));
         more.addEventListener("toggle", positionPopover);
@@ -4184,12 +4181,41 @@
     prefs.setStringPref(SETTINGS_PREF, encoded);
     return { imported: true };
   }
+  function clearRetiredOptions(prefs) {
+    let before;
+    try {
+      before = prefs.getStringPref(SETTINGS_PREF, "");
+    } catch {
+      return { cleared: false, reason: "unreadable" };
+    }
+    if (before === "") return { cleared: false, reason: "empty" };
+    let value;
+    try {
+      value = JSON.parse(before);
+    } catch {
+      return { cleared: false, reason: "invalid" };
+    }
+    const options = value?.options;
+    if (!options || typeof options !== "object" || Array.isArray(options)) return { cleared: false, reason: "invalid" };
+    const keys = RETIRED_OPTIONS.filter((key) => Object.hasOwn(options, key));
+    if (!keys.length) return { cleared: false, reason: "none" };
+    for (const key of keys) delete options[key];
+    try {
+      validateState(value);
+    } catch {
+      return { cleared: false, reason: "invalid" };
+    }
+    const encoded = JSON.stringify(value);
+    if (prefs.getStringPref(SETTINGS_PREF, "") !== before) return { cleared: false, reason: "changed" };
+    prefs.setStringPref(SETTINGS_PREF, encoded);
+    return { cleared: true, keys };
+  }
 
   // project:src/entry.mjs
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.13" : "dev";
+  var VERSION = true ? "0.2.14" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {
@@ -4218,6 +4244,11 @@
       initializeLegacySettings(services.prefs);
     } catch (problem) {
       window2.console?.warn?.("Context Menu Editor could not import previous settings.", problem);
+    }
+    try {
+      clearRetiredOptions(services.prefs);
+    } catch (problem) {
+      window2.console?.warn?.("Context Menu Editor could not clear a removed setting.", problem);
     }
     window2.__contextMenuEditor?.unload();
     let disposed = false, offStore = () => {

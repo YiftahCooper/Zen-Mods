@@ -61,8 +61,8 @@ Optional hands-on checks:
    Restore removed items** to recover it. Try Undo.
 3. Click an icon. Try both packs, a wide or tall file, an HTTPS image, a pasted
    image and a symbol. Save the preview. In **Appearance**, try the icon switch,
-   size, alignment and spacing. Secondary style controls are under **Spacing
-   and style**.
+   style, size and spacing. Secondary style controls are under **Rows and
+   Lines**.
 4. In **Tab menu**, find the Better Pins and Better Zen Folders rows and expand
    their submenus. Their source tags should name the correct mod. Rename an
    item, change its icon, move it where allowed and run its original command.
@@ -265,7 +265,7 @@ original nodes and removes the editor's owned containers and styles.
   Writes are recorded and reverted on `popuphiding` (a superseded `popuphidden`
   is ignored) and on destroy. Rows are skipped when they are check/radio, carry
   `image` or `.menuitem-iconic`, are CME-owned or already marked, or resolve to
-  a mod. `enabled`, `showIcons`, Shift bypass, pack, size, gap and alignment
+  a mod. `enabled`, `showIcons`, Shift bypass, pack, size and gap
   apply. If a mod adds rows so the menu becomes managed (B6), the managed
   overlay decorates it and this path steps aside. Customization-mode menus,
   user-item lists, left-click menus and rows with native artwork are left out.
@@ -465,6 +465,20 @@ original nodes and removes the editor's owned containers and styles.
   (ticked for a mod-owned row with artwork). Save Icon with nothing changed is a
   no-op, so it keeps the mod's ownership (0.2.12 and `main` cleared it). The unit
   tests check all 16 cells of owned x artwork x Show This Icon x Show Icons.
+- **Icon Alignment removed (round 5, 0.2.14).** The owner chose to remove it
+  (8 Dec 2026): it moved an icon within its `max(20px, size)` slot, so it did
+  nothing at 20 px or more and a pixel or two below. `.cme-decoration` now always
+  uses `justify-content: center` (the old default) and `--cme-icon-align` is gone.
+  `RETIRED_OPTIONS` in `model.mjs` lists removed option keys: `validateState`
+  deletes them, so a saved value is ignored on read (even an invalid one) and no
+  later save writes it. `clearRetiredOptions` in `legacy.mjs` runs once per window
+  start, after the legacy import: if the saved value is valid JSON whose `options`
+  holds a retired key, and is valid without it, it deletes only that key and writes
+  `JSON.stringify` of the rest (byte-identical otherwise: no re-serialisation, no
+  write-limit trimming), with the same changed-meanwhile check as the importer.
+  Empty, corrupt or otherwise invalid settings are left untouched for Reset Saved
+  Settings' backup. Every later start finds nothing to do and writes nothing. No
+  backup pref: the only thing lost is the alignment choice itself.
 - **Windows native suite (round 4).** `settings-integrity.js`, `restart-setup.js`,
   `restart-verify.js`, `legacy-import-setup.js` and `legacy-import-verify.js` set
   Icon Style through its radios (`[data-option-radio]`) and Separator Lines in whole
@@ -496,6 +510,6 @@ in a hidden Windows test window; it does not disable ordinary animations.
 OS display scale, actual icon decoding, empty side space, duplicate icon slots,
 and native submenu adjacency before and after Sine reload. Use
 `--headed-hidden` with `tools/native-sine-probe.py` for Windows popup checks.
-`tests/native/appearance-slots.js` separately measures small/large icons,
-alignment and gap changes, icons off, owner-controlled artwork, and the native
+`tests/native/appearance-slots.js` separately measures small/large icons
+(centred in their slot), gap changes, icons off, owner-controlled artwork, and the native
 checkbox/radio slot's display and bounds.

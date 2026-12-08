@@ -22,7 +22,7 @@ test('a discovered root replaced by an empty same-ID popup attaches before lazy 
 });
 function setup(markup='<menuitem id="a" label="Owner A" accesskey="A"></menuitem><menuitem id="b" label="Owner B"></menuitem>',records={a:{kind:'command',name:'Custom'},b:{kind:'command'},custom:{kind:'submenu',name:'More',children:['a']}},children=['custom','b']){
  const dom=makeDOM(`<menupopup id="contentAreaContextMenu">${markup}</menupopup>`),w=dom.window,root=w.document.getElementById('contentAreaContextMenu');
- const state={version:1,options:{enabled:true,showIcons:true,iconSize:20,iconAlignment:'right',iconGap:12,rowSpacing:3},roots:{contentAreaContextMenu:{children,records}}};
+ const state={version:1,options:{enabled:true,showIcons:true,iconSize:20,iconGap:12,rowSpacing:3},roots:{contentAreaContextMenu:{children,records}}};
  const ctl=createMenuController(w,{getState:()=>state,resolveIcon:()=>({type:'text',text:'★',source:'explicit'})});
  const event=(name,target=root,init={})=>target.dispatchEvent(new w.Event(name,{bubbles:true,cancelable:true,...init}));
  return {dom,w,root,state,ctl,event};

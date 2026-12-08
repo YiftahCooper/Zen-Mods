@@ -216,7 +216,7 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 
 /* Decoration is separate from native checkbox/radio status and submenu arrows. */
 [data-cme-root] [data-cme-item] { padding-block: var(--cme-row-spacing, 2px); padding-inline: 8px !important; margin-inline: 0 !important; }
-:is([data-cme-root], [data-cme-decorated]) .cme-decoration { width: max(20px, var(--cme-icon-size, 16px)); min-width: max(20px, var(--cme-icon-size, 16px)); height: var(--cme-icon-size, 16px); font-size: var(--cme-icon-size, 16px); line-height: 1; overflow: hidden; margin-inline-end: var(--cme-icon-gap, 8px); display: inline-flex; align-items: center; justify-content: var(--cme-icon-align, center); pointer-events: none; }
+:is([data-cme-root], [data-cme-decorated]) .cme-decoration { width: max(20px, var(--cme-icon-size, 16px)); min-width: max(20px, var(--cme-icon-size, 16px)); height: var(--cme-icon-size, 16px); font-size: var(--cme-icon-size, 16px); line-height: 1; overflow: hidden; margin-inline-end: var(--cme-icon-gap, 8px); display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
 :is([data-cme-root], [data-cme-decorated]) .cme-decoration img { width: var(--cme-icon-size, 16px); height: var(--cme-icon-size, 16px); max-width: 100%; max-height: 100%; object-fit: contain; }
 :is([data-cme-root], [data-cme-decorated]) .cme-decoration.cme-monochrome { filter: grayscale(1); }
 :is([data-cme-root], [data-cme-decorated]) .cme-decoration img[data-cme-monochrome] { filter: grayscale(1); }

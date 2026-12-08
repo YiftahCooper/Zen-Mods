@@ -193,7 +193,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function commitOptions(patch, label) {
     return commit(state => {
       const next={...state,options:{...state.options,...patch}};
-      if(Object.keys(patch).some(key=>['showIcons','iconPack','iconSize','iconAlignment','iconGap','monochromeExtensions'].includes(key))){
+      if(Object.keys(patch).some(key=>['showIcons','iconPack','iconSize','iconGap','monochromeExtensions'].includes(key))){
         next.roots=Object.fromEntries(Object.entries(state.roots).map(([id,root])=>[id,{...root,records:Object.fromEntries(Object.entries(root.records).map(([item,record])=>{const copy={...record};delete copy.iconOwner;return[item,copy];}))}]));
       }return next;
     }, `${label} updated.`);
@@ -635,7 +635,6 @@ export function createSettingsUI(window, {store, registry, icons}) {
       iconStyleControl(panel);
       sliderControl(panel,'iconSize','Icon Size','How big the icons are.',[12,24],px);
       sliderControl(panel,'iconGap','Space After Icons','The gap between an icon and the row\'s name.',[0,16],px);
-      optionControl(panel,'iconAlignment','Icon Alignment','Where an icon smaller than 20 px sits in its space. No effect at 20 px or more.','select',[['left','Left'],['center','Center'],['right','Right']]);
       const more=node('details',null,{class:'cme-appearance-more'});more.append(node('summary','Rows and Lines'),node('p','For the menus you can edit. Menus that only get icons, such as the address bar\'s, keep Zen\'s own spacing and lines.',{class:'cme-help'}));
       more.addEventListener('toggle',positionPopover);
       sliderControl(more,'rowSpacing','Row Spacing','Extra space above and below each row.',[0,8],px);

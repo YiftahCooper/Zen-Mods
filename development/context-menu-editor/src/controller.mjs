@@ -431,7 +431,6 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   attr(d,popup,'data-cme-decorated',menuKey);
   style(d,popup,'--cme-icon-size',`${options.iconSize??16}px`);
   style(d,popup,'--cme-icon-gap',`${options.iconGap??8}px`);
-  style(d,popup,'--cme-icon-align',options.iconAlignment||'center');
   for(const [node,icon]of rows){
    attr(d,node,'data-cme-item','true');
    attr(d,node,'data-cme-icons','on');
@@ -483,7 +482,6 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   style(c,c.root,'--cme-icon-size',`${options.iconSize??16}px`);
   style(c,c.root,'--cme-icon-gap',`${options.iconGap??8}px`);
   style(c,c.root,'--cme-row-spacing',`${options.rowSpacing??2}px`);
-  style(c,c.root,'--cme-icon-align',options.iconAlignment||'center');
   style(c,c.root,'--cme-separator-opacity',String(options.separatorOpacity??0.5));
   const seen=new Set(),usedMenus=new Set(),containers=new Set([c.root]),desired=new Map(),baseline=new Map();
   for(const parent of [c.root,...c.root.querySelectorAll('menupopup,menugroup')])baseline.set(parent,[...parent.children]);

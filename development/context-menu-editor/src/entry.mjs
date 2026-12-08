@@ -5,7 +5,7 @@ import {createMenuController} from './controller.mjs';
 import {createSineSettingsBridge} from './sine-settings.mjs';
 import {createSourceTracker,browserMarkupIds} from './sources.mjs';
 import {createOwnerSettingsObserver,applyOwnerChanges} from './owner-settings.mjs';
-import {initializeLegacySettings} from './legacy.mjs';
+import {initializeLegacySettings,clearRetiredOptions} from './legacy.mjs';
 
 const TOPIC='context-menu-editor-inventory';
 // Announces, before the write, the exact settings value an owner change saves.
@@ -45,6 +45,8 @@ export function startContextMenuEditor(window,{Services:services}={}){
  if(!services?.prefs)throw new Error('Context Menu Editor needs the browser preference service.');
  try{initializeLegacySettings(services.prefs);}
  catch(problem){window.console?.warn?.('Context Menu Editor could not import previous settings.',problem);}
+ try{clearRetiredOptions(services.prefs);}
+ catch(problem){window.console?.warn?.('Context Menu Editor could not clear a removed setting.',problem);}
  window.__contextMenuEditor?.unload();
 
  let disposed=false,offStore=()=>{},controller=null,bridge=null,sources=null,ownerSettings=null;

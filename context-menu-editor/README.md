@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus (context menus) with the mouse, without writing
 any CSS. Reorder rows, hide the ones you never use, rename them, group them into
-your own submenus and give every row an icon. **Version 0.2.13.**
+your own submenus and give every row an icon. **Version 0.2.14.**
 
 ![The editor in Sine's settings showing the Tab Menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -95,9 +95,9 @@ placeholder. Built-in icons take the colour of their row's text, so they stay as
 easy to read as the words on a highlighted or greyed-out row. Pictures, emoji,
 extension icons and the full-colour Firefox logo keep their own colours.
 
-Settings: **Show Icons** (on), **Icon Style** (FluentUI), **Icon Size** (16 px),
-**Space After Icons** (8 px) and **Icon Alignment** (Center), under
-**Appearance**.
+Settings: **Show Icons** (on), **Icon Style** (FluentUI), **Icon Size** (16 px)
+and **Space After Icons** (8 px), under **Appearance**. Icons sit centred in
+their space.
 
 ### Choose a row's icon
 
@@ -192,7 +192,6 @@ to, so you can compare them before you choose.
 | Icon Style | The style of the icons the mod picks: **FluentUI** or **ZenUI** (Zen's own icons). Icons you chose stay as they are. | FluentUI |
 | Icon Size | How big the icons are, 12 to 24 px. | 16 px |
 | Space After Icons | The gap between an icon and the row's name, 0 to 16 px. | 8 px |
-| Icon Alignment | Where an icon smaller than 20 px sits in its space: Left, Center or Right. No effect at 20 px or more. | Center |
 
 Under **Rows and Lines** (for the menus you can edit; the menus that only get
 icons keep Zen's own spacing and lines):
@@ -291,6 +290,9 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.14:** Icon Alignment is gone from Appearance. It moved an icon by a
+  pixel or two, and only below 20 px. Icons now always sit centred, its old
+  default; a saved Left or Right is cleared.
 - **0.2.13:** Clearer settings. Icon Style shows real icons from each style, at
   your icon size, instead of a plain list. Icon Size, Space After Icons and Row
   Spacing are sliders. Show Separators and Separator Strength are one

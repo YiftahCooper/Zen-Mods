@@ -24,7 +24,7 @@ test('fresh state round-trips without roots and validates all appearance default
   assert.deepEqual(parseState(serializeState(state)), state);
   assert.equal(state.options.iconSize, 16);
   assert.equal(state.options.iconGap, 8);
-  assert.equal(state.options.iconAlignment, 'center');
+  assert.equal('iconAlignment' in state.options, false, 'Icon Alignment was removed in 0.2.14');
   assert.equal(state.options.rowSpacing, 2);
 });
 
@@ -180,9 +180,9 @@ test('malformed hierarchy and prototype keys cannot enter persistent state', () 
 
 test('style option ranges reject unbounded values while safe future fields round-trip', () => {
   for (const [key, value] of [['iconSize', 25], ['iconGap', -1], ['rowSpacing', 9],
-    ['iconAlignment', 'outside'], ['separatorOpacity', 2], ['enabled', 'true']]) {
+    ['separatorOpacity', 2], ['enabled', 'true']]) {
     const state = createState(); state.options[key] = value;
-    assert.throws(() => validateState(state), /option|size|spacing|alignment|opacity|invalid/i);
+    assert.throws(() => validateState(state), /option|size|spacing|opacity|invalid/i);
   }
   const state = fixture(); state.options.futureOption = { selected: 'safe' };
   assert.deepEqual(parseState(serializeState(state)).options.futureOption, { selected: 'safe' });
@@ -304,4 +304,14 @@ test('b22: a settings action saves only the menus it changed; other saved menus 
   transformed = updateItem(merged, 'page', 'a', { hidden: true });
   next = model.keepOnlyChangedRoots(transformed, transformed, merged, saved);
   assert.equal(next.roots.page.records.a.hidden, true);
+});
+
+test('Icon Alignment (removed in 0.2.14) is ignored on read and never saved again, whatever its value', () => {
+  for (const value of ['left', 'center', 'right', 'outside', 42]) {
+    const saved = fixture(); saved.options.iconAlignment = value;
+    const state = parseState(JSON.stringify(saved));
+    assert.equal('iconAlignment' in state.options, false, String(value));
+    assert.doesNotMatch(serializeState(saved), /iconAlignment/);
+    assert.deepEqual(state.roots, fixture().roots);
+  }
 });

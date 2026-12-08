@@ -85,12 +85,12 @@ try{
   lateOwnerRows:[...root.children].filter(node=>!nativeBaseline.includes(node)&&!fixtures.includes(node)).map(node=>({id:node.id,kind:node.localName}))});
  checks.closeRemovesOwnedNodes=!root.querySelector('[data-cme-owned],.cme-decoration');
  checks.closeRestoresName=first.getAttribute('label')==='Copy message';
- for(const alignment of ['left','right']){
-  const next=model.parseState(owner.store.read().raw);next.options.iconAlignment=alignment;save(next);
+ // Icon Alignment went in 0.2.14; a long symbol still fits its centred slot.
+ {
   await show();const alignedMenu=root.querySelector('menu[data-cme-owned]'),alignedPopup=alignedMenu.querySelector('menupopup');
-  alignedMenu.open=true;await waitFor(()=>alignedPopup.state==='open',`${alignment} aligned submenu`);await pause(100);
+  alignedMenu.open=true;await waitFor(()=>alignedPopup.state==='open','centred submenu');await pause(100);
   const slot=rect(first.querySelector('.cme-decoration')),glyph=rect(first.querySelector('.cme-symbol-glyph'));
-  checks[`nativeLongSymbol${alignment==='left'?'Left':'Right'}Fit`]=glyph.width>0&&glyph.left>=slot.left-0.5&&glyph.right<=slot.right+0.5&&glyph.top>=slot.top-0.5&&glyph.bottom<=slot.bottom+0.5;
+  checks.nativeLongSymbolCentredFit=glyph.width>0&&glyph.left>=slot.left-0.5&&glyph.right<=slot.right+0.5&&glyph.top>=slot.top-0.5&&glyph.bottom<=slot.bottom+0.5;
   root.hidePopup();await pause(50);
  }
  // A different node with the same stable ID inherits customization.

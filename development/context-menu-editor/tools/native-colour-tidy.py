@@ -555,7 +555,7 @@ def tidy(out, mod, base, check):
               after['roots'].get('zenFolderActions') == before['roots'].get('zenFolderActions'))
         # The seed saved no options; every save writes them out with their defaults.
         defaults = js('return window.__contextMenuEditor?.controller ? 1 : 0;') and {
-            'enabled': True, 'showIcons': True, 'iconPack': 'fluent', 'iconSize': 16, 'iconAlignment': 'center', 'iconGap': 8,
+            'enabled': True, 'showIcons': True, 'iconPack': 'fluent', 'iconSize': 16, 'iconGap': 8,
             'rowSpacing': 2, 'rounded': True, 'hoverShade': True, 'separatorOpacity': 0.5, 'monochromeExtensions': False,
             'hideUnavailable': False, 'shiftBypass': True, 'showSeparators': True, 'preferCleanLinks': False}
         check('the saved options are unchanged (the defaults, written out)', after['options'] == {**defaults, **before['options']},

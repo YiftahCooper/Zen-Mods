@@ -1,4 +1,4 @@
-import {createState,serializeState} from './model.mjs';
+import {createState,serializeState,validateState,RETIRED_OPTIONS} from './model.mjs';
 import {SETTINGS_PREF} from './store.mjs';
 
 // Preference/command identities from Zen Context Menu. Never infer old nth-child
@@ -73,4 +73,28 @@ export function initializeLegacySettings(prefs){
  if(prefs.getStringPref(SETTINGS_PREF,'')!==before)return {imported:false,reason:'changed'};
  prefs.setStringPref(SETTINGS_PREF,encoded);
  return {imported:true};
+}
+
+/** Clear options a newer version removed (RETIRED_OPTIONS) from the saved
+ * settings, once. Only those keys go: every other byte of the saved value stays
+ * as it was, and nothing is reordered, trimmed or re-validated into a new shape.
+ * Settings that are not valid without the retired keys are left untouched, so
+ * Reset Saved Settings can still back up the original. Reading already ignores
+ * the retired keys, so a failed or skipped clean changes nothing on screen. */
+export function clearRetiredOptions(prefs){
+ let before;
+ try{before=prefs.getStringPref(SETTINGS_PREF,'');}catch{return {cleared:false,reason:'unreadable'};}
+ if(before==='')return {cleared:false,reason:'empty'};
+ let value;
+ try{value=JSON.parse(before);}catch{return {cleared:false,reason:'invalid'};}
+ const options=value?.options;
+ if(!options||typeof options!=='object'||Array.isArray(options))return {cleared:false,reason:'invalid'};
+ const keys=RETIRED_OPTIONS.filter(key=>Object.hasOwn(options,key));
+ if(!keys.length)return {cleared:false,reason:'none'};
+ for(const key of keys)delete options[key];
+ try{validateState(value);}catch{return {cleared:false,reason:'invalid'};}
+ const encoded=JSON.stringify(value);
+ if(prefs.getStringPref(SETTINGS_PREF,'')!==before)return {cleared:false,reason:'changed'};
+ prefs.setStringPref(SETTINGS_PREF,encoded);
+ return {cleared:true,keys};
 }
