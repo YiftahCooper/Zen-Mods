@@ -245,12 +245,12 @@ The Sine settings use these defaults:
 | **Looks** | — | — |
 | Folder Lines | Enabled | Draws non-layout guide lines: solid, long dashes, short dashes, dots; this four-level cycle repeats with depth. |
 | Open or Closed Arrow | Only on Folders Without an Outline | **Only on Folders Without an Outline**, **On All Folders** or **Off**. The trailing arrow shows the effective expand/collapse action and leaves space for the folder New Tab control. |
-| Folder Name Size (px) | 14 | Explicit CSS pixel size for folder labels, not tabs. Decimal values such as 14.5 are supported. |
+| Folder Name Size (px) | 14 | Explicit CSS pixel size for folder labels, not tabs. Decimal values such as 14.5 are supported. Since 0.3.37 the settings window takes 10 to 24 (see below). |
 | Dots on Closed Folders Without an Icon | Disabled | Enable active dots on iconless folders without changing their contents or Sticky visibility. |
 | **Menus** | — | — |
 | Menu Icons | On | **Off** removes BZF decorative icons; **On** adds artwork to BZF commands; **On, Context Menu Icons Style** uses CMI for ordinary command icons and checkmarks. Sticky gets separate artwork matching **Sticky Marker**, never in place of its checkmark. |
 | Icons and Colours in Move Menus | Enabled | Shows destination icons and colour markers in **Move to Folder** and **Move to Space**, for tabs and folders. Space themes may use a gradient. Native current-Space checkmarks remain functional. |
-| Outline-Free Icon Size in Move to Folder (%) | 120 | Move to Folder only: 100% retains the original copied glyph size, 120% enlarges it by 20%. Requires menu decoration and Zen Icons' outline-free presentation. Sidebar and outlined icons are unchanged. |
+| Outline-Free Icon Size in Move to Folder (%) | 120 | Move to Folder only: 100% retains the original copied glyph size, 120% enlarges it by 20%. Requires menu decoration and Zen Icons' outline-free presentation. Sidebar and outlined icons are unchanged. Since 0.3.37 the settings window takes 75 to 200 (see below). |
 
 The two number fields (folder name size, outline-free icon size) accept free entry;
 Enter saves and Escape discards the unfinished edit. Invalid input shows an
@@ -797,3 +797,31 @@ This checkout is a local candidate only. Automated checks cover the package and
 controller behavior; they do not activate Sine, inspect a profile, or operate
 Zen. See [VERIFICATION.md](verification-history.md) for the precise source, automated,
 and pending live-evidence boundaries.
+
+## Size limits (0.3.37)
+
+`NUMERIC_EDIT_LIMITS` holds the two size boxes' limits: Folder Name Size 10 to 24 px,
+Outline-Free Icon Size in Move to Folder 75% to 200%. They apply only to a size typed in
+the settings window: `installNumericSettingsUi` brings a typed number to the nearest limit
+(`clampNumericEdit`) before Sine's change handler saves it, and still refuses text that
+isn't a number. The reader (`parseNumericSetting`) still takes any number above 0, so a
+size saved earlier outside the limits, or set in about:config, keeps working; the box
+shows it with a note (`savedOutsideLimitsNote`) until it is changed. Why these numbers:
+`tools/size_limit_shots.py` in a disposable Zen 1.25.1b. Folder names stay readable at
+10 px (8 px is not) and fit the 40 px row up to 24 px (28 px crowds it and long names
+are cut early). The outline-free menu icon is about 6 px at 50% and can't be recognised;
+from about 70% it reads as its glyph, so the floor is 75%. At 200% it is 26 px in a 33 px
+menu row; at 250% it fills the row.
+
+A box has no edit state. On Enter, or the change event when it loses focus, the box's
+number is compared with the size saved at that moment (read from the preference). Equal
+(also `30` over a saved `+30`): the change is stopped before Sine sees it, so an old
+out-of-limits size is never clamped by accident. Different: it is clamped and Sine saves
+it. Text that isn't a number is refused as before. Escape shows the saved size again;
+Enter and Escape during an input method's composition (`isComposing`, keyCode 229) are
+left to it. The note shows while the box holds the saved size and that size is outside
+the limits. Each box shows the parsed saved number (`+30` shows as 30). The settings UI
+subscribes to both preferences: a change made elsewhere refreshes every box that doesn't
+have focus (focus meaning its page has focus and the box is the page's active element: a
+page Tabbed out of keeps the box as its active element). A focused box keeps its text and
+only its note is updated; the comparison on Enter protects the saved size.

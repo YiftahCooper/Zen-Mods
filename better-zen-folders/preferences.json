@@ -252,7 +252,7 @@
   {
     "type": "string",
     "property": "better-zen-folders.folder-name-size",
-    "label": "Folder Name Size (px)\nText size of folder names. Tab names don't change. Decimals such as 14.5 work.",
+    "label": "Folder Name Size (px)\nText size of folder names, from 10 to 24. Tab names don't change. Decimals such as 14.5 work.",
     "defaultValue": "14",
     "placeholder": "14"
   },
@@ -284,7 +284,7 @@
   {
     "type": "string",
     "property": "better-zen-folders.menu-icon-size-percent",
-    "label": "Outline-Free Icon Size in Move to Folder (%)\nSize of folder icons drawn without an outline (a Zen Icons option) in Move to Folder. 100 is their normal size.",
+    "label": "Outline-Free Icon Size in Move to Folder (%)\nSize of folder icons drawn without an outline (a Zen Icons option) in Move to Folder, from 75 to 200. 100 is their normal size.",
     "defaultValue": "120",
     "placeholder": "120",
     "conditions": [{ "if": { "property": "better-zen-folders.decorate-move-to-folder-menu", "value": true } }]

@@ -102,7 +102,7 @@ PREFS = {
     # Light chrome and pages.
     'ui.systemUsesDarkTheme': 0, 'layout.css.prefers-color-scheme.content-override': 1,
     'browser.theme.content-theme': 1, 'browser.theme.toolbar-theme': 1,
-    # Answer the one-time Folder URL Pins question in advance, as "Enable".
+    # Answer the one-time Pinned URLs in Folders question in advance, as "Enable".
     'better-zen-folders.folder-url-pins-consent-version': 1,
     'zen.pinned-tab-manager.restore-pinned-tabs-to-pinned-url': False,
     'zen.view.sidebar-expanded': True,
@@ -189,7 +189,7 @@ def main():
 
 
 def first_run(s, full):
-    """The one-time Folder URL Pins question, in a fresh profile that hasn't answered it
+    """The one-time Pinned URLs in Folders question, in a fresh profile that hasn't answered it
     (with Zen's startup reset on, so the dialog shows its longer form)."""
     prefs = {k: v for k, v in PREFS.items() if k != 'better-zen-folders.folder-url-pins-consent-version'}
     prefs['zen.pinned-tab-manager.restore-pinned-tabs-to-pinned-url'] = True

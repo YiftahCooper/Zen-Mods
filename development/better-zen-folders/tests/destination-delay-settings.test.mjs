@@ -160,18 +160,157 @@ test('number boxes validate the two size fields and leave the dropdown rows alon
  const result=await settingsPage(page=>page.evaluate(()=>{
   const input=document.querySelector('#better-zen-folders-folder-name-size input');
   const writes=[];input.addEventListener('change',()=>writes.push(input.value));
-  const initial={type:input.type,step:input.step,value:input.value};
-  for(const value of ['14.5','0','-1','14px','16']){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
+  const initial={type:input.type,step:input.step,value:input.value,min:input.min,max:input.max};
+  // Typed values: each fires input (as typing does), then change.
+  for(const value of ['14.5','0','-1','14px','16','30']){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));}
   const dropdownInputs=document.querySelectorAll('menulist input').length;
   stopNumbers();stopRows();
   return {initial,writes,type:input.type,dropdownInputs,custom:document.querySelectorAll('menuitem').length};
  }),{'better-zen-folders.rename-on-double-click':'450'});
- assert.deepEqual(result.initial,{type:'number',step:'any',value:'14'});
- assert.deepEqual(result.writes,['14.5','16']);
+ assert.deepEqual(result.initial,{type:'number',step:'any',value:'14',min:'10',max:'24'});
+ // 0.3.37: numbers outside 10 to 24 are brought inside; text is still refused.
+ assert.deepEqual(result.writes,['14.5','10','10','16','24']);
  assert.equal(result.type,'text');assert.equal(result.dropdownInputs,0);
  // Cleanup removes the added custom choice.
  const choices=rows.filter(r=>r.type==='dropdown').reduce((n,r)=>n+r.options.length,0);
  assert.equal(result.custom,choices);
+});
+
+// 0.3.37 review: a box saves only a number different from the one saved at that moment.
+// The helpers below act as a user and as Sine would. `sine(box)` adds Sine's own change
+// listener, which saves the box's value; `type` sends a script-made input event.
+const SIZE_HELPERS=()=>{
+ window.box=id=>document.querySelector('#better-zen-folders-'+id+' input');
+ window.note=id=>{const m=document.getElementById('better-zen-folders-'+id+'-validation');return m.hidden?'':m.textContent;};
+ window.sine=(id,writes)=>{const b=box(id);b.addEventListener('change',()=>{writes.push(b.value);set('better-zen-folders.'+id,b.value);});};
+ window.type=(b,value)=>{b.value=value;b.dispatchEvent(new Event('input',{bubbles:true}));};
+ window.key=(b,k,init={})=>b.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...init}));
+ // Leaving the box: the browser sends change only if the value changed, so send it anyway.
+ window.blur=b=>{b.dispatchEvent(new Event('change',{bubbles:true,cancelable:true}));b.dispatchEvent(new FocusEvent('blur'));};
+ window.saved=id=>values.get('better-zen-folders.'+id);
+};
+const NOTE30='Your saved size, 30 px, is outside 10 to 24 px. It keeps working until you change it.';
+const NOTE250='Your saved size, 250%, is outside 75 to 200%. It keeps working until you change it.';
+
+test('an old size outside the limits is never saved while the box holds the saved size',{skip},async()=>{
+ const result=await settingsPage(async page=>{await page.evaluate(SIZE_HELPERS);return page.evaluate(()=>{
+  const name=box('folder-name-size'),icon=box('menu-icon-size-percent'),writes=[];
+  sine('folder-name-size',writes);sine('menu-icon-size-percent',writes);
+  const first={name:name.value,icon:icon.value,nameNote:note('folder-name-size'),iconNote:note('menu-icon-size-percent'),
+   invalid:name.getAttribute('aria-invalid'),role:document.getElementById('better-zen-folders-folder-name-size-validation').getAttribute('role')};
+  name.focus();key(name,'Enter');blur(name);
+  const untouched={writes:[...writes],saved:saved('folder-name-size'),value:name.value,note:note('folder-name-size')};
+  // Edit, Escape: the saved size and its note come back, and Enter or leaving saves nothing.
+  icon.focus();type(icon,'150');const typing=note('menu-icon-size-percent');
+  key(icon,'Escape');const escaped={value:icon.value,note:note('menu-icon-size-percent')};
+  key(icon,'Enter');blur(icon);
+  const afterEscape={writes:[...writes],saved:saved('menu-icon-size-percent')};
+  // Typing the saved size again saves nothing; a different number is saved inside the limits.
+  type(name,'20');const changing=note('folder-name-size');type(name,'30');const back=note('folder-name-size');
+  key(name,'Enter');blur(name);
+  const retyped={writes:[...writes],saved:saved('folder-name-size'),note:note('folder-name-size')};
+  type(name,'31');key(name,'Enter');
+  const edited={writes:[...writes],saved:saved('folder-name-size'),value:name.value,note:note('folder-name-size')};
+  type(icon,'180');blur(icon);
+  const blurEdit={writes:[...writes],saved:saved('menu-icon-size-percent')};
+  stopNumbers();stopRows();
+  return {first,untouched,typing,escaped,afterEscape,changing,back,retyped,edited,blurEdit,left:document.querySelectorAll('[id$="-validation"]').length};
+ });},{'better-zen-folders.folder-name-size':'30','better-zen-folders.menu-icon-size-percent':'250'});
+ assert.deepEqual(result.first,{name:'30',icon:'250',nameNote:NOTE30,iconNote:NOTE250,invalid:null,role:'status'});
+ assert.deepEqual(result.untouched,{writes:[],saved:'30',value:'30',note:NOTE30});
+ assert.equal(result.typing,'');
+ assert.deepEqual(result.escaped,{value:'250',note:NOTE250});
+ assert.deepEqual(result.afterEscape,{writes:[],saved:'250'});
+ // The note follows the box: gone while it holds another number, back when it holds 30.
+ assert.equal(result.changing,'');assert.equal(result.back,NOTE30);
+ assert.deepEqual(result.retyped,{writes:[],saved:'30',note:NOTE30});
+ assert.deepEqual(result.edited,{writes:['24'],saved:'24',value:'24',note:''});
+ assert.deepEqual(result.blurEdit,{writes:['24','180'],saved:'180'});
+ assert.equal(result.left,0);
+});
+
+test('a size changed elsewhere shows in every box without focus; a focused box keeps its text',{skip},async()=>{
+ const result=await settingsPage(async page=>{await page.evaluate(SIZE_HELPERS);return page.evaluate(()=>{
+  const name=box('folder-name-size'),icon=box('menu-icon-size-percent'),writes=[];
+  sine('folder-name-size',writes);sine('menu-icon-size-percent',writes);
+  const P='better-zen-folders.';
+  set(P+'folder-name-size','14');const inside={value:name.value,note:note('folder-name-size')};
+  set(P+'folder-name-size','30');const outside={value:name.value,note:note('folder-name-size')};
+  icon.focus();type(icon,'130');set(P+'menu-icon-size-percent','90');const editing={value:icon.value,note:note('menu-icon-size-percent')};
+  key(icon,'Escape');const escaped=icon.value;
+  // Codex's sequence: with 30 saved, type 20, then 30 again, and Tab away (no change event:
+  // the value is back to what it was). about:config then sets 42; back in the box, Enter.
+  name.focus();type(name,'20');type(name,'30');icon.focus();
+  set(P+'folder-name-size','42');const away={value:name.value,note:note('folder-name-size')};
+  name.focus();key(name,'Enter');
+  const refocused={writes:[...writes],saved:saved('folder-name-size'),value:name.value};
+  // A page left for another tab keeps its active element: the box still follows.
+  document.hasFocus=()=>false;set(P+'folder-name-size','44');const leftPage=name.value;delete document.hasFocus;
+  key(name,'Enter');
+  const backFromPage={writes:[...writes],saved:saved('folder-name-size'),value:name.value};
+  document.hasFocus=()=>false;set(P+'folder-name-size','42');delete document.hasFocus;
+  // A focused box keeps its text when the size changes elsewhere; its note follows.
+  set(P+'folder-name-size','30');const focusedOld={value:name.value,note:note('folder-name-size')};
+  set(P+'folder-name-size','16');const focusedNew={value:name.value,note:note('folder-name-size')};
+  key(name,'Enter');const enterAfter={writes:[...writes],saved:saved('folder-name-size')};
+  stopNumbers();
+  set(P+'folder-name-size','12');const afterStop=name.value;
+  stopRows();
+  return {inside,outside,editing,escaped,away,refocused,leftPage,backFromPage,focusedOld,focusedNew,enterAfter,afterStop};
+ });},{'better-zen-folders.folder-name-size':'20'});
+ assert.deepEqual(result.inside,{value:'14',note:''});
+ assert.deepEqual(result.outside,{value:'30',note:NOTE30});
+ assert.deepEqual(result.editing,{value:'130',note:''});
+ assert.equal(result.escaped,'90');
+ assert.deepEqual(result.away,{value:'42',note:'Your saved size, 42 px, is outside 10 to 24 px. It keeps working until you change it.'});
+ assert.deepEqual(result.refocused,{writes:[],saved:'42',value:'42'});
+ assert.equal(result.leftPage,'44');
+ assert.deepEqual(result.backFromPage,{writes:[],saved:'44',value:'44'});
+ // The box still says 42 (focused): 30 saved elsewhere gives no note, as 42 isn't it.
+ assert.deepEqual(result.focusedOld,{value:'42',note:''});
+ assert.deepEqual(result.focusedNew,{value:'42',note:''});
+ // Enter then saves what the box shows, as a new edit: 42 brought to 24.
+ assert.deepEqual(result.enterAfter,{writes:['24'],saved:'24'});
+ // After unload the mod no longer touches the box.
+ assert.equal(result.afterStop,'24');
+});
+
+test('an input method keeps its own Enter and Escape, and script-made input saves only a new number',{skip},async()=>{
+ const result=await settingsPage(async page=>{await page.evaluate(SIZE_HELPERS);return page.evaluate(()=>{
+  const name=box('folder-name-size'),writes=[];sine('folder-name-size',writes);
+  name.focus();
+  // A script setting the saved size and sending input, then Enter: nothing to save.
+  type(name,'30');key(name,'Enter');const synthetic={writes:[...writes],saved:saved('folder-name-size')};
+  // While composing, Enter confirms and Escape cancels the composition, not the box.
+  type(name,'18');
+  const composingEnter=!key(name,'Enter',{isComposing:true}),afterEnter={writes:[...writes],value:name.value};
+  const composingEscape=!key(name,'Escape',{isComposing:true}),afterEscape=name.value;
+  const legacy=!key(name,'Enter',{keyCode:229}),afterLegacy=[...writes];
+  // After the composition, Enter saves.
+  key(name,'Enter');const committed={writes:[...writes],saved:saved('folder-name-size')};
+  stopNumbers();stopRows();
+  return {synthetic,composingEnter,afterEnter,composingEscape,afterEscape,legacy,afterLegacy,committed};
+ });},{'better-zen-folders.folder-name-size':'30'});
+ assert.deepEqual(result.synthetic,{writes:[],saved:'30'});
+ // `!dispatchEvent` is true when the default was prevented: the mod left these keys alone.
+ assert.equal(result.composingEnter,false);assert.deepEqual(result.afterEnter,{writes:[],value:'18'});
+ assert.equal(result.composingEscape,false);assert.equal(result.afterEscape,'18');
+ assert.equal(result.legacy,false);assert.deepEqual(result.afterLegacy,[]);
+ assert.deepEqual(result.committed,{writes:['18'],saved:'18'});
+});
+
+test('a saved size spelt +30 or 30. shows as a number, with the note from the saved size',{skip},async()=>{
+ for(const spelling of ['+30','30.']){
+  const result=await settingsPage(async page=>{await page.evaluate(SIZE_HELPERS);return page.evaluate(()=>{
+   const name=box('folder-name-size'),writes=[];sine('folder-name-size',writes);
+   const first={value:name.value,note:note('folder-name-size')};
+   type(name,'12');key(name,'Escape');
+   const escaped={value:name.value,note:note('folder-name-size')};
+   key(name,'Enter');
+   const out={first,escaped,writes,saved:saved('folder-name-size')};stopNumbers();stopRows();return out;
+  });},{'better-zen-folders.folder-name-size':spelling});
+  assert.deepEqual(result,{first:{value:'30',note:NOTE30},escaped:{value:'30',note:NOTE30},writes:[],saved:spelling},spelling);
+ }
 });
 
 test('Drag Wait Times offers Custom only while the about:config waits match no preset',{skip},async()=>{
