@@ -1271,6 +1271,9 @@ export function makeLazyDeletedGroupRestoreFixture({
   // adds records another synced window made under the same id;
   // `otherNativeGroups(fn)` counts other native groups with the group's id).
   looseNested = 0,
+  // The map every window's copy of the mod shares; pass one Map to two
+  // fixtures to stand for two windows.
+  undoRegistry = new Map(),
 } = {}) {
   const deferred = [];
   const errors = [];
@@ -1585,6 +1588,7 @@ export function makeLazyDeletedGroupRestoreFixture({
       },
     },
     listTabs: () => [...tabs, ...looseTabs],
+    undoRegistry: () => undoRegistry,
     getMaxFolderDepth: () => 5,
     queueMicrotask: callback => queueMicrotask(callback),
     ...(looseNested > 0 ? {

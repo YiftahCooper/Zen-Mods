@@ -176,7 +176,8 @@ back nothing (Zen doesn't keep new tabs that never had a page).
 Open Zen's menu, then **History** › **Recently Closed Tabs**, point at the folder's
 name and choose **Reopen tab group**. The question tells you when to do this.
 
-If all the folder's tabs are inside subfolders, neither way brings the folder back.
+If all the tabs Zen kept from the folder are inside subfolders, neither way brings
+the folder back.
 Recently Closed Tabs lists its tabs one by one; reopening one there puts it back in
 its subfolder. The question tells you this too.
 

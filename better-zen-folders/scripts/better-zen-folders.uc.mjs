@@ -7115,7 +7115,7 @@ export function folderDeletionQuestion(folder, {
   } else if (subfolders > 0 && realTabs.filter(keeps).every(tab => subfolderList.includes(tab?.group))) {
     // Firefox files each tab under its direct folder. With none kept directly
     // in this one it has no folder to reopen and lists the tabs one by one.
-    text += `All its tabs are in subfolders, so ${reopen} can\u2019t bring it back. `
+    text += `${saveable < tabs ? "All the tabs Zen keeps" : "All its tabs"} are in subfolders, so ${reopen} can\u2019t bring it back. `
       + `Its tabs stay listed under History \u203a Recently Closed Tabs.`;
   } else if (subfolders > 0 && wouldRestoreSubfolders(folder, nestedUndo)) {
     // A subfolder comes back only if a kept tab's note names it.
@@ -7236,6 +7236,21 @@ export function browserOtherNativeGroupCount(host, group) {
     }
   }
   return count;
+}
+
+// One Map shared by every window's copy of the mod: original folder id -> the
+// native group undos of that id still under way. Each window holds it under
+// the same key, and a window finds it through any open window.
+const UNDO_REGISTRY_KEY = Symbol.for("better-zen-folders.native-undo-registry.v1");
+export function browserUndoRegistry(host) {
+  let shared = null;
+  for (const win of host.Services?.wm?.getEnumerator?.("navigator:browser") ?? []) {
+    const candidate = win?.[UNDO_REGISTRY_KEY];
+    if (typeof candidate?.get === "function") { shared = candidate; break; }
+  }
+  shared ??= typeof host[UNDO_REGISTRY_KEY]?.get === "function" ? host[UNDO_REGISTRY_KEY] : new Map();
+  host[UNDO_REGISTRY_KEY] = shared;
+  return shared;
 }
 
 // The page SessionStore holds for a reopened (still unloaded) tab.
@@ -7615,6 +7630,8 @@ export class FolderRestoreManager {
     };
     this.pendingNativeGroupRestores.set(group, state);
     this.pendingNativeGroupStates.add(state);
+    // Before the transaction changes the group's id (see registerNativeUndo).
+    try { this.registerNativeUndo(state, group?.id); } catch (error) { this.reportError(error); }
     return state;
   }
 
@@ -7665,8 +7682,8 @@ export class FolderRestoreManager {
   nestedRestoreEntries(state, group, entries, validationOptions) {
     const records = state?.closedRecords;
     // Another undo of the same folder, in any window, around this step: fall
-    // back. Its group was already open when this one appeared ...
-    if (!Array.isArray(records) || state.peerGroupsAtCreate !== 0) return [];
+    // back. It was registered, or its group open, when this one appeared ...
+    if (!Array.isArray(records) || state.peerGroupsAtCreate !== 0 || this.undoContested(state)) return [];
     // Each synced window records its own copy under the same id, each copy with
     // its own deletion's tokens: exactly one record must match.
     let found = null;
@@ -7677,12 +7694,23 @@ export class FolderRestoreManager {
       found = { ...match, record };
     }
     if (!found) return [];
-    // ... or it opened since, or it took another record seen then.
-    if (this.adapters.countOtherNativeGroups(group) !== 0) return [];
+    // ... or it started since, or it took another record seen then (counted:
+    // two synced windows' copies can be identical).
+    if (this.adapters.countOtherNativeGroups(group) !== 0 || this.undoContested(state)) return [];
     const now = this.adapters.readClosedGroupRecords(group);
     if (!Array.isArray(now)) return [];
-    const left = new Set(now.map(record => JSON.stringify(record)));
-    if (records.some(record => record !== found.record && !left.has(JSON.stringify(record)))) return [];
+    const left = new Map();
+    for (const record of now) {
+      const key = JSON.stringify(record);
+      left.set(key, (left.get(key) ?? 0) + 1);
+    }
+    for (const record of records) {
+      if (record === found.record) continue;
+      const key = JSON.stringify(record);
+      const count = left.get(key) ?? 0;
+      if (count === 0) return [];
+      left.set(key, count - 1);
+    }
     state.deletionTokenTabs = found.tabs;
     state.deletionNonce = found.nonce;
     return found.nested;
@@ -7803,10 +7831,44 @@ export class FolderRestoreManager {
     this.pendingNativeTabRestores = new WeakMap();
   }
 
+  // Every native group undo registers its original folder id, in the map all
+  // windows share, from the moment the group appears until it settles (also
+  // after a rollback). A second undo of the same id marks both contested, and a
+  // contested undo builds no subfolders.
+  registerNativeUndo(state, id) {
+    state.undoEntry = null;
+    const registry = this.adapters.undoRegistry?.();
+    if (typeof registry?.get !== "function" || typeof registry?.set !== "function" || !isNonEmptyString(id)) return;
+    const entries = registry.get(id) ?? new Set();
+    const entry = { contested: entries.size > 0 };
+    for (const other of entries) other.contested = true;
+    entries.add(entry);
+    registry.set(id, entries);
+    state.undoEntry = { registry, id, entry };
+  }
+
+  undoContested(state) {
+    return !state?.undoEntry || state.undoEntry.entry.contested !== false;
+  }
+
+  releaseNativeUndo(state) {
+    const held = state.undoEntry;
+    if (!held) return;
+    state.undoEntry = null;
+    try {
+      const entries = held.registry.get(held.id);
+      entries?.delete(held.entry);
+      if (entries && entries.size === 0) held.registry.delete(held.id);
+    } catch (error) {
+      this.reportError(error);
+    }
+  }
+
   settlePendingNativeGroup(state, result) {
     if (state.settled) return;
     state.settled = true;
     state.result = result;
+    this.releaseNativeUndo(state);
     this.clearDeletionTokens(state);
     state.openedWith = null;
     state.closedRecords = null;
@@ -12227,6 +12289,7 @@ export function createBrowserRestoreAdapters(
     newDeletionNonce: () => host.crypto.randomUUID(),
     readClosedGroupRecords: group => browserClosedGroupRecords(host, group?.id),
     countOtherNativeGroups: group => browserOtherNativeGroupCount(host, group),
+    undoRegistry: () => browserUndoRegistry(host),
     getRestoredTabUrl: tab => browserRestoredTabUrl(host, tab),
     tabContainer: () => host.gBrowser?.tabContainer ?? null,
     listTabs: () => Array.from(host.gBrowser?.tabs ?? []),

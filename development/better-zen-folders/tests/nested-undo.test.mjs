@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   browserOtherNativeGroupCount,
   browserOtherSynchronizedWindowCount,
+  browserUndoRegistry,
   canonicalizeFolderSnapshotsById,
   folderDeletionQuestion,
   nestedUndoEligibility,
@@ -493,8 +494,9 @@ test("0.3.36: when every kept tab sits in a subfolder, the question promises no 
   const blank = qTab(work);
   work.tabs = [blank, b, c];
   work.allItemsRecursive = [blank, sub, b, c];
-  assert.match(folderDeletionQuestion(work, { nestedUndo: () => true, isSaveable: tab => tab !== blank }).text,
-    /All its tabs are in subfolders, so Reopen Closed Tab \(Ctrl\+Shift\+T\) can’t bring it back\./);
+  // The blank tab sits directly in Work, so "all its tabs" would be untrue (Codex, dd426d2).
+  assert.equal(folderDeletionQuestion(work, { nestedUndo: () => true, isSaveable: tab => tab !== blank }).text,
+    "Delete “Work” and its 3 tabs? All the tabs Zen keeps are in subfolders, so Reopen Closed Tab (Ctrl+Shift+T) can’t bring it back. Its tabs stay listed under History › Recently Closed Tabs.");
 });
 
 test("0.3.36: when the folder's last kept tab sits in a subfolder, the question names Recently Closed", () => {
@@ -637,4 +639,80 @@ test("0.3.36: other native groups with the folder's id are counted in every open
   host.gBrowser.tabGroups.push({ id: "outer" });
   assert.equal(browserOtherNativeGroupCount(host, group), 2);
   assert.equal(browserOtherNativeGroupCount(host, { id: "" }), 1, "no id: treated as a peer");
+});
+
+// --- Revision 5 (Codex held dd426d2).
+
+test("0.3.36: an undo of the same folder in another window that is still under way stops this one (Codex, dd426d2)", async () => {
+  // Window 1's undo has already given its group a temporary id and is waiting
+  // for the group's removal, so no other group carries the folder's id. dd426d2
+  // let window 2's undo of the same folder build Sub meanwhile.
+  const registry = new Map();
+  const first = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2, undoRegistry: registry, holdNativeRemoval: true });
+  const second = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2, undoRegistry: registry });
+  for (const tab of [...first.tabs, ...first.looseTabs]) first.manager.noteOpenedTab({ target: tab });
+  first.manager.captureNativeGroupCreate({ target: first.nativeGroup });
+  await Promise.resolve();
+  first.flushDeferred();
+  await first.waitForNativeShellEmpty();
+  assert.notEqual(first.nativeGroup.id, "folder-project", "window 1's group has its temporary id");
+  await undoStep(second);
+  assertAllLoose(second, "window 2");
+  assert.deepEqual(first.realFolderIds(), ["folder-project", "folder-sub"], "window 1 goes on");
+});
+
+test("0.3.36: two undos of the same folder that start together both build nothing (Codex, dd426d2)", async () => {
+  const registry = new Map();
+  const fixtures = [0, 1].map(() => makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2, undoRegistry: registry }));
+  for (const fixture of fixtures) {
+    for (const tab of [...fixture.tabs, ...fixture.looseTabs]) fixture.manager.noteOpenedTab({ target: tab });
+    fixture.manager.captureNativeGroupCreate({ target: fixture.nativeGroup });
+  }
+  await Promise.resolve();
+  for (const fixture of fixtures) fixture.flushDeferred();
+  for (const fixture of fixtures) await fixture.manager.queue;
+  fixtures.forEach((fixture, index) => assertAllLoose(fixture, `window ${index + 1}`));
+  assert.equal(registry.size, 0, "both undos leave the registry when they settle");
+});
+
+test("0.3.36: a settled undo, rolled back or not, leaves the registry, and a later undo works", async () => {
+  const registry = new Map();
+  const failed = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2, undoRegistry: registry, failMoveAt: 1 });
+  await undoStep(failed);
+  assert.equal(registry.size, 0, "rolled back");
+  const later = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2, undoRegistry: registry });
+  await undoStep(later);
+  assert.deepEqual(subTabIds(later), ["loose-1", "loose-2"]);
+  assert.equal(registry.size, 0);
+});
+
+test("0.3.36: one of two identical peer records vanishing stops the step (Codex, dd426d2)", async () => {
+  // Two synced windows' copies can be identical; dd426d2 compared a set of
+  // record contents, so the remaining copy hid the vanished one.
+  const fixture = makeLazyDeletedGroupRestoreFixture({ tabCount: 2, looseNested: 2 });
+  const store = fixture.adapters.sessionStore;
+  const peer = () => [{ groupId: "folder-project", url: "https://example.test/peer",
+    note: store.getCustomTabValue(fixture.tabs[0], "betterZenFolders.restore.v1"), token: "deletion-nonce-2:0" }];
+  const [one, two] = [peer(), peer()];
+  fixture.otherRecords([one, two]);
+  const read = fixture.adapters.readClosedGroupRecords;
+  let calls = 0;
+  fixture.adapters.readClosedGroupRecords = group => {
+    const list = read(group);
+    return calls++ === 0 ? list : list.filter(record => record !== two);
+  };
+  await undoStep(fixture);
+  assertAllLoose(fixture, "one copy gone");
+});
+
+test("0.3.36: every window's copy of the mod finds the same undo registry", () => {
+  const first = {}, second = {}, later = {};
+  let windows = [first, second];
+  for (const win of [first, second, later]) win.Services = { wm: { getEnumerator: () => windows[Symbol.iterator]() } };
+  const shared = browserUndoRegistry(first);
+  assert.equal(browserUndoRegistry(second), shared);
+  windows = [second, later];
+  assert.equal(browserUndoRegistry(later), shared, "found through any open window after the first closes");
+  const alone = {};
+  assert.equal(browserUndoRegistry(alone), browserUndoRegistry(alone), "no window list: its own map, kept");
 });

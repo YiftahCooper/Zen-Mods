@@ -38,11 +38,16 @@ testing. Publication, source checks, native checks and user acceptance are disti
     they can't be moved by this step anyway);
   - no other tab opened in the step has a note naming the folder or the page of a
     recorded tab: it could be a recorded tab that lost its values while a copy took
-    them (Codex's substitution cases, including a tab that lost both), a separate
+    them (Codex's substitution cases; a tab that lost both values is covered by a
+    unit test, the native `substitute` case removes only the token), a separate
     restore in the same call, or another undo of the same folder;
-  - no other undo of the same folder is under way in any window: no other native
-    (not folder) group with that id in any open window, when the group appears or
-    when the step runs, and every other record seen when it appeared is still there;
+  - no other undo of the same folder is under way in any window: every native group
+    undo registers its original folder id in a map all windows share
+    (`browserUndoRegistry`), from the moment its group appears until it settles, and
+    a second registration of the id marks both; no other native (not folder) group
+    has that id in any open window, when the group appears or when the step runs;
+    and every other record seen when it appeared is still there (counted, since
+    synced windows' copies can be identical);
   - the recorded tabs filed under the group are exactly the group's own tabs, and each
     subfolder tab's note places it below the group, at its recorded direct folder.
   All or none: anything else (a recorded tab without a note, no matching record or two

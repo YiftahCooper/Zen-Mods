@@ -736,9 +736,12 @@ keys (0.3.32, December 2026):
   note and page, no other tab in the window carries a recorded token, no other
   opened tab has a note naming the folder or a recorded page, the group's own
   tabs are exactly the recorded direct ones, and no other undo of the same folder
-  is under way (`browserOtherNativeGroupCount`: no other native group with that
-  id in any open window, read at `TabGroupCreate` and again in the step; every
-  other record read at `TabGroupCreate` is still there); the existing per-path
+  is under way (`registerNativeUndo`: every native group undo registers its
+  original id in `browserUndoRegistry`, one map all windows share, when its guard
+  is created and leaves it when it settles; a second registration marks both;
+  `browserOtherNativeGroupCount`: no other native group with that id in any open
+  window, read at `TabGroupCreate` and again in the step; every other record read
+  at `TabGroupCreate` is still there, counted); the existing per-path
   rebuild (`ensureFolderPath`) recreates the subfolders, each registered for
   rollback before the step checks for cancellation. Otherwise every subfolder
   tab stays loose (the 0.3.35 result). The matched tabs' tokens are removed when

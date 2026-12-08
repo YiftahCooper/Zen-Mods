@@ -29,6 +29,22 @@ its proof, ship E.
 
 ## Result: C built and proven (0.3.36, `bzf/nested-undo-v3`, on 0.3.35)
 
+### Revision 5 (after Codex held `dd426d2`): an undo still under way
+
+- **An undo under way is seen from every window.** Every native group undo registers
+  its original folder id in one map that every window's copy of the mod shares
+  (`browserUndoRegistry`), from the moment its group appears (before the id changes)
+  until it settles, rolled back or not. A second undo of the same id marks both, and a
+  marked undo builds no subfolders. `dd426d2` checked only for other groups with the
+  id, which an undo already under way no longer has (it gives its group a temporary
+  id), so a second window could build Sub meanwhile. Unit tests fail on `dd426d2`.
+- **Records are counted.** Two synced windows' copies can be identical, so the check
+  that no other record vanished counts copies instead of comparing a set (unit test
+  failing on `dd426d2`).
+- **Wording.** With a blank tab directly in the folder and the kept tabs in a
+  subfolder, the question said "All its tabs are in subfolders". It now says "All the
+  tabs Zen keeps are in subfolders" then, and the README says "all the tabs Zen kept".
+
 ### Revision 4 (after Codex held `3bcd986`): fall back when anything is unusual
 
 - **Two undos of the same folder build nothing.** The step falls back to 0.3.35's
@@ -39,7 +55,8 @@ its proof, ship E.
   and Deep shells in the first window (`twoundo`). Unit tests fail on `3bcd986`.
 - **A copy can't stand in for a tab that lost both values.** Any other tab opened in
   the step with the page of a recorded tab stops it (unit test failing on `3bcd986`;
-  natively `substitute`).
+  native `substitute` removes only the token, so the lost note is covered by the unit
+  test alone).
 - **An unload mid-build leaves no empty folders.** Folders a path built are registered
   for rollback before the cancellation check (unit test failing on `3bcd986`).
 - README: "the last tab Zen kept", matching the delete question.
