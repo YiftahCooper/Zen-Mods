@@ -3212,8 +3212,6 @@
       const preview = node("div", null, { class: "cme-icon-preview", "aria-label": "Icon preview" });
       const draftIcon = () => iconDecision(descriptor(), savedDraft()).face;
       const chosenAsset = () => {
-        if (local.value?.kind === "asset") return `${local.value.pack}:${local.value.id}`;
-        if (local.value) return null;
         const resolved = draftIcon();
         return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
       };

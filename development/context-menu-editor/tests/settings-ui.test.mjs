@@ -649,6 +649,13 @@ function matrixFixture({kind,owned,art,show,global}){
   const record=initial.roots.content.records[kind.id];if(owned)record.iconOwner=true;if(!show)record.showIcon=false;
   const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);return f;
 }
+// matrixFixture with a saved icon choice already on the record.
+function savedChoiceFixture(cell,icon){
+  const rows=[{key:cell.kind.id,kind:'command',label:cell.kind.label,nativeId:cell.kind.id,iconURL:cell.art?PNG:null,parentKey:null,available:true}];
+  const initial=mergeInventory(createState(),'content',rows);initial.options.showIcons=cell.global;
+  const record=initial.roots.content.records[cell.kind.id];if(cell.owned)record.iconOwner=true;record.icon=icon;
+  const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);return f;
+}
 const cellName=cell=>JSON.stringify({...cell,kind:`${cell.kind.label}${cell.kind.type?` (${cell.kind.type})`:''}`});
 test('row-icon matrix: the preview, the gallery and the row button agree with the menu, in all 80 cells',async()=>{
   const suggested={};
@@ -717,4 +724,17 @@ test('the row button and the editor help follow the draft, and go back on Cancel
   assert.equal(f.el.querySelector('[data-icon-editor]'),null,'the editor closes');
   assert.deepEqual(rowButtonShows(f,key),{src:PNG,muted:false},'Cancel puts back the saved row');
   assert.equal(f.saves,0);f.ui.destroy();
+});
+test('the gallery marks the resolved icon for a saved choice, not the raw choice (Codex re-check of 3c673b1)',async()=>{
+  const kind=ROW_KINDS[0],key=kind.id;
+  // A saved Built-in icon missing from the catalogue: the menu falls back, and the gallery marks that fallback.
+  {const f=savedChoiceFixture({kind,owned:false,art:false,global:true},{kind:'asset',pack:'zen',id:'cme-no-such-icon'});
+   const saved={...f.state.roots.content.records[key]},menu=await menuShows(saved,f.state.options,false,kind);
+   action(f,key,'icon').click();assert.equal(previewShows(f.el.querySelector('.cme-icon-preview')),menu,'the preview shows the fallback');
+   assert.equal(galleryShows(f),await galleryShould(saved,f.state.options,false,kind),'the gallery marks what the menu shows');
+   if(menu!==null)assert.equal(galleryShows(f),menu);f.ui.destroy();}
+  // A mod still owns the row over a saved Copy choice: the menu shows the mod's artwork, so the gallery marks nothing.
+  {const f=savedChoiceFixture({kind,owned:true,art:true,global:true},{kind:'asset',pack:'zen',id:'copy'});
+   const saved={...f.state.roots.content.records[key]};assert.equal(await menuShows(saved,f.state.options,true,kind),PNG,'the menu keeps the mod\'s artwork');
+   action(f,key,'icon').click();assert.equal(galleryShows(f),null,'no tile is marked while the mod keeps the row');f.ui.destroy();}
 });

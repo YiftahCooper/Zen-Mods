@@ -509,9 +509,10 @@ export function createSettingsUI(window, {store, registry, icons}) {
     // on savedDraft), so rowIcon's rules apply here too: a checkbox or radio row
     // shows no generic icon next to its tick or dot, and the gallery marks none.
     const draftIcon = () => iconDecision(descriptor(), savedDraft()).face;
+    // Always the resolved icon, never the raw choice: a saved icon missing from
+    // the catalogue shows its fallback, and a mod that still owns the row shows
+    // its artwork over a saved choice (Codex re-check of 3c673b1).
     const chosenAsset = () => {
-      if (local.value?.kind === 'asset') return `${local.value.pack}:${local.value.id}`;
-      if (local.value) return null;
       const resolved = draftIcon();
       return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
     };
