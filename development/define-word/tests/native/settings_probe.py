@@ -10,7 +10,10 @@ could have left, and checks:
 - the text size, menu icon and shortcut controls change the browser window at once,
   without a restart;
 - recording a shortcut saves it at once, the new keys open the popup, a key Zen already
-  uses is refused with the command's menu name, Reset and Turn off work.
+  uses is refused with the command's menu name and the box goes back to the saved
+  shortcut, Tab cancels recording and moves on, Reset and Turn off work;
+- the size sample uses the popup's font and colours, and an older fractional size is
+  kept until the slider moves.
 It saves settings.png (the settings dialog) in the output folder when one is given.
 Needs no internet: the popup opens even when the lookup fails.
 """
@@ -54,6 +57,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.end_headers()
         self.wfile.write(PAGE)
+
+
+def sample_colours(js):
+    """The settings sample's text and background colours next to the popup's own."""
+    got = js('''const shell = document.querySelector('#define-word-panel .dw-shell'), smp = dialog().querySelector('.dw-size-sample');
+        const a = getComputedStyle(shell), b = pw().getComputedStyle(smp);
+        return {popup: [a.color, a.backgroundColor], sample: [b.color, b.backgroundColor]};''')
+    return got['popup'] == got['sample'], got
 
 
 def main(out):
@@ -156,6 +167,7 @@ def main(out):
         check("the size sample uses the popup's font and size", fonts['popup']['body'][:2] == fonts['sample']['body'][:2], fonts)
         if fonts['popup']['head']:
             check('the sample heading matches the popup heading', fonts['popup']['head'] == fonts['sample']['head'], fonts)
+        check("the size sample uses the popup's colours (light)", *sample_colours(js))
 
         # Old keys no longer do anything.
         stale = js('''press(window, ['Control', 'Alt'], 'd', 'KeyD', 68); await sleep(1200);
@@ -165,11 +177,20 @@ def main(out):
         # A key Zen already uses is refused, with the command's menu name.
         clash = js(f'''gBrowser.selectedTab = prefsTab(); await sleep(500); button('Record new shortcut').click(); await sleep(200);
             press(pw(), ['Control', 'Shift'], 'P', 'KeyP', 80); await sleep(300);
-            const r = [status(), Services.prefs.getStringPref('{P}shortcut', '')];
-            press(pw(), [], 'Escape', 'Escape', 27); await sleep(200); return [...r, field().value];''')
-        check('a shortcut Zen uses is refused and named', 'Zen already uses Ctrl+Shift+P' in clash[0] and json.loads(clash[1])['code'] == 'KeyE'
-              and clash[2] == 'Ctrl+Alt+E', clash)
+            const r = [status(), Services.prefs.getStringPref('{P}shortcut', ''), field().value];
+            field().blur(); await sleep(200); return [...r, field().value, status()];''')
+        check('a shortcut Zen uses is refused and named', 'Zen already uses Ctrl+Shift+P' in clash[0] and json.loads(clash[1])['code'] == 'KeyE', clash)
+        check('after a refusal the box shows the saved shortcut, also after leaving it',
+              clash[2] == 'Ctrl+Alt+E' and clash[3] == 'Ctrl+Alt+E' and clash[4] == clash[0], clash)
         print('   conflict message:', clash[0], flush=True)
+
+        # Tab while recording moves to the next control and cancels recording.
+        tab = js(f'''button('Record new shortcut').click(); await sleep(200); const during = field().value;
+            press(pw(), [], 'Tab', 'Tab', 9); await sleep(300);
+            return [during, field().value, pw().document.activeElement === field(), pw().document.activeElement?.textContent ?? '',
+                    JSON.parse(Services.prefs.getStringPref('{P}shortcut'))?.code];''')
+        check('Tab cancels recording and moves focus on', tab[0].startswith('Press') and tab[1] == 'Ctrl+Alt+E' and not tab[2]
+              and tab[3] == 'Record new shortcut' and tab[4] == 'KeyE', tab)
 
         reset = js(f'''button('Reset to Ctrl+Alt+D').click(); await sleep(200); const a = [field().value, JSON.parse(Services.prefs.getStringPref('{P}shortcut'))?.code];
             button('Turn off').click(); await sleep(200); const b = [field().value, Services.prefs.getStringPref('{P}shortcut')];
@@ -189,6 +210,17 @@ def main(out):
             box = js('''pw().document.activeElement?.blur(); await sleep(300); const r = dialog().getBoundingClientRect(); const win = pw();
                 return [win.mozInnerScreenX + r.x, win.mozInnerScreenY + r.y, r.width, r.height];''')
             print('settings-dark.png', s.grab(out / 'settings-dark.png', crop=box), flush=True)
+            check("the size sample uses the popup's colours (dark)", *sample_colours(js))
+            js('Services.prefs.setIntPref("ui.systemUsesDarkTheme", 0); await sleep(1000); return 1;')
+
+        # A fractional size from an older version (15.5) is shown and kept until the slider moves.
+        frac = js(f'''Services.prefs.setStringPref('{P}text-size', '15.5'); gBrowser.selectedTab = prefsTab(); await sleep(300);
+            if (dialog().open) dialog().close(); await sleep(300);
+            pw().document.querySelector('.sineItem[mod-id="define-word"] .sineItemConfigureButton').click(); await until(() => dialog().open); await sleep(800);
+            const d = dialog();
+            return [d.querySelector('#dw-text-size-value').textContent, pw().getComputedStyle(d.querySelector('.dw-size-sample')).fontSize,
+                    Services.prefs.getStringPref('{P}text-size')];''')
+        check('an older fractional text size is shown and kept until the slider moves', frac == ['15.5 px', '15.5px', '15.5'], frac)
 
     srv.shutdown()
     failed = [n for n, ok in results if not ok]

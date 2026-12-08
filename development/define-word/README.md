@@ -21,7 +21,9 @@ release notes, dictionary-adapter details and test records.
 
 Settings window review (Round 4 of the December 2026 polish).
 - **Shortcut saves at once.** Recording a shortcut saves it as soon as the keys are
-  pressed (modifier keys alone are ignored; Escape or leaving the box cancels). **Turn
+  pressed (modifier keys alone are ignored; Escape, Tab or leaving the box cancels, and
+  Tab moves on as usual). A refused key (one Zen uses, or one without Ctrl, Alt or Meta) ends
+  recording: the box shows the saved shortcut again and the message says why. **Turn
   off** and **Reset to Ctrl+Alt+D** also save at once. The separate **Save shortcut**
   button is gone. A conflict names the command the way Zen's menus do (the label of the
   menu item whose `key` attribute points at the clashing `<key>`), falling back to the
@@ -29,8 +31,12 @@ Settings window review (Round 4 of the December 2026 polish).
 - **Popup Text Size is a slider** (10–32, step 1) with a live sample drawn the way the
   popup draws text: `font: menu`, the heading 1.35 em and weight 600. It writes the same
   string preference on `change` (release), never on load, so a saved half size such as
-  15.5 stays exact until the slider moves. `tests/native/settings_probe.py` compares the
-  sample's computed font family, size and weight with the real popup's.
+  15.5 stays exact until the slider moves (the value reads "15.5 px" and the sample
+  draws 15.5 px; the slider's thumb sits on the nearest whole size). The sample takes
+  the popup's own colours, copied from the popup in the browser window (Zen's panel
+  colours), with `--arrowpanel-*` as the stylesheet fallback.
+  `tests/native/settings_probe.py` compares the sample's computed font family, size,
+  weight and colours with the real popup's.
 - **Sine lists without "None".** The dictionary dropdowns set `"placeholder": false`.
   Before, Sine added a "None" entry that stored `""` (which already meant the default).
   `migrateSettings` (startup, every window) clears a stored English or Hebrew default
@@ -42,9 +48,11 @@ Settings window review (Round 4 of the December 2026 polish).
 - The user README was rewritten features first.
 
 Native check (Zen 1.25.1b, disposable profile, display :94, real key events):
-`python3 development/define-word/tests/native/settings_probe.py [<out>]` (16 checks:
+`python3 development/define-word/tests/native/settings_probe.py [<out>]` (21 checks:
 migration, lists, text fit, text size live in the popup, icon, shortcut record/use/
-conflict/reset/off, sample font = popup font; it also saves the dialog in light and dark).
+conflict (box back to the saved shortcut)/Tab/reset/off, sample font and colours = the
+popup's in light and dark, a fractional size kept; it also saves the dialog in light and
+dark).
 
 ## New in 0.3.9
 

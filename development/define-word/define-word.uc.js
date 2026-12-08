@@ -927,6 +927,18 @@
       sample.style.fontSize = `${size}px`;
       sizeValue.textContent = `${size} px${size === 14 ? " (default)" : ""}`;
     }
+    function paintSample() {
+      try {
+        const bw = browserWindow(), shell = bw?.document?.querySelector("#define-word-panel .dw-shell");
+        if (!shell) return;
+        const cs = bw.getComputedStyle(shell);
+        sample.style.color = cs.color;
+        sample.style.backgroundColor = cs.backgroundColor;
+      } catch {
+      }
+    }
+    const scheme = window2.matchMedia?.("(prefers-color-scheme: dark)");
+    scheme?.addEventListener?.("change", paintSample);
     function commitTextSize() {
       if (disposed2) return;
       showTextSize(sizeInput.value);
@@ -979,6 +991,11 @@
       recording = false;
       field.value = bindingLabel(binding);
     }
+    function refuse(problem) {
+      stopRecording();
+      field.value = bindingLabel(binding);
+      error.textContent = problem.message;
+    }
     record.addEventListener("click", () => {
       recording = true;
       error.textContent = "";
@@ -988,6 +1005,10 @@
     field.addEventListener("blur", stopRecording);
     field.addEventListener("keydown", (event) => {
       if (!recording) return;
+      if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        stopRecording();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       if (event.key === "Escape") {
@@ -998,10 +1019,10 @@
       if (["Control", "Alt", "Shift", "Meta", "OS"].includes(event.key)) return;
       try {
         const next = validateBinding({ code: event.code, ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey });
-        recording = false;
+        stopRecording();
         commitShortcut(next, `Shortcut saved: ${bindingLabel(next)}.`);
       } catch (problem) {
-        error.textContent = problem.message;
+        refuse(problem);
       }
     });
     disable.addEventListener("click", () => {
@@ -1141,6 +1162,7 @@
     keyLinks.append(info);
     root.append(keyLinks);
     function reset() {
+      paintSample();
       void credentials.forgetRetired?.();
       for (const control of keyControls) void control.refresh();
       recording = false;
@@ -1157,6 +1179,7 @@
     reset();
     return { element: root, reset, destroy() {
       disposed2 = true;
+      scheme?.removeEventListener?.("change", paintSample);
       for (const control of keyControls) {
         control.conceal();
         control.input.value = "";

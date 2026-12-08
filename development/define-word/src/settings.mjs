@@ -39,6 +39,12 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   const sliderLine=el('div');sliderLine.className='dw-size-slider';sliderLine.append(sizeInput,sizeValue);
   sizeLabel.append(sliderLine);sizeRow.append(sizeLabel);root.append(sizeRow,sizeHelp,sample,sizeStatus);
   function showTextSize(value){const size=normalizeTextSize(value);sample.style.fontSize=`${size}px`;sizeValue.textContent=`${size} px${size===14?' (default)':''}`;}
+  // The sample takes the popup's own colours (Zen's panel colours), copied from the
+  // popup in the browser window; without it, the stylesheet's panel-colour fallback.
+  function paintSample(){
+    try{const bw=browserWindow(),shell=bw?.document?.querySelector('#define-word-panel .dw-shell');if(!shell)return;const cs=bw.getComputedStyle(shell);sample.style.color=cs.color;sample.style.backgroundColor=cs.backgroundColor;}catch{}
+  }
+  const scheme=window.matchMedia?.('(prefers-color-scheme: dark)');scheme?.addEventListener?.('change',paintSample);
   function commitTextSize(){
     if(disposed)return;
     showTextSize(sizeInput.value);
@@ -62,15 +68,21 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
     prefs.setStringPref(`${PREF}shortcut`,JSON.stringify(validateBinding(next)));binding=next;field.value=bindingLabel(binding);error.textContent=message;
   }
   function stopRecording(){if(!recording)return;recording=false;field.value=bindingLabel(binding);}
+  // Any refused key ends recording: the box shows the saved shortcut again and the
+  // message says why.
+  function refuse(problem){stopRecording();field.value=bindingLabel(binding);error.textContent=problem.message;}
   record.addEventListener('click',()=>{recording=true;error.textContent='';field.value='Press the new keys… (Esc cancels)';field.focus();});
   field.addEventListener('blur',stopRecording);
   field.addEventListener('keydown',event=>{
-    if(!recording)return;event.preventDefault();event.stopPropagation();
+    if(!recording)return;
+    // Tab (and Shift+Tab) moves on as usual and cancels recording.
+    if(event.key==='Tab'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){stopRecording();return;}
+    event.preventDefault();event.stopPropagation();
     if(event.key==='Escape'){stopRecording();return;}
     if(event.isComposing||event.getModifierState?.('AltGraph'))return;
     if(['Control','Alt','Shift','Meta','OS'].includes(event.key))return;
-    try{const next=validateBinding({code:event.code,ctrl:event.ctrlKey,alt:event.altKey,shift:event.shiftKey,meta:event.metaKey});recording=false;commitShortcut(next,`Shortcut saved: ${bindingLabel(next)}.`);}
-    catch(problem){error.textContent=problem.message;}
+    try{const next=validateBinding({code:event.code,ctrl:event.ctrlKey,alt:event.altKey,shift:event.shiftKey,meta:event.metaKey});stopRecording();commitShortcut(next,`Shortcut saved: ${bindingLabel(next)}.`);}
+    catch(problem){refuse(problem);}
   });
   disable.addEventListener('click',()=>{recording=false;try{commitShortcut(null,'Shortcut turned off. Right-click a selected word to use Define.');}catch(problem){error.textContent=problem.message;}});
   restore.addEventListener('click',()=>{recording=false;try{commitShortcut({...DEFAULT_BINDING},`Shortcut saved: ${bindingLabel(DEFAULT_BINDING)}.`);}catch(problem){field.value=bindingLabel(binding);error.textContent=problem.message;}});
@@ -112,7 +124,7 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   const keyLinks=el('div');keyLinks.className='dw-actions';keyLinks.append(info);root.append(keyLinks);
   // Lexicala was removed in 0.3.9. A key saved for it is deleted here, where
   // keys are loaded anyway; this never asks for the Primary Password.
-  function reset(){void credentials.forgetRetired?.();for(const control of keyControls)void control.refresh();recording=false;const settings=readSettings(prefs);binding=settings.shortcut;sizeInput.value=String(settings.textSize);showTextSize(settings.textSize);sizeInput.setAttribute('aria-invalid','false');sizeStatus.textContent='';field.value=bindingLabel(binding);const conflict=findConflict(browserWindow(),binding);error.textContent=conflict?`This shortcut does nothing right now. ${conflict}`:'';}
+  function reset(){paintSample();void credentials.forgetRetired?.();for(const control of keyControls)void control.refresh();recording=false;const settings=readSettings(prefs);binding=settings.shortcut;sizeInput.value=String(settings.textSize);showTextSize(settings.textSize);sizeInput.setAttribute('aria-invalid','false');sizeStatus.textContent='';field.value=bindingLabel(binding);const conflict=findConflict(browserWindow(),binding);error.textContent=conflict?`This shortcut does nothing right now. ${conflict}`:'';}
   reset();
-  return {element:root,reset,destroy(){disposed=true;for(const control of keyControls){control.conceal();control.input.value='';}recording=false;root.remove();}};
+  return {element:root,reset,destroy(){disposed=true;scheme?.removeEventListener?.('change',paintSample);for(const control of keyControls){control.conceal();control.input.value='';}recording=false;root.remove();}};
 }
