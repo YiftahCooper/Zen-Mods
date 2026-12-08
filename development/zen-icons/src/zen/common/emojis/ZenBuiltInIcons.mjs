@@ -24,6 +24,9 @@ function icon(
     lucideEquivalentIds = [],
     lucideAllowedIds = [],
     allowConceptVariant = false,
+    // false for the files whose name doesn't match their drawing, so the
+    // file name doesn't become a search word.
+    idTags = true,
   } = {},
 ) {
   const id = filename.replace(/\.svg$/, "");
@@ -32,7 +35,7 @@ function icon(
     provider: "zen",
     name,
     aliases,
-    tags: [category, ...id.split("-"), ...tags],
+    tags: [category, ...(idTags ? id.split("-") : []), ...tags],
     categories: [category],
     source: `${SOURCE_ROOT}${filename}`,
     kind: "svg",
@@ -202,18 +205,25 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
     tags: ["play", "video game"],
     lucideEquivalentIds: ["gamepad", "gamepad-2"],
   }),
-  icon("globe-1.svg", "Travel", {
-    name: "Globe grid",
-    aliases: ["world", "earth"],
-    tags: ["international", "web"],
+  // Zen's globe-1.svg and globe.svg draw a light bulb and a stack of cards
+  // (Ionicons bulb and albums), not globes. Named for what they show; the ids
+  // stay, so icons people already chose keep working.
+  icon("globe-1.svg", "Objects", {
+    name: "Light bulb",
+    aliases: ["idea", "lightbulb", "lamp"],
+    tags: ["bright", "tip", "insight"],
     lucideEquivalentIds: ["earth"],
+    lucideAllowedIds: ["lamp", "lightbulb"],
     allowConceptVariant: true,
+    idTags: false,
   }),
-  icon("globe.svg", "Travel", {
-    aliases: ["world", "earth"],
-    tags: ["international", "web"],
+  icon("globe.svg", "Media", {
+    name: "Albums",
+    aliases: ["collection", "gallery", "stack"],
+    tags: ["photos", "cards", "playlist"],
     lucideEquivalentIds: ["globe"],
     allowConceptVariant: true,
+    idTags: false,
   }),
   icon("grid-2x2.svg", "Layout", {
     name: "2 by 2 grid",
@@ -396,18 +406,22 @@ export const ZEN_BUILT_IN_ICONS = Object.freeze([
     tags: ["box", "rectangle"],
     lucideEquivalentIds: ["square"],
   }),
+  // Zen's star-1.svg is the solid five-pointed star and star.svg is the
+  // six-armed asterisk (Ionicons star and medical).
   icon("star-1.svg", "Symbols", {
-    name: "Star outline",
+    name: "Star",
     aliases: ["favorite", "rating"],
     tags: ["bookmark", "special"],
     lucideEquivalentIds: ["star"],
     allowConceptVariant: true,
   }),
   icon("star.svg", "Symbols", {
-    name: "Star filled",
-    aliases: ["favorite", "rating"],
-    tags: ["bookmark", "special"],
+    name: "Asterisk",
+    aliases: ["medical", "health", "sparkle"],
+    tags: ["medicine", "emergency", "snowflake"],
+    lucideAllowedIds: ["asterisk", "sparkle"],
     allowConceptVariant: true,
+    idTags: false,
   }),
   icon("stats-chart.svg", "Finance", {
     name: "Statistics chart",

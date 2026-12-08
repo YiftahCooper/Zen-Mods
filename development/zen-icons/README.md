@@ -380,6 +380,33 @@ white when black would have less than 3:1 contrast with the folder colour
 (near-black, navy, dark red). The Better Zen Folders presets and other mid
 colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
 
+## 0.4.2 (December 2026, round 4: Arc's missing icons)
+
+- Arc's Space icons are Ionicons, and so are Zen's selectable icons. Compared with all 87
+  of Zen 1.25.1b's icons (`scripts/icon_compare_sheets.py arc`: measured overlap at 64 px
+  plus a by-eye grid), Zen lacks 6 of the Arc icons the handoff listed: server, calendar,
+  bandage, receipt, thumbs-up and train. The owner also wanted cloud-outline and
+  musical-note. These 8 come from Ionicons v8.1.1 (`scripts/import_ionicons.mjs`, output
+  committed in `src/browser/themes/shared/zen-icons/common/ionicons/` with the MIT
+  notice), painted with `context-fill` like Zen's own, and listed in
+  `ZenIoniconsIcons.mjs` (provider `zen`, served from `chrome://sine/content/zen-icons-local/ionicons/`).
+  cloud-outline strokes with `context-fill` because tab and Space images forward only
+  the fill. Folder recolouring accepts the new prefix (`isRecolorableFolderIconSource`).
+- Zen already has Arc's star, medical, bulb and albums, under swapped or wrong file
+  names: `star-1.svg` is the solid star, `star.svg` the six-armed asterisk, `globe-1.svg`
+  a light bulb and `globe.svg` a stack of cards (each 100% overlap with the Ionicons
+  drawing). Their records are now named Star, Asterisk, Light bulb and Albums, with
+  matching search words, and `idTags: false` keeps the file names out of their tags.
+  Ids and stored values are unchanged. Lucide asterisk, sparkle, lamp and lightbulb are
+  marked as reviewed variants so they stay visible; the generated Lucide catalogue is
+  unchanged (1,684 icons). The `lucideEquivalentIds` claims, including globe-1 → earth
+  and globe → globe, are untouched until the owner decides on the duplicate rule
+  (`icon_compare_sheets.py lucide` draws the 92 hidden pairs).
+- Native: `tests/native/arc_icons_linux.py` (disposable Zen on Xvfb with Better Zen
+  Folders) checks the picker, all 8 on tabs (ink colour equal to Zen's rocket), two on
+  folders with the outline on and off (one coloured by Better Zen Folders) and one on
+  the Space.
+
 ## 0.4.1 (December 2026, round 4: README and settings)
 
 - The user README now leads with the features; each setting is explained where it

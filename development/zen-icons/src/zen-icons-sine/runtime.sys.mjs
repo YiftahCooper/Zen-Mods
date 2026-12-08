@@ -1,4 +1,5 @@
 import { ZEN_BUILT_IN_ICONS } from "./modules/src/zen/common/emojis/ZenBuiltInIcons.mjs";
+import { IONICON_ICONS } from "./modules/src/zen/common/emojis/ZenIoniconsIcons.mjs";
 import { createIconRecord } from "./modules/src/zen/common/emojis/ZenIconRegistry.mjs";
 import { LUCIDE_ICONS } from "./modules/src/zen/common/emojis/ZenLucideIcons.mjs";
 import { scanCustomIconPacks } from "./modules/src/zen/common/emojis/ZenCustomIconPacks.mjs";
@@ -104,6 +105,7 @@ function baseCatalogRecords() {
   sharedBaseRecords ??= Object.freeze([
     ...loadEmojiRecords(),
     ...ZEN_BUILT_IN_ICONS,
+    ...IONICON_ICONS,
     ...LUCIDE_ICONS,
   ]);
   return sharedBaseRecords;

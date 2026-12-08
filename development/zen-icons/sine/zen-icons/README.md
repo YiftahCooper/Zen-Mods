@@ -18,9 +18,11 @@ and choose **Change Icon…**. Zen Icons opens in place of Zen's picker, beside 
 Click an icon to use it. The picker stays open so you can try a few; click outside it or
 press Esc to close it.
 
-The icons come in three sets: **Emojis**, **Zen Icons** (Zen's own) and **Lucide** (about
-1,700 simple line icons from [lucide.dev](https://lucide.dev)), plus **Custom Icons**, your
-own pictures. They are grouped in categories such as Animals or Weather; click a category's
+The icons come in three sets: **Emojis**, **Zen Icons** and **Lucide** (about 1,700 simple
+line icons from [lucide.dev](https://lucide.dev)), plus **Custom Icons**, your own pictures.
+Zen Icons are Zen's own solid icons plus 8 in the same style that Arc browser users will
+know and Zen lacks: server, calendar, bandage, receipt, thumbs up, train, an outline cloud
+and a single musical note (from [Ionicons](https://ionic.io/ionicons), like Zen's own). They are grouped in categories such as Animals or Weather; click a category's
 heading to fold it.
 
 To change icons faster, turn on **Double-Click an Icon to Change It** in the settings.
@@ -220,9 +222,11 @@ These settings change what the picker shows next time, not icons you already cho
 
 ## Credits and licence
 
-Version 0.4.1. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
+Version 0.4.2. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
 like the Zen code it builds on. Lucide and its Feather-derived artwork keep their complete
-[ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants.
+[ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants. The 8 added
+icons in the Zen Icons set come from [Ionicons](https://github.com/ionic-team/ionicons)
+v8.1.1 by Ionic, under the [MIT licence](ionicons/LICENSE.md).
 
 ## Install
 

@@ -12,6 +12,7 @@ const MODULE_FILES = [
   "src/zen/common/emojis/ZenIconCategories.mjs",
   "src/zen/common/emojis/ZenCategoryArtwork.mjs",
   "src/zen/common/emojis/ZenBuiltInIcons.mjs",
+  "src/zen/common/emojis/ZenIoniconsIcons.mjs",
   "src/zen/common/emojis/ZenLucideIcons.mjs",
   "src/zen/common/emojis/ZenCustomIconPacks.mjs",
   "src/zen-icons-sine/native-reconciler.mjs",
@@ -124,6 +125,13 @@ export async function buildSineMod({
       .replace(/(<svg\b[^>]*>)/, '$1<style>:root{color:#000000}@media(prefers-color-scheme:dark){:root{color:#ffffff}}</style>');
     await writeFile(path.join(displayAssets, filename), display);
   }
+  // The Arc icons Zen lacks (Ionicons, MIT; LICENSE.md in the folder), painted
+  // with context-fill like Zen's own selectable icons.
+  await cp(
+    path.join(projectRoot, "src", "browser", "themes", "shared", "zen-icons", "common", "ionicons"),
+    path.join(outputDirectory, "ionicons"),
+    { recursive: true },
+  );
   const lucideCount = (await readdir(outputAssets)).filter((name) =>
     name.endsWith(".svg"),
   ).length;
