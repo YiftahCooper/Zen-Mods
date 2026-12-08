@@ -600,13 +600,24 @@ test('unreadable saved settings: everything waits, but Reset Saved Settings work
 // The real menu (controller) and the icon editor's preview must agree in every
 // cell, Save Icon with nothing changed must change nothing, and a changed draft
 // must preview what the menu then shows.
-async function menuShows(record,options,art){
-  const dom=makeDOM(`<menupopup id="tabContextMenu"><menuitem id="context_reloadTab" label="Reload Tab"${art?` image="${PNG}"`:''}></menuitem></menupopup>`),w=dom.window,root=w.document.getElementById('tabContextMenu');
-  const service=createIconService(w),state=createState();state.options={...state.options,...options};state.roots.tabContextMenu={children:[],records:{context_reloadTab:{...record}}};
+// The rows the matrix runs on (Codex re-check of c1e8606): Reload Tab, which
+// has its own icon, as a command and as a checkbox; and a row with no icon of
+// its own as a command (the generic Info icon) and as a checkbox or radio
+// (no generic icon beside a native tick or dot).
+const ROW_KINDS=[
+  {id:'context_reloadTab',label:'Reload Tab',type:null},
+  {id:'context_reloadTab',label:'Reload Tab',type:'checkbox'},
+  {id:'cme_qzx_row',label:'Qzx Wibble',type:null},
+  {id:'cme_qzx_row',label:'Qzx Wibble',type:'checkbox'},
+  {id:'cme_qzx_row',label:'Qzx Wibble',type:'radio'},
+];
+async function menuShows(record,options,art,kind=ROW_KINDS[0]){
+  const dom=makeDOM(`<menupopup id="tabContextMenu"><menuitem id="${kind.id}" label="${kind.label}"${kind.type?` type="${kind.type}"`:''}${art?` image="${PNG}"`:''}></menuitem></menupopup>`),w=dom.window,root=w.document.getElementById('tabContextMenu');
+  const service=createIconService(w),state=createState();state.options={...state.options,...options};state.roots.tabContextMenu={children:[],records:{[kind.id]:{...record}}};
   const ctl=createMenuController(w,{getState:()=>state,resolveIcon:service.resolve});
   try{
     root.dispatchEvent(new w.Event('popupshowing',{bubbles:true}));await tick();
-    const row=w.document.getElementById('context_reloadTab'),img=row.querySelector('.cme-decoration img'),glyph=row.querySelector('.cme-decoration .cme-symbol-glyph');
+    const row=w.document.getElementById(kind.id),img=row.querySelector('.cme-decoration img'),glyph=row.querySelector('.cme-decoration .cme-symbol-glyph');
     if(img)return img.getAttribute('src');if(glyph)return 'text:'+glyph.textContent;
     // A row left to its mod (data-cme-icons="owner") keeps the mod's own image; no rule hides it.
     if(row.getAttribute('data-cme-icons')==='owner'&&row.getAttribute('image'))return row.getAttribute('image');
@@ -624,50 +635,86 @@ function galleryShows(f){
   const marked=[...f.el.querySelectorAll('[data-icon-asset].cme-chosen')];assert.ok(marked.length<=1,'at most one tile is marked');
   return marked[0]?.querySelector('img')?.getAttribute('src')??null;
 }
-async function galleryShould(record,options,art){const shown=await menuShows({...record,showIcon:true},{...options,showIcons:true},art);return shown===PNG?null:shown;}
-const MATRIX=[];for(const owned of [true,false])for(const art of [true,false])for(const show of [true,false])for(const global of [true,false])MATRIX.push({owned,art,show,global});
-function matrixFixture({owned,art,show,global}){
-  const rows=[{key:'context_reloadTab',kind:'command',label:'Reload Tab',nativeId:'context_reloadTab',iconURL:art?PNG:null,parentKey:null,available:true}];
+async function galleryShould(record,options,art,kind){const shown=await menuShows({...record,showIcon:true},{...options,showIcons:true},art,kind);return shown===PNG?null:shown;}
+// The row's own icon button in the list: it draws the gallery's icon (or the
+// mod's artwork), and is muted exactly when the menu shows no icon.
+function rowButtonShows(f,key){
+  const button=action(f,key,'icon'),img=button.querySelector('img'),glyph=button.querySelector('.cme-symbol-glyph');
+  return {src:img?img.getAttribute('src'):glyph?'text:'+glyph.textContent:null,muted:button.classList.contains('cme-icon-muted')};
+}
+const MATRIX=[];for(const kind of ROW_KINDS)for(const owned of [true,false])for(const art of [true,false])for(const show of [true,false])for(const global of [true,false])MATRIX.push({kind,owned,art,show,global});
+function matrixFixture({kind,owned,art,show,global}){
+  const rows=[{key:kind.id,kind:'command',label:kind.label,nativeId:kind.id,iconURL:art?PNG:null,parentKey:null,available:true,...kind.type?{status:true}:{}}];
   const initial=mergeInventory(createState(),'content',rows);initial.options.showIcons=global;
-  const record=initial.roots.content.records.context_reloadTab;if(owned)record.iconOwner=true;if(!show)record.showIcon=false;
+  const record=initial.roots.content.records[kind.id];if(owned)record.iconOwner=true;if(!show)record.showIcon=false;
   const f=fixture({initial,realIcons:true});f.notifyInventory([{id:'content',label:'Page menu',items:rows}]);return f;
 }
-test('row-icon matrix: the preview shows exactly what the menu shows, in all 16 cells',async()=>{
-  let suggested=null;
+const cellName=cell=>JSON.stringify({...cell,kind:`${cell.kind.label}${cell.kind.type?` (${cell.kind.type})`:''}`});
+test('row-icon matrix: the preview, the gallery and the row button agree with the menu, in all 80 cells',async()=>{
+  const suggested={};
   for(const cell of MATRIX){
-    const f=matrixFixture(cell);const saved={...f.state.roots.content.records.context_reloadTab};
-    const menu=await menuShows(saved,f.state.options,cell.art);
-    action(f,'context_reloadTab','icon').click();const preview=previewShows(f.el.querySelector('.cme-icon-preview'));
-    assert.equal(preview,menu,JSON.stringify(cell));
-    const gallery=galleryShows(f);assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art),'gallery: '+JSON.stringify(cell));
-    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+JSON.stringify(cell));
+    const name=cellName(cell),key=cell.kind.id;
+    const f=matrixFixture(cell);const saved={...f.state.roots.content.records[key]};
+    const menu=await menuShows(saved,f.state.options,cell.art,cell.kind);
+    const button=rowButtonShows(f,key);assert.equal(button.muted,menu===null,'row button muted: '+name);
+    if(menu!==null)assert.equal(button.src,menu,'row button: '+name);
+    action(f,key,'icon').click();const preview=previewShows(f.el.querySelector('.cme-icon-preview'));
+    assert.equal(preview,menu,name);
+    const gallery=galleryShows(f);assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art,cell.kind),'gallery: '+name);
+    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+name);
     // What each cell should show: a mod's row keeps the mod's artwork (or none);
-    // any other row needs both switches, then shows the suggested Reload icon.
-    if(cell.owned)assert.equal(menu,cell.art?PNG:null,JSON.stringify(cell));
-    else if(cell.show&&cell.global){assert.ok(menu&&menu!==PNG,JSON.stringify(cell));suggested??=menu;assert.equal(menu,suggested);}
-    else assert.equal(menu,null,JSON.stringify(cell));
+    // any other row needs both switches, then shows its suggested icon: Reload's
+    // own, or for a row with none the generic Info icon, except beside a native
+    // tick or dot (checkbox or radio), where it shows none, nor marks one.
+    const generic=cell.kind.id==='cme_qzx_row',status=Boolean(cell.kind.type);
+    if(cell.owned)assert.equal(menu,cell.art?PNG:null,name);
+    else if(cell.show&&cell.global&&cell.art&&generic)assert.equal(menu,PNG,name);
+    else if(cell.show&&cell.global&&!(generic&&status)){assert.ok(menu&&menu!==PNG,name);suggested[cell.kind.id]??=menu;assert.equal(menu,suggested[cell.kind.id],name);}
+    else assert.equal(menu,null,name);
+    if(generic&&status&&!cell.art)assert.equal(gallery,null,'no generic icon is marked beside a tick or dot: '+name);
     f.ui.destroy();
   }
+  assert.notEqual(suggested.context_reloadTab,suggested.cme_qzx_row,'Reload has its own icon, the other row the generic one');
 });
 test('row-icon matrix: Save Icon with nothing changed saves nothing and keeps a mod\'s ownership',()=>{
   for(const cell of MATRIX){
     const f=matrixFixture(cell);const before=serializeState(f.state);
-    action(f,'context_reloadTab','icon').click();f.el.querySelector('[data-icon-action="save"]').click();
-    assert.equal(f.saves,0,JSON.stringify(cell));assert.equal(serializeState(f.state),before,JSON.stringify(cell));
+    action(f,cell.kind.id,'icon').click();f.el.querySelector('[data-icon-action="save"]').click();
+    assert.equal(f.saves,0,cellName(cell));assert.equal(serializeState(f.state),before,cellName(cell));
     assert.equal(f.el.querySelector('[data-icon-editor]'),null,'the editor closes');
     f.ui.destroy();
   }
 });
 test('row-icon matrix: after changing Show This Icon, the preview is what the menu shows once saved',async()=>{
   for(const cell of MATRIX){
-    const f=matrixFixture(cell);action(f,'context_reloadTab','icon').click();
+    const name=cellName(cell),key=cell.kind.id;
+    const f=matrixFixture(cell);action(f,key,'icon').click();
     const box=f.el.querySelector('.cme-icon-preview'),toggle=f.el.querySelector('[data-icon-show]');
-    toggle.checked=!toggle.checked;fire(f,toggle,'change');const preview=previewShows(box),gallery=galleryShows(f);
-    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+JSON.stringify(cell));
-    f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,1,JSON.stringify(cell));
-    const saved=f.state.roots.content.records.context_reloadTab;assert.equal(saved.iconOwner,undefined,'a real change ends the mod\'s ownership');
-    assert.equal(await menuShows(saved,f.state.options,cell.art),preview,JSON.stringify(cell));
-    assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art),'gallery after the change: '+JSON.stringify(cell));
+    toggle.checked=!toggle.checked;fire(f,toggle,'change');const preview=previewShows(box),gallery=galleryShows(f),button=rowButtonShows(f,key);
+    if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+name);
+    assert.equal(button.muted,preview===null,'the row button follows the draft: '+name);if(preview!==null)assert.equal(button.src,preview,'row button: '+name);
+    assert.ok(!f.el.querySelector('[data-icon-editor] .cme-help').textContent.includes('from its mod'),'the help no longer credits the mod: '+name);
+    f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,1,name);
+    const saved=f.state.roots.content.records[key];assert.equal(saved.iconOwner,undefined,'a real change ends the mod\'s ownership');
+    assert.equal(await menuShows(saved,f.state.options,cell.art,cell.kind),preview,name);
+    assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art,cell.kind),'gallery after the change: '+name);
+    const after=rowButtonShows(f,key);assert.equal(after.muted,preview===null,'the saved row button: '+name);if(preview!==null)assert.equal(after.src,preview,name);
     f.ui.destroy();
   }
+});
+test('the row button and the editor help follow the draft, and go back on Cancel (Codex re-check of c1e8606)',()=>{
+  const kind=ROW_KINDS[0],f=matrixFixture({kind,owned:true,art:true,show:true,global:true}),key=kind.id;
+  const help=()=>f.el.querySelector('[data-icon-editor] .cme-help')?.textContent||'';
+  assert.deepEqual(rowButtonShows(f,key),{src:PNG,muted:false},'the mod\'s artwork, shown');
+  action(f,key,'icon').click();assert.match(help(),/from its mod/);
+  const tile=[...f.el.querySelectorAll('[data-icon-asset]')].find(t=>t.querySelector('img'));tile.click();
+  const picked=tile.querySelector('img').getAttribute('src');
+  assert.deepEqual(rowButtonShows(f,key),{src:picked,muted:false},'the row button shows the chosen icon');
+  assert.doesNotMatch(help(),/from its mod/,'the help no longer says the icon comes from the mod');
+  const toggle=f.el.querySelector('[data-icon-show]');toggle.checked=false;fire(f,toggle,'change');
+  assert.deepEqual(rowButtonShows(f,key),{src:picked,muted:true},'hidden: drawn muted');
+  f.el.querySelector('[data-icon-action="cancel"]').click();
+  assert.equal(f.el.querySelector('[data-icon-editor]'),null,'the editor closes');
+  assert.deepEqual(rowButtonShows(f,key),{src:PNG,muted:false},'Cancel puts back the saved row');
+  assert.equal(f.saves,0);f.ui.destroy();
 });

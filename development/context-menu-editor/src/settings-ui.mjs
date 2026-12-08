@@ -61,13 +61,14 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function childrenOf(parent) { return parent === null ? view.roots[currentRoot].children : records()[parent]?.children || []; }
   function cancelDraft() {
     if (!draft) return;
-    draft.controller?.abort(); const editor=draft.element; draft = null;
+    draft.controller?.abort(); const editor=draft.element, key=draft.key; draft = null;
     if(popover?.element===editor)closePopover(false);else editor.remove();
+    paintRowIcon(key);
   }
   function rowFor(key) { return [...element.querySelectorAll('[data-cme-key]')].find(row=>row.dataset.cmeKey===key); }
   function closePopover(restore=true) {
     const old=popover;if(!old)return;popover=null;
-    if(draft?.element===old.element){draft.controller?.abort();draft=null;flushDeferredInventory();}
+    if(draft?.element===old.element){const key=draft.key;draft.controller?.abort();draft=null;paintRowIcon(key);flushDeferredInventory();}
     old.trigger?.setAttribute('aria-expanded','false');
     if(typeof old.element.hidePopover==='function')old.element.hidePopover();
     old.element.remove();if(restore&&old.trigger?.isConnected)old.trigger.focus();flushDeferredInventory();
@@ -324,13 +325,28 @@ export function createSettingsUI(window, {store, registry, icons}) {
     fitSymbols();
   }
   const previewSize = () => view.options.iconSize ?? 16;
+  // The one icon decision for a row, shared by the menu (controller), the row's
+  // icon button, the editor's preview, its help and its Built-in gallery:
+  // rowIcon on the record as it stands, the open editor's draft included.
+  // shown: what the menu shows. face: the same with Show Icons and Show This
+  // Icon set aside, so a hidden icon can still be drawn (muted) and marked.
+  function rowRecord(key) { return draft?.key===key&&draft.savedDraft ? draft.savedDraft() : records()[key] || {}; }
+  function iconDecision(descriptor, record) {
+    const decide = (rec, options) => { try { return rowIcon(icons.resolve, descriptor || {}, rec, options); } catch { return null; } };
+    return {shown:decide(record, view.options), face:decide({...record,showIcon:true}, {...view.options,showIcons:true}), owner:Boolean(record.iconOwner)};
+  }
   function decorateIcon(target, descriptor, record) {
     target.replaceChildren();
+    const {shown, face} = iconDecision(descriptor, record);
+    target.classList.toggle('cme-icon-muted', !shown);
     try {
-      const resolved = icons.resolve(descriptor, {...record,showIcon:true}, {...view.options,showIcons:true});
-      if (resolved?.type === 'image') target.append(iconImage(resolved.src,resolved.fallbackSrc));
-      else appendFittedSymbol(window,target,resolved?.text||'◇',17);
-    } catch { target.append(node('span', '◇', {'aria-hidden':'true'})); }
+      if (face?.type === 'image') target.append(iconImage(face.src,face.fallbackSrc));
+      else appendFittedSymbol(window,target,face?.text||'◇',17);
+    } catch { target.replaceChildren(node('span', '◇', {'aria-hidden':'true'})); }
+  }
+  function paintRowIcon(key) {
+    const target = rowFor(key)?.querySelector('[data-action="icon"]');
+    if (target) decorateIcon(target, descriptors().find(item=>item.key===key), rowRecord(key));
   }
   function dragStart(event, key) {
     if (!event.dataTransfer) return;
@@ -382,7 +398,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       const enabled = node('input', null, {type:'checkbox','data-action':'enabled','data-focus':`${key}:enabled`,'aria-label':`Enable ${label}`});
       enabled.checked = !record.hidden; enabled.addEventListener('change', () => itemChange(key, {hidden:!enabled.checked}, `${label} ${enabled.checked ? 'enabled' : 'disabled'}.`)); main.append(enabled);
       if (record.kind !== 'separator') {
-        const icon = actionButton('', 'icon', () => openIconEditor(key), `Edit icon for ${label}`);icon.setAttribute('aria-haspopup','dialog');icon.setAttribute('aria-expanded','false'); icon.classList.add('cme-icon-button');icon.classList.toggle('cme-icon-muted',record.showIcon===false||!view.options.showIcons&&!record.iconOwner); decorateIcon(icon, descriptor, record);main.append(icon);
+        const icon = actionButton('', 'icon', () => openIconEditor(key), `Edit icon for ${label}`);icon.setAttribute('aria-haspopup','dialog');icon.setAttribute('aria-expanded','false'); icon.classList.add('cme-icon-button');decorateIcon(icon, descriptor, rowRecord(key));main.append(icon);
       } else main.append(node('span', '—', {class:'cme-separator-preview','aria-hidden':'true'}));
       const name=actionButton(label,'label',()=>beginRename(key),`Rename ${label}`);name.classList.add('cme-name');name.dataset.focus=`${key}:name`;name.title='Click to rename';
       name.addEventListener('keydown',event=>{if(event.key==='F2'){event.preventDefault();beginRename(key);}});main.append(name);
@@ -481,14 +497,18 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const initialShow = record.iconOwner ? Boolean(descriptor().iconURL) : record.showIcon !== false;
     draft = {key, raw:expectedRaw, revision, value:record.icon, show:initialShow, element:editor, controller:null, pending:false, valid:true};
     const local = draft;
-    editor.append(node('p',record.iconOwner?'This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.',{class:'cme-help'}));
+    // The help follows the draft: once a change ends the mod's ownership it no
+    // longer says the icon comes from the mod.
+    const help = node('p','',{class:'cme-help'});editor.append(help);
+    const helpText = () => savedDraft().iconOwner?'This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.';
     const preview = node('div',null,{class:'cme-icon-preview','aria-label':'Icon preview'});
     // The gallery marks the icon this row would show (b19, 0.2.11), with Show
     // Icons and Show This Icon set aside: a mod's own artwork is not a gallery
-    // icon, so nothing is marked while the mod keeps the row. It reads the same
-    // draft as the preview and Save (savedDraft), so any change that ends the
-    // mod's ownership, ticking Show This Icon included, marks the icon shown.
-    const draftIcon = () => { try { return icons.resolve(descriptor(), {...savedDraft(),showIcon:true}, {...view.options,showIcons:true}); } catch { return null; } };
+    // icon, so nothing is marked while the mod keeps the row. It is the face of
+    // the same decision as the preview, the row button and Save (iconDecision
+    // on savedDraft), so rowIcon's rules apply here too: a checkbox or radio row
+    // shows no generic icon next to its tick or dot, and the gallery marks none.
+    const draftIcon = () => iconDecision(descriptor(), savedDraft()).face;
     const chosenAsset = () => {
       if (local.value?.kind === 'asset') return `${local.value.pack}:${local.value.id}`;
       if (local.value) return null;
@@ -512,13 +532,13 @@ export function createSettingsUI(window, {store, registry, icons}) {
       if (local.value) next.icon = local.value; else delete next.icon;
       return next;
     };
+    local.savedDraft = savedDraft;
     // The preview draws exactly what the menu would show for that record:
     // rowIcon, the menu's own decision, at the Icon Size from Appearance. When
     // the row would have no icon it says so in words, not with a glyph.
-    const draw = () => { markGallery();preview.replaceChildren();
+    const draw = () => { markGallery();help.textContent=helpText();paintRowIcon(key);preview.replaceChildren();
       preview.style.setProperty('--cme-icon-size', `${previewSize()}px`);
-      let shown = null;
-      try { shown = rowIcon(icons.resolve, descriptor(), savedDraft(), view.options); } catch { shown = null; }
+      const {shown} = iconDecision(descriptor(), savedDraft());
       preview.toggleAttribute('data-icon-hidden', !shown);
       preview.setAttribute('aria-label', shown ? 'Icon preview' : 'Icon preview: no icon in the menu');
       if (!shown) preview.append(node('span','No icon',{class:'cme-icon-preview-none'}));

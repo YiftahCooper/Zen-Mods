@@ -300,6 +300,9 @@ Developer notes and test records are in
   and the help lines say what each setting does. The arrow keys move between
   the two icon styles. The icon preview shows exactly what the row will show, at
   your Icon Size, or says "No icon", and the Built-in icons mark that same icon.
+  The row's icon button follows the icon you're choosing, and is greyed when
+  the row will show no icon. A checkbox or radio row with no icon of its own
+  keeps just its tick or dot.
   **Save Icon** with nothing changed no longer takes the icon away from another
   mod that set it. Your saved settings carry over
   unchanged; separator lines that an older version set to 0% are now removed

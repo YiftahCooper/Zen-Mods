@@ -2575,10 +2575,11 @@
     function cancelDraft() {
       if (!draft) return;
       draft.controller?.abort();
-      const editor = draft.element;
+      const editor = draft.element, key = draft.key;
       draft = null;
       if (popover?.element === editor) closePopover(false);
       else editor.remove();
+      paintRowIcon(key);
     }
     function rowFor(key) {
       return [...element.querySelectorAll("[data-cme-key]")].find((row) => row.dataset.cmeKey === key);
@@ -2588,8 +2589,10 @@
       if (!old) return;
       popover = null;
       if (draft?.element === old.element) {
+        const key = draft.key;
         draft.controller?.abort();
         draft = null;
+        paintRowIcon(key);
         flushDeferredInventory();
       }
       old.trigger?.setAttribute("aria-expanded", "false");
@@ -2913,15 +2916,33 @@
       fitSymbols();
     }
     const previewSize = () => view.options.iconSize ?? 16;
+    function rowRecord(key) {
+      return draft?.key === key && draft.savedDraft ? draft.savedDraft() : records()[key] || {};
+    }
+    function iconDecision(descriptor, record) {
+      const decide = (rec, options) => {
+        try {
+          return rowIcon(icons.resolve, descriptor || {}, rec, options);
+        } catch {
+          return null;
+        }
+      };
+      return { shown: decide(record, view.options), face: decide({ ...record, showIcon: true }, { ...view.options, showIcons: true }), owner: Boolean(record.iconOwner) };
+    }
     function decorateIcon(target, descriptor, record) {
       target.replaceChildren();
+      const { shown, face } = iconDecision(descriptor, record);
+      target.classList.toggle("cme-icon-muted", !shown);
       try {
-        const resolved = icons.resolve(descriptor, { ...record, showIcon: true }, { ...view.options, showIcons: true });
-        if (resolved?.type === "image") target.append(iconImage(resolved.src, resolved.fallbackSrc));
-        else appendFittedSymbol(window2, target, resolved?.text || "◇", 17);
+        if (face?.type === "image") target.append(iconImage(face.src, face.fallbackSrc));
+        else appendFittedSymbol(window2, target, face?.text || "◇", 17);
       } catch {
-        target.append(node("span", "◇", { "aria-hidden": "true" }));
+        target.replaceChildren(node("span", "◇", { "aria-hidden": "true" }));
       }
+    }
+    function paintRowIcon(key) {
+      const target = rowFor(key)?.querySelector('[data-action="icon"]');
+      if (target) decorateIcon(target, descriptors().find((item) => item.key === key), rowRecord(key));
     }
     function dragStart(event, key) {
       if (!event.dataTransfer) return;
@@ -3003,8 +3024,7 @@
           icon.setAttribute("aria-haspopup", "dialog");
           icon.setAttribute("aria-expanded", "false");
           icon.classList.add("cme-icon-button");
-          icon.classList.toggle("cme-icon-muted", record.showIcon === false || !view.options.showIcons && !record.iconOwner);
-          decorateIcon(icon, descriptor, record);
+          decorateIcon(icon, descriptor, rowRecord(key));
           main.append(icon);
         } else main.append(node("span", "—", { class: "cme-separator-preview", "aria-hidden": "true" }));
         const name = actionButton(label, "label", () => beginRename(key), `Rename ${label}`);
@@ -3186,15 +3206,11 @@
       const initialShow = record.iconOwner ? Boolean(descriptor().iconURL) : record.showIcon !== false;
       draft = { key, raw: expectedRaw, revision, value: record.icon, show: initialShow, element: editor, controller: null, pending: false, valid: true };
       const local = draft;
-      editor.append(node("p", record.iconOwner ? "This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.", { class: "cme-help" }));
+      const help = node("p", "", { class: "cme-help" });
+      editor.append(help);
+      const helpText = () => savedDraft().iconOwner ? "This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it." : view.options.showIcons ? "Choose an icon, then save." : "Choose an icon, then save. Icons are off in Appearance.";
       const preview = node("div", null, { class: "cme-icon-preview", "aria-label": "Icon preview" });
-      const draftIcon = () => {
-        try {
-          return icons.resolve(descriptor(), { ...savedDraft(), showIcon: true }, { ...view.options, showIcons: true });
-        } catch {
-          return null;
-        }
-      };
+      const draftIcon = () => iconDecision(descriptor(), savedDraft()).face;
       const chosenAsset = () => {
         if (local.value?.kind === "asset") return `${local.value.pack}:${local.value.id}`;
         if (local.value) return null;
@@ -3218,16 +3234,14 @@
         else delete next.icon;
         return next;
       };
+      local.savedDraft = savedDraft;
       const draw = () => {
         markGallery();
+        help.textContent = helpText();
+        paintRowIcon(key);
         preview.replaceChildren();
         preview.style.setProperty("--cme-icon-size", `${previewSize()}px`);
-        let shown = null;
-        try {
-          shown = rowIcon(icons.resolve, descriptor(), savedDraft(), view.options);
-        } catch {
-          shown = null;
-        }
+        const { shown } = iconDecision(descriptor(), savedDraft());
         preview.toggleAttribute("data-icon-hidden", !shown);
         preview.setAttribute("aria-label", shown ? "Icon preview" : "Icon preview: no icon in the menu");
         if (!shown) preview.append(node("span", "No icon", { class: "cme-icon-preview-none" }));

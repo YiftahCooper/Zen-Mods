@@ -203,7 +203,12 @@ test('pasted HTTPS image links use URL policy and oversize data is bounded befor
 });
 test('cancellation during decode clears Image and revokes its object URL',async()=>{
   const p=platform({load:'hang'}), icons=createIconService(p.window), abort=new AbortController();
-  const pending=icons.importFile(new p.window.Blob([PNG]),abort.signal);await new Promise(resolve=>setTimeout(resolve,10));abort.abort();
+  // Abort only once decoding has started (its object URL exists). A fixed 10 ms
+  // wait raced jsdom's FileReader on a busy machine: aborting during the read
+  // allocates no Image, so there was nothing to clear and the test failed.
+  const pending=icons.importFile(new p.window.Blob([PNG]),abort.signal);
+  for(const start=Date.now();!p.created;await new Promise(resolve=>setTimeout(resolve,1)))assert.ok(Date.now()-start<5000,'decoding started');
+  assert.equal(p.cleared,0,'not cleared before the abort');abort.abort();
   await assert.rejects(pending,{name:'AbortError'});assert.equal(p.urls.size,0);assert.ok(p.cleared);p.dom.window.close();
 });
 test('pre-aborted imports allocate no decoder and leave caller choice unchanged',async()=>{
