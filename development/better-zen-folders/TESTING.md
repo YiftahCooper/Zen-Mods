@@ -77,6 +77,8 @@ already using.
   build, or INFO when they only record what happens. The module docstring lists
   each case.
 - `tools/readme_screenshots.py`: the user README's pictures.
+- `tools/size_limit_shots.py OUT_DIR [--dark] [--names=...] [--icons=...]`: the pictures behind
+  the two size boxes' limits (0.3.37), and the settings box with an old size and a clamped edit.
 
 `tools/native/run.mjs` retains the 0.3.26 folder-plus and earlier Settings-homepage
 reproducers. It requires an installed Zen executable and a clean disposable Sine

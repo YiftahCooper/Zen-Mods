@@ -4,6 +4,19 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.37: size limits and the first-run question's name (unreleased, on branch `round5/bzf`)
+
+- **Size limits for new edits** (owner's Round 4 answer): Folder Name Size takes 10 to
+  24 px and Outline-Free Icon Size in Move to Folder 75% to 200% in the settings window;
+  a typed number outside is brought to the nearest limit. A size saved earlier outside
+  them keeps working until it is changed, with a note under its box. The icon floor is
+  75%, not the 50% first suggested: at 50% the icon is about 6 px and unrecognisable.
+  Details and evidence: reference-guide.md, Size limits.
+- **The first-run question** (and its follow-up alert and the unavailable notice) is
+  titled Pinned URLs in Folders, the setting's name. Its button reads Enable Pinned URLs
+  in Folders, or Turn Off Startup Reset and Enable when Zen's startup reset is on.
+- Not in this version: the multi-window helper (`__SSi`) noted under 0.3.36.
+
 ## 0.3.36: undo brings subfolders back (unreleased, on branch `bzf/nested-undo-v3`)
 
 - **Ctrl+Shift+T brings a deleted folder back with its subfolders**, built on 0.3.35.
