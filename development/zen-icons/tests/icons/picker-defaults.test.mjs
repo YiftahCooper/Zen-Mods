@@ -44,3 +44,23 @@ test('saved whitespace variants address the same category after reopening',()=>{
   module.writePickerDefaults(prefs,'tab',{availableProviders:[],enabledProviders:[],hiddenCategoryNames:[' Research  Lab ','research lab']});
   assert.deepEqual(module.readPickerDefaults(prefs,'tab').disabledCategories,['research lab']);
 });
+test('settings window keeps every saved pref name, with Title Case names and a description where needed',()=>{
+  const prefs=module.createSinePreferences();
+  const names=prefs.filter(p=>p.property).map(p=>p.property).sort();
+  const expected=['zen-icons.double-click-icons','zen-icons.tab.use-space-colour'];
+  for(const kind of ['tab','folder','space']){
+    for(const provider of ['emoji','zen','lucide','custom'])expected.push(`zen-icons.${kind}.show-${provider}`);
+    expected.push(`zen-icons.${kind}.hidden-categories`);
+  }
+  assert.deepEqual(names,expected.sort(),'0.4.0 users keep their choices: no pref was renamed or dropped');
+  const small=new Set(['a','an','the','in','of','to','for','and','or','it']);
+  for(const pref of prefs.filter(p=>p.type!=='text')){
+    const [name]=pref.label.split('\n');
+    for(const [index,word] of name.split(/[\s-]+/).entries())
+      if(/^[a-z]/.test(word))assert.ok(index>0&&small.has(word),`"${name}" is in Title Case`);
+  }
+  for(const pref of prefs.filter(p=>['zen-icons.double-click-icons','zen-icons.tab.use-space-colour','zen-icons.tab.hidden-categories'].includes(p.property)))
+    assert.match(pref.label,/\n[A-Z].+\.$/,`${pref.property} has a sentence-case description`);
+  const ids=prefs.filter(p=>p.type==='separator').map(p=>p.id);
+  assert.deepEqual(ids,['zen-icons-behaviour-heading','zen-icons-defaults-heading','zen-icons-tab-heading','zen-icons-folder-heading','zen-icons-space-heading']);
+});

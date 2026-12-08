@@ -379,3 +379,23 @@ Folders (option E, round 3): with the outline on, the inner icon is black, or
 white when black would have less than 3:1 contrast with the folder colour
 (near-black, navy, dark red). The Better Zen Folders presets and other mid
 colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
+
+## 0.4.1 (December 2026, round 4: README and settings)
+
+- The user README now leads with the features; each setting is explained where it
+  changes a feature, and the Settings section has one table per group.
+- Settings window (`createSinePreferences` in `picker-defaults.mjs`): no pref names
+  changed, so no migration is needed. Groups are General and Picker Defaults (a
+  `type: "text"` note, then Tab Picker, Folder Picker and Space Picker). Every
+  setting has a description line (`\n` in the label). Labels: Double-Click an Icon
+  to Change It; Tint Blank Tab Icons in the Space's Colour; Show Emojis / Zen Icons /
+  Lucide Icons / Custom Icons; Hidden Categories. Sine ignores a separator's `size`
+  for its label, so `syncIconSettingsDocument` sets the heading sizes (18 px groups,
+  15 px picker headings). Sine logs "Unknown pref type 'text'" for the note; the
+  label still renders (Context Menu Editor relies on the same).
+- Picker Filter wording: "Providers" is now "Icon Sets"; "Categories: Show / Go To"
+  is "Categories" with a hint line (`.zen-icons-filter-hint`); the unsaved/saved
+  notes say what happens in plain words.
+- `scripts/settings_shot.py` screenshots the settings window (`--width`, `--dark`,
+  `--mod` for a before picture); `readme_screenshots.py blank-tabs` draws the tint
+  on/off picture.
