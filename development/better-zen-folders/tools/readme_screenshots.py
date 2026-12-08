@@ -486,7 +486,7 @@ def folder_previews(s, js, full):
 
 OPEN_SETTINGS = r"""
   await T.closeMenus();
-  Services.prefs.setStringPref('better-zen-folders.palette-8', '#8f5bd9');
+  Services.prefs.setStringPref('better-zen-folders.preset-colour-8', '#8f5bd9');
   const id = arguments[0];
   const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;
   await until(() => tab.linkedBrowser.contentWindow?.document?.querySelector(`.sineItem[mod-id="${id}"]`), 20000);

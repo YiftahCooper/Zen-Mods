@@ -135,9 +135,11 @@ Drop on the line you want. Each line shows its folder's colour (turn that off wi
 **Folder Colours in the Drop List**).
 
 While you drag, a closed folder opens when you hold the tab over it, and closes again
-if you move on without dropping. **Drag Wait Times** sets how long you hold: **Short
+if you move on without dropping. **Drag Wait Times** sets both waits: **Short
 (0.25 s)**, **Normal (0.5 s)** (default) or **Long (1 s)**. The list of drop places
-waits a little less than that.
+waits a little less than that. **Custom** uses three times you set in about:config
+(`better-zen-folders.drag-hover-delay-ms`, `drag-destination-delay-ms` and
+`drag-recollapse-delay-ms`, in milliseconds).
 
 **Icons and Colours in Move Menus** shows each folder's and Space's icon and colour in
 Move to Folder and Move to Space; turn it off for plain text. **Menu Icons** sets the
@@ -265,7 +267,7 @@ matter when another one is on are hidden until it is.
 | Place New Subfolders | At the Bottom | Where New Subfolder… puts the new folder. |
 | Place Moved Folders | At the Bottom | Where folders you move into a folder go. |
 | **Dragging Tabs** | | |
-| Drag Wait Times | Normal (0.5 s) | Short (0.25 s), Normal or Long (1 s). |
+| Drag Wait Times | Normal (0.5 s) | Short (0.25 s), Normal, Long (1 s) or Custom (Set in about:config). |
 | Folder Colours in the Drop List | On | Folder colours in the list of drop places. |
 | **Pinned URLs** | | |
 | Pinned URLs in Folders | Only Tabs You Pin | Or New Tabs Are Pinned, or [Every Tab (Zen's Own Behaviour)](#pinned-urls-in-folders). |
@@ -286,21 +288,28 @@ about:config), the window shows it as an extra choice marked **(Custom)**.
 
 ### Upgrading from 0.3.34 or older
 
-0.3.35 merged several settings into one each. Your choices carry over once, the first
-time 0.3.35 starts:
+0.3.35 merged several settings into one each. Your choices carry over when 0.3.35
+starts:
 
 - **Enable Sticky Tabs** and **Enable Sticky Folders** became **What Can Be Sticky**.
 - **Middle-Click a Folder to Delete It** and **Ask Before Deleting a Folder** became
   **Middle-Click a Folder Name**.
 - **Double-Click a Folder Name to Rename It** and **Folder Title Click Delay** became
-  one dropdown. A delay you typed yourself shows as a (Custom) choice.
+  one dropdown. A delay you typed yourself shows as a (Custom) choice, and it stays
+  in the list after you try another choice. The same goes for the two Time to Undo
+  settings.
 - **Separate URL Pins in Folders** and **Pin URLs for New Folder Tabs** became
   **Pinned URLs in Folders**.
 - The three drag delays became **Drag Wait Times**. Delays you changed show as
   **Custom (Set in about:config)** and keep working.
 - **Customise Preset Colours** and the eight Swatch rows became **Preset Colours**.
-  If customising was off, your saved swatches are put aside (not lost) and the presets
-  start at their defaults.
+  Your colours carry over if customising was on. If it was off, the presets start at
+  their defaults, as they looked before.
+- Your old settings are left as they were, so going back to an older version keeps
+  them. If you change them there and come back, those changes carry over again.
+- If **Separate URL Pins in Folders** was off, you get **Every Tab (Zen's Own
+  Behaviour)**, even if **Pin URLs for New Folder Tabs** was on. Pick **New Tabs Are
+  Pinned** yourself if you want that back.
 - **Record Drag Diagnostics** left the window. It is still the about:config setting
   `better-zen-folders.drag-diagnostics-enabled`, for reporting a drag problem.
 

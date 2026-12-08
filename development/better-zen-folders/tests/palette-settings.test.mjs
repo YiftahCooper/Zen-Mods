@@ -77,7 +77,7 @@ test('choosing a colour saves it; Reset puts the default back; a late picker ans
   await page.evaluate(() => palette.callbacks.at(-1).done('#AADDBB'));
   let state = await page.evaluate(() => ({writes:palette.writes, swatch:document.querySelectorAll('.bzf-preset-swatch')[3].dataset.colour,
     reset:document.querySelectorAll('.bzf-preset-reset')[3].hidden, title:palette.titles.at(-1)}));
-  assert.deepEqual(state, {writes:[['better-zen-folders.palette-4', '#aaddbb']], swatch:'#aaddbb', reset:false, title:'Preset colour 4'});
+  assert.deepEqual(state, {writes:[['better-zen-folders.preset-colour-4', '#aaddbb']], swatch:'#aaddbb', reset:false, title:'Preset colour 4'});
   // Open the picker again, reset meanwhile: the picker's answer must not win.
   await page.getByRole('button', {name:/Preset colour 4/}).click();
   await page.locator('.bzf-preset-reset').nth(3).focus();
@@ -85,7 +85,7 @@ test('choosing a colour saves it; Reset puts the default back; a late picker ans
   await page.evaluate(() => palette.callbacks.at(-1).done('#123456'));
   state = await page.evaluate(() => ({writes:palette.writes, swatch:document.querySelectorAll('.bzf-preset-swatch')[3].dataset.colour,
     reset:document.querySelectorAll('.bzf-preset-reset')[3].hidden, focus:document.activeElement.className}));
-  assert.deepEqual(state, {writes:[['better-zen-folders.palette-4', '#aaddbb'], ['better-zen-folders.palette-4', null]],
+  assert.deepEqual(state, {writes:[['better-zen-folders.preset-colour-4', '#aaddbb'], ['better-zen-folders.preset-colour-4', null]],
     swatch:'#51c67c', reset:true, focus:'bzf-preset-swatch'});
   // Cancelling the picker, or choosing the same colour, writes nothing.
   await page.getByRole('button', {name:/Preset colour 2/}).click();
@@ -97,8 +97,8 @@ test('choosing a colour saves it; Reset puts the default back; a late picker ans
 
 test('a change made elsewhere (about:config, another window) shows at once', {skip}, async () => fixture(async page => {
   const result = await page.evaluate(() => {
-    palette.stored.set('better-zen-folders.palette-8', '#010203');
-    palette.prefs.observe(null, 'nsPref:changed', 'better-zen-folders.palette-8');
+    palette.stored.set('better-zen-folders.preset-colour-8', '#010203');
+    palette.prefs.observe(null, 'nsPref:changed', 'better-zen-folders.preset-colour-8');
     const swatch = document.querySelectorAll('.bzf-preset-swatch')[7];
     return {colour:swatch.dataset.colour, bg:getComputedStyle(swatch).backgroundColor,
       reset:document.querySelectorAll('.bzf-preset-reset')[7].hidden, title:swatch.title};
@@ -108,8 +108,24 @@ test('a change made elsewhere (about:config, another window) shows at once', {sk
 
 test('without the system colour picker, a typed colour code is accepted', {skip}, async () => fixture(async page => {
   await page.getByRole('button', {name:/Preset colour 1/}).click();
-  assert.deepEqual(await page.evaluate(() => palette.writes), [['better-zen-folders.palette-1', '#00aa00']]);
+  assert.deepEqual(await page.evaluate(() => palette.writes), [['better-zen-folders.preset-colour-1', '#00aa00']]);
 }, {picker:false}));
+
+test('a picker answer that arrives after Sine rebuilt the row is dropped', {skip}, async () => fixture(async page => {
+  await page.getByRole('button', {name:/Preset colour 4/}).click();
+  const result = await page.evaluate(async () => {
+    const main = document.querySelector('main'), anchor = document.getElementById('better-zen-folders-use-space-colour');
+    const copy = anchor.cloneNode(true); anchor.remove(); main.prepend(copy);
+    await new Promise(r => setTimeout(r, 0));
+    palette.callbacks.at(-1).done('#123456');
+    return {writes:palette.writes.length, colour:document.querySelectorAll('.bzf-preset-swatch')[3].dataset.colour};
+  });
+  assert.deepEqual(result, {writes:0, colour:'#51c67c'});
+  // A picker opened on the new row still works.
+  await page.getByRole('button', {name:/Preset colour 4/}).click();
+  await page.evaluate(() => palette.callbacks.at(-1).done('#123456'));
+  assert.deepEqual(await page.evaluate(() => palette.writes), [['better-zen-folders.preset-colour-4', '#123456']]);
+}));
 
 test('the row comes back when Sine rebuilds the page, fits a narrow window, and is removed cleanly', {skip}, async () => fixture(async page => {
   const rebuilt = await page.evaluate(async () => {

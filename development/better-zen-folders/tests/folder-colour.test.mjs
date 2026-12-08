@@ -785,7 +785,7 @@ test('an open picker follows external colour, same-colour preset and reset chang
  const reset=descendants(panel).find(n=>n.getAttribute('data-better-zen-folders-colour-action')==='reset');
  const selected=()=>swatches.findIndex(n=>n.getAttribute('aria-pressed')==='true')+1;
  b.setPresetColor(folder,6);assert.equal(selected(),6);assert.equal(reset.disabled,false);
- f.change('custom-palette-enabled',true);f.change('palette-4','#5f95eb');
+ f.change('custom-palette-enabled',true);f.change('preset-colour-4','#5f95eb');
  b.setPresetColor(folder,4);assert.equal(a.getColor(folder),'#5f95eb');assert.equal(selected(),4,'same-colour binding changes still refresh selection');
  b.clearColor(folder);assert.equal(selected(),0);assert.equal(reset.disabled,true);
  assert.equal(panel.styleProperties.get('--better-zen-folders-picker-color'),'#808080');

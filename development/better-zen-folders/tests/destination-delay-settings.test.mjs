@@ -1,6 +1,7 @@
 // Settings-window rows (0.3.35): conditional rows follow their condition from the
 // first opening (Sine checks it before the row is on the page), a saved value no
-// choice matches gets its own choice, and the number boxes leave dropdowns alone.
+// choice matches gets its own choice that stays after a preset is tried, unload
+// undoes only this mod's own changes, and the number boxes leave dropdowns alone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -26,10 +27,20 @@ async function settingsPage(run, stored) {
     clearUserPref:key=>values.delete(key),addObserver(){},removeObserver(){},warn(){}};
    const prefs=new api.BetterZenFoldersPreferences(adapters);prefs.start();
    window.set=(key,value)=>{values.set(key,value);prefs.observe(null,'nsPref:changed',key);};
+   window.values=values;
+   // The settings page's own window: the remembered custom numbers live in a pref.
+   window.Services={prefs:{getStringPref:(key,fallback)=>values.has(key)?values.get(key):fallback,
+    setStringPref:(key,value)=>values.set(key,value)}};
+   // What Sine does when a dropdown choice is picked: save the item's value.
+   window.pick=(id,label)=>{const l=document.querySelector('#better-zen-folders-'+id+' menulist');
+    const item=[...l.querySelectorAll('menuitem')].find(i=>i.getAttribute('label')===label);
+    if(!item)throw new Error('no choice '+label);
+    l.setAttribute('value',item.getAttribute('value'));set('better-zen-folders.'+id,item.getAttribute('value'));};
+   window.sineRebuilds=async()=>{content.replaceChildren();buildRows();await new Promise(r=>setTimeout(r,0));};
    const content=document.createElement('div');content.className='sineItemPreferenceDialogContent';document.body.append(content);
    window.stopRows=api.installSettingsRowsUi(window,prefs);
    window.stopNumbers=api.installNumericSettingsUi(window,prefs);
-   for(const row of rows){
+   const buildRows=()=>{for(const row of rows){
     if(!row.property)continue;
     const box=document.createElement('hbox');box.id=row.property.replaceAll('.','-');
     const label=document.createElement('label');label.className='sineItemPreferenceLabel';label.textContent=row.label;box.append(label);
@@ -44,7 +55,8 @@ async function settingsPage(run, stored) {
     else box.append(Object.assign(document.createElement('input'),{type:'checkbox'}));
     // Sine shows every row at first: its condition check ran before the row existed.
     content.append(box);
-   }
+   }};
+   buildRows();
    await new Promise(r=>setTimeout(r,0));
    window.shown=id=>document.getElementById('better-zen-folders-'+id).style.display!=='none';
    window.menu=id=>{const l=document.querySelector('#better-zen-folders-'+id+' menulist');
@@ -66,11 +78,11 @@ test('rows that only matter while another setting is on are hidden from the firs
  assert.deepEqual(result.after,{marker:true,undo:true,unpin:true});
 });
 
-test('a saved value none of the choices matches is shown as its own choice, and goes when no longer used',{skip},async()=>{
+test('a saved value none of the choices matches is shown as its own choice, and stays after another choice',{skip},async()=>{
  const result=await settingsPage(page=>page.evaluate(()=>{
   const first={undo:menu('sticky-removal-delay-seconds'),rename:menu('rename-on-double-click'),drag:menu('drag-timing'),
    unpin:menu('url-unpin-grace-seconds')};
-  set('better-zen-folders.sticky-removal-delay-seconds','1');
+  pick('sticky-removal-delay-seconds','1 Second');
   return {first,later:menu('sticky-removal-delay-seconds')};
  }),{'better-zen-folders.sticky-removal-delay-seconds':'0.75','better-zen-folders.rename-on-double-click':'450',
    'better-zen-folders.drag-timing':'custom','better-zen-folders.url-unpin-grace-seconds':'1'});
@@ -80,7 +92,57 @@ test('a saved value none of the choices matches is shown as its own choice, and 
   items:['Off','On, Short Wait (0.2 s)','On (0.3 s)','On, Long Wait (0.5 s)','On, 0.45 s Wait (Custom)']});
  assert.equal(result.first.drag.label,'Custom (Set in about:config)');
  assert.deepEqual(result.first.unpin,{value:'1',label:'1 Second',items:['No Wait','Half a Second','1 Second','2 Seconds']});
- assert.deepEqual(result.later,{value:'1',label:'1 Second',items:['No Wait','Half a Second','1 Second','2 Seconds']});
+ assert.deepEqual(result.later,{value:'1',label:'1 Second',
+  items:['No Wait','Half a Second','1 Second','2 Seconds','0.75 Seconds (Custom)']});
+});
+
+test('trying a preset keeps the custom number: picking Custom again brings it back, also after a restart',{skip},async()=>{
+ const stored={'better-zen-folders.rename-on-double-click':'450','better-zen-folders.url-unpin-grace-seconds':'3',
+  'better-zen-folders.drag-timing':'custom'};
+ const first=await settingsPage(page=>page.evaluate(()=>{
+  pick('rename-on-double-click','On, Long Wait (0.5 s)');pick('url-unpin-grace-seconds','No Wait');pick('drag-timing','Short (0.25 s)');
+  const preset={rename:menu('rename-on-double-click'),unpin:menu('url-unpin-grace-seconds'),drag:menu('drag-timing')};
+  pick('rename-on-double-click','On, 0.45 s Wait (Custom)');pick('drag-timing','Custom (Set in about:config)');
+  return {preset,rename:menu('rename-on-double-click'),drag:menu('drag-timing'),
+   saved:{rename:values.get('better-zen-folders.rename-on-double-click'),unpin:values.get('better-zen-folders.url-unpin-grace-seconds'),
+    drag:values.get('better-zen-folders.drag-timing')},remembered:JSON.parse(values.get('better-zen-folders.custom-choices'))};
+ }),stored);
+ assert.equal(first.preset.rename.value,'500');
+ assert.ok(first.preset.rename.items.includes('On, 0.45 s Wait (Custom)'));
+ assert.ok(first.preset.unpin.items.includes('3 Seconds (Custom)'));
+ assert.ok(first.preset.drag.items.includes('Custom (Set in about:config)'));
+ assert.deepEqual({value:first.rename.value,label:first.rename.label},{value:'450',label:'On, 0.45 s Wait (Custom)'});
+ assert.equal(first.drag.label,'Custom (Set in about:config)');
+ assert.deepEqual(first.saved,{rename:'450',unpin:'0',drag:'custom'});
+ assert.deepEqual(first.remembered,{renameOnDoubleClick:'450',urlUnpinGraceSeconds:'3'});
+ // Next opening, with a preset saved: the remembered number is still offered.
+ const later=await settingsPage(page=>page.evaluate(()=>menu('url-unpin-grace-seconds')),
+  {'better-zen-folders.url-unpin-grace-seconds':'0','better-zen-folders.custom-choices':JSON.stringify(first.remembered)});
+ assert.deepEqual(later,{value:'0',label:'No Wait',items:['No Wait','Half a Second','1 Second','2 Seconds','3 Seconds (Custom)']});
+});
+
+test('unload undoes only its own hiding, and a rebuilt page gets its custom choice once',{skip},async()=>{
+ const result=await settingsPage(async page=>page.evaluate(async()=>{
+  const marker=document.getElementById('better-zen-folders-sticky-marker');
+  const unpin=document.getElementById('better-zen-folders-url-unpin-grace-seconds');
+  const hidden={marker:marker.style.display,unpin:unpin.style.display};
+  // Something else changes one row after this mod hid it: that change is kept.
+  unpin.style.display='block';
+  await sineRebuilds();
+  const rebuilt=menu('rename-on-double-click').items.filter(l=>l.endsWith('(Custom)')).length;
+  const marker2=document.getElementById('better-zen-folders-sticky-marker');
+  const unpin2=document.getElementById('better-zen-folders-url-unpin-grace-seconds');
+  unpin2.style.display='block';
+  stopRows();
+  return {hidden,rebuilt,marker:marker2.style.display,unpin:unpin2.style.display,
+   custom:document.querySelectorAll('menuitem').length};
+ }),{'better-zen-folders.sticky':'off','better-zen-folders.folder-url-pins':'off','better-zen-folders.rename-on-double-click':'450'});
+ assert.deepEqual(result.hidden,{marker:'none',unpin:'none'});
+ assert.equal(result.rebuilt,1);
+ assert.equal(result.marker,'');
+ assert.equal(result.unpin,'block');
+ const choices=rows.filter(r=>r.type==='dropdown').reduce((n,r)=>n+r.options.length,0);
+ assert.equal(result.custom,choices);
 });
 
 test('a merged dropdown shows the migrated value even if Sine drew the page with its default first',{skip},async()=>{

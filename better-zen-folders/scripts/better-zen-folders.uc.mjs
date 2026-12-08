@@ -4050,7 +4050,7 @@ export const PREFERENCE_DEFINITIONS = Object.freeze({
   menuIconSizePercent: preferenceDefinition("menu-icon-size-percent", "string", "120"),
   useSpaceColour: preferenceDefinition("use-space-colour", "boolean", true),
   ...Object.fromEntries(DEFAULT_FOLDER_COLOR_SWATCHES.map(([, color], i) => [
-    `palette${i + 1}`, preferenceDefinition(`palette-${i + 1}`, "string", color),
+    `palette${i + 1}`, preferenceDefinition(`preset-colour-${i + 1}`, "string", color),
   ])),
 });
 
@@ -4338,16 +4338,24 @@ export class BetterZenFoldersPreferences {
 
 // ---------------------------------------------------------------------------
 // 0.3.35 settings migration. Several settings were merged into one control each.
-// It runs once per profile, before the preferences are read, in whichever comes
-// first: a browser window or the settings page. Sine writes a dropdown's default as
-// a user value when it builds the settings page, so a new setting having a value
-// proves nothing: every decision is made from the old settings only.
+// It runs before the preferences are read, in whichever comes first: a browser
+// window or the settings page.
+// - Every decision is made from the old settings only: Sine writes a dropdown's
+//   default as a user value when it builds the settings page, so a new setting
+//   having a value proves nothing.
+// - The old settings are only read, never changed, so an older version still finds
+//   them as they were (the preset colours moved to new prefs for this reason).
+// - Each old setting is read exactly as 0.3.33 read it: a wrong type or an invalid
+//   value counts as its default, as it did at run time.
+// - Each group remembers what it read (`settings-migrated-from`) once its writes
+//   succeed. A failed write is retried at the next start, and old settings changed
+//   later (say, in 0.3.33 after a downgrade) are carried over again.
 export const SETTINGS_VERSION_PREF = `${PREFERENCE_BRANCH}settings-version`;
 export const SETTINGS_VERSION = 2;
-export const PALETTE_BACKUP_PREF = `${PREFERENCE_BRANCH}palette-backup.v1`;
+export const SETTINGS_MIGRATED_FROM_PREF = `${PREFERENCE_BRANCH}settings-migrated-from`;
 
 export function migrateLegacySettings(prefs) {
-  const done = {migrated: [], skipped: false};
+  const done = {migrated: [], failed: [], skipped: false};
   if (!prefs || typeof prefs.getPrefType !== "function") return {...done, skipped: true};
   const P = PREFERENCE_BRANCH;
   const typeOf = name => { try { return prefs.getPrefType(P + name); } catch { return 0; } };
@@ -4355,80 +4363,102 @@ export function migrateLegacySettings(prefs) {
     try { return typeof prefs.prefHasUserValue === "function" ? prefs.prefHasUserValue(P + name) : typeOf(name) !== 0; }
     catch { return false; }
   };
-  try { if (prefs.getIntPref(SETTINGS_VERSION_PREF, 0) >= SETTINGS_VERSION) return {...done, skipped: true}; }
-  catch { /* Not an integer: migrate and replace it. */ }
   const bool = (name, fallback) => {
     if (!userSet(name) || typeOf(name) !== prefs.PREF_BOOL) return fallback;
     try { return prefs.getBoolPref(P + name); } catch { return fallback; }
   };
+  // 0.3.33 kept these as integer prefs; text or a fraction was replaced by the default.
   const int = (name, fallback) => {
-    if (!userSet(name)) return fallback;
-    try {
-      const raw = typeOf(name) === prefs.PREF_INT ? prefs.getIntPref(P + name)
-        : typeOf(name) === prefs.PREF_STRING ? prefs.getStringPref(P + name) : null;
-      const value = raw === null ? null : parseNumericSetting("customDragHoverDelayMs", raw);
-      return value ?? fallback;
-    } catch { return fallback; }
+    if (!userSet(name) || typeOf(name) !== prefs.PREF_INT) return fallback;
+    try { return parseNumericSetting("dragHoverDelayMs", prefs.getIntPref(P + name)) ?? fallback; }
+    catch { return fallback; }
   };
-  const write = (name, value) => {
+  const colour = (name, fallback) => {
+    if (!userSet(name) || typeOf(name) !== prefs.PREF_STRING) return fallback;
+    try { return normalizeFolderColor(prefs.getStringPref(P + name).trim()) ?? fallback; }
+    catch { return fallback; }
+  };
+  // [name, text] sets a string pref; [name, null] clears it. True when all worked.
+  const apply = writes => writes.every(([name, value]) => {
     try {
-      if (typeOf(name) !== 0 && typeOf(name) !== prefs.PREF_STRING) prefs.clearUserPref(P + name);
-      prefs.setStringPref(P + name, value);
+      if (value === null) { if (userSet(name)) prefs.clearUserPref(P + name); }
+      else {
+        if (typeOf(name) !== 0 && typeOf(name) !== prefs.PREF_STRING) prefs.clearUserPref(P + name);
+        prefs.setStringPref(P + name, value);
+      }
       done.migrated.push([name, value]);
-    } catch { /* Leave the default. */ }
-  };
-  const any = (...names) => names.some(userSet);
-
-  // What Can Be Sticky <- Enable Sticky Tabs + Enable Sticky Folders.
-  if (any("sticky-tabs-enabled", "sticky-folders-enabled")) {
-    const tabs = bool("sticky-tabs-enabled", true), folders = bool("sticky-folders-enabled", true);
-    write("sticky", tabs && folders ? "all" : tabs ? "tabs" : folders ? "folders" : "off");
-  }
-  // Middle-Click a Folder Name <- Middle-Click a Folder to Delete It + Ask Before Deleting.
-  if (any("middle-click-delete", "middle-click-delete-confirm")) {
-    write("middle-click-folder", !bool("middle-click-delete", true) ? "off"
-      : bool("middle-click-delete-confirm", true) ? "ask" : "delete");
-  }
-  // Double-Click a Folder Name to Rename It <- the checkbox + Folder Title Click Delay.
-  if (any("double-click-rename", "folder-title-click-delay-ms")) {
-    write("rename-on-double-click", !bool("double-click-rename", true) ? "off"
-      : String(int("folder-title-click-delay-ms", FOLDER_DOUBLE_CLICK_DELAY_MS)));
-  }
-  // Pinned URLs in Folders <- Separate URL Pins in Folders + Pin URLs for New Folder Tabs.
-  if (any("folder-url-pins-enabled", "pin-new-folder-tab-urls")) {
-    write("folder-url-pins", !bool("folder-url-pins-enabled", true) ? "off"
-      : bool("pin-new-folder-tab-urls", false) ? "new" : "chosen");
-  }
-  // Drag Wait Times <- three millisecond fields. Values that match no preset stay
-  // in use as "custom" (they remain editable in about:config).
-  if (any("drag-hover-delay-ms", "drag-destination-delay-ms", "drag-recollapse-delay-ms")) {
-    const current = {hover: int("drag-hover-delay-ms", 500), destination: int("drag-destination-delay-ms", 300),
-      recollapse: int("drag-recollapse-delay-ms", 500)};
-    const preset = Object.entries(DRAG_TIMING_PRESETS).find(([, values]) =>
-      Object.keys(values).every(key => values[key] === current[key]))?.[0];
-    write("drag-timing", preset ?? "custom");
-  }
-  // Preset Colours <- Customise Preset Colours + Swatch 1-8. The swatches now always
-  // apply, so colours saved while customising was off are moved aside, not applied.
-  if (!bool("custom-palette-enabled", false)) {
-    const dormant = {};
-    DEFAULT_FOLDER_COLOR_SWATCHES.forEach(([, color], i) => {
-      const name = `palette-${i + 1}`;
-      if (!userSet(name)) return;
-      let value = null;
-      try { value = normalizeFolderColor(prefs.getStringPref(P + name).trim()); } catch {}
-      if (value && value !== color) dormant[name] = value;
-      try { prefs.clearUserPref(P + name); } catch {}
-    });
-    if (Object.keys(dormant).length) {
-      try { prefs.setStringPref(PALETTE_BACKUP_PREF, JSON.stringify(dormant)); done.migrated.push(["palette-backup", dormant]); }
-      catch {}
-    }
-  }
+      return true;
+    } catch { return false; }
+  });
+  const palette = DEFAULT_FOLDER_COLOR_SWATCHES.map((_, i) => `palette-${i + 1}`);
+  const groups = [
+    // What Can Be Sticky <- Enable Sticky Tabs + Enable Sticky Folders.
+    {key: "sticky", legacy: ["sticky-tabs-enabled", "sticky-folders-enabled"], read: () => {
+      const tabs = bool("sticky-tabs-enabled", true), folders = bool("sticky-folders-enabled", true);
+      return [["sticky", tabs && folders ? "all" : tabs ? "tabs" : folders ? "folders" : "off"]];
+    }},
+    // Middle-Click a Folder Name <- Middle-Click a Folder to Delete It + Ask Before Deleting.
+    {key: "middle-click-folder", legacy: ["middle-click-delete", "middle-click-delete-confirm"], read: () =>
+      [["middle-click-folder", !bool("middle-click-delete", true) ? "off"
+        : bool("middle-click-delete-confirm", true) ? "ask" : "delete"]]},
+    // Double-Click a Folder Name to Rename It <- the checkbox + Folder Title Click Delay.
+    {key: "rename-on-double-click", legacy: ["double-click-rename", "folder-title-click-delay-ms"], read: () =>
+      [["rename-on-double-click", !bool("double-click-rename", true) ? "off"
+        : String(int("folder-title-click-delay-ms", FOLDER_DOUBLE_CLICK_DELAY_MS))]]},
+    // Pinned URLs in Folders <- Separate URL Pins in Folders + Pin URLs for New Folder Tabs.
+    {key: "folder-url-pins", legacy: ["folder-url-pins-enabled", "pin-new-folder-tab-urls"], read: () =>
+      [["folder-url-pins", !bool("folder-url-pins-enabled", true) ? "off"
+        : bool("pin-new-folder-tab-urls", false) ? "new" : "chosen"]]},
+    // Drag Wait Times <- three millisecond fields. Values that match no preset stay in
+    // use as Custom, which keeps reading these same fields.
+    {key: "drag-timing", legacy: ["drag-hover-delay-ms", "drag-destination-delay-ms", "drag-recollapse-delay-ms"], read: () => {
+      const current = {hover: int("drag-hover-delay-ms", 500), destination: int("drag-destination-delay-ms", 300),
+        recollapse: int("drag-recollapse-delay-ms", 500)};
+      const preset = Object.entries(DRAG_TIMING_PRESETS).find(([, values]) =>
+        Object.keys(values).every(key => values[key] === current[key]))?.[0];
+      return [["drag-timing", preset ?? "custom"]];
+    }},
+    // Preset Colours <- Customise Preset Colours + Swatch 1-8. Swatches saved while
+    // customising was off were not in use, so the presets stay at their defaults.
+    {key: "preset-colours", legacy: ["custom-palette-enabled", ...palette], read: () => {
+      const enabled = bool("custom-palette-enabled", false);
+      return DEFAULT_FOLDER_COLOR_SWATCHES.map(([, color], i) => {
+        const value = enabled ? colour(palette[i], color) : color;
+        return [`preset-colour-${i + 1}`, value === color ? null : value];
+      });
+    }},
+  ];
+  let stored = {};
   try {
-    if (typeOf("settings-version") !== 0 && typeOf("settings-version") !== prefs.PREF_INT) prefs.clearUserPref(SETTINGS_VERSION_PREF);
-    prefs.setIntPref(SETTINGS_VERSION_PREF, SETTINGS_VERSION);
-  } catch {}
+    if (typeOf("settings-migrated-from") === prefs.PREF_STRING) {
+      const parsed = JSON.parse(prefs.getStringPref(SETTINGS_MIGRATED_FROM_PREF));
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) stored = parsed;
+    }
+  } catch { /* Start again from the old settings. */ }
+  let changed = false, complete = true;
+  for (const group of groups) {
+    const writes = group.read();
+    const print = JSON.stringify(writes);
+    if (stored[group.key] === print) continue;
+    // First run with nothing to carry over: keep whatever the new setting holds.
+    const carry = group.key in stored || group.legacy.some(userSet);
+    if (carry && !apply(writes)) { complete = false; done.failed.push(group.key); continue; }
+    stored[group.key] = print;
+    changed = true;
+  }
+  if (!changed && !done.failed.length) return {...done, skipped: true};
+  try {
+    if (changed) {
+      if (typeOf("settings-migrated-from") !== 0 && typeOf("settings-migrated-from") !== prefs.PREF_STRING) {
+        prefs.clearUserPref(SETTINGS_MIGRATED_FROM_PREF);
+      }
+      prefs.setStringPref(SETTINGS_MIGRATED_FROM_PREF, JSON.stringify(stored));
+    }
+    if (complete) {
+      if (typeOf("settings-version") !== 0 && typeOf("settings-version") !== prefs.PREF_INT) prefs.clearUserPref(SETTINGS_VERSION_PREF);
+      prefs.setIntPref(SETTINGS_VERSION_PREF, SETTINGS_VERSION);
+    }
+  } catch { done.failed.push("settings-migrated-from"); }
   return done;
 }
 
@@ -4575,32 +4605,57 @@ export const CONDITIONAL_SETTING_ROWS = Object.freeze({
 });
 
 // A saved value that none of a dropdown's choices matches (an older free-typed
-// number, or drag times set in about:config) gets its own choice, so the window
-// shows what is in use and choosing another value is still one click.
+// number, or a delay migrated from 0.3.34) gets its own "(Custom)" choice. The value
+// is remembered (`custom-choices`), so after trying another choice the custom one is
+// still offered and picking it brings the number back. Drag Wait Times has a fixed
+// Custom choice in preferences.json instead: its numbers live in their own prefs.
 const seconds = value => `${value} ${Number(value) === 1 ? "Second" : "Seconds"} (Custom)`;
 export const CUSTOM_DROPDOWN_LABELS = Object.freeze({
   stickyRemovalDelaySeconds: seconds,
   urlUnpinGraceSeconds: seconds,
   renameOnDoubleClick: value => Number(value) === 0
     ? "On, No Wait (Custom)" : `On, ${Number(value) / 1000} s Wait (Custom)`,
-  dragTiming: () => "Custom (Set in about:config)",
 });
+export const CUSTOM_CHOICES_PREF = `${PREFERENCE_BRANCH}custom-choices`;
+const validCustomChoice = (name, value) => typeof value === "string" && (name === "renameOnDoubleClick"
+  ? parseRenameOnDoubleClick(value) === value && value !== "off"
+  : parseNumericSetting(name, value) !== null);
 const DROPDOWN_SETTING_NAMES = Object.freeze(Object.entries(PREFERENCE_DEFINITIONS)
   .filter(([name, definition]) => definition.kind === "string" && (definition.allowedValues || CUSTOM_DROPDOWN_LABELS[name]))
   .map(([name]) => name));
 
 export function installSettingsRowsUi(host, preferences) {
   const document = host.document;
+  const prefs = host.Services?.prefs;
   const rowFor = name => document.getElementById?.(PREFERENCE_DEFINITIONS[name].property.replaceAll(".", "-")) ?? null;
   const owned = new Set();
+  // Rows whose inline display this changed: row -> [display it had, display we set].
+  const shaded = new Map();
+  const remembered = () => {
+    try {
+      const parsed = JSON.parse(prefs?.getStringPref?.(CUSTOM_CHOICES_PREF, "{}") ?? "{}");
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  };
+  const remember = (name, value) => {
+    const choices = remembered();
+    if (choices[name] === value) return;
+    choices[name] = value;
+    try { prefs?.setStringPref?.(CUSTOM_CHOICES_PREF, JSON.stringify(choices)); }
+    catch (error) { host.console?.warn?.("Better Zen Folders: custom choice not remembered", error); }
+  };
   const syncConditions = () => {
+    for (const [row] of shaded) if (!row.isConnected) shaded.delete(row);
     for (const [name, visible] of Object.entries(CONDITIONAL_SETTING_ROWS)) {
       const row = rowFor(name);
       if (!row) continue;
       let show = true;
       try { show = visible(preferences); } catch {}
       const display = show ? "flex" : "none";
-      if (row.style.display !== display) row.style.display = display;
+      if (row.style.display === display) continue;
+      if (!shaded.has(row)) shaded.set(row, [row.style.display, display]);
+      else shaded.get(row)[1] = display;
+      row.style.display = display;
     }
   };
   const syncDropdown = name => {
@@ -4608,17 +4663,27 @@ export function installSettingsRowsUi(host, preferences) {
     const popup = menulist?.querySelector?.("menupopup");
     if (!popup) return;
     const value = String(preferences.get(name));
-    for (const item of [...popup.children]) {
-      if (owned.has(item) && item.getAttribute("value") !== value) { item.remove(); owned.delete(item); }
+    const stock = [...popup.children].filter(child => !owned.has(child));
+    let custom = null;
+    if (CUSTOM_DROPDOWN_LABELS[name]) {
+      if (!stock.some(child => child.getAttribute?.("value") === value) && validCustomChoice(name, value)) {
+        remember(name, value);
+      }
+      const saved = remembered()[name];
+      if (validCustomChoice(name, saved) && !stock.some(child => child.getAttribute?.("value") === saved)) custom = saved;
     }
-    let item = [...popup.children].find(child => child.getAttribute?.("value") === value);
-    if (!item && CUSTOM_DROPDOWN_LABELS[name] && typeof document.createXULElement === "function") {
-      item = document.createXULElement("menuitem");
-      item.setAttribute("value", value);
-      item.setAttribute("label", CUSTOM_DROPDOWN_LABELS[name](value));
+    for (const item of [...popup.children]) {
+      if (owned.has(item) && item.getAttribute("value") !== custom) { item.remove(); owned.delete(item); }
+    }
+    if (custom !== null && typeof document.createXULElement === "function"
+      && ![...popup.children].some(child => owned.has(child))) {
+      const item = document.createXULElement("menuitem");
+      item.setAttribute("value", custom);
+      item.setAttribute("label", CUSTOM_DROPDOWN_LABELS[name](custom));
       popup.appendChild(item);
       owned.add(item);
     }
+    const item = [...popup.children].find(child => child.getAttribute?.("value") === value);
     if (!item) return;
     const label = item.getAttribute("label");
     if (menulist.getAttribute("value") !== value) menulist.setAttribute("value", value);
@@ -4626,6 +4691,8 @@ export function installSettingsRowsUi(host, preferences) {
     try { if (menulist.selectedItem !== item) menulist.selectedItem = item; } catch {}
   };
   const refresh = () => {
+    // Sine rebuilt the list: let go of choices left in the old, detached rows.
+    for (const item of owned) if (!item.isConnected) owned.delete(item);
     syncConditions();
     for (const name of DROPDOWN_SETTING_NAMES) syncDropdown(name);
   };
@@ -4646,6 +4713,11 @@ export function installSettingsRowsUi(host, preferences) {
     for (const unsubscribe of unsubscribes) unsubscribe();
     for (const item of owned) item.remove();
     owned.clear();
+    // Undo only our own inline display, and only where nobody changed it since.
+    for (const [row, [before, ours]] of shaded) {
+      if (row.style.display === ours) row.style.display = before;
+    }
+    shaded.clear();
   };
 }
 
@@ -4682,7 +4754,9 @@ export function installPresetColoursUi(host, preferences) {
   `;
   document.documentElement.appendChild(sheet);
   const prefs = host.Services?.prefs;
-  let row = null, records = [];
+  // `session` changes whenever the row is rebuilt or removed, so a colour picker
+  // that answers late can't write from a swatch that is gone.
+  let row = null, records = [], session = 0;
   const write = (index, color) => {
     const property = PREFERENCE_DEFINITIONS[`palette${index + 1}`].property;
     try {
@@ -4705,9 +4779,10 @@ export function installPresetColoursUi(host, preferences) {
   };
   const choose = (index, record) => {
     const initial = folderColorSwatches(preferences)[index][1];
-    const generation = ++record.generation;
+    const generation = ++record.generation, opened = session;
     const commit = value => {
-      if (!row?.isConnected || generation !== record.generation) return;
+      if (opened !== session || generation !== record.generation || !records.includes(record)
+        || !record.swatch.isConnected) return;
       record.generation++;
       const selected = normalizeFolderColor(value);
       if (selected && selected !== initial) write(index, selected);
@@ -4735,6 +4810,7 @@ export function installPresetColoursUi(host, preferences) {
     } catch {}
   };
   const build = anchor => {
+    session++;
     row = html("div");
     row.id = PRESET_COLOURS_ROW_ID;
     const label = html("div", "sineItemPreferenceLabel");
@@ -4767,6 +4843,8 @@ export function installPresetColoursUi(host, preferences) {
   const refresh = () => {
     const anchor = document.getElementById?.(PREFERENCE_DEFINITIONS.useSpaceColour.property.replaceAll(".", "-"));
     if (row && row.isConnected && row.previousElementSibling === anchor) return;
+    session++;
+    for (const record of records) record.generation++;
     row?.remove();
     row = null;
     records = [];
@@ -4786,6 +4864,7 @@ export function installPresetColoursUi(host, preferences) {
   return () => {
     observer.disconnect();
     for (const unsubscribe of unsubscribes) unsubscribe();
+    session++;
     for (const record of records) record.generation++;
     row?.remove();
     row = null;

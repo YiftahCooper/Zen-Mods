@@ -112,7 +112,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.middle-click-folder",
-    "label": "Middle-Click a Folder Name\nDeletes the folder and its tabs. Ctrl+Shift+T brings it back.",
+    "label": "Middle-Click a Folder Name\nDeletes the folder and its tabs. Reopen Closed Tab (Ctrl+Shift+T) can bring it back; the README says when it can't.",
     "defaultValue": "ask",
     "placeholder": false,
     "options": [
@@ -182,13 +182,14 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.drag-timing",
-    "label": "Drag Wait Times\nHow long you hold a dragged tab over a closed folder before it opens, and at a folder's bottom edge before the list of drop places shows.",
+    "label": "Drag Wait Times\nHow long you hold a dragged tab over a closed folder before it opens, and at a folder's bottom edge before the list of drop places shows. A folder opened this way closes that long after you move on.",
     "defaultValue": "normal",
     "placeholder": false,
     "options": [
       { "value": "short", "label": "Short (0.25 s)" },
       { "value": "normal", "label": "Normal (0.5 s)" },
-      { "value": "long", "label": "Long (1 s)" }
+      { "value": "long", "label": "Long (1 s)" },
+      { "value": "custom", "label": "Custom (Set in about:config)" }
     ]
   },
   {

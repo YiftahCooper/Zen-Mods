@@ -236,7 +236,7 @@ The Sine settings use these defaults:
 | Place New Subfolders | At the Bottom | **At the Top** or **At the Bottom**: where Zen's **New Subfolder…** inserts the subfolder. |
 | Place Moved Folders | At the Bottom | **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Dropping between items keeps your chosen position. |
 | **Dragging Tabs** | — | — |
-| Drag Wait Times | Normal (0.5 s) | **Short (0.25 s)**, **Normal (0.5 s)** or **Long (1 s)**: expand-on-hover 250/500/1000 ms, destination list 150/300/600 ms, re-collapse after leaving 250/500/1000 ms. Older values matching no preset become "custom", which keeps reading the three about:config prefs. Replaces three ms fields (0.3.35). |
+| Drag Wait Times | Normal (0.5 s) | **Short (0.25 s)**, **Normal (0.5 s)** or **Long (1 s)**: expand-on-hover 250/500/1000 ms, destination list 150/300/600 ms, re-collapse after leaving 250/500/1000 ms. **Custom (Set in about:config)** reads the three about:config prefs `drag-hover-delay-ms`, `drag-destination-delay-ms` and `drag-recollapse-delay-ms`; older values matching no preset migrate to it. Replaces three ms fields (0.3.35). |
 | Folder Colours in the Drop List | Enabled | Show each receiving folder's colour strip and icon. Off removes the strips and uses neutral icons; labels and hover delay stay the same. |
 | **Pinned URLs** | — | — |
 | Pinned URLs in Folders | Only Tabs You Pin | **Only Tabs You Pin** (separate URL pins; first activation asks for consent before converting unknown old folder tabs or turning off native startup reset), **New Tabs Are Pinned** (also pins genuinely new folder tabs) or **Every Tab (Zen's Own Behaviour)** (native; keeps saved choices and leaves the startup-reset preference as it is). Replaces two checkboxes (0.3.35). |
@@ -259,27 +259,53 @@ stored as strings to keep decimals. The BZF dialog is centred, capped at 54rem a
 wraps within small windows; other mods keep their own settings layout.
 
 **0.3.35 settings migration.** Several settings were merged into one control each.
-`migrateLegacySettings` runs once per profile (marker
-`better-zen-folders.settings-version` = 2) in whichever runs first, a browser window
-or the settings page, before preferences are read. Sine writes a dropdown's default
-on the user branch when it builds the settings page, so every decision is made from
-the legacy prefs only, never from whether the new pref has a user value. A merged
-pref is written only when at least one of its legacy prefs has a user value. Legacy
-prefs are left in place (so 0.3.34 still finds them). Mapping:
-`sticky-tabs-enabled` + `sticky-folders-enabled` → `sticky` (all/tabs/folders/off);
-`middle-click-delete` + `middle-click-delete-confirm` → `middle-click-folder`
-(off when delete is off, else ask/delete); `double-click-rename` +
-`folder-title-click-delay-ms` → `rename-on-double-click` ("off" or the ms);
-`folder-url-pins-enabled` + `pin-new-folder-tab-urls` → `folder-url-pins`
-(off/new/chosen); the three drag ms prefs → `drag-timing` (the matching preset, else
-"custom", which keeps reading them). When `custom-palette-enabled` was not on, the
-palette prefs are cleared (their colours were not in use) and any non-default ones
-are kept in `better-zen-folders.palette-backup.v1` as JSON.
+`migrateLegacySettings` runs in whichever comes first, a browser window or the
+settings page, before preferences are read.
+- **Old prefs are only read, never changed**, so 0.3.33/0.3.34 still find them after a
+  downgrade. That is why the preset colours moved from `palette-N` to
+  `preset-colour-N`.
+- **Decisions come from the legacy prefs only.** Sine writes a dropdown's default on
+  the user branch when it builds the settings page, so whether the new pref has a
+  user value proves nothing.
+- **Each legacy pref is read exactly as 0.3.33 read it:** a wrong type, or a value its
+  validation rejected (such as a text `"425"` in an integer timer pref), counts as its
+  default.
+- **Each group stores a fingerprint of the values it read** in
+  `better-zen-folders.settings-migrated-from` (JSON, one entry per group). It stores
+  the fingerprint only after that group's writes succeed, so a failed write is retried
+  at the next start. When the legacy values later differ from the fingerprint (edited
+  in an older version after a downgrade, or in about:config), the group is migrated
+  again. On a group's first migration with no legacy user value, the new pref is left
+  alone.
+- `better-zen-folders.settings-version` = 2 is set once every group succeeded. It is
+  informational; the fingerprints decide.
+
+Mapping:
+- `sticky-tabs-enabled` + `sticky-folders-enabled` → `sticky` (all/tabs/folders/off).
+- `middle-click-delete` + `middle-click-delete-confirm` → `middle-click-folder` (off
+  when delete is off, else ask/delete).
+- `double-click-rename` + `folder-title-click-delay-ms` → `rename-on-double-click`
+  ("off" or the ms).
+- `folder-url-pins-enabled` + `pin-new-folder-tab-urls` → `folder-url-pins`
+  (off/new/chosen).
+- The three drag ms prefs → `drag-timing`: the matching preset, else "custom", which
+  keeps reading them. Editing them in about:config therefore re-runs this group at the
+  next start.
+- `custom-palette-enabled` + `palette-N` → `preset-colour-N`: the non-default valid
+  colours when customising was on; otherwise all cleared, since those colours were not
+  in use.
+
+Known limit: a group that is migrated again overwrites a choice made in 0.3.35 for that
+same setting.
 
 The settings page also applies the `conditions` of Sticky Marker, Time to Undo
 Removing Sticky, Time to Undo Unpinning and Outline-Free Icon Size when the rows
 first appear (Sine evaluates them before appending the row), and adds a "(Custom)"
-choice to a dropdown whose saved value matches none of its options.
+choice to a dropdown whose saved value matches none of its options. That value is
+remembered in `better-zen-folders.custom-choices` (JSON), so the choice stays in the
+list after a preset is picked and selecting it writes the number back. On unload the
+page drops only the inline `display` it set, and only where nothing else changed it
+since.
 
 To change a preset colour, click its swatch in **Folder Colours → Preset Colours**
 and pick a colour with the system picker (without one, type a code such as

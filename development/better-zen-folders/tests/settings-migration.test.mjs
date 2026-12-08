@@ -1,14 +1,17 @@
 // 0.3.35 merged several settings into one control each. These tests check that the
-// one-time migration keeps every user's choice, decides only from the old settings
-// (Sine writes a dropdown's default as a user value when it builds the settings
-// page, so the new setting having a value proves nothing), and runs once.
+// migration keeps every user's choice, decides only from the old settings (Sine
+// writes a dropdown's default as a user value when it builds the settings page, so
+// the new setting having a value proves nothing), reads each old setting exactly as
+// 0.3.33 did, never changes the old settings, retries a group whose write failed,
+// and carries old settings over again when they change (an edit made in 0.3.33
+// after a downgrade).
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
 import {
   BetterZenFoldersPreferences,
-  PALETTE_BACKUP_PREF,
+  SETTINGS_MIGRATED_FROM_PREF,
   SETTINGS_VERSION,
   SETTINGS_VERSION_PREF,
   createBrowserPreferenceAdapters,
@@ -51,10 +54,10 @@ function migrate(legacy, {sineFirst = false} = {}) {
   return {fixture, result, preferences: started(fixture)};
 }
 
-test("a new profile gets no merged values written, only the migration marker", () => {
+test("a new profile gets no merged values written, only the migration record", () => {
   const {fixture, result, preferences} = migrate({});
   assert.deepEqual(result.migrated, []);
-  assert.deepEqual(fixture.writes.map(w => w.property), [SETTINGS_VERSION_PREF]);
+  assert.deepEqual(fixture.writes.map(w => w.property), [SETTINGS_MIGRATED_FROM_PREF, SETTINGS_VERSION_PREF]);
   assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
   assert.equal(preferences.get("sticky"), "all");
   assert.equal(preferences.get("middleClickFolder"), "ask");
@@ -116,14 +119,81 @@ test("Sine's settings page built before the migration cannot turn a user's old c
   assert.equal(preferences.get("dragTiming"), "long");
 });
 
-test("the migration runs once: a choice made afterwards is never replaced from the old settings", () => {
+test("a choice made afterwards is kept while the old settings stay as they were", () => {
   const {fixture, preferences} = migrate({"sticky-tabs-enabled": false});
   assert.equal(preferences.get("sticky"), "folders");
   fixture.set(P("sticky"), "all");
-  assert.deepEqual(migrateLegacySettings(fixture.host.Services.prefs), {migrated: [], skipped: true});
+  assert.deepEqual(migrateLegacySettings(fixture.host.Services.prefs), {migrated: [], failed: [], skipped: true});
   assert.equal(fixture.get(P("sticky")), "all");
-  // The old settings are left in place, so going back to 0.3.34 keeps them.
-  assert.equal(fixture.get(P("sticky-tabs-enabled")), false);
+});
+
+test("the old settings are never written, so an older version finds them unchanged", () => {
+  const legacy = {"sticky-tabs-enabled": false, "middle-click-delete-confirm": false, "double-click-rename": true,
+    "folder-title-click-delay-ms": 450, "pin-new-folder-tab-urls": true, "drag-hover-delay-ms": 800,
+    "custom-palette-enabled": true, "palette-1": "#123456", "palette-2": "#ef8f4b"};
+  const {fixture} = migrate(legacy, {sineFirst: true});
+  for (const [name, value] of Object.entries(legacy)) assert.equal(fixture.get(P(name)), value, name);
+  const touched = [...fixture.writes.map(w => w.property), ...fixture.clears];
+  for (const name of Object.keys(legacy)) assert.ok(!touched.includes(P(name)), name);
+});
+
+test("old settings changed after the migration (in 0.3.33, after a downgrade) carry over again", () => {
+  const {fixture} = migrate({"custom-palette-enabled": true, "palette-1": "#123456", "sticky-tabs-enabled": false});
+  const prefs = fixture.host.Services.prefs;
+  assert.equal(fixture.get(P("preset-colour-1")), "#123456");
+  // Back in 0.3.35, unchanged old settings leave new choices alone.
+  fixture.set(P("preset-colour-1"), "#222222");
+  migrateLegacySettings(prefs);
+  assert.equal(fixture.get(P("preset-colour-1")), "#222222");
+  // Downgrade, edit a swatch and a checkbox there, upgrade again.
+  fixture.set(P("palette-1"), "#333333");
+  fixture.set(P("sticky-folders-enabled"), false);
+  const result = migrateLegacySettings(prefs);
+  assert.equal(fixture.get(P("preset-colour-1")), "#333333");
+  assert.equal(fixture.get(P("sticky")), "off");
+  assert.deepEqual(result.failed, []);
+  // Only the groups whose old settings changed were written.
+  assert.deepEqual(result.migrated.map(([name]) => name).sort(),
+    ["preset-colour-1", ..."2345678".split("").map(n => `preset-colour-${n}`), "sticky"].sort());
+});
+
+test("a failed write leaves that group to be retried, and the migration unfinished", () => {
+  const fixture = makePreferenceFixture();
+  fixture.set(P("sticky-tabs-enabled"), false);
+  fixture.set(P("middle-click-delete"), false);
+  const prefs = fixture.host.Services.prefs;
+  const setStringPref = prefs.setStringPref;
+  prefs.setStringPref = (name, value) => {
+    if (name === P("sticky")) throw new Error("locked");
+    return setStringPref(name, value);
+  };
+  const first = migrateLegacySettings(prefs);
+  assert.deepEqual(first.failed, ["sticky"]);
+  assert.equal(fixture.get(P("middle-click-folder")), "off");
+  assert.equal(fixture.get(SETTINGS_VERSION_PREF), undefined);
+  assert.ok(!("sticky" in JSON.parse(fixture.get(SETTINGS_MIGRATED_FROM_PREF))));
+  prefs.setStringPref = setStringPref;
+  const second = migrateLegacySettings(prefs);
+  assert.deepEqual(second.failed, []);
+  assert.deepEqual(second.migrated, [["sticky", "folders"]]);
+  assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
+});
+
+test("a colour write that fails leaves the colours to be retried", () => {
+  const fixture = makePreferenceFixture();
+  fixture.set(P("custom-palette-enabled"), true);
+  fixture.set(P("palette-3"), "#010203");
+  const prefs = fixture.host.Services.prefs;
+  const setStringPref = prefs.setStringPref;
+  prefs.setStringPref = (name, value) => {
+    if (name === P("preset-colour-3")) throw new Error("locked");
+    return setStringPref(name, value);
+  };
+  assert.deepEqual(migrateLegacySettings(prefs).failed, ["preset-colours"]);
+  prefs.setStringPref = setStringPref;
+  migrateLegacySettings(prefs);
+  assert.equal(fixture.get(P("preset-colour-3")), "#010203");
+  assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
 });
 
 test("old settings of the wrong type fall back to their defaults", () => {
@@ -133,6 +203,21 @@ test("old settings of the wrong type fall back to their defaults", () => {
   assert.equal(preferences.get("middleClickFolder"), "ask");
   assert.equal(preferences.get("renameOnDoubleClick"), "300");
   assert.equal(preferences.get("dragTiming"), "normal");
+});
+
+test("timer settings saved as text count as their default, as they did in 0.3.33", () => {
+  // 0.3.33 replaced a text value in an integer timer setting with the default.
+  const {preferences} = migrate({"folder-title-click-delay-ms": "425", "drag-hover-delay-ms": "800",
+    "drag-destination-delay-ms": "150", "drag-recollapse-delay-ms": 1.5});
+  assert.equal(preferences.get("renameOnDoubleClick"), "300");
+  assert.equal(preferences.get("dragTiming"), "normal");
+  assert.equal(preferences.get("dragHoverDelayMs"), 500);
+  // A text value next to a real custom one: the label says Custom and the
+  // run-time value is what Custom reads.
+  const mixed = migrate({"drag-hover-delay-ms": "800", "drag-destination-delay-ms": 0}).preferences;
+  assert.equal(mixed.get("dragTiming"), "custom");
+  assert.equal(mixed.get("dragHoverDelayMs"), 500);
+  assert.equal(mixed.get("dragDestinationDelayMs"), 0);
 });
 
 test("a merged dropdown with the wrong type is replaced, not left broken", () => {
@@ -145,28 +230,29 @@ test("a merged dropdown with the wrong type is replaced, not left broken", () =>
 
 test("customised preset colours stay in use", () => {
   const {fixture, preferences} = migrate({"custom-palette-enabled": true, "palette-1": "#123456", "palette-6": "#abcdef"});
-  assert.equal(fixture.get(P("palette-1")), "#123456");
-  assert.equal(fixture.get(PALETTE_BACKUP_PREF), undefined);
+  assert.equal(fixture.get(P("preset-colour-1")), "#123456");
+  assert.equal(fixture.get(P("preset-colour-6")), "#abcdef");
+  assert.equal(fixture.get(P("preset-colour-2")), undefined);
   const swatches = folderColorSwatches(preferences);
   assert.deepEqual(swatches[0], ["Swatch 1", "#123456"]);
   assert.deepEqual(swatches[1], ["Orange", "#ef8f4b"]);
   assert.deepEqual(swatches[5], ["Swatch 6", "#abcdef"]);
 });
 
-test("colours saved while customising was off stay unused, and are kept aside in about:config", () => {
+test("colours saved while customising was off stay unused, and stay in the old settings", () => {
   const {fixture, preferences} = migrate({"custom-palette-enabled": false, "palette-2": "#00ff00", "palette-3": "#e3bd41"});
-  assert.equal(fixture.get(P("palette-2")), undefined);
-  assert.equal(fixture.get(P("palette-3")), undefined);
-  assert.deepEqual(JSON.parse(fixture.get(PALETTE_BACKUP_PREF)), {"palette-2": "#00ff00"});
+  assert.equal(fixture.get(P("preset-colour-2")), undefined);
+  assert.equal(fixture.get(P("palette-2")), "#00ff00");
   assert.deepEqual(folderColorSwatches(preferences).map(([, colour]) => colour),
     ["#e76565", "#ef8f4b", "#e3bd41", "#51c67c", "#3ebcd2", "#5f95eb", "#9b79ea", "#e46da9"]);
 });
 
-test("palette defaults Sine wrote for an older settings page are cleared without a backup", () => {
-  const colours = ["#e76565", "#ef8f4b", "#e3bd41", "#51c67c", "#3ebcd2", "#5f95eb", "#9b79ea", "#e46da9"];
-  const {fixture} = migrate(Object.fromEntries(colours.map((c, i) => [`palette-${i + 1}`, c])));
-  for (let i = 1; i <= 8; i++) assert.equal(fixture.get(P(`palette-${i}`)), undefined);
-  assert.equal(fixture.get(PALETTE_BACKUP_PREF), undefined);
+test("invalid old swatches count as their default colour, as they did in 0.3.33", () => {
+  const {fixture} = migrate({"custom-palette-enabled": true, "palette-1": "url(private)", "palette-2": 7,
+    "palette-3": "  #ABCDEF  "});
+  assert.equal(fixture.get(P("preset-colour-1")), undefined);
+  assert.equal(fixture.get(P("preset-colour-2")), undefined);
+  assert.equal(fixture.get(P("preset-colour-3")), "#abcdef");
 });
 
 test("merged settings notify the names the managers read, and only when those change", () => {

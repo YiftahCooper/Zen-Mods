@@ -12,9 +12,19 @@ testing. Publication, source checks, native checks and user acceptance are disti
   Colours drawn as clickable swatches (`installPresetColoursUi`) instead of a
   switch plus eight text rows. Record Drag Diagnostics left the window; it is the
   about:config pref `better-zen-folders.drag-diagnostics-enabled`.
-- **One-time migration** (`migrateLegacySettings`, reference-guide.md) decides
-  from the old prefs only, because Sine writes dropdown defaults when it builds the
-  settings page. Native check: `tools/settings_native.py migrate`.
+- **Migration** (`migrateLegacySettings`, reference-guide.md) decides from the
+  old prefs only, because Sine writes dropdown defaults when it builds the
+  settings page. It never writes the old prefs (the preset colours moved to
+  `preset-colour-N`), reads each one exactly as 0.3.33 did, and keeps a
+  per-group fingerprint: a failed write is retried and old prefs changed after a
+  downgrade carry over again. Native checks: `tools/settings_native.py migrate
+  downgrade failwrite`.
+- **Custom choices stay offered** after a preset is picked (remembered in
+  `better-zen-folders.custom-choices`); Drag Wait Times has a fixed Custom choice.
+  Native check: `tools/settings_native.py dropdowns unload`.
+- Review fixes (Codex review of `d1347d3..dd17d96`): the above, a late
+  colour-picker answer from a rebuilt row is dropped, unload restores only the
+  row display it set, and `development/tools/zenshot.py` holds a per-display lock.
 - **Conditions on first open**: Sine evaluates `conditions` before it appends a
   row, so the mod applies them itself (`installSettingsRowsUi`).
 - **Ionicons in Move to Folder** get the same frozen paint as Lucide. On Zen
