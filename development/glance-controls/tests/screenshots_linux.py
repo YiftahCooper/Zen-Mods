@@ -8,8 +8,8 @@ The default output folder is glance-controls/screenshots/. Writes, at double res
 - follow-sidebar.png: Follow the Sidebar with the tab sidebar on the right.
 - large-narrow.png: size 2.5 in a 900 px wide window: the column moves in over the
   Glance's edge instead of reaching over the tab sidebar.
-- settings.png: the mod's settings in Sine, with the order arrows, as a new install shows
-  them (Button Side: Follow the Sidebar), with Glance Bubbles installed so its Minimise row
+- settings.png: the mod's settings in Sine, with the Height and Size sliders, the drawing
+  and the order arrows, as a new install shows them (Side: Follow the Sidebar), with Glance Bubbles installed so its Minimise row
   shows.
 Needs development/tools/zenshot.py and its Xvfb. ZENSHOT_DISPLAY picks the private
 screen (default 127.0.0.1:93). Glance Bubbles is installed too, for the settings picture;

@@ -11,6 +11,8 @@ icons, like real sites. Saves double-resolution PNGs to glance-bubbles/screensho
 - minimise-button.png: an open Glance (its right part) with its button column;
   Minimise is the bottom button.
 - bubble-close.png: a bubble under the pointer, showing its ×.
+- size-28.png, size-44.png, size-80.png: the same two bubbles at the smallest, default and
+  largest Bubble Size, at one crop.
 - right-click-menu.png: a bubble with its right-click menu open.
 - settings.png: the mod's settings in Sine (size slider and preview).
 
@@ -193,12 +195,13 @@ def main():
             # The tab sidebar (below the address field, which shows the test server) and the page.
             grab('bubbles', (0, r['urlBottom'] + 6, W, 240))
 
+
             # The × under the pointer, with some page on the side away from the edge.
             b0 = r['rects'][0]
             pointer(b0['x'] + b0['w'] / 2, b0['y'] + b0['h'] / 2)
             time.sleep(0.15)   # before the title tooltip covers the bubble below
             on_left = b0['x'] < W / 2
-            grab('bubble-close', (b0['x'] - 32 if on_left else b0['x'] + b0['w'] + 32 - 200, b0['y'] - 60, 200, 170))
+            grab('bubble-close', (b0['x'] - 32 if on_left else b0['x'] + b0['w'] + 32 - 200, b0['y'] - 60, 200, 194))
             pointer(400, H - 60)
             time.sleep(0.3)
 
@@ -219,6 +222,18 @@ def main():
             bottom = max(mr['y'] + mr['h'], br['y'] + br['h']) + 24
             grab('right-click-menu', (left, top, right - left, bottom - top))
             js('document.getElementById("glance-bubbles-menu")?.hidePopup(); await sleep(300); return true;')
+
+            # The same two bubbles at the smallest, default and largest Bubble Size, at one
+            # crop (the window now fills the screen): from the page's left edge to just before its text (200 px in), tall enough
+            # for both bubbles at 80 px. Smallest first: a larger size spaces them out.
+            for v in (28, 44, 80):
+                b = js('''Services.prefs.setIntPref('glance.bubbles.bubble-size', arguments[0]); await sleep(900);
+                    return T.bubbles().map(T.rect);''', v)
+                if v == 28:
+                    left = b[0]['x'] - 10
+                    crop = (left, b[0]['y'] - 24, 186, 2 * 80 + 14 + 48)
+                grab(f'size-{v}', crop)
+            js('''Services.prefs.setIntPref('glance.bubbles.bubble-size', 44); await sleep(900); return true;''')
 
             # Sine's settings for the mod: the size slider and its preview.
             d = js('''const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;

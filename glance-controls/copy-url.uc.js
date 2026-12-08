@@ -1,4 +1,4 @@
-// Glance Controls 0.5.0: Copy URL button; measured centring of the Glance buttons, and keeping
+// Glance Controls 0.6.0: Copy URL button; measured centring of the Glance buttons, and keeping
 // large buttons inside the window.
 (() => {
   // Sine can load a script twice in one window and keeps only the last unload callback

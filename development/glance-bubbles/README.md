@@ -121,7 +121,8 @@ runs its own local test pages, then four browser sessions: the main checks, a re
 by quitting, a restart by closing the window, and the mod next to Glance Controls. It
 passed 47 of 47 on 2026-12-04 (Zen 1.25b, Linux), 50 of 50 on 2026-12-07 (Zen
 1.25.1b, with the split view checks of 0.1.10 and the refused-hide check of 0.1.11), and
-60 of 60 with 0.1.12 (Round 2, after its review), and 62 of 62 with 0.1.13 (Round 3, after its review).
+60 of 60 with 0.1.12 (Round 2, after its review), 62 of 62 with 0.1.13 (Round 3, after its review),
+and 63 of 63 with 0.1.14 (Round 4).
 
 What it checks: the stylesheet applies; the bubble is round; Minimise animates the
 Glance into the exact spot where its bubble appears and leaves the page behind fully
@@ -259,6 +260,129 @@ window (both mods load, no errors).
   buttons on the right (Zen's default with the sidebar on the left, or Glance Controls set
   to right) a bubble at the right edge can cover them in narrower windows (seen at 900
   and 1000 px wide, not at 1280 px).
+
+## Round 4 (2026-12-08), in 0.1.14: settings and README
+
+- **Settings wording.** Labels are short and in Title Case; a second line (after `\n`, which
+  Sine shows under the label) says what the setting does or what Off does, in sentence
+  case. Animations now comes before Pulse, and Pulse shows only while Animations is on
+  (`conditions`), because the pulse is an animation. Sine applies `conditions` only when a
+  preference changes, not when it first draws the settings (checked on Zen 1.25.1b: with
+  Animations already off, Pulse showed), so the settings script also hides Pulse when it
+  starts while Animations is off. Preference names and values are
+  unchanged, so nothing migrates.
+- **Bubble Size stays a slider** (28 to 80, step 2) with the size and "(default)" beside
+  it. Size is a continuous visual choice, and a live preview at the real size answers it
+  better than a number field or a menu of sizes.
+- **The preview is now exact.** Measured against a real bubble on 0.1.13, it was wrong in
+  three ways, all fixed in `glance-bubbles-settings.uc.js`:
+  - *Colours.* The ring and icon used `--toolbox-textcolor`, which `about:preferences`
+    doesn't define, so they fell back to black or white. The script now copies the bubble's
+    colours (`--zen-dialog-background`, `--toolbox-textcolor` and the others in `COLOURS`)
+    from the browser window's root, and copies them again when Zen's theme changes.
+  - *Zoom.* The settings page's zoom scaled the preview but not the real bubbles (48 px
+    for a 44 px bubble at 110%). The samples get CSS `zoom` = browser window
+    `devicePixelRatio` / settings page `devicePixelRatio`, updated on `resize`.
+  - *Half pixels.* The preview could sit half a pixel off the device grid and blur its
+    edges. Each sample is nudged to whole screen pixels with `left`/`top` (position:
+    relative). A `translate` nudge does not work: WebRender snaps the layout box first and
+    then applies the transform.
+  The two halves are labelled "Light page" and "Dark page", since a bubble sits on the page.
+- **Review fixes (Codex, 2026-12-08), before release:**
+  - *Stale preview.* It redrew only when the settings page itself resized. It now also
+    follows the browser window: its `resize`, a change of its screen's scale (a
+    `(resolution: Ndppx)` media query, re-armed after each change), `zen.view.window.scheme`,
+    and a MutationObserver on the browser window's root (`style` and Zen's theme attributes
+    only), because a Space's theme sets `--toolbox-textcolor` and `--toolbar-color-scheme`
+    on the root's style (`ZenGradientGenerator.mjs`) without any light/dark media change.
+    Redraws are coalesced to one per frame, attached only while the preview exists, and
+    removed on unload or when that window closes.
+  - *Colour scheme.* `--zen-dialog-background` is a `light-dark()`; the preview now takes
+    the computed `color-scheme` of the bubbles' layer (`#glance-bubbles-layer`, else the
+    content area) and reads the colours there, so a Space that darkens the toolbar in light
+    Zen gives the same bubble.
+  - *Saved odd sizes.* The slider steps by 2; a saved 45 (typed without the script, or set
+    in about:config) used to be redrawn as the slider's 44 or 46. The preview and the value
+    now show the saved size, and nothing is written until the slider moves.
+  - *Clipping at low zoom.* The box was 120 CSS px, 60 screen px at 50% zoom, under an 80 px
+    bubble. Its height is now `calc(80px * zoom + 40px)`.
+  - *Failures.* The slider writes the size before drawing; drawing errors hide the preview
+    and are logged; if adding the slider fails part way, Sine's box and label come back.
+- **`tests/settings.test.mjs`** (jsdom; uses Glance Controls' jsdom install, see that
+  folder's README): the saved odd size, the box height, colours and scheme following a
+  Space's theme, the three failure paths, loading twice and unloading, and the Pulse
+  condition. 8 tests (16 after the lifecycle rework below); all 8 fail on the reviewed script (the last two only because it
+  called `matchMedia` unguarded, which jsdom lacks).
+- **`tools/preview_check.py`** (needs numpy, so `python3 development/glance-bubbles/tools/preview_check.py`)
+  grabs a real bubble and the preview at sizes 28, 44 and 80, in light and dark Zen, over a
+  light and a dark page, and compares them inside the circle; then a saved 45; then a
+  Space's text colour and a Space's dark toolbar applied to the browser window's root while
+  the settings stay open (the size is set first, so the theme is the only change); then the
+  settings page at 50%, 90%, 110% and 133% zoom with sizes 80 and 44 (size on screen, and the
+  bubble wholly inside its box). On 2026-12-08 (Zen 1.25.1b) all 25 passed: worst pixel
+  6 of 765 (sum of R, G, B). The reviewed script failed the four new cases (46 px for 45,
+  stale colours twice, clipped at 50%). On 0.1.13 the worst pixel was up to 576. Crops
+  round half up: Python's `round()` rounds half to even, which put two crops of an odd-size
+  bubble a pixel apart.
+- **README** rewritten in the collection's new outline (Features, then Settings, Limits,
+  Install). `tools/readme_screenshots.py` now also writes `size-28.png`, `size-44.png` and
+  `size-80.png` (the same bubbles at each size), and crops `bubble-close.png` 24 px taller so
+  the lower bubble's arc is not cut.
+- Native suite: 63 of 63 (new: Pulse hidden while Animations is off, from the first time
+  the settings show). Unit tests: 8 of 8.
+- **Lifecycle rework (Codex re-check, 2026-12-08), before release.** Codex found that the
+  scheme observer queued a frame that teardown never cancelled: a theme change followed by
+  a second load left two browser-window observers, and one stayed after Sine's unload. The
+  preview's watchers are now one *session* (`createSession`, the same pattern as Glance
+  Controls' settings script):
+  - It runs only while the settings dialog is open with a preview in it (a
+    MutationObserver on the dialog's `open` attribute). Opening draws from scratch.
+  - One teardown (`stop()`) cancels the queued frame, the snap frame and the window-switch
+    timer, and removes every listener and observer; a generation number makes anything
+    queued before a stop or a restart do nothing. Loading twice, Sine's unload, the
+    settings page closing and the browser window closing all go through it.
+  - The browser window closing: the session starts again on another open browser window,
+    or hides the preview if there is none (the user README now says so).
+  - Cheap redraws: colours, scheme, zoom and size read from the browser window are compared
+    with the last ones; nothing is redrawn when they match.
+  - Zen's light or dark is applied a frame after its setting changes, so the setting's own
+    redraw sees the old scheme, and the browser window's `prefers-color-scheme` query does
+    not change (checked natively on 1.25.1b, which is how the first run of this rework
+    failed three preview cases). The settings page's query does change; the session
+    listens there.
+  - `tests/settings.test.mjs`: 16 tests. Seven of the eight new ones (closed dialog,
+    reopening, loading twice after a theme change, unload with a redraw queued, window
+    closing with and without another, no work when unchanged) fail on the reviewed script;
+    the eighth (the page's light/dark change) passes there and guards the regression this
+    rework first had. Native: `preview_check.py` 25 of 25 (worst pixel 6), suite 63 of 63.
+- **One rule for the session (Codex re-check of 0e19478, 2026-12-08), before release.** The
+  same rule and code as Glance Controls' settings script: a session is alive only while
+  the dialog is in the page, open, and its browser window not closed; every callback
+  checks that first and stops the session there and then.
+  - *Sine takes the open dialog away* (rebuilding its list empties `#sineModsList`, and
+    the dialog leaves still marked `open`): `watchDialog` watches the `open` attribute and
+    each ancestor's child list, so the session stops on the next microtask and this copy
+    lets go of that row's slider and preview. Before, the browser observers stayed until
+    a later resize.
+  - *Browser window closing:* stopped in the unload event itself, not on a timer; a window
+    that reports `closed` is never read.
+  - *Copies:* an owner token, this copy's own list of rows, its own style element; its
+    teardown runs once and removes only those (an older copy's late unload callback used
+    to remove the newer copy's slider).
+  - `tests/settings.test.mjs`: 20 tests; all four new ones fail on 0e19478.
+    `preview_check.py` now ends with Sine rebuilding its list with the settings open
+    (counted through `MutationObserver`'s prototype): 26 of 26, and 0e19478 fails that one
+    (`afterRebuild: 1`). Native suite 63 of 63.
+- **Re-check of 90ab6c0 (Codex, 2026-12-08), before release.** *Pulse stayed hidden after
+  unload* (older than this round): with Animations off, the script set the Pulse row's
+  inline `display: none`, and unloading left it hidden until Sine rebuilt the row. The
+  row's inline style is now left to Sine: the script marks the row
+  (`data-glance-bubbles-condition`, with this copy's id) and its stylesheet hides a
+  marked row. Sine's own inline `flex` or `none`, set whenever Animations changes, wins
+  over that rule; unloading removes the marker (only this copy's) and the stylesheet, and
+  the row shows whatever Sine last gave it. `tests/settings.test.mjs`: 22 tests; both new
+  ones fail on 90ab6c0. `preview_check.py` 26 of 26; native suite 63 of 63 (its Pulse
+  check measures the row's height).
 
 ## Round 3 (2026-12-07), in 0.1.13
 

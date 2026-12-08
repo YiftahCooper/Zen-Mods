@@ -2,7 +2,7 @@
   {
     "type": "dropdown",
     "property": "glance.position.side",
-    "label": "Button Side",
+    "label": "Side\nFollow the Sidebar: the same side as your tabs.",
     "defaultValue": "follow",
     "placeholder": false,
     "options": [
@@ -14,22 +14,22 @@
   {
     "type": "checkbox",
     "property": "glance.position.follow-sidebar",
-    "label": "Follow the Sidebar (Setting From Version 0.4.7; Overrides Button Side)",
+    "label": "Follow the Sidebar (Old Setting)\nFrom version 0.4.7. While it's ticked, the buttons follow the sidebar whatever Side says. Untick it to use Side.",
     "defaultValue": false,
     "conditions": [{ "if": { "property": "glance.position.follow-sidebar", "value": true } }]
   },
   {
     "type": "string",
     "property": "glance.position.percent",
-    "label": "Vertical Position (%) — 0 Top, 50 Centre, 100 Bottom",
-    "placeholder": "Any number from 0 to 100, e.g. 37.5",
+    "label": "Height\nWhere the buttons sit along the Glance: 0 is the top, 50 the middle, 100 the bottom.",
+    "placeholder": "0 to 100",
     "defaultValue": "0"
   },
   {
     "type": "string",
     "property": "glance.position.scale",
-    "label": "Button Size Multiplier",
-    "placeholder": "1.0 normal, 0.7 smaller, 1.2 larger (0.25–3)",
+    "label": "Size\n1 is Zen's size, 0.7 smaller, 1.5 larger. From 0.25 to 3.",
+    "placeholder": "1.0",
     "defaultValue": "1.0"
   },
   {
@@ -58,7 +58,7 @@
   {
     "type": "checkbox",
     "property": "glance.position.show.copy",
-    "label": "Copy URL",
+    "label": "Copy URL\nCopies the address of the page in the Glance.",
     "defaultValue": true
   },
   {
