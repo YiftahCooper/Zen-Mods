@@ -1,11 +1,11 @@
 /** Live inventory only. Labels and node references must never enter persistent state. */
 export const ROOTS = Object.freeze([
- {id:'contentAreaContextMenu',label:'Page menu'},
- {id:'tabContextMenu',label:'Tab menu'},
- {id:'placesContext',label:'Bookmarks menu'},
- {id:'zenFolderActions',label:'Folder menu'},
- {id:'zenWorkspaceMoreActions',label:'Space menu'},
- {id:'toolbar-context-menu',label:'Toolbar menu'},
+ {id:'contentAreaContextMenu',label:'Page Menu'},
+ {id:'tabContextMenu',label:'Tab Menu'},
+ {id:'placesContext',label:'Bookmarks Menu'},
+ {id:'zenFolderActions',label:'Folder Menu'},
+ {id:'zenWorkspaceMoreActions',label:'Space Menu'},
+ {id:'toolbar-context-menu',label:'Toolbar Menu'},
 ]);
 export const isHidden = node => Boolean(node && ((node.hasAttribute('hidden') ? node.getAttribute('hidden') !== 'false' : node.hidden === true) || node.getAttribute('collapsed') === 'true'));
 const owned = node => node.closest?.('[data-cme-owned]');

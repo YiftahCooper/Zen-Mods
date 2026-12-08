@@ -1,4 +1,4 @@
-"""Context Menu Editor 0.2.12 checks in a disposable Zen on a private Xvfb screen.
+"""Context Menu Editor 0.2.13 checks in a disposable Zen on a private Xvfb screen.
 
 Two checks, each in a fresh disposable profile (never the everyday one):
 
@@ -482,7 +482,7 @@ def tidy(out, mod, base, check):
               w.gBrowser.selectedTab = t; await sleep(2500); window.focus(); await sleep(500); return 1;''', base)
         two = js(EDITOR + 'await openTidy(); const state = tidyState(); ed().querySelector("[data-cme-tidy-cancel]")?.click(); await sleep(300); return state;')
         check('second window not opened yet: the Tab menu is "not sure" and not offered',
-              'Tab menu: Open this menu once in every Zen window' in two['text'] and not any(b[0] == 'tabContextMenu' for b in two['boxes']), two)
+              'Tab Menu: Open this menu once in every Zen window' in two['text'] and not any(b[0] == 'tabContextMenu' for b in two['boxes']), two)
         open_tab_menu_in(js, "[...Services.wm.getEnumerator('navigator:browser')].find(w => w !== window)")
         missing = js('''const saved = JSON.parse(Services.prefs.getStringPref(arguments[0])).roots.tabContextMenu;
             const w = [...Services.wm.getEnumerator('navigator:browser')].find(w => w !== window);
@@ -495,9 +495,9 @@ def tidy(out, mod, base, check):
         # disposable second window Firefox does not build the Share submenu for the
         # probe's synthetic right-click, so it reports that row missing.)
         check('after the second window opened it, Tidy judges that opening instead of waiting for it',
-              'Tab menu: Open this menu once in every Zen window' not in two_opened['text'] and
+              'Tab Menu: Open this menu once in every Zen window' not in two_opened['text'] and
               (['tabContextMenu', False] in two_opened['boxes'] or
-               ('Tab menu: Some of its saved rows are not in the menu now' in two_opened['text'] and any(missing))),
+               ('Tab Menu: Some of its saved rows are not in the menu now' in two_opened['text'] and any(missing))),
               {'boxes': two_opened['boxes'], 'missingRows': missing})
         js('''const w = [...Services.wm.getEnumerator('navigator:browser')].find(w => w !== window); w.close(); await sleep(1500);
               window.focus(); await sleep(500); return 1;''')
@@ -507,10 +507,10 @@ def tidy(out, mod, base, check):
         s.grab(out / 'r2-9-tidy-list.png', crop=pad(box))
         listed = js(EDITOR + 'return {...tidyState(), saved: Services.prefs.getStringPref(arguments[0])};', SETTINGS)
         check('Codex finding 1: nothing is ticked, and Reset is off until a menu is ticked',
-              listed['boxes'] == [['tabContextMenu', False]] and listed['confirmDisabled'] is True and listed['confirm'] == 'Reset 0 menus', listed['boxes'])
+              listed['boxes'] == [['tabContextMenu', False]] and listed['confirmDisabled'] is True and listed['confirm'] == 'Reset 0 Menus', listed['boxes'])
         check('the Tab menu is offered under "Reset only if you never moved their rows", naming Duplicate Tab',
               'Reset only if you never moved their rows' in listed['text'] and 'Duplicate Tab' in listed['text'])
-        check('the Page menu is kept for its renamed row', 'Page menu: renamed rows.' in listed['text'] or 'Page: renamed rows.' in listed['text'], listed['text'])
+        check('the Page menu is kept for its renamed row', 'Page Menu: renamed rows.' in listed['text'] or 'Page: renamed rows.' in listed['text'], listed['text'])
         check('the Folder menu is "not sure" until opened', 'Open this menu once in every Zen window' in listed['text'])
         check('nothing saved before Reset', listed['saved'] == seed['raw'])
         # Codex finding 3: a row added while the list is open makes Reset save nothing and say why.
@@ -524,7 +524,7 @@ def tidy(out, mod, base, check):
             late.remove(); await sleep(1200);
             return after;''', SETTINGS)
         check('Codex finding 3: a list gone stale saves nothing', stale['saved'] == seed['raw'])
-        check('Codex finding 3: it says what changed', 'Nothing was reset. Tab menu changed while this list was open' in stale['status'], stale['status'])
+        check('Codex finding 3: it says what changed', 'Nothing was reset. Tab Menu changed while this list was open' in stale['status'], stale['status'])
         check('Codex finding 3: the changed menu is no longer ticked', ['tabContextMenu', True] not in stale['boxes'], stale['boxes'])
         result = js(EDITOR + '''
             ed().querySelector('[data-cme-tidy-cancel]')?.click(); await sleep(300);

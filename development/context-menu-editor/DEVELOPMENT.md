@@ -109,7 +109,7 @@ synthesized mouse input on a bare Xvfb screen does not start a Gecko drag
 session; drag-to-move is only proven on Windows.
 
 `tools/readme-screenshots.py` remakes the README screenshots on Linux/WSL at
-double resolution (see its docstring). `tools/native-colour-tidy.py` (0.2.12)
+double resolution (see its docstring), including `menu-options.png` (0.2.13). `tools/native-colour-tidy.py` (0.2.12)
 checks, in a disposable Zen on a private Xvfb screen, that menu and editor icons
 take their row's text colour (pixels measured on the highlighted, normal,
 checked and greyed-out rows, light and dark), that a custom PNG, an emoji and a
@@ -440,6 +440,21 @@ original nodes and removes the editor's owned containers and styles.
   was black or white whatever the row). Pictures, emoji, extension or mod
   artwork without context paint, and the full-colour `firefox-logo.svg` keep
   their own colours. In the editor a hidden row's icon is dimmed like its name.
+- **Settings controls (round 4, 0.2.13).** One feature, one control. Icon Size,
+  Space After Icons and Row Spacing are range sliders that update their readout on
+  `input` and save on `change` (one Undo step per drag). Icon Style is a radio
+  group whose two choices draw five real catalogue icons (`STYLE_SAMPLES`) with the
+  same CSS fill as the menus, at the current Icon Size (`--cme-sample-size`, also
+  updated while the size slider moves). **Separator Lines** replaces Show
+  Separators plus Separator Strength: 0 saves `showSeparators:false` and keeps the
+  stored opacity; any other value saves `showSeparators:true` and
+  `separatorOpacity:v/100`. Both stored options are unchanged, so there is no
+  migration. Menu Options is grouped into All Menus, This Menu and Menus Saved by
+  Older Versions; `enabled` is labelled **Use My Changes**. Menu names in
+  `ROOTS` are Title Case. `tools/native-appearance-check.py` opens the editor
+  through Sine's settings, moves the sliders and Icon Style, and reads the real Tab
+  menu (icon size, separators hidden and at 85%, sample size, the Fluent sample
+  equal to the menu's icon, ZenUI switching the menu to Zen's own file).
 - **Browser popups (B6).** A popup from `browser.xhtml` is adopted only for rows a
   mod added to it; listeners do not count. Decisions wait until that markup has
   loaded. Popups the browser markup does not contain keep the earlier rule.

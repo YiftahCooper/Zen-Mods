@@ -74,7 +74,7 @@ try{
  // Corruption is injected only into this fresh profile, after the valid-state tests.
  Services.prefs.setStringPref(pref,'{broken-qa');await pause(60);
  checks.invalidStateLeavesOwnerMenu=Boolean(w.__contextMenuEditor.store.read().error);await showMenu();checks.invalidStateLeavesOwnerMenu&&=originalA.getAttribute('label')==='Alpha action'&&!root.querySelector('[data-cme-owned],.cme-decoration');root.hidePopup();
- const current=ui.page.document.querySelector('[mod-id="context-menu-editor"] [data-cme-settings]');const recovery=[...current.querySelectorAll('button')].find(el=>el.textContent==='Reset saved settings');
+ const current=ui.page.document.querySelector('[mod-id="context-menu-editor"] [data-cme-settings]');const recovery=[...current.querySelectorAll('button')].find(el=>el.textContent==='Reset Saved Settings');
  checks.invalidStateExplained=!!recovery&&[...current.querySelectorAll('input,select,button')].every(el=>el===recovery||el.disabled);
  recovery.click();checks.recoveryPreservesCorruptBytes=Services.prefs.getStringPref(pref+'.recovery')==='{broken-qa'&&!w.__contextMenuEditor.store.read().error;
  return{checks,details,inputEvidence:'Actual Sine controls, original XUL menu nodes, two browser windows in the same disposable profile, Sine disable/re-enable loading, native appearance and explicit corrupt-state recovery. DOM controls are exercised here; trusted pointer tests are separate.'};

@@ -122,7 +122,8 @@ test('row actions open on demand, Escape returns focus, and outside clicks cance
 });
 test('appearance edits remain open for further changes and every global option is reachable',()=>{
   const f=fixture();f.el.querySelector('[data-cme-toolbar="appearance"]').click();
-  for(const option of ['showIcons','iconPack','iconSize','iconAlignment','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
+  for(const option of ['showIcons','iconSize','iconAlignment','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
+  for(const pack of ['fluent','zen'])assert.ok(f.el.querySelector(`[data-option-choice="${pack}"]`),pack);
   let control=f.el.querySelector('[data-option="iconSize"]');control.value='20';fire(f,control);
   assert.equal(f.state.options.iconSize,20);assert.ok(f.el.querySelector('[data-cme-popover="appearance"]'));
   control=f.el.querySelector('[data-option="iconGap"]');control.value='12';fire(f,control);assert.equal(f.state.options.iconGap,12);
@@ -130,6 +131,40 @@ test('appearance edits remain open for further changes and every global option i
   f.el.querySelector('[data-cme-toolbar="options"]').click();
   for(const option of ['enabled','hideUnavailable','shiftBypass'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
   assert.ok(f.el.querySelector('[data-cme-undo]'));f.ui.destroy();
+});
+test('Icon Style draws each pack\'s real icons at the chosen size and saves the pack (round 4)',()=>{
+  const f=fixture({realIcons:true});f.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  const zen=f.el.querySelector('[data-option-choice="zen"]'),fluent=f.el.querySelector('[data-option-choice="fluent"]');
+  assert.equal(fluent.getAttribute('aria-checked'),'true');assert.equal(zen.getAttribute('aria-checked'),'false');
+  for(const choice of [zen,fluent]){
+    const images=[...choice.querySelectorAll('.cme-style-icons img')];
+    assert.equal(images.length,5,'five sample icons');
+    assert.ok(images.every(image=>image.getAttribute('src')),'each sample is a real catalogue image');
+  }
+  assert.notDeepEqual([...zen.querySelectorAll('img')].map(i=>i.getAttribute('src')),[...fluent.querySelectorAll('img')].map(i=>i.getAttribute('src')),'the two packs draw different pictures');
+  assert.equal(f.el.querySelector('.cme-style-icons').style.getPropertyValue('--cme-sample-size'),'16px');
+  const size=f.el.querySelector('[data-option="iconSize"]');size.value='22';size.dispatchEvent(new f.dom.window.Event('input',{bubbles:true}));
+  assert.equal(f.el.querySelector('.cme-style-icons').style.getPropertyValue('--cme-sample-size'),'22px','samples follow the slider while it moves');
+  assert.equal(f.el.querySelector('[data-option="iconSize"]').nextElementSibling.textContent,'22 px');
+  assert.equal(f.state.options.iconSize,16,'nothing saves until the slider is released');
+  f.el.querySelector('[data-option-choice="zen"]').click();
+  assert.equal(f.state.options.iconPack,'zen');assert.equal(f.el.querySelector('[data-option-choice="zen"]').getAttribute('aria-checked'),'true');
+  f.ui.destroy();
+});
+test('Separator Lines is one control: all the way left hides them, otherwise it sets their strength (round 4)',()=>{
+  const f=fixture();f.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  let slider=f.el.querySelector('[data-option="separatorOpacity"]');
+  assert.equal(slider.value,'50');assert.equal(slider.nextElementSibling.textContent,'50%');
+  slider.value='0';fire(f,slider);
+  assert.equal(f.state.options.showSeparators,false);assert.equal(f.state.options.separatorOpacity,0.5,'the strength is kept for later');
+  slider=f.el.querySelector('[data-option="separatorOpacity"]');assert.equal(slider.value,'0');assert.equal(slider.nextElementSibling.textContent,'Hidden');
+  slider.value='35';fire(f,slider);
+  assert.equal(f.state.options.showSeparators,true);assert.equal(f.state.options.separatorOpacity,0.35);
+  f.ui.destroy();
+  // Saved settings from 0.2.12 with separators switched off show as Hidden.
+  const g=fixture({initial:{...createState(),options:{...createState().options,showSeparators:false,separatorOpacity:0.8}}});
+  g.el.querySelector('[data-cme-toolbar="appearance"]').click();
+  assert.equal(g.el.querySelector('[data-option="separatorOpacity"]').value,'0');g.ui.destroy();
 });
 test('an explicit global icon change reclaims previously yielded icons',()=>{
  let state=mergeInventory(createState(),'content',items);state.roots.content.records.copy.iconOwner=true;const f=fixture({initial:state});
@@ -229,7 +264,7 @@ test('checkbox retains ordering, name Enter saves, Escape cancels, reset uses li
 test('remove leaves a tombstone, focuses a remaining row, and restore returns the command',()=>{
   const f=fixture();action(f,'copy','remove').click();assert.equal(row(f,'copy'),null);
   assert.equal(f.state.roots.content.records.copy.removed,true);assert.ok(f.el.contains(f.dom.window.document.activeElement));
-  menuOption(f,'Restore removed items…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content.records.copy.removed,false);f.ui.destroy();
+  menuOption(f,'Restore Removed Rows…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content.records.copy.removed,false);f.ui.destroy();
 });
 test('nested keyboard move preserves the subtree and parent action ungroups one command',()=>{
   let s=mergeInventory(createState(),'content',items);s=addSubmenu(s,'content','Tools',null,1,'custom-tools');
@@ -389,8 +424,8 @@ test('an older global unavailable-command setting remains the fallback until thi
 
 test('Reset this menu explicitly clears customization while original order retains it',()=>{
   const f=fixture();const name=action(f,'copy','name');name.value='My copy';key(f,name,'Enter');action(f,'copy','down').click();
-  menuOption(f,'Restore original order').click();assert.deepEqual(f.state.roots.content.children,['copy','paste','owner']);assert.equal(f.state.roots.content.records.copy.name,'My copy');
-  menuOption(f,'Reset this menu').click();assert.equal(f.state.roots.content,undefined);assert.equal(action(f,'copy','name').value,'Copy');f.ui.destroy();
+  menuOption(f,'Restore Original Order').click();assert.deepEqual(f.state.roots.content.children,['copy','paste','owner']);assert.equal(f.state.roots.content.records.copy.name,'My copy');
+  menuOption(f,'Reset This Menu').click();assert.equal(f.state.roots.content,undefined);assert.equal(action(f,'copy','name').value,'Copy');f.ui.destroy();
 });
 test('a submenu created inside a native owner accepts that owner child without crossing its boundary',()=>{
   const f=fixture();action(f,'owner','name').focus();addButton(f,'submenu').click();
@@ -401,13 +436,13 @@ test('a submenu created inside a native owner accepts that owner child without c
 });
 test('adding inside a locked native group is disabled with a clear restriction',()=>{
   const original=items[2];items[2]={...original,locked:true,restriction:'This group keeps its native children.'};
-  try{const f=fixture();action(f,'owner','name').focus();for(const label of ['Add submenu','Add separator'])assert.equal(addButton(f,label==='Add submenu'?'submenu':'separator').disabled,true);assert.match(f.el.textContent,/keeps its native children/);assert.equal(f.saves,0);f.ui.destroy();}
+  try{const f=fixture();action(f,'owner','name').focus();for(const label of ['Add Submenu','Add Separator'])assert.equal(addButton(f,label==='Add submenu'?'submenu':'separator').disabled,true);assert.match(f.el.textContent,/keeps its native children/);assert.equal(f.saves,0);f.ui.destroy();}
   finally{items[2]=original;}
 });
 test('adding a submenu or separator between a protected native pair preserves the prior state',()=>{
   items.push({key:'ai-head',kind:'command',label:'AI tools',parentKey:null,available:true,locked:true,dependencyGroup:'ai-head'},
     {key:'ai-divider',kind:'separator',label:'AI divider',parentKey:null,available:true,locked:true,dependencyGroup:'ai-head'});
-  try{for(const label of ['Add submenu','Add separator']){const f=fixture();const before=serializeState(f.state);action(f,'ai-head','name').focus();addButton(f,label==='Add submenu'?'submenu':'separator').click();
+  try{for(const label of ['Add Submenu','Add Separator']){const f=fixture();const before=serializeState(f.state);action(f,'ai-head','name').focus();addButton(f,label==='Add submenu'?'submenu':'separator').click();
     assert.equal(serializeState(f.state),before);assert.equal(f.saves,0);assert.match(f.el.querySelector('[data-cme-status]').textContent,/group together/);f.ui.destroy();}}
   finally{items.splice(-2);}
 });

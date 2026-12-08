@@ -194,8 +194,8 @@ function openTidy(f) {
 }
 const tidyPanel = f => f.el.querySelector('[data-cme-popover="tidy"]');
 const boxesOf = panel => [...panel.querySelectorAll('[data-cme-tidy-menu]')];
-const page = (items, open = true, extra = {}) => ({id: 'contentAreaContextMenu', label: 'Page menu', opened: open, items, ...extra});
-const tabs = (items, open = true, extra = {}) => ({id: 'tabContextMenu', label: 'Tab menu', opened: open, items, ...extra});
+const page = (items, open = true, extra = {}) => ({id: 'contentAreaContextMenu', label: 'Page Menu', opened: open, items, ...extra});
+const tabs = (items, open = true, extra = {}) => ({id: 'tabContextMenu', label: 'Tab Menu', opened: open, items, ...extra});
 
 test('the Tidy panel lists each saved menu in plain words, ticks nothing, and changes nothing until confirmed', () => {
   const named = savedRoot([['x'], ['y']]); named.records.y.name = 'Mine';
@@ -204,15 +204,15 @@ test('the Tidy panel lists each saved menu in plain words, ticks nothing, and ch
   const panel = openTidy(f), text = panel.textContent;
   assert.match(text, /Reset only if you never moved their rows/);
   assert.match(text, /Tidy can't tell whether you chose that order, so it ticks nothing\./);
-  assert.match(text, /Page menu/);
+  assert.match(text, /Page Menu/);
   assert.match(text, /These rows leave the bottom for their own place: Live b\./);
   assert.match(text, /Left as they are: they have your changes/);
-  assert.match(text, /Tab menu: renamed rows\./);
+  assert.match(text, /Tab Menu: renamed rows\./);
   assert.match(text, /Left as they are: not sure/);
-  assert.match(text, /Folder menu: Open this menu once in every Zen window, then come back\./);
+  assert.match(text, /Folder Menu: Open this menu once in every Zen window, then come back\./);
   assert.deepEqual(boxesOf(panel).map(box => [box.dataset.cmeTidyMenu, box.checked]), [['contentAreaContextMenu', false]]);
   const confirm = panel.querySelector('[data-cme-tidy-confirm]');
-  assert.equal(confirm.textContent, 'Reset 0 menus');
+  assert.equal(confirm.textContent, 'Reset 0 Menus');
   assert.equal(confirm.disabled, true);
   confirm.click();
   assert.equal(f.saves, 0);
@@ -228,7 +228,7 @@ test('confirming resets only the ticked menus and keeps the rest exactly as save
   const before = JSON.parse(f.raw);
   const panel = openTidy(f);
   boxesOf(panel)[0].click();
-  assert.equal(panel.querySelector('[data-cme-tidy-confirm]').textContent, 'Reset 1 menu');
+  assert.equal(panel.querySelector('[data-cme-tidy-confirm]').textContent, 'Reset 1 Menu');
   panel.querySelector('[data-cme-tidy-confirm]').click();
   assert.equal(f.saves, 1);
   const after = JSON.parse(f.raw);
@@ -243,9 +243,9 @@ test('ticking and unticking; only the ticked menu is reset', () => {
     windows: [[page([item('a')]), tabs([item('x')])]]});
   const panel = openTidy(f), boxes = boxesOf(panel), confirm = panel.querySelector('[data-cme-tidy-confirm]');
   boxes[0].click(); boxes[1].click();
-  assert.equal(confirm.textContent, 'Reset 2 menus');
+  assert.equal(confirm.textContent, 'Reset 2 Menus');
   boxes[0].click();
-  assert.equal(confirm.textContent, 'Reset 1 menu');
+  assert.equal(confirm.textContent, 'Reset 1 Menu');
   confirm.click();
   assert.equal(f.saves, 1);
   assert.ok(f.state.roots.contentAreaContextMenu);
@@ -264,22 +264,22 @@ test('nothing is saved when the settings changed while the list was open', () =>
 
 test('Codex finding 3: confirming saves nothing when a ticked menu would now do something else, says what, and keeps the other choices', () => {
   const f = fixture({roots: {contentAreaContextMenu: savedRoot([['a'], ['b']]), tabContextMenu: savedRoot([['x'], ['y']]), zenFolderActions: savedRoot([['f'], ['g']])},
-    windows: [[page([item('a'), item('b'), item('c')]), tabs([item('x'), item('y')]), {id: 'zenFolderActions', label: 'Folder menu', opened: true, items: [item('f'), item('g')]}]]});
+    windows: [[page([item('a'), item('b'), item('c')]), tabs([item('x'), item('y')]), {id: 'zenFolderActions', label: 'Folder Menu', opened: true, items: [item('f'), item('g')]}]]});
   let panel = openTidy(f);
   assert.match(panel.textContent, /Nothing moves now/);
   const [pageBox, tabBox] = boxesOf(panel);
   pageBox.click(); tabBox.click();
   // The page menu then opens as A, C, B: C would now move, which the list did not say.
   f.setWindows([[page([item('a'), item('c'), item('b')], true, {openings: [[item('a'), item('b'), item('c')], [item('a'), item('c'), item('b')]]}),
-    tabs([item('x'), item('y')]), {id: 'zenFolderActions', label: 'Folder menu', opened: true, items: [item('f'), item('g')]}]]);
+    tabs([item('x'), item('y')]), {id: 'zenFolderActions', label: 'Folder Menu', opened: true, items: [item('f'), item('g')]}]]);
   panel.querySelector('[data-cme-tidy-confirm]').click();
   assert.equal(f.saves, 0);
   assert.ok(f.state.roots.contentAreaContextMenu && f.state.roots.tabContextMenu);
   assert.match(f.el.querySelector('[data-cme-status]').textContent,
-    /Nothing was reset\. Page menu changed while this list was open: it is now left as it is: It has looked different between openings or between windows/);
+    /Nothing was reset\. Page Menu changed while this list was open: it is now left as it is: It has looked different between openings or between windows/);
   panel = tidyPanel(f);
-  assert.match(panel.textContent, /Page menu: It has looked different/);
-  // The Tab menu stays ticked, the Folder menu the user left unticked stays unticked.
+  assert.match(panel.textContent, /Page Menu: It has looked different/);
+  // The Tab Menu stays ticked, the Folder Menu the user left unticked stays unticked.
   assert.deepEqual(boxesOf(panel).map(box => [box.dataset.cmeTidyMenu, box.checked]), [['tabContextMenu', true], ['zenFolderActions', false]]);
 });
 
@@ -291,7 +291,7 @@ test('Codex finding 3: a ticked menu whose moves changed is unticked and must be
   f.setWindows([[page([item('a'), item('c'), item('b')])]]);
   panel.querySelector('[data-cme-tidy-confirm]').click();
   assert.equal(f.saves, 0);
-  assert.match(f.el.querySelector('[data-cme-status]').textContent, /Page menu changed while this list was open: These rows leave the bottom for their own place: Live c\./);
+  assert.match(f.el.querySelector('[data-cme-status]').textContent, /Page Menu changed while this list was open: These rows leave the bottom for their own place: Live c\./);
   panel = tidyPanel(f);
   assert.deepEqual(boxesOf(panel).map(box => box.checked), [false]);
   boxesOf(panel)[0].click(); panel.querySelector('[data-cme-tidy-confirm]').click();
@@ -302,11 +302,11 @@ test('Codex finding 2: a window that could not be checked or has not opened the 
   const roots = {contentAreaContextMenu: savedRoot([['a'], ['b']])};
   let f = fixture({roots, windows: [[page([item('a'), item('b')])]], complete: false});
   let panel = openTidy(f);
-  assert.match(panel.textContent, /Page menu: A Zen window could not be checked\./);
+  assert.match(panel.textContent, /Page Menu: A Zen window could not be checked\./);
   assert.equal(boxesOf(panel).length, 0);
   f = fixture({roots, windows: [[page([item('a'), item('b')])], [page([item('a'), item('b')], false)]]});
   panel = openTidy(f);
-  assert.match(panel.textContent, /Page menu: Open this menu once in every Zen window/);
+  assert.match(panel.textContent, /Page Menu: Open this menu once in every Zen window/);
   assert.equal(boxesOf(panel).length, 0);
 });
 

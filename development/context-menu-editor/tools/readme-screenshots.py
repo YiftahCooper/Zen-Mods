@@ -7,12 +7,13 @@ Run from the collection checkout on Linux/WSL (numpy is needed, so no -I):
 It uses the Zen that development/tools/setup-linux-zen.sh unpacked (or ZENPROBE_ZEN) and
 draws at twice the normal resolution, so text stays sharp on high-density screens.
 
-Writes editor.png, icon-picker.png, appearance.png and menu-result.png. Review them, then
+Writes editor.png, icon-picker.png, appearance.png, menu-options.png and menu-result.png. Review them, then
 copy them into development/context-menu-editor/screenshots/ and run `npm run build`.
 Needs development/tools/zenshot.py and its Xvfb. Uses the built runtime folder
 context-menu-editor/ and a fresh disposable profile; tab pages come from a local server
 with neutral titles. Edits are made through the real editor UI (clicks and key events
-dispatched to its controls), not by writing the saved settings. The private screen is
+dispatched to its controls), not by writing the saved settings. CME_SHOTS_DARK=1 draws
+them in dark mode (for checking; the README uses the light ones). The private screen is
 127.0.0.1:99 unless ZENSHOT_DISPLAY names another (for example when that one is in use).
 """
 import configparser, http.server, os, socketserver, sys, threading, time
@@ -24,6 +25,9 @@ sys.path.insert(0, str(REPO / 'development' / 'tools'))
 from zenshot import Screen  # noqa: E402
 import zenprobe  # noqa: E402
 
+# The screen, and the window for the Appearance and Menu Options shots: tall enough for
+# the whole Appearance panel with Rows and Lines open (round 4). The editor shots use 800.
+HEIGHT = 1000
 TABS = ['Project notes', 'Weekly plan', 'Recipes', 'Reading list']
 
 
@@ -85,11 +89,11 @@ def main(out):
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     app = configparser.ConfigParser()
     app.read(Path(zenprobe.ZEN).parent / 'application.ini')
-    prefs = {'ui.systemUsesDarkTheme': 0, 'sine.is-cosine': False,
+    prefs = {'ui.systemUsesDarkTheme': 1 if os.environ.get('CME_SHOTS_DARK') else 0, 'sine.is-cosine': False,
              # Mark this Zen build as seen so no "Update Complete" card covers the sidebar.
              'zen.updates.last-build-id': app['App']['BuildID'], 'zen.updates.last-version': app['App']['Version']}
     try:
-        with Screen(scale=2, display=os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:99')) as s, s.zen('cme-shots', mods=[MOD], prefs=prefs) as z:
+        with Screen(scale=2, size=(1280, HEIGHT), display=os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:99')) as s, s.zen('cme-shots', mods=[MOD], prefs=prefs) as z:
             z.ready()
             time.sleep(2)
             js = lambda body, *a: z.m.chrome(WRAP % body, *a)
@@ -160,7 +164,9 @@ def main(out):
             park()
             print('editor', s.grab(out / 'editor.png', crop=pad(box)), flush=True)
 
-            # appearance.png: Appearance with "Spacing and Style" open.
+            # The panels below are taller than the editor: give the window room for them.
+            js('window.resizeTo(1280, arguments[0]); await sleep(1000); return 1;', HEIGHT)
+            # appearance.png: Appearance with "Rows and Lines" open.
             box = js(EDITOR + '''
                 ed().querySelector('[data-cme-toolbar="appearance"]').click(); await sleep(400);
                 popover().querySelector('.cme-appearance-more').open = true; await sleep(500);
@@ -168,6 +174,16 @@ def main(out):
                 return rect([dialog(), popover()]);''')
             park()
             print('appearance', s.grab(out / 'appearance.png', crop=pad(box)), flush=True)
+
+            # menu-options.png: the editor's options panel (the ⋯ button in its top bar).
+            box = js(EDITOR + '''
+                ed().querySelector('[data-cme-toolbar="appearance"]').click(); await sleep(300);
+                ed().querySelector('[data-cme-toolbar="options"]').click(); await sleep(500);
+                d.activeElement?.blur(); await sleep(200);
+                return rect([dialog(), popover()]);''')
+            park()
+            print('menu-options', s.grab(out / 'menu-options.png', crop=pad(box)), flush=True)
+            js(EDITOR + '''ed().querySelector('[data-cme-toolbar="options"]').click(); await sleep(300); return 1;''')
 
             # menu-result.png: the real Tab menu with the Organise submenu open.
             js('gBrowser.removeTab(gBrowser.selectedTab); gBrowser.selectedTab = gBrowser.tabs[0]; await sleep(800); return 1;')
