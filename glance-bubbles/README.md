@@ -39,9 +39,11 @@ the same two bubbles at 28, 44 and 80:
 | ![Two small bubbles](screenshots/size-28.png) | ![Two bubbles at the default size](screenshots/size-44.png) | ![Two large bubbles](screenshots/size-80.png) |
 
 In the settings, a slider sets the size in steps of 2 pixels, and a preview shows a bubble
-on a light page and on a dark page, at the size and in the colours it has in your browser
-window. It keeps up when you switch Zen's theme or a Space's colours, or zoom the settings
-page. Open bubbles change size as you drag the slider.
+on a light page and on a dark page, at that size. The preview takes its colours and its
+light or dark theme from your current browser window, and keeps up with them while the
+settings are open: switch Zen's theme or a Space's colours, or zoom the settings page, and
+it follows. If no browser window can be read (for example, the last one was closed), the
+preview hides; the slider still works. Open bubbles change size as you drag the slider.
 
 ### Bring the page back
 

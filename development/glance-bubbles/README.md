@@ -311,7 +311,7 @@ window (both mods load, no errors).
 - **`tests/settings.test.mjs`** (jsdom; uses Glance Controls' jsdom install, see that
   folder's README): the saved odd size, the box height, colours and scheme following a
   Space's theme, the three failure paths, loading twice and unloading, and the Pulse
-  condition. 8 tests; all 8 fail on the reviewed script (the last two only because it
+  condition. 8 tests (16 after the lifecycle rework below); all 8 fail on the reviewed script (the last two only because it
   called `matchMedia` unguarded, which jsdom lacks).
 - **`tools/preview_check.py`** (needs numpy, so `python3 development/glance-bubbles/tools/preview_check.py`)
   grabs a real bubble and the preview at sizes 28, 44 and 80, in light and dark Zen, over a
@@ -330,6 +330,31 @@ window (both mods load, no errors).
   the lower bubble's arc is not cut.
 - Native suite: 63 of 63 (new: Pulse hidden while Animations is off, from the first time
   the settings show). Unit tests: 8 of 8.
+- **Lifecycle rework (Codex re-check, 2026-12-08), before release.** Codex found that the
+  scheme observer queued a frame that teardown never cancelled: a theme change followed by
+  a second load left two browser-window observers, and one stayed after Sine's unload. The
+  preview's watchers are now one *session* (`createSession`, the same pattern as Glance
+  Controls' settings script):
+  - It runs only while the settings dialog is open with a preview in it (a
+    MutationObserver on the dialog's `open` attribute). Opening draws from scratch.
+  - One teardown (`stop()`) cancels the queued frame, the snap frame and the window-switch
+    timer, and removes every listener and observer; a generation number makes anything
+    queued before a stop or a restart do nothing. Loading twice, Sine's unload, the
+    settings page closing and the browser window closing all go through it.
+  - The browser window closing: the session starts again on another open browser window,
+    or hides the preview if there is none (the user README now says so).
+  - Cheap redraws: colours, scheme, zoom and size read from the browser window are compared
+    with the last ones; nothing is redrawn when they match.
+  - Zen's light or dark is applied a frame after its setting changes, so the setting's own
+    redraw sees the old scheme, and the browser window's `prefers-color-scheme` query does
+    not change (checked natively on 1.25.1b, which is how the first run of this rework
+    failed three preview cases). The settings page's query does change; the session
+    listens there.
+  - `tests/settings.test.mjs`: 16 tests. Seven of the eight new ones (closed dialog,
+    reopening, loading twice after a theme change, unload with a redraw queued, window
+    closing with and without another, no work when unchanged) fail on the reviewed script;
+    the eighth (the page's light/dark change) passes there and guards the regression this
+    rework first had. Native: `preview_check.py` 25 of 25 (worst pixel 6), suite 63 of 63.
 
 ## Round 3 (2026-12-07), in 0.1.13
 

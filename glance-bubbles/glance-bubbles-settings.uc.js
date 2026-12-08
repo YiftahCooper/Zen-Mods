@@ -56,7 +56,7 @@
     .glance-bubbles-preview span { position: absolute; left: 8px; bottom: 4px; font-size: 0.85em; opacity: 0.8; }
     .glance-bubbles-sample { position: relative; box-sizing: border-box; width: var(--size); height: var(--size); border-radius: 50%;
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-      color-scheme: var(--glance-bubbles-scheme, normal);
+      color-scheme: var(--glance-bubbles-scheme, normal); zoom: var(--glance-bubbles-zoom, 1);
       background: var(--zen-dialog-background, Field); color: var(--toolbox-textcolor, FieldText);
       border: 2px solid color-mix(in srgb, currentColor 55%, transparent);
       box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--zen-dialog-background, Field) 85%, transparent), 0 2px 10px rgba(0, 0, 0, 0.3); }
@@ -72,74 +72,110 @@
     return bubble;
   }
 
-  // Draw the preview at the size real bubbles have on screen: bubbles live in the browser
-  // window, which this page's zoom (Ctrl + and -) doesn't change. CSS zoom scales the
-  // whole bubble, its edge and shadow included, back to the browser window's scale.
-  function browserWindow() {
-    return Services.wm.getMostRecentWindow('navigator:browser') || window.browsingContext?.topChromeWindow;
-  }
-  function match(preview) {
-    const win = browserWindow();
-    const zoom = win?.devicePixelRatio && window.devicePixelRatio ? win.devicePixelRatio / window.devicePixelRatio : 1;
-    preview.style.setProperty('--glance-bubbles-zoom', String(+zoom.toFixed(4)));
-    const doc = win?.document;
-    if (!doc?.documentElement) return;
-    // Read where the bubbles are drawn (their layer, inside the content area): its colours
-    // and its colour scheme, which decides light-dark() in those colours.
-    const where = doc.getElementById('glance-bubbles-layer') || doc.getElementById('tabbrowser-tabbox') || doc.documentElement;
-    const style = win.getComputedStyle(where);
-    for (const name of COLOURS) {
-      const value = style.getPropertyValue(name).trim();
-      if (value) preview.style.setProperty(name, value);
-      else preview.style.removeProperty(name);
+  // ---------- one session while the drawing is on screen ----------
+  // (The same pattern as in Glance Controls' settings.uc.js.) Everything that follows the
+  // browser window runs only while this mod's settings dialog is open with the preview in it: listeners on the browser window, an observer on its
+  // root, preference observers, queued frames and timers. They all go into one list, and
+  // stop() empties it. Each start has its own generation; a callback queued by an older
+  // one does nothing. Opening the dialog starts a session and draws from scratch, which
+  // also catches anything that changed while it was closed.
+  function createSession({ prefs, rootAttributes, draw, onError }) {
+    let gen = 0, cleanups = [], win = null, request = () => {}, later = () => {};
+    const gone = new WeakSet();   // browser windows that closed during a session
+    function pickWindow() {
+      const usable = w => !!w && w !== window && !w.closed && !gone.has(w) && !!w.document?.documentElement;
+      const recent = Services.wm.getMostRecentWindow('navigator:browser');
+      if (usable(recent)) return recent;
+      const list = Services.wm.getEnumerator?.('navigator:browser');
+      for (const w of list || []) if (usable(w)) return w;
+      return null;
     }
-    if (style.colorScheme) preview.style.setProperty('--glance-bubbles-scheme', style.colorScheme);
-    else preview.style.removeProperty('--glance-bubbles-scheme');
+    function stop() {
+      gen++;
+      win = null;
+      request = later = () => {};
+      for (const undo of cleanups.splice(0).reverse()) { try { undo(); } catch {} }
+    }
+    function start() {
+      stop();
+      const mine = gen;
+      const live = () => mine === gen;
+      const on = (target, type, fn, options) => {
+        target.addEventListener(type, fn, options);
+        cleanups.push(() => target.removeEventListener(type, fn, options));
+      };
+      let frame = 0, slot = 0, timer = 0, force = false;
+      cleanups.push(() => { cancelAnimationFrame(frame); cancelAnimationFrame(slot); clearTimeout(timer); });
+      later = fn => {
+        cancelAnimationFrame(slot);
+        slot = requestAnimationFrame(() => { if (live()) fn(); });
+      };
+      const run = f => { try { draw(win, f); } catch (e) { onError(e); } };
+      request = (f = false) => {
+        if (!live()) return;
+        force ||= f;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => { if (!live()) return; const f2 = force; force = false; run(f2); });
+      };
+      // This page: its zoom resizes it (and can move the drawing off whole pixels).
+      on(window, 'resize', () => request(true), { passive: true });
+      // Zen's light or dark is applied a frame after its setting changes, too late for the
+      // pref observer's redraw, and the browser window's own media query doesn't change
+      // (Zen 1.25.1b). This page's does, once it has been applied.
+      const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
+      if (dark) {
+        const onDark = () => request();
+        dark.addEventListener('change', onDark);
+        cleanups.push(() => dark.removeEventListener('change', onDark));
+      }
+      const observer = { observe: () => request() };
+      for (const p of prefs) {
+        Services.prefs.addObserver(p, observer);
+        cleanups.push(() => Services.prefs.removeObserver(p, observer));
+      }
+      win = pickWindow();
+      if (win) {
+        const w = win;
+        on(w, 'resize', () => request(), { passive: true });
+        // The browser window closes: start again with another one, or none (then hidden).
+        on(w, 'unload', () => {
+          if (!live()) return;
+          gone.add(w);
+          clearTimeout(timer);
+          timer = setTimeout(() => { if (live()) start(); }, 0);
+        });
+        // Its screen's scale (a different display, or the system's scale setting).
+        let query = null;
+        const onScale = () => { arm(); request(); };
+        const arm = () => {
+          query?.removeEventListener('change', onScale);
+          query = w.matchMedia?.(`(resolution: ${w.devicePixelRatio}dppx)`) || null;
+          query?.addEventListener('change', onScale);
+        };
+        arm();
+        cleanups.push(() => query?.removeEventListener('change', onScale));
+        // A Space's theme: Zen sets the toolbar colours on the root's style.
+        const mo = new w.MutationObserver(() => request());
+        mo.observe(w.document.documentElement, { attributes: true, attributeFilter: rootAttributes });
+        cleanups.push(() => mo.disconnect());
+      }
+      run(true);
+    }
+    return {
+      start, stop,
+      get active() { return cleanups.length > 0; },
+      request: f => request(f),
+      // Work for the next frame (one at a time); a stop cancels it.
+      frame: fn => later(fn),
+    };
   }
 
-  // Follow the browser window while the preview shows: its size, its screen's scale, its
-  // light and dark, and a Space's theme. Redraws once per frame at most.
-  function watchBrowser(onChange) {
-    let win = null, observer = null, resolution = null, frame = 0;
-    const fire = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(onChange); };
-    const onResolution = () => { arm(); fire(); };
-    function arm() {
-      resolution?.removeEventListener('change', onResolution);
-      resolution = win?.matchMedia?.(`(resolution: ${win.devicePixelRatio}dppx)`) || null;
-      resolution?.addEventListener('change', onResolution);
-    }
-    function detach() {
-      if (!win) return;
-      try {
-        win.removeEventListener('resize', fire);
-        win.removeEventListener('unload', detach);
-        resolution?.removeEventListener('change', onResolution);
-        observer?.disconnect();
-      } catch {}
-      win = observer = resolution = null;
-      cancelAnimationFrame(frame);
-    }
-    function attach() {
-      const w = browserWindow();
-      if (w === win || w === window) return;
-      detach();
-      if (!w?.document?.documentElement) return;
-      win = w;
-      try {
-        win.addEventListener('resize', fire, { passive: true });
-        win.addEventListener('unload', detach);
-        arm();
-        observer = new win.MutationObserver(fire);
-        observer.observe(win.document.documentElement, { attributes: true, attributeFilter: ROOT_ATTRIBUTES });
-      } catch (e) { console.error('[Glance Bubbles]', e); }
-    }
-    return { attach, detach };
-  }
 
   // Real bubbles sit on whole screen pixels. Sine centres its dialog, which can leave the
   // preview half a pixel off, and the bubble's round edge then blurs differently. Nudge
   // each sample onto whole pixels (in the next frame, once the dialog is laid out).
   function snap(preview) {
+    if (!preview.isConnected || preview.hidden) return;
     const ratio = window.devicePixelRatio || 1;
     const samples = [...preview.querySelectorAll('.glance-bubbles-sample')];
     // A layout offset, not a transform: the page snaps layout to pixels before it
@@ -167,6 +203,7 @@
     wrap.append(slider, out);
     const preview = el('div', 'glance-bubbles-preview');
     preview.setAttribute('aria-hidden', 'true');
+    preview.hidden = true;   // until it has been drawn from the browser window
     for (const [cls, text] of [['light', 'Light page'], ['dark', 'Dark page']]) {
       const half = el('div', cls), caption = el('span');
       caption.textContent = text;
@@ -176,41 +213,40 @@
 
     // The size shown is the saved one. The slider moves in steps of 2, so a saved odd size
     // (45) puts its thumb next to it, but nothing changes the saved size until it moves.
-    let current = DEFAULT, frame = 0;
-    const paint = () => {
-      try {
-        match(preview);
-        preview.style.setProperty('--size', `${current}px`);
-        for (const bubble of preview.querySelectorAll('.glance-bubbles-sample')) {
-          bubble.style.zoom = 'var(--glance-bubbles-zoom, 1)';
-        }
-        preview.hidden = false;
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => { try { preview.isConnected && snap(preview); } catch {} });
-      } catch (e) {
-        preview.hidden = true;
-        console.error('[Glance Bubbles] settings preview', e);
-      }
-    };
-    const show = v => {
-      current = v;
+    const value = v => {
       slider.value = v;
       out.value = v === DEFAULT ? `${v} px (default)` : `${v} px`;
       box.value = v;   // keep Sine's own (hidden) box in step
-      paint();
     };
     slider.addEventListener('input', () => {
       const v = Number(slider.value);
       write(v);   // first, so the size is saved even if the preview fails; open bubbles follow
-      show(v);
+      value(v);
+      session.request();
     });
     const label = row.querySelector('label');
     const oldLabel = label ? [...label.childNodes] : [];
+    let watcher = null;
     row._glanceBubbles = {
-      show,
-      match: paint,
+      preview,
+      value,
+      // Draw from what was read in the browser window (see drawAll).
+      render(seen) {
+        value(seen.size);
+        preview.style.setProperty('--glance-bubbles-zoom', String(+seen.zoom.toFixed(4)));
+        preview.style.setProperty('--size', `${seen.size}px`);
+        COLOURS.forEach((name, i) => seen.colours[i] ? preview.style.setProperty(name, seen.colours[i]) : preview.style.removeProperty(name));
+        if (seen.scheme) preview.style.setProperty('--glance-bubbles-scheme', seen.scheme);
+        else preview.style.removeProperty('--glance-bubbles-scheme');
+        preview.hidden = false;
+      },
+      visible() {
+        if (!preview.isConnected) return false;
+        const dialog = preview.closest('dialog');
+        return !dialog || dialog.hasAttribute('open');
+      },
       undo() {
-        cancelAnimationFrame(frame);
+        watcher?.disconnect();
         wrap.remove();
         preview.remove();
         box.style.display = '';
@@ -223,14 +259,64 @@
       box.style.display = 'none';
       row.append(wrap);
       row.after(preview);
-      show(read());
+      value(read());
+      // The dialog's "open" attribute says whether the preview shows.
+      const dialog = preview.closest('dialog');
+      if (dialog) {
+        watcher = new MutationObserver(sync);
+        watcher.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+      }
     } catch (e) {
       row._glanceBubbles.undo();
       console.error('[Glance Bubbles] settings', e);
     }
   }
 
-  const rows = () => document.querySelectorAll(`[id="${ROW}"]`);
+  const rows = () => [...document.querySelectorAll(`[id="${ROW}"]`)].filter(r => r._glanceBubbles);
+
+  // Read what the bubbles look like in the browser window, once for all previews, and
+  // redraw only when it changed (or when forced: opening, or this page's zoom).
+  let last = null;
+  function drawAll(win, force) {
+    const shown = rows().filter(r => r._glanceBubbles.visible());
+    if (!shown.length) { session.stop(); return; }
+    if (!win) { for (const r of rows()) r._glanceBubbles.preview.hidden = true; last = null; return; }
+    const doc = win.document;
+    // Where the bubbles are drawn (their layer, inside the content area): its colours and
+    // its colour scheme, which decides light-dark() in those colours.
+    const where = doc.getElementById('glance-bubbles-layer') || doc.getElementById('tabbrowser-tabbox') || doc.documentElement;
+    const style = win.getComputedStyle(where);
+    const seen = {
+      colours: COLOURS.map(name => style.getPropertyValue(name).trim()),
+      scheme: style.colorScheme || '',
+      zoom: win.devicePixelRatio && window.devicePixelRatio ? win.devicePixelRatio / window.devicePixelRatio : 1,
+      size: read(),
+    };
+    const key = JSON.stringify(seen);
+    if (!force && key === last && shown.every(r => !r._glanceBubbles.preview.hidden)) return;
+    last = key;
+    for (const r of rows()) r._glanceBubbles.render(seen);
+    session.frame(() => rows().forEach(r => snap(r._glanceBubbles.preview)));
+  }
+  function onError(e) {
+    for (const r of rows()) r._glanceBubbles.preview.hidden = true;
+    last = null;
+    console.error('[Glance Bubbles] settings preview', e);
+  }
+  const session = createSession({
+    // The size (also changed by the slider), and Zen's light or dark, which changes the
+    // browser window's colour scheme without a media change there.
+    prefs: [PREF, 'zen.view.window.scheme'],
+    rootAttributes: ROOT_ATTRIBUTES,
+    draw: drawAll,
+    onError,
+  });
+  // Start or stop following the browser window as the dialog opens and closes.
+  function sync() {
+    if (rows().some(r => r._glanceBubbles.visible())) { if (!session.active) { last = null; session.start(); } }
+    else if (session.active) session.stop();
+  }
+
   // Sine applies a row's "conditions" when a preference changes, but not when it first
   // draws the settings (Zen 1.25.1b): hide Pulse while Animations is off, as
   // preferences.json asks. Sine's own observer takes over from the first change.
@@ -245,41 +331,25 @@
       style.textContent = CSS;
       (document.head || document.documentElement).append(style);
     }
-    rows().forEach(enhance);
-    if (rows().length) browser.attach();
-    rows().forEach(r => r._glanceBubbles?.match());
+    document.querySelectorAll(`[id="${ROW}"]`).forEach(enhance);
     pulseCondition();
+    sync();
   }
   // Sine builds (and rebuilds) its list of mods on its own schedule; look again whenever
-  // a mod's settings are opened.
+  // a mod's settings are opened (Sine opens the dialog after this click).
   function onClick(event) {
     if (event.target.closest?.('.sineItemConfigureButton')) enhanceAll();
   }
-  // Zoom changes resize this page; light and dark change the colours.
-  function onChange() { browser.attach(); rows().forEach(r => r._glanceBubbles?.match()); }
-  const browser = watchBrowser(onChange);
-  const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
-  const observer = { observe() { const v = read(); rows().forEach(r => r._glanceBubbles?.show(v)); } };
-  // Zen's light or dark setting changes the browser window's colour scheme without a media
-  // change there.
-  const SCHEME = 'zen.view.window.scheme';
-  const schemeObserver = { observe() { requestAnimationFrame(onChange); } };
-
   document.addEventListener('click', onClick, true);
-  window.addEventListener('resize', onChange, { passive: true });
-  dark?.addEventListener('change', onChange);
-  Services.prefs.addObserver(PREF, observer);
-  Services.prefs.addObserver(SCHEME, schemeObserver);
   enhanceAll();
 
+  // The one teardown: loaded again (Sine #790), the mod turned off, or the page closing.
   function destroy() {
+    session.stop();
+    window.removeEventListener('unload', destroy);
     document.removeEventListener('click', onClick, true);
-    window.removeEventListener('resize', onChange);
-    dark?.removeEventListener('change', onChange);
-    Services.prefs.removeObserver(PREF, observer);
-    Services.prefs.removeObserver(SCHEME, schemeObserver);
-    browser.detach();
-    rows().forEach(r => r._glanceBubbles?.undo());
+    rows().forEach(r => r._glanceBubbles.undo());
+    last = null;
     document.getElementById(STYLE_ID)?.remove();
     if (window.__glanceBubblesSettings === api) delete window.__glanceBubblesSettings;
   }
