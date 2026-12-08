@@ -261,7 +261,7 @@ wraps within small windows; other mods keep their own settings layout.
 **0.3.35 settings migration.** Several settings were merged into one control each.
 `migrateLegacySettings` runs in whichever comes first, a browser window or the
 settings page, before preferences are read.
-- **Old prefs are only read, never changed**, so 0.3.33/0.3.34 still find them after a
+- **Old prefs are only read, never changed**, so 0.3.33 still finds them after a
   downgrade. That is why the preset colours moved from `palette-N` to
   `preset-colour-N`.
 - **Decisions come from the legacy prefs only.** Sine writes a dropdown's default on

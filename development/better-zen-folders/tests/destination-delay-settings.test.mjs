@@ -188,7 +188,7 @@ test('Drag Wait Times offers Custom only while the about:config waits match no p
  assert.deepEqual(tuned.after,['Short (0.25 s)','Normal (0.5 s)','Long (1 s)']);
 });
 
-test('a rename wait saved in 0.3.34 is offered even if renaming was off there',{skip},async()=>{
+test('a rename wait saved in 0.3.33 is offered even if renaming was off there',{skip},async()=>{
  const result=await settingsPage(page=>page.evaluate(()=>menu('rename-on-double-click')),
   {'better-zen-folders.rename-on-double-click':'off','better-zen-folders.folder-title-click-delay-ms':450});
  assert.deepEqual(result,{value:'off',label:'Off',

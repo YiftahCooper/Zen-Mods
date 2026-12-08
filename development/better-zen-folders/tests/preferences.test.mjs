@@ -169,7 +169,7 @@ test("valid stored preference values survive startup", () => {
   assert.deepEqual(fixture.warnings, []);
 });
 
-// The three drag waits are 0.3.34 settings kept for reading only (0.3.35): an invalid
+// The three drag waits are 0.3.33 settings kept for reading only (0.3.35): an invalid
 // value counts as its default and is never rewritten, so 0.3.33 finds it as it left it.
 test("custom destination delay is independently configurable; an invalid edit counts as the default and is left as typed", () => {
   const fixture = makePreferenceFixture();

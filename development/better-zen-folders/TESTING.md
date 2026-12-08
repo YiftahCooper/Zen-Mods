@@ -61,16 +61,16 @@ On Linux or WSL, the Python tools in `tools/` drive the Linux Zen 1.25.1b build 
 `ZENSHOT_DISPLAY` to your own display; `zenshot.py` refuses a display another run is
 already using.
 
-- `tools/settings_native.py [before] [migrate] [window] [effects] [ionicons]`: the
+- `tools/settings_native.py [before] [migrate] [downgrade] [failwrite] [dropdowns] [unload] [window] [effects] [ionicons]`: the
   0.3.35 settings window and its migration. `migrate` builds Sine's settings page
   first with the mod's script switched off (Sine writes every dropdown's default),
   then lets the mod run and checks the old choices won. `window` checks conditional
   rows on first open, that choices save and that every label and choice fits, and
   saves light and dark screenshots; `effects` changes each merged setting and checks
-  the sidebar (real middle-clicks and double-clicks via xdotool). `before` shoots the
-  0.3.34 window from git; `ionicons` needs `BZF_ZEN_ICONS` set to a Zen Icons package.
+  the sidebar (real middle-clicks and double-clicks via `tools/xdo_helpers.py`).
+  `downgrade` and `before` use 0.3.33 from git (`BZF_OLD_REF`); `ionicons` needs
+  `BZF_ZEN_ICONS` set to a Zen Icons package. The module docstring lists each case.
 - `tools/readme_screenshots.py`: the user README's pictures.
-- `tools/nested_undo_native.py`: the 0.3.34 nested-folder undo.
 
 `tools/native/run.mjs` retains the 0.3.26 folder-plus and earlier Settings-homepage
 reproducers. It requires an installed Zen executable and a clean disposable Sine

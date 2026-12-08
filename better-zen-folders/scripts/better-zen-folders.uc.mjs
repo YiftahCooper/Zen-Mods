@@ -4623,10 +4623,10 @@ export const CONDITIONAL_SETTING_ROWS = Object.freeze({
 });
 
 // A number none of a dropdown's choices matches (an older free-typed number, or a
-// delay migrated from 0.3.34) gets its own "(Custom)" choice. It is built from the
+// delay migrated from 0.3.33) gets its own "(Custom)" choice. It is built from the
 // number actually stored: the setting's own value, else the one remembered in
 // `custom-choices` (so after trying a preset, picking it brings the number back),
-// else, for the rename wait, the 0.3.34 Folder Title Click Delay. Drag Wait Times
+// else, for the rename wait, the 0.3.33 Folder Title Click Delay. Drag Wait Times
 // offers Custom only while the three about:config waits match no preset (or Custom
 // is chosen).
 const seconds = value => `${value} ${Number(value) === 1 ? "Second" : "Seconds"} (Custom)`;
@@ -4683,7 +4683,7 @@ export function installSettingsRowsUi(host, preferences) {
       row.style.display = display;
     }
   };
-  // The 0.3.34 Folder Title Click Delay, read as 0.3.34 read it.
+  // The 0.3.33 Folder Title Click Delay, read as 0.3.33 read it.
   const legacyRenameWait = () => {
     const key = `${PREFERENCE_BRANCH}folder-title-click-delay-ms`;
     try {

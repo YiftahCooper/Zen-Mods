@@ -3,13 +3,13 @@
 Cases (default: all; ionicons is skipped without BZF_ZEN_ICONS):
 
   migrate   The trap: Sine's settings page is built (and writes every dropdown's default)
-            BEFORE the migration runs. Profile run 1 has old 0.3.34 settings and Sine's
+            BEFORE the migration runs. Profile run 1 has old 0.3.33 settings and Sine's
             "unofficial JS" switch off, so Sine builds the settings page but the mod's
             script never runs. Run 2 turns the switch on: the migration must decide from
             the old settings, and the open settings page must show the migrated values.
             The old settings stay as they were (a text-typed timer too), and a later
             choice is never replaced.
-  downgrade 0.3.35, then 0.3.33 (main, from git) on the same profile, then 0.3.35 again:
+  downgrade 0.3.35, then 0.3.33 (from git, BZF_OLD_REF) on the same profile, then 0.3.35 again:
             0.3.33 still finds its colours and checkboxes, and nothing is lost (changes
             made in 0.3.33 don't carry over: a known limit).
   failwrite A migration write that fails (a pref Zen refuses to change) leaves the
@@ -28,7 +28,7 @@ Cases (default: all; ionicons is skipped without BZF_ZEN_ICONS):
             double-clicks), Pinned URLs in Folders, Drag Wait Times, Preset Colours.
   ionicons  An Ionicons folder icon (Zen Icons 0.4.2+) gets the same frozen paint as a
             Lucide one in Move to Folder (needs the Zen Icons package folder in BZF_ZEN_ICONS).
-  before    Screenshots of the 0.3.34 settings window, from git, for comparison.
+  before    Screenshots of the 0.3.33 settings window, from git (BZF_OLD_REF), for comparison.
 
 Run (WSL; python3 without -I, numpy is in the user site):
 
@@ -44,7 +44,7 @@ sys.path.insert(0, str(WT / 'development' / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zenprobe  # noqa: E402
 from zenshot import Screen  # noqa: E402
-import nested_undo_native as nu  # noqa: E402  (xdotool helpers)
+import xdo_helpers as nu  # noqa: E402  (real clicks via xdotool)
 
 MOD = WT / 'better-zen-folders'
 MOD_ID = json.loads((MOD / 'theme.json').read_text())['id']
@@ -55,6 +55,8 @@ BASE = {'better-zen-folders.folder-url-pins-consent-version': 1,
         'zen.view.sidebar-expanded': True, 'sine.is-cosine': False,
         'ui.systemUsesDarkTheme': 0, 'browser.theme.content-theme': 1, 'browser.theme.toolbar-theme': 1}
 RESULTS = []
+# The last 0.3.33 commit (on main before 0.3.35), for the downgrade and before cases.
+OLD_REF = os.environ.get('BZF_OLD_REF', 'e64f7c436c574eb3c463032fdae32f9928503f9d')
 
 
 def check(name, ok, detail=''):
@@ -436,11 +438,11 @@ def case_ionicons(s):
 
 
 def case_before(s):
-    """Screenshots of the 0.3.34 settings window (from git), for comparison."""
+    """Screenshots of the 0.3.33 settings window (from git), for comparison."""
     import subprocess, tarfile, io
-    old = zenprobe.HERE / 'bzf-0.3.34'
+    old = zenprobe.HERE / 'bzf-0.3.33'
     if not (old / 'better-zen-folders' / 'theme.json').exists():
-        data = subprocess.run(['git', '-C', str(WT), 'archive', os.environ.get('BZF_BEFORE_REF', 'bzf/nested-undo-v2'),
+        data = subprocess.run(['git', '-C', str(WT), 'archive', OLD_REF,
                                'better-zen-folders'], capture_output=True, check=True).stdout
         tarfile.open(fileobj=io.BytesIO(data)).extractall(old)
     z = s.zen('bzf-settings-before', mods=[old / 'better-zen-folders'], prefs=BASE)
@@ -473,7 +475,7 @@ RUNTIME = r"""const p = window.__betterZenFoldersController.adapters.managers[0]
 
 
 def case_downgrade(s):
-    old = package('main')
+    old = package(OLD_REF)
     version = json.loads((old / 'theme.json').read_text())['version']
     legacy = {'better-zen-folders.custom-palette-enabled': True, 'better-zen-folders.palette-1': '#123456',
               'better-zen-folders.sticky-tabs-enabled': False}

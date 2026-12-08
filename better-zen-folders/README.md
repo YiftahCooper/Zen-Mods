@@ -287,7 +287,7 @@ matter when another one is on are hidden until it is.
 If a setting was set to a value the window doesn't offer (for example through
 about:config), the window shows it as an extra choice marked **(Custom)**.
 
-### Upgrading from 0.3.34 or older
+### Upgrading from 0.3.33 or older
 
 0.3.35 merged several settings into one each. Your choices carry over when 0.3.35
 starts:
