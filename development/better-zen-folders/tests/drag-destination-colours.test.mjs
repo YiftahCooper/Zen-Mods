@@ -15,11 +15,11 @@ test('drag destination colour coding defaults on and is independently toggleable
  }finally{p.destroy();}
 });
 
-test('the colour switch is under Dragging, beside the existing destination delay',async()=>{
+test('the colour switch is under Dragging Tabs, beside the drag wait times',async()=>{
  const rows=JSON.parse(await readFile(new URL('../preferences.json',import.meta.url)));
  const index=rows.findIndex(r=>r.property==='better-zen-folders.colour-code-drag-destinations');
- assert.ok(index>0);assert.equal(rows[index-1].property,'better-zen-folders.drag-destination-delay-ms');
- assert.equal(rows.slice(0,index).filter(r=>r.type==='separator').at(-1).label,'Dragging');
+ assert.ok(index>0);assert.equal(rows[index-1].property,'better-zen-folders.drag-timing');
+ assert.equal(rows.slice(0,index).filter(r=>r.type==='separator').at(-1).label,'Dragging Tabs');
  assert.equal(rows[index].defaultValue,true);assert.equal(rows[index].type,'checkbox');
- assert.ok(rows[index].label.startsWith('Colour-Code Drag Destinations'));
+ assert.ok(rows[index].label.startsWith('Folder Colours in the Drop List\n'));
 });

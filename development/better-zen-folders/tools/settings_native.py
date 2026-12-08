@@ -1,0 +1,451 @@
+"""Native checks for the 0.3.35 settings window and its migration, in disposable Zen 1.25.1b.
+
+Cases (default: all; ionicons is skipped without BZF_ZEN_ICONS):
+
+  migrate   The trap: Sine's settings page is built (and writes every dropdown's default)
+            BEFORE the migration runs. Profile run 1 has old 0.3.34 settings and Sine's
+            "unofficial JS" switch off, so Sine builds the settings page but the mod's
+            script never runs. Run 2 turns the switch on: the migration must decide from
+            the old settings, and the open settings page must show the migrated values.
+  window    A fresh profile: conditional rows hidden from the first opening, each merged
+            dropdown changes the setting, labels fit at Zen's default settings width,
+            screenshots of the whole window in light and dark.
+  effects   Each merged setting does what it says in the sidebar: What Can Be Sticky,
+            Middle-Click a Folder Name (real middle-clicks), Double-Click to Rename (real
+            double-clicks), Pinned URLs in Folders, Drag Wait Times, Preset Colours.
+  ionicons  An Ionicons folder icon (Zen Icons 0.4.2+) gets the same frozen paint as a
+            Lucide one in Move to Folder (needs the Zen Icons package folder in BZF_ZEN_ICONS).
+  before    Screenshots of the 0.3.34 settings window, from git, for comparison.
+
+Run (WSL; python3 without -I, numpy is in the user site):
+
+    ZENSHOT_DISPLAY=127.0.0.1:91 python3 development/better-zen-folders/tools/settings_native.py [case ...]
+
+Pictures go to .backup-scratch/bzf-settings-native/. Never touches any other profile.
+"""
+import json, os, sys, time
+from pathlib import Path
+
+WT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(WT / 'development' / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import zenprobe  # noqa: E402
+from zenshot import Screen  # noqa: E402
+import nested_undo_native as nu  # noqa: E402  (xdotool helpers)
+
+MOD = WT / 'better-zen-folders'
+MOD_ID = json.loads((MOD / 'theme.json').read_text())['id']
+DISPLAY = os.environ.get('ZENSHOT_DISPLAY', '127.0.0.1:91')
+OUT = zenprobe.HERE / 'bzf-settings-native'
+BASE = {'better-zen-folders.folder-url-pins-consent-version': 1,
+        'zen.pinned-tab-manager.restore-pinned-tabs-to-pinned-url': False,
+        'zen.view.sidebar-expanded': True, 'sine.is-cosine': False,
+        'ui.systemUsesDarkTheme': 0, 'browser.theme.content-theme': 1, 'browser.theme.toolbar-theme': 1}
+RESULTS = []
+
+
+def check(name, ok, detail=''):
+    RESULTS.append((name, bool(ok)))
+    print(f"{'PASS' if ok else 'FAIL'} {name}{': ' + detail if detail else ''}", flush=True)
+
+
+WRAP = ('const args = arguments; return (async (arguments) => {'
+        ' const sleep = ms => new Promise(r => setTimeout(r, ms));'
+        ' const until = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) {'
+        ' try { if (await fn()) return true; } catch {} await sleep(50); } return false; }; %s })(args);')
+
+# Opens about:preferences in a tab, goes to Sine Mods and opens this mod's settings dialog.
+OPEN_SETTINGS = r"""
+  const tab = gBrowser.addTrustedTab('about:preferences'); gBrowser.selectedTab = tab;
+  await until(() => tab.linkedBrowser.contentWindow?.document?.querySelector('.sineItem[mod-id="%s"]'), 20000);
+  const w = tab.linkedBrowser.contentWindow; window.__settings = {tab, w};
+  w.gotoPref('paneSineMods'); await sleep(800);
+  const item = w.document.querySelector('.sineItem[mod-id="%s"]');
+  item.querySelector('.sineItemConfigureButton').click();
+  await until(() => w.document.getElementById('better-zen-folders-menu-icon-size-percent'), 15000);
+  await sleep(1200);
+  return true;
+""" % (MOD_ID, MOD_ID)
+
+READ_SETTINGS = r"""
+  const d = window.__settings.w.document;
+  const row = id => d.getElementById('better-zen-folders-' + id);
+  const menu = id => { const l = row(id)?.querySelector('menulist');
+    return l && {value: l.getAttribute('value'), label: l.getAttribute('label'),
+      items: [...l.querySelectorAll('menuitem')].map(i => i.getAttribute('label'))}; };
+  const shown = id => !!row(id) && window.__settings.w.getComputedStyle(row(id)).display !== 'none';
+  const preset = d.getElementById('better-zen-folders-preset-colours');
+  return {
+    menus: Object.fromEntries(['sticky', 'sticky-removal-delay-seconds', 'middle-click-folder', 'rename-on-double-click',
+      'folder-url-pins', 'drag-timing', 'url-unpin-grace-seconds'].map(id => [id, menu(id)])),
+    shown: Object.fromEntries(['sticky-marker', 'sticky-removal-delay-seconds', 'url-unpin-grace-seconds',
+      'menu-icon-size-percent', 'subfolder-collapse-policy'].map(id => [id, shown(id)])),
+    preset: preset && {after: preset.previousElementSibling?.id,
+      colours: [...preset.querySelectorAll('.bzf-preset-swatch')].map(s => s.dataset.colour),
+      resets: [...preset.querySelectorAll('.bzf-preset-reset')].map(r => !r.hidden)},
+  };
+"""
+
+PREFS = r"""
+  const P = 'better-zen-folders.', out = {};
+  for (const name of arguments[0]) {
+    const k = P + name, t = Services.prefs.getPrefType(k);
+    out[name] = t === 32 ? Services.prefs.getStringPref(k) : t === 64 ? Services.prefs.getIntPref(k)
+      : t === 128 ? Services.prefs.getBoolPref(k) : null;
+  }
+  return out;
+"""
+
+NEW = ['sticky', 'middle-click-folder', 'rename-on-double-click', 'folder-url-pins', 'drag-timing', 'settings-version',
+       'palette-2', 'palette-backup.v1']
+
+
+def js(z, body, *args):
+    return z.m.chrome(WRAP % body, *args)
+
+
+def case_migrate(s):
+    legacy = {'better-zen-folders.sticky-folders-enabled': False,
+              'better-zen-folders.middle-click-delete-confirm': False,
+              'better-zen-folders.double-click-rename': True, 'better-zen-folders.folder-title-click-delay-ms': 450,
+              'better-zen-folders.pin-new-folder-tab-urls': True,
+              'better-zen-folders.drag-hover-delay-ms': 800,
+              'better-zen-folders.custom-palette-enabled': False, 'better-zen-folders.palette-2': '#00ff00',
+              'better-zen-folders.sticky-removal-delay-seconds': '0.75'}
+    z = s.zen('bzf-settings-migrate', mods=[MOD], prefs={**BASE, **legacy, 'sine.allow-unsafe-js': False})
+    try:
+        z.ready()
+        js(z, OPEN_SETTINGS)
+        before = js(z, PREFS, NEW)
+        loaded = z.m.chrome('return !!window.__betterZenFoldersController')
+        check('migrate: run 1, mod script not loaded (Sine unofficial JS off)', not loaded)
+        check("migrate: run 1, Sine's page wrote the new dropdowns' defaults first",
+              before['sticky'] == 'all' and before['middle-click-folder'] == 'ask'
+              and before['rename-on-double-click'] == '300' and before['folder-url-pins'] == 'chosen'
+              and before['drag-timing'] == 'normal' and before['settings-version'] is None, json.dumps(before))
+        profile = z.profile
+    finally:
+        z.close(graceful=True)
+    # Run 2: same profile, scripts allowed. user.js is rewritten: keep the old settings in it.
+    z = s.zen('bzf-settings-migrate', mods=[MOD], profile=profile, prefs={**BASE, **legacy, 'sine.allow-unsafe-js': True})
+    try:
+        z.ready()
+        time.sleep(1.5)
+        after = js(z, PREFS, NEW)
+        check('migrate: run 2, old settings won over Sine\'s defaults',
+              after['sticky'] == 'tabs' and after['middle-click-folder'] == 'delete'
+              and after['rename-on-double-click'] == '450' and after['folder-url-pins'] == 'new'
+              and after['drag-timing'] == 'custom' and after['settings-version'] == 2, json.dumps(after))
+        check('migrate: dormant swatch moved aside, not applied',
+              after['palette-2'] is None and json.loads(after['palette-backup.v1'] or '{}') == {'palette-2': '#00ff00'},
+              json.dumps(after))
+        derived = js(z, r"""const p = window.__betterZenFoldersController.adapters.managers[0];
+          return Object.fromEntries(['stickyTabsEnabled','stickyFoldersEnabled','middleClickDelete','middleClickDeleteConfirm',
+            'doubleClickRename','folderTitleClickDelayMs','folderUrlPinsEnabled','pinNewFolderTabUrls','dragHoverDelayMs',
+            'dragDestinationDelayMs','dragRecollapseDelayMs'].map(n => [n, p.get(n)]));""")
+        check('migrate: the running mod reads the old behaviour', derived == {
+            'stickyTabsEnabled': True, 'stickyFoldersEnabled': False, 'middleClickDelete': True,
+            'middleClickDeleteConfirm': False, 'doubleClickRename': True, 'folderTitleClickDelayMs': 450,
+            'folderUrlPinsEnabled': True, 'pinNewFolderTabUrls': True, 'dragHoverDelayMs': 800,
+            'dragDestinationDelayMs': 300, 'dragRecollapseDelayMs': 500}, json.dumps(derived))
+        js(z, OPEN_SETTINGS)
+        shown = js(z, READ_SETTINGS)
+        m = shown['menus']
+        check('migrate: settings page shows the migrated values',
+              m['sticky']['label'] == 'Tabs Only' and m['middle-click-folder']['label'] == 'Deletes at Once'
+              and m['rename-on-double-click']['label'] == 'On, 0.45 s Wait (Custom)'
+              and m['folder-url-pins']['label'] == 'New Tabs Are Pinned'
+              and m['drag-timing']['label'] == 'Custom (Set in about:config)'
+              and m['sticky-removal-delay-seconds']['label'] == '0.75 Seconds (Custom)', json.dumps(m))
+        check('migrate: preset colours row shows the defaults (dormant colour not applied)',
+              shown['preset'] and shown['preset']['colours'][1] == '#ef8f4b' and not any(shown['preset']['resets']),
+              json.dumps(shown['preset']))
+        z.close(graceful=True)
+        # Run 3: the migration must not run again over a later choice.
+        z = s.zen('bzf-settings-migrate', mods=[MOD], profile=profile, prefs={**BASE, **legacy, 'sine.allow-unsafe-js': True})
+        z.ready()
+        js(z, "Services.prefs.setStringPref('better-zen-folders.sticky', 'all'); return 1")
+        z.close(graceful=True)
+        z = s.zen('bzf-settings-migrate', mods=[MOD], profile=profile, prefs={**BASE, **legacy, 'sine.allow-unsafe-js': True})
+        z.ready(); time.sleep(1)
+        again = js(z, PREFS, ['sticky'])
+        check('migrate: runs once (a later choice survives a restart)', again['sticky'] == 'all', json.dumps(again))
+    finally:
+        z.close()
+
+
+SET_MENU = r"""
+  // What Sine's command handler does when a choice is picked.
+  const d = window.__settings.w.document, [id, value] = arguments;
+  const list = d.getElementById('better-zen-folders-' + id).querySelector('menulist');
+  const item = [...list.querySelectorAll('menuitem')].find(i => i.getAttribute('value') === value);
+  list.selectedItem = item; list.dispatchEvent(new window.__settings.w.Event('command', {bubbles: true}));
+  await sleep(300); return Services.prefs.getStringPref('better-zen-folders.' + id);
+"""
+
+FITS = r"""
+  const w = window.__settings.w, d = w.document;
+  const dialog = d.querySelector('.sineItem[mod-id="%s"] dialog');
+  const content = dialog.querySelector('.sineItemPreferenceDialogContent');
+  const problems = [];
+  for (const row of content.children) {
+    if (!row.id?.startsWith('better-zen-folders-') || w.getComputedStyle(row).display === 'none') continue;
+    const rr = row.getBoundingClientRect();
+    for (const el of row.querySelectorAll('.sineItemPreferenceLabel, menulist, input, button')) {
+      const r = el.getBoundingClientRect();
+      if (r.right > rr.right + 1 || el.scrollWidth > el.clientWidth + 1) problems.push(row.id + ' ' + el.localName);
+    }
+    const list = row.querySelector('menulist');
+    if (list) {
+      // Sine sizes a menulist to its choice: show each choice in turn (no command, so
+      // nothing is saved) and check it fits in the row, uncut.
+      const selected = list.selectedItem;
+      for (const item of list.querySelectorAll('menuitem')) {
+        list.selectedItem = item; await sleep(30);
+        const label = list.shadowRoot?.querySelector('#label') ?? list;
+        const r = list.getBoundingClientRect();
+        if (r.right > rr.right + 1 || label.scrollWidth > label.clientWidth + 1)
+          problems.push(row.id + ' option "' + item.getAttribute('label') + '"');
+      }
+      list.selectedItem = selected;
+    }
+  }
+  return {problems, dialogWidth: Math.round(dialog.getBoundingClientRect().width),
+    overflow: content.scrollWidth > content.clientWidth + 1, window: [w.innerWidth, w.innerHeight]};
+""" % MOD_ID
+
+SHOT_DIALOG = r"""
+  const w = window.__settings.w, d = w.document;
+  const dialog = d.querySelector('.sineItem[mod-id="%s"] dialog');
+  dialog.scrollTop = arguments[0]; await sleep(400);
+  const r = dialog.getBoundingClientRect(), o = window.__settings.tab.linkedBrowser.getBoundingClientRect();
+  return {x: o.left + r.left, y: o.top + r.top, w: r.width, h: r.height, scroll: dialog.scrollTop,
+    max: dialog.scrollHeight - dialog.clientHeight};
+""" % MOD_ID
+
+
+def shoot_dialog(s, z, name):
+    """The whole settings dialog, as a few screenshots scrolled top to bottom."""
+    files, top = [], 0
+    for i in range(8):
+        r = js(z, SHOT_DIALOG, top)
+        path = OUT / f'{name}-{i + 1}.png'
+        s.grab(path, crop=(r['x'] - 4, r['y'] - 4, r['w'] + 8, r['h'] + 8))
+        files.append(path.name)
+        if r['scroll'] >= r['max']:
+            break
+        top = r['scroll'] + r['h'] - 120
+    return files
+
+
+def case_window(s):
+    prefs = {**BASE, 'better-zen-folders.sticky': 'off', 'better-zen-folders.folder-url-pins': 'off'}
+    z = s.zen('bzf-settings-window', mods=[MOD], prefs=prefs)
+    try:
+        z.ready(); s.fit(z)
+        js(z, OPEN_SETTINGS)
+        first = js(z, READ_SETTINGS)
+        check('window: rows hidden from the first opening while their setting is off',
+              first['shown'] == {'sticky-marker': False, 'sticky-removal-delay-seconds': False,
+                                 'url-unpin-grace-seconds': False, 'menu-icon-size-percent': True,
+                                 'subfolder-collapse-policy': True}, json.dumps(first['shown']))
+        check('window: Preset Colours drawn right after Use Space Colour',
+              first['preset'] and first['preset']['after'] == 'better-zen-folders-use-space-colour'
+              and len(first['preset']['colours']) == 8, json.dumps(first['preset']))
+        for id_, value in [('sticky', 'all'), ('folder-url-pins', 'chosen'), ('middle-click-folder', 'off'),
+                           ('rename-on-double-click', '500'), ('drag-timing', 'long'), ('sticky-marker', 'corner')]:
+            got = js(z, SET_MENU, id_, value)
+            check(f'window: choosing {id_} = {value} saves it', got == value, got)
+        later = js(z, READ_SETTINGS)
+        check('window: rows appear when their setting is turned on',
+              later['shown']['sticky-marker'] and later['shown']['sticky-removal-delay-seconds']
+              and later['shown']['url-unpin-grace-seconds'], json.dumps(later['shown']))
+        for id_, value in [('middle-click-folder', 'ask'), ('rename-on-double-click', '300'), ('drag-timing', 'normal'),
+                           ('sticky-marker', 'underline')]:
+            js(z, SET_MENU, id_, value)
+        fits = js(z, FITS)
+        check('window: every label and choice fits', not fits['problems'] and not fits['overflow'], json.dumps(fits))
+        light = shoot_dialog(s, z, 'settings-light')
+        js(z, "Services.prefs.setIntPref('ui.systemUsesDarkTheme', 1); Services.prefs.setIntPref('browser.theme.toolbar-theme', 0);"
+              "Services.prefs.setIntPref('browser.theme.content-theme', 0); await sleep(1200); return 1")
+        dark = shoot_dialog(s, z, 'settings-dark')
+        print('pictures:', light + dark, flush=True)
+    finally:
+        z.close()
+
+
+TREE = r"""
+  const add = n => gBrowser.addTrustedTab('data:text/html,<title>' + n + '</title>' + n, {skipAnimation: true});
+  const a = add('Alpha'), b = add('Beta'), c = add('Gamma'), k = add('Keep');
+  const work = gZenFolders.createFolder([a, b], {label: 'Work', renameFolder: false}); await sleep(300);
+  const home = gZenFolders.createFolder([c], {label: 'Home', renameFolder: false}); await sleep(300);
+  gBrowser.selectedTab = k; await sleep(500);
+  const managers = window.__betterZenFoldersController.adapters.managers;
+  window.__t = {a, b, c, k, work, home, m: n => managers.find(x => x?.constructor?.name === n), p: managers[0],
+    label: f => f.labelElement ?? f.querySelector(':scope > .tab-group-label-container')};
+  return true;
+"""
+
+
+def case_effects(s):
+    z = s.zen('bzf-settings-effects', mods=[MOD], prefs=BASE)
+    try:
+        z.ready(); s.fit(z)
+        js(z, TREE)
+        # What Can Be Sticky: a Sticky tab in a closed folder shows only while tabs can be Sticky.
+        r = js(z, r"""const {a, work, m} = window.__t; const sticky = m('StickyFolderVisibilityManager');
+          sticky.setSticky(a, true); work.collapsed = true; await sleep(1200);
+          const seen = () => a.getBoundingClientRect().height > 0;
+          const out = {all: seen()};
+          for (const v of ['folders', 'tabs', 'off']) { Services.prefs.setStringPref('better-zen-folders.sticky', v); await sleep(900); out[v] = seen(); }
+          Services.prefs.setStringPref('better-zen-folders.sticky', 'all'); await sleep(600); work.collapsed = false; await sleep(800);
+          return out;""")
+        check('effects: What Can Be Sticky shows or hides a Sticky tab in a closed folder',
+              r == {'all': True, 'folders': False, 'tabs': True, 'off': False}, json.dumps(r))
+        # Middle-Click a Folder Name, with real middle-clicks.
+        label = 'js:return window.__t.label(window.__t.home)'
+        js(z, "Services.prefs.setStringPref('better-zen-folders.middle-click-folder', 'off'); await sleep(300); return 1")
+        nu.focus_x_window(z.m); nu.click(z.m, label, wait=1.2, button='2')
+        off = js(z, "return {exists: window.__t.home.isConnected, dialog: !!gDialogBox?.isOpen}")
+        check('effects: Middle-Click "Does Nothing" leaves the folder', off == {'exists': True, 'dialog': False}, json.dumps(off))
+        js(z, "Services.prefs.setStringPref('better-zen-folders.middle-click-folder', 'ask'); await sleep(300); return 1")
+        question = Path(z.profile) / 'question.json'
+        question.unlink(missing_ok=True)
+        z.m.chrome(nu.WATCH_QUESTION, str(question))
+        nu.focus_x_window(z.m); nu.click(z.m, label, wait=0.5, button='2')
+        for _ in range(60):
+            if question.exists():
+                break
+            time.sleep(0.15)
+        asked = question.exists()
+        nu.xdo('key', 'Escape', pause=1.0)
+        kept = js(z, "return window.__t.home.isConnected")
+        check('effects: Middle-Click "Asks, Then Deletes" asks; Escape keeps the folder', asked and kept, f'asked={asked} kept={kept}')
+        js(z, "Services.prefs.setStringPref('better-zen-folders.middle-click-folder', 'delete'); await sleep(300); return 1")
+        nu.focus_x_window(z.m); nu.click(z.m, label, wait=1.5, button='2')
+        gone = js(z, "return {exists: window.__t.home.isConnected, dialog: !!gDialogBox?.isOpen}")
+        check('effects: Middle-Click "Deletes at Once" deletes without asking', gone == {'exists': False, 'dialog': False}, json.dumps(gone))
+        # Double-Click a Folder Name to Rename It, with real double-clicks.
+        work = 'js:return window.__t.label(window.__t.work)'
+        js(z, "const w = window.__t.work, rename = w.rename; window.__renames = 0;"
+              " w.rename = function (...a) { window.__renames++; return rename.apply(this, a); }; return 1")
+        renaming = "const n = window.__renames; window.__renames = 0; return n > 0"
+        js(z, "Services.prefs.setStringPref('better-zen-folders.rename-on-double-click', 'off'); await sleep(300); return 1")
+        nu.focus_x_window(z.m)
+        pos = z.m.chrome(nu.pos_script(work))
+        nu.xdo('mousemove', str(pos[0]), str(pos[1])); nu.xdo('click', '--repeat', '2', '--delay', '80', '1', pause=1.0)
+        off = js(z, renaming)
+        nu.xdo('key', 'Escape', pause=0.5)
+        js(z, "window.__t.work.collapsed = false; Services.prefs.setStringPref('better-zen-folders.rename-on-double-click', '300'); await sleep(500); return 1")
+        nu.focus_x_window(z.m)
+        pos = z.m.chrome(nu.pos_script(work))
+        nu.xdo('mousemove', str(pos[0]), str(pos[1])); nu.xdo('click', '--repeat', '2', '--delay', '80', '1', pause=1.0)
+        on = js(z, renaming)
+        nu.xdo('key', 'Escape', pause=0.5)
+        check('effects: Double-Click to Rename off/on', off is False and on is True, f'off={off} on={on}')
+        # Pinned URLs in Folders: the folder pin policy follows the dropdown.
+        r = js(z, r"""const pins = window.__t.m('FolderPinRuntime'); const out = {chosen: !!pins.activation};
+          Services.prefs.setStringPref('better-zen-folders.folder-url-pins', 'off'); await sleep(800); out.off = !!pins.activation;
+          Services.prefs.setStringPref('better-zen-folders.folder-url-pins', 'new'); await until(() => !!pins.activation, 5000);
+          out.new = !!pins.activation; out.pinNew = window.__t.p.get('pinNewFolderTabUrls');
+          Services.prefs.setStringPref('better-zen-folders.folder-url-pins', 'chosen'); await sleep(600); return out;""")
+        check('effects: Pinned URLs in Folders switches the folder pin feature', r == {'chosen': True, 'off': False, 'new': True, 'pinNew': True}, json.dumps(r))
+        # Drag Wait Times: the drag code reads the preset (a real drag does not start on Xvfb).
+        r = js(z, r"""const p = window.__t.p, out = {};
+          for (const v of ['short', 'normal', 'long']) { Services.prefs.setStringPref('better-zen-folders.drag-timing', v); await sleep(200);
+            out[v] = [p.get('dragHoverDelayMs'), p.get('dragDestinationDelayMs'), p.get('dragRecollapseDelayMs')]; }
+          Services.prefs.setStringPref('better-zen-folders.drag-timing', 'normal'); return out;""")
+        check('effects: Drag Wait Times presets', r == {'short': [250, 150, 250], 'normal': [500, 300, 500], 'long': [1000, 600, 1000]}, json.dumps(r))
+        # Preset Colours: a folder using preset 4 follows the swatch, and Reset.
+        r = js(z, r"""const {work, m} = window.__t; const colours = m('FolderColorManager'); colours.setPresetColor(work, 4); await sleep(300);
+          const out = {before: work.getAttribute('data-better-zen-folders-color')};
+          Services.prefs.setStringPref('better-zen-folders.palette-4', '#aa22cc'); await sleep(400);
+          out.changed = work.getAttribute('data-better-zen-folders-color');
+          Services.prefs.clearUserPref('better-zen-folders.palette-4'); await sleep(400);
+          out.reset = work.getAttribute('data-better-zen-folders-color'); return out;""")
+        check('effects: Preset Colours recolour folders using that preset',
+              r['before'] and r['changed'] == '#aa22cc' and r['reset'] == r['before'], json.dumps(r))
+    finally:
+        z.close()
+
+
+def case_ionicons(s):
+    icons = os.environ.get('BZF_ZEN_ICONS')
+    if not icons:
+        print('SKIP ionicons: set BZF_ZEN_ICONS to a Zen Icons 0.4.2 package folder', flush=True)
+        return
+    # Dark theme: there an unpainted icon (Gecko's context-fill lost in a menu) draws black on dark.
+    z = s.zen('bzf-settings-ionicons', mods=[Path(icons), MOD], prefs={**BASE, 'ui.systemUsesDarkTheme': 1,
+              'browser.theme.content-theme': 0, 'browser.theme.toolbar-theme': 0})
+    try:
+        z.ready(); s.fit(z)
+        js(z, TREE)
+        for pack, name in (('lucide', 'calendar'), ('ionicons', 'calendar')):
+          r = js(z, r"""const {work, home, m} = window.__t, [pack, name] = arguments;
+          m('FolderColorManager').setPresetColor(work, 4); await sleep(300);
+          const icon = `chrome://sine/content/zen-icons-local/${pack}/${name}.svg`;
+          const fetched = await fetch(icon).then(r => r.ok).catch(() => false);
+          gZenFolders.setFolderUserIcon(work, icon); await sleep(1200);
+          const popup = document.getElementById('zenFolderActions'), label = window.__t.label(home);
+          const shown = new Promise(r => popup.addEventListener('popupshown', r, {once: true}));
+          const lr = label.getBoundingClientRect(), x = lr.left + 30, y = lr.top + lr.height / 2;
+          label.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true, button: 2,
+            clientX: x, clientY: y, screenX: window.mozInnerScreenX + x, screenY: window.mozInnerScreenY + y}));
+          await Promise.race([shown, sleep(3000)]); await sleep(400);
+          const menu = document.getElementById('better-zen-folders-move-folder');
+          const sub = new Promise(r => menu.menupopup.addEventListener('popupshown', r, {once: true}));
+          menu.openMenu(true); await Promise.race([sub, sleep(3000)]); await sleep(1500);
+          const items = [...menu.menupopup.children];
+          const item = items.find(i => (i.label ?? i.getAttribute('label')) === 'Work');
+          const images = item ? [...item.querySelectorAll('image, img')].map(i => i.getAttribute('href') ?? i.getAttribute('src') ?? '') : [];
+          const href = images.find(h => h.startsWith('data:image/svg+xml')) ?? images[0] ?? null;
+          for (const p of document.querySelectorAll('menupopup')) if (p.state === 'open') p.hidePopup();
+          return {fetched, popup: popup.state, items: items.map(i => i.getAttribute('label')), images: images.map(h => h.slice(0, 60)),
+            painted: href?.startsWith('data:image/svg+xml') ?? false,
+            colour: href?.startsWith('data:') ? [...decodeURIComponent(href).matchAll(/(?:fill|stroke)="([^"]+)"/g)].map(m => m[1]).join(',') : null,
+            folder: getComputedStyle(work.querySelector('svg image') ?? work).fill};""", pack, name)
+          # Zen 1.25.1b keeps context paint in this menu either way (checked by eye, 0.3.34 vs
+          # 0.3.35, with and without the folder outline): this only checks Ionicons get the
+          # same frozen copy as Lucide, for builds that lose it.
+          check(f'ionicons: Move to Folder freezes the paint of a {pack} folder icon like Lucide',
+                r['fetched'] and r['painted'] and r['colour'] and 'context-fill' not in r['colour'], json.dumps(r))
+    finally:
+        z.close()
+
+
+def case_before(s):
+    """Screenshots of the 0.3.34 settings window (from git), for comparison."""
+    import subprocess, tarfile, io
+    old = zenprobe.HERE / 'bzf-0.3.34'
+    if not (old / 'better-zen-folders' / 'theme.json').exists():
+        data = subprocess.run(['git', '-C', str(WT), 'archive', os.environ.get('BZF_BEFORE_REF', 'bzf/nested-undo-v2'),
+                               'better-zen-folders'], capture_output=True, check=True).stdout
+        tarfile.open(fileobj=io.BytesIO(data)).extractall(old)
+    z = s.zen('bzf-settings-before', mods=[old / 'better-zen-folders'], prefs=BASE)
+    try:
+        z.ready(); s.fit(z)
+        js(z, OPEN_SETTINGS)
+        print('pictures:', shoot_dialog(s, z, 'before-light'), flush=True)
+    finally:
+        z.close()
+
+
+CASES = {'before': case_before, 'migrate': case_migrate, 'window': case_window, 'effects': case_effects, 'ionicons': case_ionicons}
+
+
+def main(argv):
+    names = argv or list(CASES)
+    OUT.mkdir(parents=True, exist_ok=True)
+    with Screen(size=(1280, 900), scale=1, display=DISPLAY) as s:
+        for name in names:
+            try:
+                CASES[name](s)
+            except Exception as error:  # report and go on to the next case
+                check(f'{name}: ran without error', False, repr(error))
+    failed = [n for n, ok in RESULTS if not ok]
+    print(f'\n{len(RESULTS) - len(failed)}/{len(RESULTS)} passed' + (f'; failed: {failed}' if failed else ''), flush=True)
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

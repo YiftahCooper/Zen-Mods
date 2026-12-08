@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.33
+// Better Zen Folders 0.3.35
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -1890,7 +1890,7 @@ export class FolderPinRuntime {
           const prompt = host.Services.prompt;
           const message = (first ? 'Better Zen Folders can make tabs in folders work like ordinary tabs: they stay on the page you left them on. Only tabs you mark with Pin URL keep an address to return to.\n\nFolder tabs that don\u2019t have a Pin URL choice yet start as ordinary tabs. To pin one, right-click it and choose Pinned URL \u2192 Pin URL. Sticky choices don\u2019t change.\n\n' : '')
             + (startupReset ? 'This also turns off Zen\u2019s setting \u201cRestore pinned tabs to their originally pinned URL on startup\u201d. That setting covers pinned tabs in every Space, so pinned tabs outside folders also stop going back to their pinned address when Zen starts. They keep that address, and you can still reset a tab by hand.\n\n' : 'You can still reset a tab to its pinned address by hand.\n\n')
-            + 'Not Now keeps Zen\u2019s own behaviour; you can turn this on later with the Separate URL Pins in Folders setting. If you turn it off later, Zen\u2019s startup setting stays as it is and your Pin URL choices are kept.';
+            + 'Not Now keeps Zen\u2019s own behaviour; you can turn this on later with the Pinned URLs in Folders setting. If you turn it off later, Zen\u2019s startup setting stays as it is and your Pin URL choices are kept.';
           const flags = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING
             + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_IS_STRING + prompt.BUTTON_POS_1_DEFAULT;
           const accepted = prompt.confirmEx(host,'Folder URL Pins',message,flags,
@@ -1901,7 +1901,7 @@ export class FolderPinRuntime {
         return pending;
       },
       acceptConsent:()=>prefs.setIntPref(consentKey,1),
-      disableFeature:()=>prefs.setBoolPref(PREFERENCE_DEFINITIONS.folderUrlPinsEnabled.property,false),
+      disableFeature:()=>prefs.setStringPref(PREFERENCE_DEFINITIONS.folderUrlPins.property,'off'),
       setStartupResetOff:()=>{
         this.changingPreference = true;
         try { prefs.setBoolPref('zen.pinned-tab-manager.restore-pinned-tabs-to-pinned-url',false); }
@@ -3465,7 +3465,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.33", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.35", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -3965,28 +3965,43 @@ const DEFAULT_FOLDER_COLOR_SWATCHES = Object.freeze([
 ].map(Object.freeze));
 
 export function folderColorSwatches(preferences) {
-  if (preferences?.get?.('customPaletteEnabled') !== true) return DEFAULT_FOLDER_COLOR_SWATCHES;
-  return DEFAULT_FOLDER_COLOR_SWATCHES.map(([, color], i) => [
-    `Swatch ${i + 1}`, normalizeFolderColor(preferences.get(`palette${i + 1}`)) ?? color,
-  ]);
+  // A preset keeps its colour name until you change it in the settings.
+  return DEFAULT_FOLDER_COLOR_SWATCHES.map(([name, color], i) => {
+    const chosen = normalizeFolderColor(preferences?.get?.(`palette${i + 1}`)) ?? color;
+    return chosen === color ? [name, color] : [`Swatch ${i + 1}`, chosen];
+  });
 }
 
+// Drag wait times, in ms: holding over a closed folder before it opens, waiting at a
+// folder's bottom edge before the drop list shows, and closing a drag-opened folder.
+export const DRAG_TIMING_PRESETS = Object.freeze({
+  short: Object.freeze({hover: 250, destination: 150, recollapse: 250}),
+  normal: Object.freeze({hover: 500, destination: 300, recollapse: 500}),
+  long: Object.freeze({hover: 1000, destination: 600, recollapse: 1000}),
+});
+
 export const PREFERENCE_DEFINITIONS = Object.freeze({
-  folderUrlPinsEnabled: preferenceDefinition("folder-url-pins-enabled", "boolean", true),
+  // Pinned URLs in Folders: "chosen" (only tabs you pin), "new" (new folder tabs are
+  // pinned too) or "off" (Zen's own behaviour). Replaces two checkboxes in 0.3.35.
+  folderUrlPins: preferenceDefinition("folder-url-pins", "string", "chosen", ["chosen", "new", "off"]),
   showRootPinBadge: preferenceDefinition("show-root-pin-badge", "boolean", false),
   showEmptyFolderActiveIndicator: preferenceDefinition("show-empty-folder-active-indicator", "boolean", false),
-  pinNewFolderTabUrls: preferenceDefinition("pin-new-folder-tab-urls", "boolean", false),
   urlUnpinGraceSeconds: preferenceDefinition("url-unpin-grace-seconds", "string", "0"),
-  stickyTabsEnabled: preferenceDefinition("sticky-tabs-enabled", "boolean", true),
-  stickyFoldersEnabled: preferenceDefinition("sticky-folders-enabled", "boolean", true),
+  // What Can Be Sticky: replaces the separate tab and folder checkboxes in 0.3.35.
+  sticky: preferenceDefinition("sticky", "string", "all", ["all", "tabs", "folders", "off"]),
   stickyMarker: preferenceDefinition("sticky-marker", "string", "underline", ["underline", "corner"]),
   stickyRemovalDelaySeconds: preferenceDefinition("sticky-removal-delay-seconds", "string", "0.5"),
   previewSubfolders: preferenceDefinition("preview-subfolders", "string", "expanded", ["expanded", "children", "collapsed", "hide"]),
   subfolderCollapsePolicy: preferenceDefinition("subfolder-collapse-policy", "string", "hide", ["hide", "expanded", "all"]),
   folderStateChevron: preferenceDefinition("folder-state-chevron", "string", "outline-free", ["outline-free", "always", "hidden"]),
   showFolderUnloadButton: preferenceDefinition("show-folder-unload-button", "boolean", false),
+  // about:config only since 0.3.35 (see development/better-zen-folders/README.md).
   dragDiagnosticsEnabled: preferenceDefinition("drag-diagnostics-enabled", "boolean", false),
-  dragRecollapseDelayMs: preferenceDefinition("drag-recollapse-delay-ms", "number", 500),
+  // Drag Wait Times: a named preset, or "custom" for the three about:config values below.
+  dragTiming: preferenceDefinition("drag-timing", "string", "normal", ["short", "normal", "long", "custom"]),
+  customDragHoverDelayMs: preferenceDefinition("drag-hover-delay-ms", "number", 500),
+  customDragDestinationDelayMs: preferenceDefinition("drag-destination-delay-ms", "number", 300),
+  customDragRecollapseDelayMs: preferenceDefinition("drag-recollapse-delay-ms", "number", 500),
   newTabButtonVisibility: preferenceDefinition(
     "new-tab-button-visibility",
     "string",
@@ -4002,15 +4017,9 @@ export const PREFERENCE_DEFINITIONS = Object.freeze({
     "bottom",
     ["bottom", "top"],
   ),
-  dragHoverDelayMs: preferenceDefinition(
-    "drag-hover-delay-ms",
-    "number",
-    500,
-  ),
-  dragDestinationDelayMs: preferenceDefinition("drag-destination-delay-ms", "number", 300),
   colourCodeDragDestinations: preferenceDefinition("colour-code-drag-destinations", "boolean", true),
-  middleClickDelete: preferenceDefinition("middle-click-delete", "boolean", true),
-  middleClickDeleteConfirm: preferenceDefinition("middle-click-delete-confirm", "boolean", true),
+  // Middle-Click a Folder Name: "ask", "delete" or "off". Replaces two checkboxes in 0.3.35.
+  middleClickFolder: preferenceDefinition("middle-click-folder", "string", "ask", ["ask", "delete", "off"]),
   deleteEmptyRegularFolders: preferenceDefinition(
     "delete-empty-regular-folders",
     "boolean",
@@ -4028,9 +4037,10 @@ export const PREFERENCE_DEFINITIONS = Object.freeze({
     true,
   ),
   commandIconMode: preferenceDefinition("command-icon-mode", "string", "mod", ["off", "mod", "compatibility"]),
-  doubleClickRename: preferenceDefinition("double-click-rename", "boolean", true),
+  // Double-Click a Folder Name to Rename It: "off", or how many ms a single click on
+  // the name waits for a second click. Replaces a checkbox and a number in 0.3.35.
+  renameOnDoubleClick: preferenceDefinition("rename-on-double-click", "string", "300"),
   renameEscapeAction: preferenceDefinition("rename-escape-action", "string", "save", ["save", "cancel"]),
-  folderTitleClickDelayMs: preferenceDefinition("folder-title-click-delay-ms", "number", 300),
   showHierarchyGuides: preferenceDefinition("show-hierarchy-guides", "boolean", true),
   folderNameSize: preferenceDefinition(
     "folder-name-size",
@@ -4038,11 +4048,37 @@ export const PREFERENCE_DEFINITIONS = Object.freeze({
     "14",
   ),
   menuIconSizePercent: preferenceDefinition("menu-icon-size-percent", "string", "120"),
-  customPaletteEnabled: preferenceDefinition("custom-palette-enabled", "boolean", false),
   useSpaceColour: preferenceDefinition("use-space-colour", "boolean", true),
   ...Object.fromEntries(DEFAULT_FOLDER_COLOR_SWATCHES.map(([, color], i) => [
     `palette${i + 1}`, preferenceDefinition(`palette-${i + 1}`, "string", color),
   ])),
+});
+
+const dragTimingValue = (get, key, custom) => {
+  const timing = get("dragTiming");
+  return timing === "custom" ? get(custom) : (DRAG_TIMING_PRESETS[timing] ?? DRAG_TIMING_PRESETS.normal)[key];
+};
+
+// The names the rest of the mod reads. Each one is worked out from the merged
+// settings above, so the managers didn't have to change when the settings did.
+export const DERIVED_PREFERENCES = Object.freeze({
+  folderUrlPinsEnabled: Object.freeze({sources: ["folderUrlPins"], compute: get => get("folderUrlPins") !== "off"}),
+  pinNewFolderTabUrls: Object.freeze({sources: ["folderUrlPins"], compute: get => get("folderUrlPins") === "new"}),
+  stickyTabsEnabled: Object.freeze({sources: ["sticky"], compute: get => ["all", "tabs"].includes(get("sticky"))}),
+  stickyFoldersEnabled: Object.freeze({sources: ["sticky"], compute: get => ["all", "folders"].includes(get("sticky"))}),
+  middleClickDelete: Object.freeze({sources: ["middleClickFolder"], compute: get => get("middleClickFolder") !== "off"}),
+  middleClickDeleteConfirm: Object.freeze({sources: ["middleClickFolder"], compute: get => get("middleClickFolder") === "ask"}),
+  doubleClickRename: Object.freeze({sources: ["renameOnDoubleClick"], compute: get => get("renameOnDoubleClick") !== "off"}),
+  folderTitleClickDelayMs: Object.freeze({sources: ["renameOnDoubleClick"], compute: get => {
+    const value = get("renameOnDoubleClick");
+    return value === "off" ? FOLDER_DOUBLE_CLICK_DELAY_MS : Number(value);
+  }}),
+  dragHoverDelayMs: Object.freeze({sources: ["dragTiming", "customDragHoverDelayMs"],
+    compute: get => dragTimingValue(get, "hover", "customDragHoverDelayMs")}),
+  dragDestinationDelayMs: Object.freeze({sources: ["dragTiming", "customDragDestinationDelayMs"],
+    compute: get => dragTimingValue(get, "destination", "customDragDestinationDelayMs")}),
+  dragRecollapseDelayMs: Object.freeze({sources: ["dragTiming", "customDragRecollapseDelayMs"],
+    compute: get => dragTimingValue(get, "recollapse", "customDragRecollapseDelayMs")}),
 });
 
 // Strings retain fractional CSS sizes; native integer preferences retain timer compatibility.
@@ -4052,18 +4088,27 @@ export function parseNumericSetting(name, raw) {
   const value = Number(raw);
   if (!Number.isFinite(value)) return null;
   if (name === 'stickyRemovalDelaySeconds' || name === 'urlUnpinGraceSeconds') return value >= 0 && value <= 2147483.647 ? value : null;
-  if (name === "dragHoverDelayMs" || name === "dragDestinationDelayMs" || name === "dragRecollapseDelayMs" || name === "folderTitleClickDelayMs") {
+  if (["dragHoverDelayMs", "dragDestinationDelayMs", "dragRecollapseDelayMs", "folderTitleClickDelayMs",
+    "customDragHoverDelayMs", "customDragDestinationDelayMs", "customDragRecollapseDelayMs"].includes(name)) {
     return Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
   }
   if (name === "folderNameSize" || name === "menuIconSizePercent") return value > 0 ? value : null;
   return null;
 }
 
+// "off", or a whole number of milliseconds as text.
+export function parseRenameOnDoubleClick(raw) {
+  if (raw === "off") return raw;
+  return typeof raw === "string" && /^\d{1,10}$/.test(raw) && Number(raw) <= 2147483647 ? String(Number(raw)) : null;
+}
+
 const NUMERIC_SETTING_NAMES = new Set([
   "urlUnpinGraceSeconds",
   "stickyRemovalDelaySeconds",
-  "dragHoverDelayMs", "dragDestinationDelayMs", "dragRecollapseDelayMs", "folderTitleClickDelayMs", "folderNameSize", "menuIconSizePercent",
+  "customDragHoverDelayMs", "customDragDestinationDelayMs", "customDragRecollapseDelayMs", "folderNameSize", "menuIconSizePercent",
 ]);
+// The numbers typed into a box in the settings window (the others are dropdowns).
+const NUMERIC_FIELD_NAMES = new Set(["folderNameSize", "menuIconSizePercent"]);
 const LEGACY_FONT_SIZES = Object.freeze({default:"13", "slightly-larger":"14", larger:"15", "extra-large":"16"});
 
 const PREFERENCE_ENTRIES = Object.entries(PREFERENCE_DEFINITIONS);
@@ -4141,7 +4186,9 @@ export class BetterZenFoldersPreferences {
   constructor(adapters) {
     this.adapters = adapters;
     this.values = new Map(PREFERENCE_ENTRIES.map(([name, definition]) => [name, definition.defaultValue]));
-    this.subscribers = new Map(PREFERENCE_ENTRIES.map(([name]) => [name, new Set()]));
+    this.subscribers = new Map([...PREFERENCE_ENTRIES.map(([name]) => name), ...Object.keys(DERIVED_PREFERENCES)]
+      .map(name => [name, new Set()]));
+    this.computeDerived();
     this.warnedProperties = new Set();
     this.started = false;
     this.destroyed = false;
@@ -4152,12 +4199,33 @@ export class BetterZenFoldersPreferences {
   }
 
   get(name) {
-    if (!PREFERENCE_DEFINITIONS[name]) throw new RangeError(`unknown Better Zen Folders preference: ${name}`);
+    if (!PREFERENCE_DEFINITIONS[name] && !DERIVED_PREFERENCES[name]) throw new RangeError(`unknown Better Zen Folders preference: ${name}`);
     return this.values.get(name);
   }
 
+  // Work out the derived names from the stored settings. Returns the names that changed.
+  computeDerived(sources = null) {
+    const changed = [];
+    const read = name => this.values.get(name);
+    for (const [name, derived] of Object.entries(DERIVED_PREFERENCES)) {
+      if (sources && !derived.sources.some(source => sources.includes(source))) continue;
+      const value = derived.compute(read);
+      if (this.values.has(name) && Object.is(this.values.get(name), value)) continue;
+      this.values.set(name, value);
+      changed.push(name);
+    }
+    return changed;
+  }
+
+  notify(name) {
+    const value = this.values.get(name);
+    for (const callback of [...this.subscribers.get(name)]) {
+      try { callback(value); } catch {}
+    }
+  }
+
   subscribe(name, callback) {
-    if (!PREFERENCE_DEFINITIONS[name]) throw new RangeError(`unknown Better Zen Folders preference: ${name}`);
+    if (!PREFERENCE_DEFINITIONS[name] && !DERIVED_PREFERENCES[name]) throw new RangeError(`unknown Better Zen Folders preference: ${name}`);
     if (typeof callback !== "function") throw new TypeError("preference subscriber must be a function");
     const subscribers = this.subscribers.get(name);
     subscribers.add(callback);
@@ -4174,6 +4242,7 @@ export class BetterZenFoldersPreferences {
     for (const [name, definition] of PREFERENCE_ENTRIES) {
       this.values.set(name, this.normalize(definition));
     }
+    this.computeDerived();
     this.started = true;
     this.signal = signal ?? null;
     this.adapters.addObserver(this.boundObserve);
@@ -4191,9 +4260,9 @@ export class BetterZenFoldersPreferences {
     const value = this.normalize(definition);
     this.values.set(name, value);
     if (Object.is(previous, value)) return;
-    for (const callback of [...this.subscribers.get(name)]) {
-      try { callback(value); } catch {}
-    }
+    const derived = this.computeDerived([name]);
+    this.notify(name);
+    for (const derivedName of derived) this.notify(derivedName);
   }
 
   normalize(definition) {
@@ -4227,6 +4296,10 @@ export class BetterZenFoldersPreferences {
       if (NUMERIC_SETTING_NAMES.has(name) && parseNumericSetting(name, value) === null) {
         throw new RangeError("invalid numeric value");
       }
+      if (name === "renameOnDoubleClick") {
+        value = parseRenameOnDoubleClick(value.trim());
+        if (value === null) throw new RangeError("invalid rename wait");
+      }
       if (/^palette[1-8]$/.test(name)) {
         const normalized = normalizeFolderColor(value.trim());
         if (!normalized) throw new RangeError("invalid palette colour");
@@ -4237,7 +4310,7 @@ export class BetterZenFoldersPreferences {
       }
       return value;
     } catch {
-      const replacement = this.started && (NUMERIC_SETTING_NAMES.has(name) || /^palette[1-8]$/.test(name))
+      const replacement = this.started && (NUMERIC_SETTING_NAMES.has(name) || name === "renameOnDoubleClick" || /^palette[1-8]$/.test(name))
         ? this.values.get(name) : definition.defaultValue;
       this.normalizing.add(definition.property);
       try {
@@ -4261,6 +4334,102 @@ export class BetterZenFoldersPreferences {
     this.signal = null;
     for (const subscribers of this.subscribers.values()) subscribers.clear();
   }
+}
+
+// ---------------------------------------------------------------------------
+// 0.3.35 settings migration. Several settings were merged into one control each.
+// It runs once per profile, before the preferences are read, in whichever comes
+// first: a browser window or the settings page. Sine writes a dropdown's default as
+// a user value when it builds the settings page, so a new setting having a value
+// proves nothing: every decision is made from the old settings only.
+export const SETTINGS_VERSION_PREF = `${PREFERENCE_BRANCH}settings-version`;
+export const SETTINGS_VERSION = 2;
+export const PALETTE_BACKUP_PREF = `${PREFERENCE_BRANCH}palette-backup.v1`;
+
+export function migrateLegacySettings(prefs) {
+  const done = {migrated: [], skipped: false};
+  if (!prefs || typeof prefs.getPrefType !== "function") return {...done, skipped: true};
+  const P = PREFERENCE_BRANCH;
+  const typeOf = name => { try { return prefs.getPrefType(P + name); } catch { return 0; } };
+  const userSet = name => {
+    try { return typeof prefs.prefHasUserValue === "function" ? prefs.prefHasUserValue(P + name) : typeOf(name) !== 0; }
+    catch { return false; }
+  };
+  try { if (prefs.getIntPref(SETTINGS_VERSION_PREF, 0) >= SETTINGS_VERSION) return {...done, skipped: true}; }
+  catch { /* Not an integer: migrate and replace it. */ }
+  const bool = (name, fallback) => {
+    if (!userSet(name) || typeOf(name) !== prefs.PREF_BOOL) return fallback;
+    try { return prefs.getBoolPref(P + name); } catch { return fallback; }
+  };
+  const int = (name, fallback) => {
+    if (!userSet(name)) return fallback;
+    try {
+      const raw = typeOf(name) === prefs.PREF_INT ? prefs.getIntPref(P + name)
+        : typeOf(name) === prefs.PREF_STRING ? prefs.getStringPref(P + name) : null;
+      const value = raw === null ? null : parseNumericSetting("customDragHoverDelayMs", raw);
+      return value ?? fallback;
+    } catch { return fallback; }
+  };
+  const write = (name, value) => {
+    try {
+      if (typeOf(name) !== 0 && typeOf(name) !== prefs.PREF_STRING) prefs.clearUserPref(P + name);
+      prefs.setStringPref(P + name, value);
+      done.migrated.push([name, value]);
+    } catch { /* Leave the default. */ }
+  };
+  const any = (...names) => names.some(userSet);
+
+  // What Can Be Sticky <- Enable Sticky Tabs + Enable Sticky Folders.
+  if (any("sticky-tabs-enabled", "sticky-folders-enabled")) {
+    const tabs = bool("sticky-tabs-enabled", true), folders = bool("sticky-folders-enabled", true);
+    write("sticky", tabs && folders ? "all" : tabs ? "tabs" : folders ? "folders" : "off");
+  }
+  // Middle-Click a Folder Name <- Middle-Click a Folder to Delete It + Ask Before Deleting.
+  if (any("middle-click-delete", "middle-click-delete-confirm")) {
+    write("middle-click-folder", !bool("middle-click-delete", true) ? "off"
+      : bool("middle-click-delete-confirm", true) ? "ask" : "delete");
+  }
+  // Double-Click a Folder Name to Rename It <- the checkbox + Folder Title Click Delay.
+  if (any("double-click-rename", "folder-title-click-delay-ms")) {
+    write("rename-on-double-click", !bool("double-click-rename", true) ? "off"
+      : String(int("folder-title-click-delay-ms", FOLDER_DOUBLE_CLICK_DELAY_MS)));
+  }
+  // Pinned URLs in Folders <- Separate URL Pins in Folders + Pin URLs for New Folder Tabs.
+  if (any("folder-url-pins-enabled", "pin-new-folder-tab-urls")) {
+    write("folder-url-pins", !bool("folder-url-pins-enabled", true) ? "off"
+      : bool("pin-new-folder-tab-urls", false) ? "new" : "chosen");
+  }
+  // Drag Wait Times <- three millisecond fields. Values that match no preset stay
+  // in use as "custom" (they remain editable in about:config).
+  if (any("drag-hover-delay-ms", "drag-destination-delay-ms", "drag-recollapse-delay-ms")) {
+    const current = {hover: int("drag-hover-delay-ms", 500), destination: int("drag-destination-delay-ms", 300),
+      recollapse: int("drag-recollapse-delay-ms", 500)};
+    const preset = Object.entries(DRAG_TIMING_PRESETS).find(([, values]) =>
+      Object.keys(values).every(key => values[key] === current[key]))?.[0];
+    write("drag-timing", preset ?? "custom");
+  }
+  // Preset Colours <- Customise Preset Colours + Swatch 1-8. The swatches now always
+  // apply, so colours saved while customising was off are moved aside, not applied.
+  if (!bool("custom-palette-enabled", false)) {
+    const dormant = {};
+    DEFAULT_FOLDER_COLOR_SWATCHES.forEach(([, color], i) => {
+      const name = `palette-${i + 1}`;
+      if (!userSet(name)) return;
+      let value = null;
+      try { value = normalizeFolderColor(prefs.getStringPref(P + name).trim()); } catch {}
+      if (value && value !== color) dormant[name] = value;
+      try { prefs.clearUserPref(P + name); } catch {}
+    });
+    if (Object.keys(dormant).length) {
+      try { prefs.setStringPref(PALETTE_BACKUP_PREF, JSON.stringify(dormant)); done.migrated.push(["palette-backup", dormant]); }
+      catch {}
+    }
+  }
+  try {
+    if (typeOf("settings-version") !== 0 && typeOf("settings-version") !== prefs.PREF_INT) prefs.clearUserPref(SETTINGS_VERSION_PREF);
+    prefs.setIntPref(SETTINGS_VERSION_PREF, SETTINGS_VERSION);
+  } catch {}
+  return done;
 }
 
 // Enhance only this mod's existing Sine fields, before Sine's change handler saves.
@@ -4315,7 +4484,7 @@ export function installNumericSettingsUi(host, preferences) {
   };
   const refresh = () => {
     for (const [input, record] of records) if (!input.isConnected) release(input, record);
-    for (const name of NUMERIC_SETTING_NAMES) {
+    for (const name of NUMERIC_FIELD_NAMES) {
       const definition = PREFERENCE_DEFINITIONS[name];
       const row = document.getElementById(definition.property.replaceAll(".", "-"));
       const input = row?.querySelector("input");
@@ -4394,152 +4563,234 @@ export function installNumericSettingsUi(host, preferences) {
   };
 }
 
-// Sine owns the saved string fields. Enhance only our eight rows, and send a
-// validated change through Sine's existing handler instead of keeping a store.
-export function installPaletteSettingsUi(host, preferences) {
+// Rows that only matter while another setting is on. Sine checks a row's condition
+// before it puts the row on the page, so on first opening every conditional row
+// shows; this applies the same conditions once the rows exist (Sine's own observer
+// keeps them right after a change). Kept in step with preferences.json.
+export const CONDITIONAL_SETTING_ROWS = Object.freeze({
+  stickyMarker: preferences => preferences.get("sticky") !== "off",
+  stickyRemovalDelaySeconds: preferences => preferences.get("sticky") !== "off",
+  urlUnpinGraceSeconds: preferences => preferences.get("folderUrlPins") !== "off",
+  menuIconSizePercent: preferences => preferences.get("decorateMoveToFolderMenu") === true,
+});
+
+// A saved value that none of a dropdown's choices matches (an older free-typed
+// number, or drag times set in about:config) gets its own choice, so the window
+// shows what is in use and choosing another value is still one click.
+const seconds = value => `${value} ${Number(value) === 1 ? "Second" : "Seconds"} (Custom)`;
+export const CUSTOM_DROPDOWN_LABELS = Object.freeze({
+  stickyRemovalDelaySeconds: seconds,
+  urlUnpinGraceSeconds: seconds,
+  renameOnDoubleClick: value => Number(value) === 0
+    ? "On, No Wait (Custom)" : `On, ${Number(value) / 1000} s Wait (Custom)`,
+  dragTiming: () => "Custom (Set in about:config)",
+});
+const DROPDOWN_SETTING_NAMES = Object.freeze(Object.entries(PREFERENCE_DEFINITIONS)
+  .filter(([name, definition]) => definition.kind === "string" && (definition.allowedValues || CUSTOM_DROPDOWN_LABELS[name]))
+  .map(([name]) => name));
+
+export function installSettingsRowsUi(host, preferences) {
   const document = host.document;
-  const records = new Map();
-  const namespace = 'http://www.w3.org/1999/xhtml';
-  const sheet = document.createElementNS(namespace, 'style');
-  sheet.textContent = `
-    [id^="better-zen-folders-palette-"],
-    .sineItemPreferenceDialogContent hbox[id^="better-zen-folders-palette-"]:not(.sineItemPreferenceCheckbox) {
-      justify-content: flex-start; flex-wrap: wrap; gap: .5em;
+  const rowFor = name => document.getElementById?.(PREFERENCE_DEFINITIONS[name].property.replaceAll(".", "-")) ?? null;
+  const owned = new Set();
+  const syncConditions = () => {
+    for (const [name, visible] of Object.entries(CONDITIONAL_SETTING_ROWS)) {
+      const row = rowFor(name);
+      if (!row) continue;
+      let show = true;
+      try { show = visible(preferences); } catch {}
+      const display = show ? "flex" : "none";
+      if (row.style.display !== display) row.style.display = display;
     }
-    .sineItemPreferenceDialogContent hbox[id^="better-zen-folders-palette-"] > .sineItemPreferenceLabel {
-      margin-inline: 0; flex: 0 0 auto;
-    }
-    [id^="better-zen-folders-palette-"] > input:not([type="color"]) {
-      inline-size: 8em; min-inline-size: 7em; flex: 0 1 8em;
-    }
-    .better-zen-folders-palette-preview {
-      inline-size: 36px; block-size: 36px; min-inline-size: 36px;
-      padding: 2px; cursor: pointer; flex: 0 0 36px;
-    }
-    .better-zen-folders-palette-reset { min-inline-size: 24px; min-block-size: 36px; flex: 0 0 auto; }
-    .better-zen-folders-palette-reset[hidden] { display: none; }
-    .better-zen-folders-palette-preview:focus-visible,
-    .better-zen-folders-palette-reset:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-    .better-zen-folders-palette-error { flex-basis: 100%; white-space: normal; }
-  `;
-  document.documentElement.appendChild(sheet);
-  const validate = (input, record) => {
-    const color = normalizeFolderColor(input.value.trim());
-    const error = color ? '' : 'Enter # followed by six hexadecimal digits (for example, #51c67c). Your previous colour is unchanged.';
-    input.setCustomValidity(error);
-    if (color) {
-      input.removeAttribute('aria-invalid');
-      record.picker.style.backgroundColor=color;
-      record.picker.setAttribute('data-colour',color);
-    }
-    else input.setAttribute('aria-invalid', 'true');
-    const isDefault = (color ?? preferences.get(record.name)) === record.defaultColor;
-    if (isDefault && document.activeElement === record.reset) input.focus();
-    record.reset.hidden = isDefault;
-    record.message.textContent = error;
-    record.message.hidden = Boolean(color);
-    return color;
   };
-  const release = (input, record) => {
-    record.generation++;record.unsubscribe?.();record.picker.remove();record.reset.remove();record.message.remove();
-    input.setCustomValidity('');
-    for (const [name,value] of record.attributes) {
-      if (value === null) input.removeAttribute(name); else input.setAttribute(name,value);
+  const syncDropdown = name => {
+    const menulist = rowFor(name)?.querySelector?.("menulist");
+    const popup = menulist?.querySelector?.("menupopup");
+    if (!popup) return;
+    const value = String(preferences.get(name));
+    for (const item of [...popup.children]) {
+      if (owned.has(item) && item.getAttribute("value") !== value) { item.remove(); owned.delete(item); }
     }
-    records.delete(input);
+    let item = [...popup.children].find(child => child.getAttribute?.("value") === value);
+    if (!item && CUSTOM_DROPDOWN_LABELS[name] && typeof document.createXULElement === "function") {
+      item = document.createXULElement("menuitem");
+      item.setAttribute("value", value);
+      item.setAttribute("label", CUSTOM_DROPDOWN_LABELS[name](value));
+      popup.appendChild(item);
+      owned.add(item);
+    }
+    if (!item) return;
+    const label = item.getAttribute("label");
+    if (menulist.getAttribute("value") !== value) menulist.setAttribute("value", value);
+    if (menulist.getAttribute("label") !== label) menulist.setAttribute("label", label);
+    try { if (menulist.selectedItem !== item) menulist.selectedItem = item; } catch {}
   };
   const refresh = () => {
-    for (const [input,record] of records) if (!input.isConnected) release(input,record);
-    for (let i=1;i<=8;i++) {
-      const name = `palette${i}`;
-      const row = document.getElementById?.(`better-zen-folders-palette-${i}`);
-      const input = row?.querySelector('input:not([type="color"])');
-      if (!input || records.has(input)) continue;
-      const attributes = new Map(['aria-label','aria-describedby','aria-invalid','spellcheck','placeholder'].map(k=>[k,input.getAttribute(k)]));
-      input.setAttribute('aria-label', `Swatch ${i} hex colour`);
-      input.setAttribute('spellcheck','false');input.setAttribute('placeholder','#51c67c');
-      const picker = document.createElementNS(namespace,'button');
-      picker.type='button';picker.className='better-zen-folders-palette-preview';
-      picker.setAttribute('aria-label',`Choose Swatch ${i} colour`);
-      picker.title=`Choose Swatch ${i} colour`;
-      const color=normalizeFolderColor(input.value.trim()) ?? preferences.get(name);
-      picker.style.backgroundColor=color;picker.setAttribute('data-colour',color);
-      const defaultColor=PREFERENCE_DEFINITIONS[name].defaultValue;
-      const reset=document.createElementNS(namespace,'button');
-      reset.type='button';reset.className='better-zen-folders-palette-reset';
-      reset.textContent='Reset';reset.setAttribute('aria-label',`Reset Swatch ${i} to default`);
-      reset.title=`Reset Swatch ${i} to ${defaultColor}`;reset.hidden=color===defaultColor;
-      const message=document.createElementNS(namespace,'span');
-      message.id=`${row.id}-validation`;message.className='better-zen-folders-palette-error';
-      message.setAttribute('role','alert');message.hidden=true;
-      input.setAttribute('aria-describedby',[attributes.get('aria-describedby'),message.id].filter(Boolean).join(' '));
-      input.after(picker,reset);row.appendChild(message);
-      const record={name,picker,reset,defaultColor,message,attributes,generation:0};records.set(input,record);
-      reset.addEventListener('click',()=>{
-        if(records.get(input)!==record || !input.isConnected)return;
-        // Retire the native dialog before dispatching the one Sine-owned write.
+    syncConditions();
+    for (const name of DROPDOWN_SETTING_NAMES) syncDropdown(name);
+  };
+  const unsubscribes = [];
+  for (const name of new Set([...DROPDOWN_SETTING_NAMES, "sticky", "folderUrlPins", "decorateMoveToFolderMenu"])) {
+    unsubscribes.push(preferences.subscribe(name, refresh));
+  }
+  // Rows arrive one at a time while Sine builds the page; react only to our own.
+  const observer = new host.MutationObserver(records => {
+    if (records.some(record => [...record.addedNodes].some(node =>
+      node.nodeType === 1 && (node.id?.startsWith?.("better-zen-folders-")
+        || node.querySelector?.('[id^="better-zen-folders-"]'))))) refresh();
+  });
+  observer.observe(document.documentElement, {childList: true, subtree: true});
+  refresh();
+  return () => {
+    observer.disconnect();
+    for (const unsubscribe of unsubscribes) unsubscribe();
+    for (const item of owned) item.remove();
+    owned.clear();
+  };
+}
+
+// Preset Colours: the eight colours of Folder Colour…, drawn as they appear there.
+// Click one to change it with the system colour picker; a changed colour gets a
+// Reset button. It sits right after Use Space Colour and writes the palette
+// preferences itself (they are not Sine rows).
+export const PRESET_COLOURS_ROW_ID = "better-zen-folders-preset-colours";
+export function installPresetColoursUi(host, preferences) {
+  const document = host.document;
+  const namespace = "http://www.w3.org/1999/xhtml";
+  const html = (tag, className, text) => {
+    const node = document.createElementNS(namespace, tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+  const sheet = html("style");
+  sheet.textContent = `
+    #${PRESET_COLOURS_ROW_ID} { display: flex; flex-wrap: wrap; align-items: center; gap: .5em 1em;
+      box-sizing: border-box; margin-block: var(--space-small, 6px); }
+    #${PRESET_COLOURS_ROW_ID} > .sineItemPreferenceLabel { flex: 1 1 23em; min-inline-size: 0; }
+    #${PRESET_COLOURS_ROW_ID} .bzf-preset-swatches { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; }
+    /* Every slot as wide as a Reset link, so a changed swatch doesn't push the others apart. */
+    #${PRESET_COLOURS_ROW_ID} .bzf-preset-slot { display: grid; justify-items: center; gap: 4px; inline-size: 2.5em; min-inline-size: 28px; }
+    #${PRESET_COLOURS_ROW_ID} .bzf-preset-swatch { appearance: none; box-sizing: border-box; cursor: pointer;
+      width: 1.75em; height: 1.75em; min-width: 24px; min-height: 24px; padding: 0; margin: 0;
+      border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 50%; }
+    #${PRESET_COLOURS_ROW_ID} .bzf-preset-swatch:is(:hover, :focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
+    #${PRESET_COLOURS_ROW_ID} .bzf-preset-reset { appearance: none; border: 0; background: none; padding: 0 2px; min-width: 0;
+      margin: 0; min-height: 0; font: inherit; font-size: .75em; white-space: nowrap; color: inherit; opacity: .8; cursor: pointer; text-decoration: underline; }
+    #${PRESET_COLOURS_ROW_ID} .bzf-preset-reset[hidden] { visibility: hidden; display: block; }
+    #${PRESET_COLOURS_ROW_ID} .bzf-preset-reset:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+  `;
+  document.documentElement.appendChild(sheet);
+  const prefs = host.Services?.prefs;
+  let row = null, records = [];
+  const write = (index, color) => {
+    const property = PREFERENCE_DEFINITIONS[`palette${index + 1}`].property;
+    try {
+      if (color === DEFAULT_FOLDER_COLOR_SWATCHES[index][1]) prefs?.clearUserPref?.(property);
+      else prefs?.setStringPref?.(property, color);
+    } catch (error) { host.console?.warn?.("Better Zen Folders: preset colour not saved", error); }
+  };
+  const paint = () => {
+    const swatches = folderColorSwatches(preferences);
+    records.forEach((record, i) => {
+      const [name, color] = swatches[i];
+      const changed = color !== DEFAULT_FOLDER_COLOR_SWATCHES[i][1];
+      record.swatch.style.backgroundColor = color;
+      record.swatch.setAttribute("data-colour", color);
+      record.swatch.setAttribute("aria-label", `Preset colour ${i + 1}, ${changed ? color : name}. Change`);
+      record.swatch.title = `${changed ? color : name}: click to change`;
+      record.reset.hidden = !changed;
+      record.reset.title = `Reset to ${DEFAULT_FOLDER_COLOR_SWATCHES[i][0].toLowerCase()} (${DEFAULT_FOLDER_COLOR_SWATCHES[i][1]})`;
+    });
+  };
+  const choose = (index, record) => {
+    const initial = folderColorSwatches(preferences)[index][1];
+    const generation = ++record.generation;
+    const commit = value => {
+      if (!row?.isConnected || generation !== record.generation) return;
+      record.generation++;
+      const selected = normalizeFolderColor(value);
+      if (selected && selected !== initial) write(index, selected);
+    };
+    const classes = host.Cc ?? host.Components?.classes;
+    const interfaces = host.Ci ?? host.Components?.interfaces;
+    const context = host.browsingContext ?? host.docShell?.browsingContext;
+    // Not HTML input[type=color]: Windows can report a sampled colour on Cancel.
+    // As in Folder Colour…, accept only the native picker's completion.
+    try {
+      const factory = classes?.["@mozilla.org/colorpicker;1"];
+      if (factory && interfaces?.nsIColorPicker && context) {
+        const picker = factory.createInstance(interfaces.nsIColorPicker);
+        picker.init(context, `Preset colour ${index + 1}`, initial, []);
+        const callback = {update() {}, done: commit};
+        if (host.ChromeUtils?.generateQI) callback.QueryInterface = host.ChromeUtils.generateQI(["nsIColorPickerShownCallback"]);
+        picker.open(callback);
+        return;
+      }
+    } catch { /* Fall back to typing the colour. */ }
+    try {
+      const value = {value: initial};
+      if (host.Services?.prompt?.prompt?.(host, `Preset colour ${index + 1}`,
+        "Type a colour code, such as #51c67c.", value, null, {value: false})) commit(String(value.value).trim());
+    } catch {}
+  };
+  const build = anchor => {
+    row = html("div");
+    row.id = PRESET_COLOURS_ROW_ID;
+    const label = html("div", "sineItemPreferenceLabel");
+    label.append("Preset Colours", html("br"),
+      "The eight colours offered by Folder Colour… in a folder’s menu. Click one to change it; folders using it change too.");
+    const list = html("div", "bzf-preset-swatches");
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", "Preset colours");
+    records = DEFAULT_FOLDER_COLOR_SWATCHES.map(([, defaultColor], index) => {
+      const slot = html("div", "bzf-preset-slot");
+      const swatch = html("button", "bzf-preset-swatch");
+      swatch.type = "button";
+      const reset = html("button", "bzf-preset-reset", "Reset");
+      reset.type = "button";
+      const record = {swatch, reset, generation: 0};
+      swatch.addEventListener("click", () => choose(index, record));
+      reset.addEventListener("click", () => {
         record.generation++;
-        input.value=defaultColor;
-        input.dispatchEvent(new host.Event('change',{bubbles:true,cancelable:true}));
+        write(index, defaultColor);
+        swatch.focus();
       });
-      picker.addEventListener('click',()=>{
-        const initial=normalizeFolderColor(input.value.trim()) ?? preferences.get(name);
-        const generation=++record.generation;
-        const commit=value=>{
-          if(records.get(input)!==record || !input.isConnected || generation!==record.generation)return;
-          record.generation++;
-          const selected=normalizeFolderColor(value);
-          if(!selected || selected===initial)return;
-          input.value=selected;input.dispatchEvent(new host.Event('change',{bubbles:true,cancelable:true}));
-        };
-        const classes=host.Cc ?? host.Components?.classes;
-        const interfaces=host.Ci ?? host.Components?.interfaces;
-        const context=host.browsingContext ?? host.docShell?.browsingContext;
-        // Do not use HTML input[type=color]: Windows can emit a sampled change
-        // on Cancel. As in Folder Colour, accept only native completion.
-        try {
-          const factory=classes?.['@mozilla.org/colorpicker;1'];
-          if(factory && interfaces?.nsIColorPicker && context){
-            const native=factory.createInstance(interfaces.nsIColorPicker);
-            native.init(context,`Swatch ${i}`,initial,[]);
-            const callback={update(){},done:commit};
-            if(host.ChromeUtils?.generateQI)callback.QueryInterface=host.ChromeUtils.generateQI(['nsIColorPickerShownCallback']);
-            native.open(callback);return;
-          }
-        } catch { /* The labelled hex field remains available. */ }
-        input.focus();input.select?.();
-      });
-      record.unsubscribe=preferences.subscribe?.(name, value=>{
-        // External preference changes are authoritative, including reset.
-        record.generation++;input.value=value;validate(input,record);
-      });
-    }
+      slot.append(swatch, reset);
+      list.appendChild(slot);
+      return record;
+    });
+    row.append(label, list);
+    anchor.after(row);
+    paint();
   };
-  const onChange = event => {
-    const record=records.get(event.target);if(!record)return;
-    const color=validate(event.target,record);
-    if (!color) { event.preventDefault();event.stopImmediatePropagation(); }
-    else event.target.value=color;
+  const refresh = () => {
+    const anchor = document.getElementById?.(PREFERENCE_DEFINITIONS.useSpaceColour.property.replaceAll(".", "-"));
+    if (row && row.isConnected && row.previousElementSibling === anchor) return;
+    row?.remove();
+    row = null;
+    records = [];
+    if (anchor?.parentElement) build(anchor);
   };
-  const onInput=event=>{const record=records.get(event.target);if(record)validate(event.target,record);};
-  const onKey=event=>{
-    const record=records.get(event.target);
-    if(!record || !['Enter','Escape'].includes(event.key))return;
-    event.preventDefault();event.stopPropagation();
-    if(event.key==='Escape'){event.target.value=preferences.get(record.name);validate(event.target,record);}
-    else event.target.dispatchEvent(new host.Event('change',{bubbles:true,cancelable:true}));
-  };
-  document.addEventListener('change',onChange,true);
-  document.addEventListener('input',onInput,true);
-  document.addEventListener('keydown',onKey,true);
-  const observer=new host.MutationObserver(refresh);
-  observer.observe(document.documentElement,{childList:true,subtree:true});refresh();
-  return ()=>{
-    observer.disconnect();sheet.remove();
-    document.removeEventListener('change',onChange,true);
-    document.removeEventListener('input',onInput,true);
-    document.removeEventListener('keydown',onKey,true);
-    for(const [input,record] of records)release(input,record);
+  const unsubscribes = DEFAULT_FOLDER_COLOR_SWATCHES.map((_, i) => preferences.subscribe(`palette${i + 1}`, () => {
+    for (const record of records) record.generation++;
+    paint();
+  }));
+  const observer = new host.MutationObserver(records => {
+    if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+      node.nodeType === 1 && (node.id?.startsWith?.("better-zen-folders-")
+        || node.querySelector?.('[id^="better-zen-folders-"]'))))) refresh();
+  });
+  observer.observe(document.documentElement, {childList: true, subtree: true});
+  refresh();
+  return () => {
+    observer.disconnect();
+    for (const unsubscribe of unsubscribes) unsubscribe();
+    for (const record of records) record.generation++;
+    row?.remove();
+    row = null;
+    records = [];
+    sheet.remove();
   };
 }
 
@@ -4571,7 +4822,7 @@ export class FolderColorManager {
     this.loadBindings();
     this.reconcileAll();
     this.adapters.addLedgerObserver?.(this.boundLedgerChanged);
-    for (const name of ['customPaletteEnabled', ...Array.from({length:8}, (_, i) => `palette${i+1}`)]) {
+    for (const name of Array.from({length:8}, (_, i) => `palette${i+1}`)) {
       const unsubscribe = this.preferences?.subscribe?.(name, () => this.onPaletteChanged());
       if (unsubscribe) this.paletteSubscriptions.push(unsubscribe);
     }
@@ -9531,7 +9782,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.33 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.35 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -9923,7 +10174,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
 
     const popupSet = document.getElementById?.("mainPopupSet") ?? document.documentElement;
     popupSet?.appendChild?.(panel);
-    for (const name of ['customPaletteEnabled', ...Array.from({length:8},(_,i)=>`palette${i+1}`)]) {
+    for (const name of Array.from({length:8},(_,i)=>`palette${i+1}`)) {
       const unsubscribe = preferences?.subscribe?.(name, updateSwatches);
       if (unsubscribe) paletteSubscriptions.push(unsubscribe);
     }
@@ -10236,8 +10487,9 @@ function snapshotLiveFolderMenuIcon(host, item, folder, sizePercent = "120") {
   // do not fetch arbitrary URLs, inline active SVG into chrome, or alter originals.
   for (const image of clone.querySelectorAll?.("image") ?? []) {
     const source = image.getAttribute?.("href") ?? "";
-    const packagedIcon = /^chrome:\/\/(?:browser\/skin\/zen-icons\/|sine\/content\/zen-icons-local\/lucide\/)[\w/-]+\.svg$/.test(source);
-    const localPackIcon = /^file:\/\/\/[^?#]+\/chrome\/sine-mods\/zen-icons-local\/lucide\/[\w-]+\.svg$/i.test(source);
+    // Zen Icons serves Lucide and (since 0.4.2) Ionicons glyphs from its own folder.
+    const packagedIcon = /^chrome:\/\/(?:browser\/skin\/zen-icons\/|sine\/content\/zen-icons-local\/(?:lucide|ionicons)\/)[\w/-]+\.svg$/.test(source);
+    const localPackIcon = /^file:\/\/\/[^?#]+\/chrome\/sine-mods\/zen-icons-local\/(?:lucide|ionicons)\/[\w-]+\.svg$/i.test(source);
     if (!packagedIcon && !localPackIcon) continue;
     if (typeof host.fetch !== "function") continue;
     const replacements = {
@@ -12429,6 +12681,8 @@ export function bootstrapBrowserWindow(host) {
   if (host.location?.href !== "chrome://browser/content/browser.xhtml") return;
 
   host.__betterZenFoldersController?.destroy();
+  try { migrateLegacySettings(host.Services?.prefs); }
+  catch (error) { host.console?.warn?.("Better Zen Folders: settings migration failed", error); }
   const populationRegistry = new FolderPopulationRegistry();
   const preferences = new BetterZenFoldersPreferences(createBrowserPreferenceAdapters(host));
   const colorManager = new FolderColorManager(createBrowserFolderColorAdapters(host), preferences);
@@ -12518,11 +12772,14 @@ export function bootstrapBrowserWindow(host) {
 export function bootstrapSettingsWindow(host) {
   if (!/^about:(?:preferences|settings)(?:[?#]|$)/.test(host.location?.href ?? "")) return;
   host.__betterZenFoldersSettingsCleanup?.();
+  try { migrateLegacySettings(host.Services?.prefs); }
+  catch (error) { host.console?.warn?.("Better Zen Folders: settings migration failed", error); }
   const preferences = new BetterZenFoldersPreferences(createBrowserPreferenceAdapters(host));
   preferences.start();
   const releaseUi = installNumericSettingsUi(host, preferences);
-  const releasePalette = installPaletteSettingsUi(host, preferences);
-  const cleanup = () => { releasePalette(); releaseUi(); preferences.destroy(); };
+  const releaseRows = installSettingsRowsUi(host, preferences);
+  const releasePalette = installPresetColoursUi(host, preferences);
+  const cleanup = () => { releasePalette(); releaseRows(); releaseUi(); preferences.destroy(); };
   host.__betterZenFoldersSettingsCleanup = cleanup;
   host.addUnloadListener(cleanup);
 }

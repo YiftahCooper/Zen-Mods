@@ -22,7 +22,7 @@ Things that bite (Zen 1.25.1b, December 2026):
   (apt-get download xdotool libxdo3, dpkg -x into .backup-scratch/xdo/root, like Xvfb).
 - Real tab drag-and-drop did not start on Xvfb with xdotool; test drop logic another way.
 - Better Zen Folders asks a first-run question in a dialog over the window; set
-  `better-zen-folders.folder-url-pins-enabled` to False when you only need screenshots.
+  `better-zen-folders.folder-url-pins` to "off" when you only need screenshots.
 """
 import json, os, shutil, socket, subprocess, sys, time
 from pathlib import Path

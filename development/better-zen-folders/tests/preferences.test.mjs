@@ -12,13 +12,11 @@ import {
 import { makePreferenceFixture } from "./fakes.mjs";
 
 const PROPERTY = Object.freeze({
-  folderUrlPinsEnabled: "better-zen-folders.folder-url-pins-enabled",
+  folderUrlPins: "better-zen-folders.folder-url-pins",
   showRootPinBadge: "better-zen-folders.show-root-pin-badge",
   showEmptyFolderActiveIndicator: "better-zen-folders.show-empty-folder-active-indicator",
-  pinNewFolderTabUrls: "better-zen-folders.pin-new-folder-tab-urls",
   urlUnpinGraceSeconds: "better-zen-folders.url-unpin-grace-seconds",
-  stickyTabsEnabled: "better-zen-folders.sticky-tabs-enabled",
-  stickyFoldersEnabled: "better-zen-folders.sticky-folders-enabled",
+  sticky: "better-zen-folders.sticky",
   stickyMarker: "better-zen-folders.sticky-marker",
   stickyRemovalDelaySeconds: "better-zen-folders.sticky-removal-delay-seconds",
   previewSubfolders: "better-zen-folders.preview-subfolders",
@@ -26,28 +24,26 @@ const PROPERTY = Object.freeze({
   folderStateChevron: "better-zen-folders.folder-state-chevron",
   showFolderUnloadButton: "better-zen-folders.show-folder-unload-button",
   dragDiagnosticsEnabled: "better-zen-folders.drag-diagnostics-enabled",
-  dragRecollapseDelayMs: "better-zen-folders.drag-recollapse-delay-ms",
+  dragTiming: "better-zen-folders.drag-timing",
+  customDragHoverDelayMs: "better-zen-folders.drag-hover-delay-ms",
+  customDragDestinationDelayMs: "better-zen-folders.drag-destination-delay-ms",
+  customDragRecollapseDelayMs: "better-zen-folders.drag-recollapse-delay-ms",
   newTabButtonVisibility: "better-zen-folders.new-tab-button-visibility",
   newTabPosition: "better-zen-folders.new-tab-position",
   movedTabPosition: "better-zen-folders.moved-tab-position",
   movedFolderPosition: "better-zen-folders.moved-folder-position",
   subfolderPosition: "better-zen-folders.subfolder-position",
-  dragHoverDelayMs: "better-zen-folders.drag-hover-delay-ms",
-  dragDestinationDelayMs: "better-zen-folders.drag-destination-delay-ms",
   colourCodeDragDestinations: "better-zen-folders.colour-code-drag-destinations",
-  middleClickDelete: "better-zen-folders.middle-click-delete",
-  middleClickDeleteConfirm: "better-zen-folders.middle-click-delete-confirm",
+  middleClickFolder: "better-zen-folders.middle-click-folder",
   deleteEmptyRegularFolders: "better-zen-folders.delete-empty-regular-folders",
   decorateMoveToFolderMenu: "better-zen-folders.decorate-move-to-folder-menu",
   showFolderColourMenuIcon: "better-zen-folders.show-folder-colour-menu-icon",
   commandIconMode: "better-zen-folders.command-icon-mode",
-  doubleClickRename: "better-zen-folders.double-click-rename",
+  renameOnDoubleClick: "better-zen-folders.rename-on-double-click",
   renameEscapeAction: "better-zen-folders.rename-escape-action",
-  folderTitleClickDelayMs: "better-zen-folders.folder-title-click-delay-ms",
   showHierarchyGuides: "better-zen-folders.show-hierarchy-guides",
   folderNameSize: "better-zen-folders.folder-name-size",
   menuIconSizePercent: "better-zen-folders.menu-icon-size-percent",
-  customPaletteEnabled: "better-zen-folders.custom-palette-enabled",
   useSpaceColour: "better-zen-folders.use-space-colour",
   ...Object.fromEntries(Array.from({length:8},(_,i)=>[`palette${i+1}`,`better-zen-folders.palette-${i+1}`])),
 });
@@ -143,12 +139,13 @@ test("valid stored preference values survive startup", () => {
   fixture.set(PROPERTY.newTabButtonVisibility, "always");
   fixture.set(PROPERTY.newTabPosition, "top");
   fixture.set(PROPERTY.subfolderPosition, "top");
-  fixture.set(PROPERTY.dragHoverDelayMs, 750);
-  fixture.set(PROPERTY.middleClickDelete, false);
+  fixture.set(PROPERTY.dragTiming, "custom");
+  fixture.set(PROPERTY.customDragHoverDelayMs, 750);
+  fixture.set(PROPERTY.middleClickFolder, "off");
   fixture.set(PROPERTY.deleteEmptyRegularFolders, false);
   fixture.set(PROPERTY.decorateMoveToFolderMenu, false);
   fixture.set(PROPERTY.showFolderColourMenuIcon, false);
-  fixture.set(PROPERTY.doubleClickRename, false);
+  fixture.set(PROPERTY.renameOnDoubleClick, "off");
   fixture.set(PROPERTY.renameEscapeAction, "cancel");
   fixture.set(PROPERTY.showHierarchyGuides, false);
   fixture.set(PROPERTY.folderNameSize, "15.5");
@@ -172,20 +169,21 @@ test("valid stored preference values survive startup", () => {
   assert.deepEqual(fixture.warnings, []);
 });
 
-test("destination delay is independently configurable and rejects invalid edits without losing its last value", () => {
+test("custom destination delay is independently configurable and rejects invalid edits without losing its last value", () => {
   const fixture = makePreferenceFixture();
-  fixture.set(PROPERTY.dragDestinationDelayMs, 1273);
+  fixture.set(PROPERTY.dragTiming, "custom");
+  fixture.set(PROPERTY.customDragDestinationDelayMs, 1273);
   const { preferences } = startPreferences(fixture);
   assert.equal(preferences.get("dragDestinationDelayMs"), 1273);
   assert.equal(preferences.get("dragHoverDelayMs"), 500);
   for (const invalid of [-1, 0.5, Infinity, 2147483648]) {
-    fixture.set(PROPERTY.dragDestinationDelayMs, invalid);
-    fixture.notify(PROPERTY.dragDestinationDelayMs);
+    fixture.set(PROPERTY.customDragDestinationDelayMs, invalid);
+    fixture.notify(PROPERTY.customDragDestinationDelayMs);
     assert.equal(preferences.get("dragDestinationDelayMs"), 1273);
-    assert.equal(fixture.get(PROPERTY.dragDestinationDelayMs), 1273);
+    assert.equal(fixture.get(PROPERTY.customDragDestinationDelayMs), 1273);
   }
-  fixture.set(PROPERTY.dragDestinationDelayMs, 0);
-  fixture.notify(PROPERTY.dragDestinationDelayMs);
+  fixture.set(PROPERTY.customDragDestinationDelayMs, 0);
+  fixture.notify(PROPERTY.customDragDestinationDelayMs);
   assert.equal(preferences.get("dragDestinationDelayMs"), 0);
   assert.equal(preferences.get("dragHoverDelayMs"), 500);
   assert.equal(parseNumericSetting("dragDestinationDelayMs", "2147483647"), 2147483647);
@@ -293,8 +291,9 @@ test("an aborted signal prevents startup and abort after startup owns teardown",
 
 test("free-entry timing and decimal sizes survive normalization and invalid edits preserve last valid values", () => {
   const fixture = makePreferenceFixture();
-  fixture.set(PROPERTY.dragHoverDelayMs, 1273);
-  fixture.set(PROPERTY.folderTitleClickDelayMs, 347);
+  fixture.set(PROPERTY.dragTiming, "custom");
+  fixture.set(PROPERTY.customDragHoverDelayMs, 1273);
+  fixture.set(PROPERTY.renameOnDoubleClick, "347");
   fixture.set(PROPERTY.folderNameSize, "14.5");
   fixture.set("better-zen-folders.menu-icon-size-percent", "123.5");
   const { preferences } = startPreferences(fixture);
@@ -303,19 +302,25 @@ test("free-entry timing and decimal sizes survive normalization and invalid edit
   assert.equal(preferences.get("folderNameSize"), "14.5");
   assert.equal(preferences.get("menuIconSizePercent"), "123.5");
   for (const invalid of [-1, 1.5, Infinity, 2147483648]) {
-    fixture.set(PROPERTY.dragHoverDelayMs, invalid);
-    fixture.notify(PROPERTY.dragHoverDelayMs);
+    fixture.set(PROPERTY.customDragHoverDelayMs, invalid);
+    fixture.notify(PROPERTY.customDragHoverDelayMs);
     assert.equal(preferences.get("dragHoverDelayMs"), 1273);
-    assert.equal(fixture.get(PROPERTY.dragHoverDelayMs), 1273);
+    assert.equal(fixture.get(PROPERTY.customDragHoverDelayMs), 1273);
   }
   for (const invalid of ["", "0", "-5", "Infinity", "14px"]) {
     fixture.set(PROPERTY.folderNameSize, invalid);
     fixture.notify(PROPERTY.folderNameSize);
     assert.equal(preferences.get("folderNameSize"), "14.5");
   }
-  fixture.set(PROPERTY.dragHoverDelayMs, 0);
-  fixture.notify(PROPERTY.dragHoverDelayMs);
+  fixture.set(PROPERTY.customDragHoverDelayMs, 0);
+  fixture.notify(PROPERTY.customDragHoverDelayMs);
   assert.equal(preferences.get("dragHoverDelayMs"), 0);
+  for (const invalid of ["", "-1", "1.5", "soon", "2147483648"]) {
+    fixture.set(PROPERTY.renameOnDoubleClick, invalid);
+    fixture.notify(PROPERTY.renameOnDoubleClick);
+    assert.equal(preferences.get("renameOnDoubleClick"), "347");
+    assert.equal(preferences.get("folderTitleClickDelayMs"), 347);
+  }
 });
 
 test("folder name size projection follows preferences and owns only its root attribute", () => {

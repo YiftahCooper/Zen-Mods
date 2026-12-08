@@ -49,13 +49,12 @@ test('bindings survive a new manager lifetime while the old-format fallback rema
  try{assert.equal(legacyManager.getColor(folder),'#51c67c');}finally{legacyManager.destroy();}
 });
 
-test('preset enablement and per-swatch Reset affect only followers of that slot',t=>{
+test('a preset edit and its Reset affect only followers of that slot',t=>{
  const f=makePresetBindingFixture(t),a=f.add('a'),b=f.add('b'),manager=f.start();manager.setPresetColor(a,4);manager.setPresetColor(b,6);
- f.change('palette-4','#aaddbb');f.change('palette-6','#aaccee');f.change('custom-palette-enabled',true);
+ f.change('palette-4','#aaddbb');f.change('palette-6','#aaccee');
  assert.equal(manager.getColor(a),'#aaddbb');assert.equal(manager.getColor(b),'#aaccee');
  f.change('palette-4','#51c67c');assert.equal(manager.getColor(a),'#51c67c');assert.equal(manager.getColor(b),'#aaccee');
- f.change('custom-palette-enabled',false);assert.equal(manager.getColor(b),'#5f95eb');
- f.change('custom-palette-enabled',true);assert.equal(manager.getColor(b),'#aaccee');
+ f.change('palette-6','#5f95eb');assert.equal(manager.getColor(b),'#5f95eb');assert.equal(manager.getColor(a),'#51c67c');
 });
 
 test('same-hex writes from a legacy writer invalidate a stale association by revision',t=>{

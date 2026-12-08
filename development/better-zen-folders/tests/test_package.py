@@ -21,28 +21,30 @@ class PackageContractTests(unittest.TestCase):
                 self.assertTrue(item["property"].startswith("better-zen-folders."))
                 sections[-1][1].append(item["property"].removeprefix("better-zen-folders."))
         self.assertEqual(sections, [
-            ("Creating and Moving", ["new-tab-position", "moved-tab-position",
-                                     "subfolder-position", "moved-folder-position"]),
-            ("URL Pins in Folders", ["show-root-pin-badge", "folder-url-pins-enabled", "pin-new-folder-tab-urls",
-                                     "url-unpin-grace-seconds"]),
-            ("Sticky and Collapsing", ["sticky-tabs-enabled", "sticky-folders-enabled",
-                                      "sticky-marker", "sticky-removal-delay-seconds", "subfolder-collapse-policy"]),
-            ("Folder Previews", ["preview-subfolders"]),
-            ("Folder Controls", ["new-tab-button-visibility", "double-click-rename",
-                                 "folder-title-click-delay-ms", "rename-escape-action",
-                                 "middle-click-delete", "middle-click-delete-confirm",
-                                 "delete-empty-regular-folders",
-                                 "show-folder-unload-button"]),
-            ("Dragging", ["drag-hover-delay-ms", "drag-destination-delay-ms",
-                          "colour-code-drag-destinations", "drag-recollapse-delay-ms"]),
-            ("Appearance", ["show-empty-folder-active-indicator", "folder-name-size", "folder-state-chevron", "show-hierarchy-guides"]),
+            ("Sticky Tabs and Folders", ["sticky", "sticky-marker", "sticky-removal-delay-seconds",
+                                         "subfolder-collapse-policy"]),
+            # Preset Colours is drawn by the mod after this row (it is not a Sine row).
+            ("Folder Colours", ["use-space-colour"]),
+            ("Folder Preview", ["preview-subfolders"]),
+            ("Folder Buttons and Clicks", ["new-tab-button-visibility", "rename-on-double-click",
+                                           "rename-escape-action", "middle-click-folder",
+                                           "delete-empty-regular-folders", "show-folder-unload-button"]),
+            ("Adding and Moving", ["new-tab-position", "moved-tab-position",
+                                   "subfolder-position", "moved-folder-position"]),
+            ("Dragging Tabs", ["drag-timing", "colour-code-drag-destinations"]),
+            ("Pinned URLs", ["folder-url-pins", "url-unpin-grace-seconds", "show-root-pin-badge"]),
+            ("Looks", ["show-hierarchy-guides", "folder-state-chevron", "folder-name-size",
+                       "show-empty-folder-active-indicator"]),
             ("Menus", ["command-icon-mode", "decorate-move-to-folder-menu", "menu-icon-size-percent"]),
-            ("Folder Colours", ["use-space-colour", "custom-palette-enabled", "palette-1", "palette-2", "palette-3",
-                                "palette-4", "palette-5", "palette-6", "palette-7", "palette-8"]),
-            ("Diagnostics", ["drag-diagnostics-enabled"]),
         ])
         rows = {item["property"]: item for item in preferences if "property" in item}
-        self.assertEqual(len(rows), 44)
+        self.assertEqual(len(rows), 28)
+        for item in preferences:
+            name = item["label"].split("\n")[0]
+            self.assertTrue(all(word[:1].isupper() or word in {"a", "an", "and", "at", "by", "for", "in", "of", "on", "or",
+                                                                 "the", "to", "with", "(px)", "(%)"}
+                                or not word[:1].isalpha() for word in name.split()), name)
+        self.assertTrue(all("description" not in item for item in preferences))
         self.assertEqual(
             [option["value"] for option in rows[
                 "better-zen-folders.new-tab-button-visibility"
@@ -55,8 +57,7 @@ class PackageContractTests(unittest.TestCase):
             ]["options"]],
             ["top", "bottom"],
         )
-        for property_name in ("drag-hover-delay-ms", "drag-destination-delay-ms", "folder-title-click-delay-ms",
-                              "folder-name-size", "menu-icon-size-percent", "sticky-removal-delay-seconds"):
+        for property_name in ("folder-name-size", "menu-icon-size-percent"):
             row = rows[f"better-zen-folders.{property_name}"]
             self.assertEqual(row["type"], "string")
             self.assertNotIn("options", row)
@@ -70,9 +71,6 @@ class PackageContractTests(unittest.TestCase):
             all(
                 item["defaultValue"] is (item["property"] not in {
                     "better-zen-folders.show-folder-unload-button",
-                    "better-zen-folders.drag-diagnostics-enabled",
-                    "better-zen-folders.custom-palette-enabled",
-                    "better-zen-folders.pin-new-folder-tab-urls",
                     "better-zen-folders.show-root-pin-badge",
                     "better-zen-folders.show-empty-folder-active-indicator",
                 })
@@ -95,38 +93,29 @@ class PackageContractTests(unittest.TestCase):
         row = rows["better-zen-folders.moved-tab-position"]
         self.assertEqual(row["type"], "dropdown")
         self.assertEqual(row["defaultValue"], "bottom")
-        self.assertEqual(row["label"], "Place Moved Tabs\nWhen using Move to Folder or dropping onto a folder header. Dropping between items keeps your chosen position.")
+        self.assertEqual(row["label"], "Place Moved Tabs\nTabs you move with Move to Folder or drop on a folder's name. A tab dropped between two tabs stays where you dropped it.")
         self.assertEqual(row["options"], [
             {"value": "top", "label": "At the Top"},
             {"value": "bottom", "label": "At the Bottom"},
         ])
         self.assertNotIn("conditions", row)
 
-    def test_custom_palette_fields_are_opt_in_with_approved_defaults(self):
+    def test_preset_colours_are_drawn_by_the_mod_not_sine_rows(self):
         preferences = json.loads((ROOT / "preferences.json").read_text(encoding="utf-8"))
-        rows = {item["property"]: item for item in preferences if "property" in item}
-        self.assertIn("better-zen-folders.custom-palette-enabled", rows)
-        enabled = rows["better-zen-folders.custom-palette-enabled"]
-        self.assertEqual(enabled["type"], "checkbox")
-        self.assertEqual(enabled["label"].splitlines()[0], "Customise Preset Colours")
-        self.assertIs(enabled["defaultValue"], False)
-        for index, colour in enumerate(("#e76565", "#ef8f4b", "#e3bd41", "#51c67c",
-                                        "#3ebcd2", "#5f95eb", "#9b79ea", "#e46da9"), 1):
-            with self.subTest(swatch=index):
-                self.assertIn(f"better-zen-folders.palette-{index}", rows)
-                row = rows[f"better-zen-folders.palette-{index}"]
-                self.assertEqual(row["type"], "string")
-                self.assertEqual(row["label"], f"Swatch {index}")
-                self.assertEqual(row["defaultValue"], colour)
-                self.assertEqual(row["conditions"], [{"if": {
-                    "property": "better-zen-folders.custom-palette-enabled", "value": True,
-                }}])
+        properties = {item.get("property") for item in preferences}
+        self.assertNotIn("better-zen-folders.custom-palette-enabled", properties)
+        for index in range(1, 9):
+            self.assertNotIn(f"better-zen-folders.palette-{index}", properties)
+        script = (ROOT / "scripts" / "better-zen-folders.uc.mjs").read_text(encoding="utf-8")
+        self.assertIn('PRESET_COLOURS_ROW_ID = "better-zen-folders-preset-colours"', script)
+        for colour in ("#e76565", "#ef8f4b", "#e3bd41", "#51c67c", "#3ebcd2", "#5f95eb", "#9b79ea", "#e46da9"):
+            self.assertIn(colour, script)
 
     def test_move_menu_icon_size_label_and_condition(self):
         preferences = json.loads((ROOT / "preferences.json").read_text(encoding="utf-8"))
         rows = {item["property"]: item for item in preferences if "property" in item}
         row = rows["better-zen-folders.menu-icon-size-percent"]
-        self.assertEqual(row["label"].split("\n")[0], "Outline-Free Icon Size in Move Menus (%)")
+        self.assertEqual(row["label"].split("\n")[0], "Outline-Free Icon Size in Move to Folder (%)")
         self.assertEqual(row["defaultValue"], "120")
         self.assertEqual(row["conditions"], [{"if": {
             "property": "better-zen-folders.decorate-move-to-folder-menu", "value": True,

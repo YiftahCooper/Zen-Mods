@@ -1,0 +1,198 @@
+// 0.3.35 merged several settings into one control each. These tests check that the
+// one-time migration keeps every user's choice, decides only from the old settings
+// (Sine writes a dropdown's default as a user value when it builds the settings
+// page, so the new setting having a value proves nothing), and runs once.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+
+import {
+  BetterZenFoldersPreferences,
+  PALETTE_BACKUP_PREF,
+  SETTINGS_VERSION,
+  SETTINGS_VERSION_PREF,
+  createBrowserPreferenceAdapters,
+  folderColorSwatches,
+  migrateLegacySettings,
+} from "../scripts/better-zen-folders.uc.mjs";
+import {makePreferenceFixture} from "./fakes.mjs";
+
+const P = name => `better-zen-folders.${name}`;
+const rows = JSON.parse(await readFile(new URL("../preferences.json", import.meta.url), "utf8"));
+
+// What Sine's settings page does to this mod's preferences when it builds the rows
+// (Sine src/core/preferences.sys.mjs, applyCheckbox / applyString / applyDropdown):
+// a missing dropdown or text value is written as its default; a missing checkbox
+// whose default is on is written as true.
+function sineBuildsSettingsPage(fixture) {
+  const prefs = fixture.host.Services.prefs;
+  for (const row of rows) {
+    if (!row.property) continue;
+    const exists = prefs.getPrefType(row.property) !== 0;
+    if (row.type === "checkbox" && row.defaultValue && !exists) prefs.setBoolPref(row.property, true);
+    if ((row.type === "dropdown" || row.type === "string") && !exists) {
+      if (typeof row.defaultValue === "number") prefs.setIntPref(row.property, row.defaultValue);
+      else prefs.setStringPref(row.property, row.defaultValue);
+    }
+  }
+}
+
+function started(fixture) {
+  const preferences = new BetterZenFoldersPreferences(createBrowserPreferenceAdapters(fixture.host));
+  preferences.start();
+  return preferences;
+}
+
+function migrate(legacy, {sineFirst = false} = {}) {
+  const fixture = makePreferenceFixture();
+  for (const [name, value] of Object.entries(legacy)) fixture.set(P(name), value);
+  if (sineFirst) sineBuildsSettingsPage(fixture);
+  const result = migrateLegacySettings(fixture.host.Services.prefs);
+  return {fixture, result, preferences: started(fixture)};
+}
+
+test("a new profile gets no merged values written, only the migration marker", () => {
+  const {fixture, result, preferences} = migrate({});
+  assert.deepEqual(result.migrated, []);
+  assert.deepEqual(fixture.writes.map(w => w.property), [SETTINGS_VERSION_PREF]);
+  assert.equal(fixture.get(SETTINGS_VERSION_PREF), SETTINGS_VERSION);
+  assert.equal(preferences.get("sticky"), "all");
+  assert.equal(preferences.get("middleClickFolder"), "ask");
+  assert.equal(preferences.get("renameOnDoubleClick"), "300");
+  assert.equal(preferences.get("folderUrlPins"), "chosen");
+  assert.equal(preferences.get("dragTiming"), "normal");
+});
+
+const CASES = [
+  // [legacy prefs, merged name, merged value, derived checks]
+  [{"sticky-tabs-enabled": true, "sticky-folders-enabled": true}, "sticky", "all", {stickyTabsEnabled: true, stickyFoldersEnabled: true}],
+  [{"sticky-tabs-enabled": true, "sticky-folders-enabled": false}, "sticky", "tabs", {stickyTabsEnabled: true, stickyFoldersEnabled: false}],
+  [{"sticky-tabs-enabled": false}, "sticky", "folders", {stickyTabsEnabled: false, stickyFoldersEnabled: true}],
+  [{"sticky-tabs-enabled": false, "sticky-folders-enabled": false}, "sticky", "off", {stickyTabsEnabled: false, stickyFoldersEnabled: false}],
+  [{"middle-click-delete": true, "middle-click-delete-confirm": true}, "middleClickFolder", "ask", {middleClickDelete: true, middleClickDeleteConfirm: true}],
+  [{"middle-click-delete-confirm": false}, "middleClickFolder", "delete", {middleClickDelete: true, middleClickDeleteConfirm: false}],
+  [{"middle-click-delete": false, "middle-click-delete-confirm": true}, "middleClickFolder", "off", {middleClickDelete: false}],
+  [{"middle-click-delete": false, "middle-click-delete-confirm": false}, "middleClickFolder", "off", {middleClickDelete: false}],
+  [{"double-click-rename": false, "folder-title-click-delay-ms": 450}, "renameOnDoubleClick", "off", {doubleClickRename: false}],
+  [{"double-click-rename": true, "folder-title-click-delay-ms": 300}, "renameOnDoubleClick", "300", {doubleClickRename: true, folderTitleClickDelayMs: 300}],
+  [{"folder-title-click-delay-ms": 450}, "renameOnDoubleClick", "450", {doubleClickRename: true, folderTitleClickDelayMs: 450}],
+  [{"folder-title-click-delay-ms": 0}, "renameOnDoubleClick", "0", {doubleClickRename: true, folderTitleClickDelayMs: 0}],
+  [{"folder-url-pins-enabled": true, "pin-new-folder-tab-urls": false}, "folderUrlPins", "chosen", {folderUrlPinsEnabled: true, pinNewFolderTabUrls: false}],
+  [{"pin-new-folder-tab-urls": true}, "folderUrlPins", "new", {folderUrlPinsEnabled: true, pinNewFolderTabUrls: true}],
+  [{"folder-url-pins-enabled": false}, "folderUrlPins", "off", {folderUrlPinsEnabled: false, pinNewFolderTabUrls: false}],
+  [{"folder-url-pins-enabled": false, "pin-new-folder-tab-urls": true}, "folderUrlPins", "off", {folderUrlPinsEnabled: false}],
+  [{"drag-hover-delay-ms": 500, "drag-destination-delay-ms": 300, "drag-recollapse-delay-ms": 500}, "dragTiming", "normal",
+    {dragHoverDelayMs: 500, dragDestinationDelayMs: 300, dragRecollapseDelayMs: 500}],
+  [{"drag-hover-delay-ms": 1000, "drag-destination-delay-ms": 600, "drag-recollapse-delay-ms": 1000}, "dragTiming", "long",
+    {dragHoverDelayMs: 1000, dragDestinationDelayMs: 600, dragRecollapseDelayMs: 1000}],
+  [{"drag-hover-delay-ms": 250, "drag-destination-delay-ms": 150, "drag-recollapse-delay-ms": 250}, "dragTiming", "short",
+    {dragHoverDelayMs: 250, dragDestinationDelayMs: 150, dragRecollapseDelayMs: 250}],
+  [{"drag-hover-delay-ms": 800}, "dragTiming", "custom", {dragHoverDelayMs: 800, dragDestinationDelayMs: 300, dragRecollapseDelayMs: 500}],
+  [{"drag-destination-delay-ms": 0}, "dragTiming", "custom", {dragHoverDelayMs: 500, dragDestinationDelayMs: 0, dragRecollapseDelayMs: 500}],
+];
+
+for (const sineFirst of [false, true]) {
+  for (const [legacy, name, value, derived] of CASES) {
+    test(`${JSON.stringify(legacy)} becomes ${name} = ${value}${sineFirst ? ", with Sine's settings page built first" : ""}`, () => {
+      const {preferences} = migrate(legacy, {sineFirst});
+      assert.equal(preferences.get(name), value);
+      for (const [key, expected] of Object.entries(derived)) assert.equal(preferences.get(key), expected, key);
+    });
+  }
+}
+
+test("Sine's settings page built before the migration cannot turn a user's old choice into the new default", () => {
+  // The worst case: every merged dropdown already holds Sine's default on the user branch.
+  const {fixture, preferences} = migrate({
+    "sticky-folders-enabled": false, "middle-click-delete": false, "double-click-rename": false,
+    "pin-new-folder-tab-urls": true, "drag-hover-delay-ms": 1000, "drag-destination-delay-ms": 600,
+    "drag-recollapse-delay-ms": 1000,
+  }, {sineFirst: true});
+  assert.equal(fixture.writes.find(w => w.property === P("sticky"))?.value, "all", "Sine wrote its default first");
+  assert.equal(preferences.get("sticky"), "tabs");
+  assert.equal(preferences.get("middleClickFolder"), "off");
+  assert.equal(preferences.get("renameOnDoubleClick"), "off");
+  assert.equal(preferences.get("folderUrlPins"), "new");
+  assert.equal(preferences.get("dragTiming"), "long");
+});
+
+test("the migration runs once: a choice made afterwards is never replaced from the old settings", () => {
+  const {fixture, preferences} = migrate({"sticky-tabs-enabled": false});
+  assert.equal(preferences.get("sticky"), "folders");
+  fixture.set(P("sticky"), "all");
+  assert.deepEqual(migrateLegacySettings(fixture.host.Services.prefs), {migrated: [], skipped: true});
+  assert.equal(fixture.get(P("sticky")), "all");
+  // The old settings are left in place, so going back to 0.3.34 keeps them.
+  assert.equal(fixture.get(P("sticky-tabs-enabled")), false);
+});
+
+test("old settings of the wrong type fall back to their defaults", () => {
+  const {preferences} = migrate({"sticky-tabs-enabled": "no", "middle-click-delete": 0, "folder-title-click-delay-ms": "soon",
+    "drag-hover-delay-ms": -4});
+  assert.equal(preferences.get("sticky"), "all");
+  assert.equal(preferences.get("middleClickFolder"), "ask");
+  assert.equal(preferences.get("renameOnDoubleClick"), "300");
+  assert.equal(preferences.get("dragTiming"), "normal");
+});
+
+test("a merged dropdown with the wrong type is replaced, not left broken", () => {
+  const fixture = makePreferenceFixture();
+  fixture.set(P("sticky"), true);
+  fixture.set(P("sticky-tabs-enabled"), false);
+  migrateLegacySettings(fixture.host.Services.prefs);
+  assert.equal(fixture.get(P("sticky")), "folders");
+});
+
+test("customised preset colours stay in use", () => {
+  const {fixture, preferences} = migrate({"custom-palette-enabled": true, "palette-1": "#123456", "palette-6": "#abcdef"});
+  assert.equal(fixture.get(P("palette-1")), "#123456");
+  assert.equal(fixture.get(PALETTE_BACKUP_PREF), undefined);
+  const swatches = folderColorSwatches(preferences);
+  assert.deepEqual(swatches[0], ["Swatch 1", "#123456"]);
+  assert.deepEqual(swatches[1], ["Orange", "#ef8f4b"]);
+  assert.deepEqual(swatches[5], ["Swatch 6", "#abcdef"]);
+});
+
+test("colours saved while customising was off stay unused, and are kept aside in about:config", () => {
+  const {fixture, preferences} = migrate({"custom-palette-enabled": false, "palette-2": "#00ff00", "palette-3": "#e3bd41"});
+  assert.equal(fixture.get(P("palette-2")), undefined);
+  assert.equal(fixture.get(P("palette-3")), undefined);
+  assert.deepEqual(JSON.parse(fixture.get(PALETTE_BACKUP_PREF)), {"palette-2": "#00ff00"});
+  assert.deepEqual(folderColorSwatches(preferences).map(([, colour]) => colour),
+    ["#e76565", "#ef8f4b", "#e3bd41", "#51c67c", "#3ebcd2", "#5f95eb", "#9b79ea", "#e46da9"]);
+});
+
+test("palette defaults Sine wrote for an older settings page are cleared without a backup", () => {
+  const colours = ["#e76565", "#ef8f4b", "#e3bd41", "#51c67c", "#3ebcd2", "#5f95eb", "#9b79ea", "#e46da9"];
+  const {fixture} = migrate(Object.fromEntries(colours.map((c, i) => [`palette-${i + 1}`, c])));
+  for (let i = 1; i <= 8; i++) assert.equal(fixture.get(P(`palette-${i}`)), undefined);
+  assert.equal(fixture.get(PALETTE_BACKUP_PREF), undefined);
+});
+
+test("merged settings notify the names the managers read, and only when those change", () => {
+  const fixture = makePreferenceFixture();
+  const preferences = started(fixture);
+  const seen = [];
+  for (const name of ["stickyTabsEnabled", "stickyFoldersEnabled", "middleClickDeleteConfirm", "dragHoverDelayMs"])
+    preferences.subscribe(name, value => seen.push([name, value]));
+  fixture.set(P("sticky"), "tabs"); fixture.notify(P("sticky"));
+  assert.deepEqual(seen, [["stickyFoldersEnabled", false]]);
+  fixture.set(P("middle-click-folder"), "delete"); fixture.notify(P("middle-click-folder"));
+  fixture.set(P("drag-timing"), "long"); fixture.notify(P("drag-timing"));
+  fixture.set(P("drag-hover-delay-ms"), 900); fixture.notify(P("drag-hover-delay-ms"));
+  assert.deepEqual(seen.slice(1), [["middleClickDeleteConfirm", false], ["dragHoverDelayMs", 1000]]);
+  fixture.set(P("drag-timing"), "custom"); fixture.notify(P("drag-timing"));
+  assert.deepEqual(seen.at(-1), ["dragHoverDelayMs", 900]);
+  preferences.destroy();
+});
+
+test("the settings window offers each merged setting once, and none of the old ones", () => {
+  const properties = rows.filter(row => row.property).map(row => row.property.replace("better-zen-folders.", ""));
+  for (const merged of ["sticky", "middle-click-folder", "rename-on-double-click", "folder-url-pins", "drag-timing"])
+    assert.equal(properties.filter(p => p === merged).length, 1, merged);
+  for (const old of ["sticky-tabs-enabled", "sticky-folders-enabled", "middle-click-delete", "middle-click-delete-confirm",
+    "double-click-rename", "folder-title-click-delay-ms", "folder-url-pins-enabled", "pin-new-folder-tab-urls",
+    "drag-hover-delay-ms", "drag-destination-delay-ms", "drag-recollapse-delay-ms", "custom-palette-enabled",
+    "drag-diagnostics-enabled", ...Array.from({length: 8}, (_, i) => `palette-${i + 1}`)])
+    assert.ok(!properties.includes(old), old);
+});

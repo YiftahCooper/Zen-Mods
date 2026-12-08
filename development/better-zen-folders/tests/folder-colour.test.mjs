@@ -752,17 +752,17 @@ test("custom presets refresh a cached picker without recolouring saved folders a
     getElementById:id=>[popupSet,...descendants(popupSet)].find(n=>n.id===id)??null,
     createXULElement:name=>new FakeNode(name,null,'xul'),
     createElementNS:(ns,name)=>new FakeNode(name,null,ns)};
-  const values={customPaletteEnabled:false,palette1:'#abcdef'};
+  const values={palette1:'#e76565'};
   const adapters=createBrowserFolderColorMenuAdapters({document},{get:n=>values[n]});
   const folder=makeFolder('preserved'),writes=[],actions={apply:c=>writes.push(c),reset(){}};
   adapters.openPicker(folder,'#123456',actions);
   const first=descendants(popupSet).find(n=>n.getAttribute('data-better-zen-folders-colour-swatch'));
   assert.equal(first.getAttribute('data-better-zen-folders-colour-swatch'),'#e76565');
-  values.customPaletteEnabled=true;adapters.openPicker(folder,'#123456',actions);
+  values.palette1='#abcdef';adapters.openPicker(folder,'#123456',actions);
   assert.deepEqual(writes,[]);assert.equal(first.getAttribute('data-better-zen-folders-colour-swatch'),'#abcdef');
   assert.equal(first.getAttribute('aria-label'),'Swatch 1 folder colour');
   first.emit('click');assert.deepEqual(writes,['#abcdef']);
-  values.customPaletteEnabled=false;adapters.openPicker(folder,'#123456',actions);
+  values.palette1='#e76565';adapters.openPicker(folder,'#123456',actions);
   assert.equal(first.getAttribute('data-better-zen-folders-colour-swatch'),'#e76565');
   first.emit('click');assert.deepEqual(writes,['#abcdef','#e76565']);
 });
