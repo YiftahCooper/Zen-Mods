@@ -83,6 +83,20 @@ already using.
   with its own starting size and a focus check: Enter and Tab separately on an untouched box
   and after Escape, the saved size typed again, real edits, Codex's Tab-away sequence, Tab out
   of the page, sizes changed in about:config, a saved `+30`. Prints PASS or FAIL per step.
+- `tools/drawn_choices_native.py [PACKAGE_DIR]`: the drawn choices (0.3.38) with real clicks
+  and keys (xdotool), 14 steps: both rows drawn and the dropdowns hidden; a click on All
+  Closed saves it and the real folder preview then opens with Media closed; a click on
+  Folded Corner saves it and the sidebar's Sticky tab shows the corner; Right, Left, End and
+  Home; one Tab stop per group; a change in about:config while focus is in the group (the
+  Tab stop stays on the focused choice, Tab still leaves in one step); the script imported
+  a second time without unload (Sine #790) and Sine's own module loader run again (one
+  control each); only the dropdown in a row replaced; forced colours; unload, then a row
+  rebuilt afterwards stays a dropdown. Prints PASS or FAIL per step.
+- `tools/drawn_choices_shots.py PACKAGE_DIR OUT_DIR [--name=...] [--dark] [--height=...]`:
+  each setting's row in the settings window (dropdown or drawn, same crop), the real
+  folder preview and Sticky tab for every choice, and `compare-*.png` with each drawing
+  next to the real thing. `readme_screenshots.py drawn-settings` makes the README's two
+  pictures of the drawn rows.
 - `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)
   and the comparison package (0.3.35, commit 298bcd2, or `NESTED_UNDO_COMPARE_REF`) load.
 

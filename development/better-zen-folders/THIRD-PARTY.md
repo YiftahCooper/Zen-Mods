@@ -21,6 +21,12 @@ unrelated original material.
   source project https://github.com/YiftahCooper/Zen-Mods/tree/main/zen-icons.
   Lucide-derived artwork retains its in-file ISC notice where supplied; upstream
   https://github.com/lucide-icons/lucide. No personal custom icon pack is included.
+- **Glyphs in the settings drawings (0.3.38):** the mod's script draws five Lucide
+  glyphs (piggy-bank, shopping-cart, book-open, headphones, kanban) as the favicons of
+  the fictional sites in its drawn choices. Lucide is ISC-licensed; upstream
+  https://github.com/lucide-icons/lucide (Copyright (c) Lucide Icons and Contributors).
+  The folder icon in the same drawings copies Zen's own folder icon (MPL-2.0;
+  https://github.com/zen-browser/desktop).
 - **Frozen Better Zen Folders baselines:** selected 0.3.6 runtime and 0.3.11 CSS
   under `fixture-project/artifacts/releases`. They support explicit baseline or
   historical geometry comparisons only; current production code is always read

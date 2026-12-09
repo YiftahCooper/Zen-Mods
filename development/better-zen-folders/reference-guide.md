@@ -825,3 +825,49 @@ subscribes to both preferences: a change made elsewhere refreshes every box that
 have focus (focus meaning its page has focus and the box is the page's active element: a
 page Tabbed out of keeps the box as its active element). A focused box keeps its text and
 only its note is updated; the comparison on Enter protects the saved size.
+
+## Drawn choices (0.3.38)
+
+Subfolders in the Folder Preview and Sticky Marker show each choice as a small drawing
+of what it produces (the owner's Round 5 decision, card `r5-bzf-drawn`).
+`installDrawnChoicesUi` adds a radio group to each of the two Sine rows and hides the
+row's dropdown (`display: none`; its original display is kept in
+`data-bzf-drawn-display` on the dropdown). A click, or Arrow keys, Home and End (arrows
+follow the reading direction), writes the string preference; Sine's hidden dropdown
+follows through `installSettingsRowsUi`. Only the chosen drawing is a Tab stop, except
+while focus is inside the group: then the focused drawing keeps it until focus leaves
+(`focusout`), so a choice changed elsewhere can't make two Tab stops. A change of the
+setting only moves the mark; a preset colour change redraws the pictures. If drawing
+throws, the group is removed and the dropdown stays. Sine rebuilding a row, or only the
+dropdown inside it, gets a new group and hides the new dropdown. In forced colours (high
+contrast) the Sticky markers are painted `CanvasText` (`forced-color-adjust: none`) and the
+chosen outline `Highlight`. Unload removes the groups and the style sheet
+(`#bzf-drawn-style`) and shows the dropdowns. Sine #790: the installer releases an
+earlier copy still installed in the window (`__betterZenFoldersDrawnRelease`) and
+removes a group left in a row by an older copy; `bootstrapSettingsWindow` keeps each
+part's release as soon as it is installed and runs the earlier copy's cleanup, which
+runs only once.
+
+What the drawings copy, measured in a disposable Zen 1.25.1b (light and dark):
+- **Folder preview** (Zen's `#zen-folder-tabs-popup` with this mod's grouped rows), drawn
+  at 60% with CSS `zoom` so four fit the settings window: 250 px wide, 1 px border
+  (#b9b9b9 / #555), background #f4f4f4 / #1f1f1f; search header 49 px with a 16 px icon
+  at 16 px and its 1 px line (#dbdbdb / #363636); list sides 4 px; tab rows 48 px, icon
+  16 px at 12 px, labels 10 px after it, second line at 70% size, weight 500, 60%
+  opacity; subfolder rows 32 px with the 3 px colour bar, 8 px padding and gaps, a 6 px
+  chevron and the 20 px folder icon; 14 px indent per level. The chevron line is drawn
+  2 px instead of 1.5 px so it reads at 60%.
+- **Sticky tab** at its real size: sidebar background #e9e9e9 / #131313; the folder row
+  (40 px, 28 px folder icon at 11 px, the name at 41 px in 14 px semibold); the tab row
+  (40 px, icon at 30.3 px, title at 56.3 px); the folder's 2 px line at 17 px; the line
+  under the icon 14 x 2 px, 29 px below the row's top; the folded corner 11 px at 19 px,
+  1 px down, with chrome.css's own outline (`STICKY_EAR_MASK`).
+- **Zen's folder icon**: its own SVG paths, the open state's two transforms, the faint
+  gradient, and the outline #000 / #cacbcc. Folder colours come from the preset colours
+  (Media 7, Music 8, Work 1). The favicons are the README's fictional sites (Lucide
+  glyphs on coloured squares).
+
+`tests/drawn-choices.test.mjs` checks the sizes that come from this mod's chrome.css
+against it, so a change there fails the test until the drawing follows. Zen's own sizes
+can change with a Zen update: rerun `tools/drawn_choices_shots.py` after one and compare
+each drawing with the real thing in its `compare-*.png`.

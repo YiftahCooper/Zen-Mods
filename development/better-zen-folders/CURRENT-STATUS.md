@@ -4,6 +4,44 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)
+
+- **Subfolders in the Folder Preview and Sticky Marker are drawn** (owner's Round 5
+  answer, "Draw both settings' choices"). Each choice is a small drawing of what it
+  produces, clicked to choose it: four drawings of the folder Weekend's preview at 60%
+  (All Open, First Level Open, All Closed, Not Shown) and two drawings of the Sticky tab
+  Weekly plan in the closed Work folder at real size (Line Under the Icon, Folded
+  Corner). The chosen one has the accent outline, a tint, a tick and a bold name, in
+  light and dark. Arrow keys, Home and End move and choose; each group is one Tab stop;
+  each choice is a named radio button with its description as a tooltip.
+- **Real-looking and checked against the real thing**: the drawings copy the real
+  preview's and sidebar's measurements in Zen 1.25.1b, Zen's own folder icon and the
+  README's fictional sites, and follow the preset colours. `tools/drawn_choices_shots.py`
+  photographs each drawing next to the real preview or Sticky tab. Details:
+  reference-guide.md, Drawn choices.
+- **Safe**: Sine's dropdown stays on the page, hidden, and comes back if drawing fails
+  or the mod unloads; a second load replaces the first copy's control (Sine #790).
+  Proven with real clicks and keys by `tools/drawn_choices_native.py` (14 steps).
+- **Review fixes** (Codex review of de4bc7c): in forced colours (Windows high contrast)
+  the Sticky markers are painted in the system text colour, so both drawings keep their
+  marker, and the chosen outline in the highlight colour. A choice changed elsewhere while
+  focus is inside a group leaves the Tab stop on the focused choice until focus leaves,
+  so Tab still leaves in one step. Sine replacing only the dropdown in a row hides the new
+  dropdown (and shows it again on unload). A duplicate load (Sine #790) leaves nothing
+  watching after the final cleanup: the installer releases an earlier copy in the same
+  window, and the settings window's cleanup keeps each part's release as soon as it is
+  installed and runs once. A choice change only moves the mark; the pictures are redrawn
+  only for a preset colour change. Drawing only when the dialog opens was not done
+  (more risk than gain). Unit tests 1,539 (5 new; on de4bc7c, 4 of them and the extended
+  duplicate-load test fail); native 14 of 14.
+- **Re-check fixes** (Codex re-check of 41e3e6b): when Sine replaces the dropdown in a
+  row, the rebuilt group puts keyboard focus back on the choice that had it. If the first
+  drawing fails part-way, the installer releases everything it started (observer,
+  subscriptions, style sheet) before passing the error on, so nothing of that copy keeps
+  watching the page. Two tests added to existing ones (both fail on 41e3e6b); unit tests
+  1,540; native 14 of 14.
+- No setting, preference name or stored value changes.
+
 ## 0.3.37: size limits and the first-run question's name (unreleased, on branch `round5/bzf`)
 
 - **Size limits for new edits** (owner's Round 4 answer): Folder Name Size takes 10 to
