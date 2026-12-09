@@ -21,7 +21,19 @@ testing. Publication, source checks, native checks and user acceptance are disti
   reference-guide.md, Drawn choices.
 - **Safe**: Sine's dropdown stays on the page, hidden, and comes back if drawing fails
   or the mod unloads; a second load replaces the first copy's control (Sine #790).
-  Proven with real clicks and keys by `tools/drawn_choices_native.py` (10 steps).
+  Proven with real clicks and keys by `tools/drawn_choices_native.py` (14 steps).
+- **Review fixes** (Codex review of de4bc7c): in forced colours (Windows high contrast)
+  the Sticky markers are painted in the system text colour, so both drawings keep their
+  marker, and the chosen outline in the highlight colour. A choice changed elsewhere while
+  focus is inside a group leaves the Tab stop on the focused choice until focus leaves,
+  so Tab still leaves in one step. Sine replacing only the dropdown in a row hides the new
+  dropdown (and shows it again on unload). A duplicate load (Sine #790) leaves nothing
+  watching after the final cleanup: the installer releases an earlier copy in the same
+  window, and the settings window's cleanup keeps each part's release as soon as it is
+  installed and runs once. A choice change only moves the mark; the pictures are redrawn
+  only for a preset colour change. Drawing only when the dialog opens was not done
+  (more risk than gain). Unit tests 1,539 (5 new; on de4bc7c, 4 of them and the extended
+  duplicate-load test fail); native 14 of 14.
 - No setting, preference name or stored value changes.
 
 ## 0.3.37: size limits and the first-run question's name (unreleased, on branch `round5/bzf`)

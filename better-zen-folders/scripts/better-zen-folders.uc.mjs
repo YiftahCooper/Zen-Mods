@@ -5143,6 +5143,14 @@ export function installDrawnChoicesUi(host, preferences) {
     .${C}-st-ear { position: absolute; inset-inline-start: 19px; inset-block-start: 1px; inline-size: 11px; block-size: 11px;
       background: var(--bzf-colour); mask: ${STICKY_EAR_MASK} center / 100% 100% no-repeat; }
     .${C}-st-ear:dir(rtl) { transform: scaleX(-1); }
+    /* High contrast (forced colours) repaints every background in the page colour,
+       which would hide the markers: paint them in the system text colour instead. The
+       chosen one's outline takes the system highlight colour, as the tint is gone. */
+    @media (forced-colors: active) {
+      .${C}-st-line, .${C}-st-under, .${C}-st-ear { forced-color-adjust: none; background: CanvasText; }
+      .${C} > button.${C}-choice[aria-checked="true"]:enabled,
+      .${C} > button.${C}-choice[aria-checked="true"]:enabled:is(:hover, :active) { border-color: Highlight; }
+    }
   `;
   document.getElementById?.(sheet.id)?.remove();
   document.documentElement.appendChild(sheet);
@@ -5229,17 +5237,27 @@ export function installDrawnChoicesUi(host, preferences) {
     {name: "stickyMarker", draw: drawSticky},
   ];
   const built = new Map();
-  const paint = setting => {
+  // Marks the chosen one. The group's one Tab stop is the chosen one, except while
+  // focus is inside the group: then it stays on the focused one, so a choice changed
+  // elsewhere can't leave two Tab stops in the group.
+  const select = (setting, focused) => {
     const entry = built.get(setting.name);
     if (!entry) return;
     const value = preferences.get(setting.name);
-    const chosen = entry.buttons.some(button => button.dataset.value === value) ? value : entry.buttons[0].dataset.value;
+    if (focused === undefined) focused = entry.buttons.find(button => button === document.activeElement);
+    const stop = focused ?? entry.buttons.find(button => button.dataset.value === value) ?? entry.buttons[0];
     for (const button of entry.buttons) {
       const on = button.dataset.value === value;
       if (button.getAttribute("aria-checked") !== String(on)) button.setAttribute("aria-checked", String(on));
-      button.tabIndex = button.dataset.value === chosen ? 0 : -1;
-      button.firstChild.replaceWith(setting.draw(button.dataset.value));
+      button.tabIndex = button === stop ? 0 : -1;
     }
+  };
+  // Draws the pictures (again when a preset colour changes), then marks the chosen one.
+  const paint = setting => {
+    const entry = built.get(setting.name);
+    if (!entry) return;
+    for (const button of entry.buttons) button.firstChild.replaceWith(setting.draw(button.dataset.value));
+    select(setting);
   };
   const choose = (setting, value) => {
     if (preferences.get(setting.name) === value) return;
@@ -5291,6 +5309,10 @@ export function installDrawnChoicesUi(host, preferences) {
       buttons[next].focus();
       choose(setting, choices[next][0]);
     });
+    group.addEventListener("focusin", () => select(setting));
+    group.addEventListener("focusout", event => {
+      if (!group.contains(event.relatedTarget)) select(setting, null);
+    });
     const entry = {row, group, list, buttons};
     try {
       row.appendChild(group);
@@ -5309,29 +5331,37 @@ export function installDrawnChoicesUi(host, preferences) {
     for (const setting of SETTINGS) {
       const row = document.getElementById?.(PREFERENCE_DEFINITIONS[setting.name].property.replaceAll(".", "-"));
       const entry = built.get(setting.name);
-      if (entry && entry.row === row && entry.group.isConnected) continue;
+      // Sine can rebuild the row, or only the dropdown inside it.
+      if (entry && entry.row === row && entry.group.isConnected
+        && entry.list === row.querySelector(":scope > menulist")) continue;
       if (entry) { release(entry); built.delete(setting.name); }
       if (row?.querySelector?.(":scope > menulist")) build(setting, row);
     }
   };
   const unsubscribes = [
-    ...SETTINGS.map(setting => preferences.subscribe(setting.name, () => paint(setting))),
+    ...SETTINGS.map(setting => preferences.subscribe(setting.name, () => select(setting))),
     ...DEFAULT_FOLDER_COLOR_SWATCHES.map((_, i) => preferences.subscribe(`palette${i + 1}`, () => SETTINGS.forEach(paint))),
   ];
   const observer = new host.MutationObserver(records => {
     if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
-      node.nodeType === 1 && (node.id?.startsWith?.("better-zen-folders-")
+      node.nodeType === 1 && (node.localName === "menulist" || node.id?.startsWith?.("better-zen-folders-")
         || node.querySelector?.('[id^="better-zen-folders-"]'))))) refresh();
   });
+  // A copy of this script loaded earlier (Sine #790) that is still installed in this
+  // window is released first, so only one copy ever watches the page.
+  host.__betterZenFoldersDrawnRelease?.();
   observer.observe(document.documentElement, {childList: true, subtree: true});
   refresh();
-  return () => {
+  const releaseAll = () => {
+    if (host.__betterZenFoldersDrawnRelease === releaseAll) delete host.__betterZenFoldersDrawnRelease;
     observer.disconnect();
-    for (const unsubscribe of unsubscribes) unsubscribe();
+    for (const unsubscribe of unsubscribes.splice(0)) unsubscribe();
     for (const entry of built.values()) release(entry);
     built.clear();
     sheet.remove();
   };
+  host.__betterZenFoldersDrawnRelease = releaseAll;
+  return releaseAll;
 }
 
 export class FolderColorManager {
@@ -13876,15 +13906,24 @@ export function bootstrapSettingsWindow(host) {
   host.__betterZenFoldersSettingsCleanup?.();
   try { migrateLegacySettings(host.Services?.prefs); }
   catch (error) { host.console?.warn?.("Better Zen Folders: settings migration failed", error); }
+  // Each part's release is kept as soon as it is installed, so the cleanup removes
+  // every observer and listener even if a later part fails, and runs only once (a
+  // second copy of this script calls it, and so does the window's unload).
+  const releases = [];
+  const cleanup = () => {
+    for (const release of releases.splice(0).reverse()) {
+      try { release(); } catch (error) { host.console?.warn?.("Better Zen Folders: settings cleanup failed", error); }
+    }
+  };
+  host.__betterZenFoldersSettingsCleanup = cleanup;
+  host.addUnloadListener?.(cleanup);
   const preferences = new BetterZenFoldersPreferences(createBrowserPreferenceAdapters(host));
   preferences.start();
-  const releaseUi = installNumericSettingsUi(host, preferences);
-  const releaseRows = installSettingsRowsUi(host, preferences);
-  const releasePalette = installPresetColoursUi(host, preferences);
-  const releaseDrawn = installDrawnChoicesUi(host, preferences);
-  const cleanup = () => { releaseDrawn(); releasePalette(); releaseRows(); releaseUi(); preferences.destroy(); };
-  host.__betterZenFoldersSettingsCleanup = cleanup;
-  host.addUnloadListener(cleanup);
+  releases.push(() => preferences.destroy());
+  for (const install of [installNumericSettingsUi, installSettingsRowsUi, installPresetColoursUi, installDrawnChoicesUi]) {
+    try { releases.push(install(host, preferences)); }
+    catch (error) { host.console?.warn?.("Better Zen Folders: settings page change failed", error); }
+  }
 }
 
 if (typeof window !== "undefined") {

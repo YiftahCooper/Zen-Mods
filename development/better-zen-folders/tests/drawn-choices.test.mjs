@@ -122,6 +122,27 @@ test('the keyboard: Tab reaches the chosen one; arrows, Home and End move and ch
   assert.equal(await saved('stickyMarker'), 'underline');
 }));
 
+test('a choice changed elsewhere while focus is in the group leaves one Tab stop', {skip}, async () => fixture(async page => {
+  await page.evaluate(() => { const after = document.createElement('button'); after.id = 'after'; after.textContent = 'After'; document.body.append(after); });
+  const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute('aria-label'));
+  const tabs = async () => (await state(page))[1].choices.map(c => c.tab);
+  await page.getByRole('radio', {name: 'All Open'}).focus();
+  await page.evaluate(() => drawn.set('better-zen-folders.preview-subfolders', 'hide'));
+  assert.deepEqual(await tabs(), [0, -1, -1, -1], 'the Tab stop stays on the focused one');
+  assert.deepEqual((await state(page))[1].choices.map(c => c.checked), ['false', 'false', 'false', 'true']);
+  await page.keyboard.press('Tab');
+  assert.equal(await focused(), 'after', 'Tab leaves the group in one step');
+  assert.deepEqual(await tabs(), [-1, -1, -1, 0], 'once focus has left, the chosen one is the Tab stop');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focused(), 'Not Shown');
+  // The same, backwards: Shift+Tab leaves for the setting before.
+  await page.getByRole('radio', {name: 'All Open'}).focus();
+  await page.evaluate(() => drawn.set('better-zen-folders.preview-subfolders', 'collapsed'));
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focused(), 'Line Under the Icon');
+  assert.deepEqual(await tabs(), [-1, -1, 0, -1]);
+}));
+
 test('right to left, the arrow keys follow the reading direction', {skip}, async () => fixture(async page => {
   await page.getByRole('radio', {name: 'All Open'}).focus();
   await page.keyboard.press('ArrowLeft');
@@ -199,6 +220,49 @@ test('the drawings follow the preset colours', {skip}, async () => fixture(async
   assert.deepEqual(await colours(), {media: '#123456', work: '#00aa00'});
 }));
 
+test('a choice change only moves the mark; a preset colour change redraws', {skip}, async () => fixture(async page => {
+  await page.evaluate(() => { window.art = document.querySelector('[data-value="expanded"] .bzf-drawn-art'); });
+  await page.getByRole('radio', {name: 'All Closed'}).click();
+  assert.equal(await page.evaluate(() => document.querySelector('[data-value="expanded"] .bzf-drawn-art') === art), true);
+  await page.evaluate(() => drawn.set('better-zen-folders.preset-colour-7', '#123456'));
+  assert.equal(await page.evaluate(() => document.querySelector('[data-value="expanded"] .bzf-drawn-art') === art), false);
+  assert.deepEqual((await state(page))[1].choices.map(c => c.checked), ['false', 'false', 'true', 'false']);
+}));
+
+test('in high contrast (forced colours) both Sticky markers stay visible', {skip}, async () => fixture(async page => {
+  await page.emulateMedia({forcedColors: 'active'});
+  const colours = await page.evaluate(() => {
+    const css = sel => getComputedStyle(document.querySelector(sel));
+    const box = css('[data-value="corner"] .bzf-drawn-st');
+    return {page: box.backgroundColor, text: box.color,
+      line: css('[data-value="underline"] .bzf-drawn-st-line').backgroundColor,
+      under: css('.bzf-drawn-st-under').backgroundColor, ear: css('.bzf-drawn-st-ear').backgroundColor,
+      chosen: css('[data-value="underline"]').borderTopColor, other: css('[data-value="corner"]').borderTopColor};
+  });
+  assert.notEqual(colours.text, colours.page, JSON.stringify(colours));
+  for (const marker of ['line', 'under', 'ear']) assert.equal(colours[marker], colours.text, `${marker}: ${JSON.stringify(colours)}`);
+  // The chosen one's outline is the system highlight colour, unlike the others'.
+  assert.notEqual(colours.chosen, colours.other, JSON.stringify(colours));
+}));
+
+test('Sine replacing only the dropdown in a row: the new dropdown is hidden, and shown again on unload', {skip}, async () => fixture(async page => {
+  await page.evaluate(async () => {
+    const old = document.querySelector('#better-zen-folders-preview-subfolders > menulist');
+    const fresh = old.cloneNode(true); fresh.style.display = ''; fresh.removeAttribute('data-bzf-drawn-display');
+    old.replaceWith(fresh); await new Promise(r => setTimeout(r, 50));
+  });
+  const row = () => page.evaluate(() => {
+    const row = document.getElementById('better-zen-folders-preview-subfolders');
+    return {groups: row.querySelectorAll(':scope > .bzf-drawn').length, lists: [...row.querySelectorAll(':scope > menulist')].map(m => m.style.display)};
+  });
+  assert.deepEqual(await row(), {groups: 1, lists: ['none']});
+  await page.getByRole('radio', {name: 'Not Shown'}).click();
+  assert.equal(await page.evaluate(() => drawn.prefs.get('previewSubfolders')), 'hide');
+  await page.evaluate(() => drawn.release());
+  assert.deepEqual(await row(), {groups: 0, lists: ['']});
+  assert.equal(await page.evaluate(() => document.querySelector('#better-zen-folders-preview-subfolders > menulist').hasAttribute('data-bzf-drawn-display')), false);
+}));
+
 test('Sine rebuilding a row gets one new control; a copy left by an earlier load is replaced', {skip}, async () => fixture(async page => {
   const counts = () => page.evaluate(() => ({groups: document.querySelectorAll('.bzf-drawn').length,
     sheets: document.querySelectorAll('#bzf-drawn-style').length,
@@ -215,6 +279,12 @@ test('Sine rebuilding a row gets one new control; a copy left by an earlier load
   await page.evaluate(() => { second(); });
   assert.deepEqual(await counts(), {groups: 0, sheets: 0, perRow: [0, 0]});
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('menulist')].map(m => [m.style.display, m.hasAttribute('data-bzf-drawn-display')])), [['', false], ['', false]]);
+  // Neither copy is still watching: a row Sine adds afterwards stays a plain dropdown.
+  await page.evaluate(async () => {
+    const row = document.getElementById('better-zen-folders-sticky-marker');
+    row.replaceWith(row.cloneNode(true)); await new Promise(r => setTimeout(r, 50));
+  });
+  assert.deepEqual(await counts(), {groups: 0, sheets: 0, perRow: [0, 0]});
 }));
 
 test('unloading removes the drawings and shows the dropdowns again', {skip}, async () => fixture(async page => {
@@ -242,4 +312,69 @@ test('the choices match the settings file', async () => {
     const entry = prefs.find(p => p.property === property);
     assert.deepEqual(api.DRAWN_CHOICES[name].map(([v, l]) => [v, l]), entry.options.map(o => [o.value, o.label]));
   }
+});
+
+// Two copies of the script loaded in the same settings window (Sine #790), each through
+// the script's own entry point, then the window's unload. Every observer and listener
+// either copy added must be gone, so a settings row Sine adds afterwards is untouched.
+test('two copies loaded through the entry point leave nothing running after cleanup', {skip}, async () => {
+  const browser = await createRequire(import.meta.url)(modulePath).chromium.launch({headless:true});
+  try {
+    const page = await browser.newPage({viewport:{width:900, height:900}});
+    await page.setContent(`<html><style>hbox { display:flex; } body { margin:8px; font: 14px sans-serif; }</style><style>${sineCss}</style>${ROWS}</html>`);
+    const result = await page.evaluate(async source => {
+      // Count what is listening: document listeners and mutation observers.
+      const listening = new Set(), watching = new Set();
+      const key = (type, listener, options) => `${type}|${typeof options === 'boolean' ? options : !!options?.capture}|${listeners.indexOf(listener) < 0 ? listeners.push(listener) - 1 : listeners.indexOf(listener)}`;
+      const listeners = [];
+      const add = document.addEventListener.bind(document), remove = document.removeEventListener.bind(document);
+      document.addEventListener = (type, listener, options) => { listening.add(key(type, listener, options)); add(type, listener, options); };
+      document.removeEventListener = (type, listener, options) => { listening.delete(key(type, listener, options)); remove(type, listener, options); };
+      class CountedObserver extends MutationObserver {
+        observe(...args) { watching.add(this); return super.observe(...args); }
+        disconnect() { watching.delete(this); return super.disconnect(); }
+      }
+      const stored = new Map(), prefObservers = new Set(), writes = [];
+      const notify = key => [...prefObservers].forEach(o => o.observe(null, 'nsPref:changed', key));
+      const type = key => !stored.has(key) ? 0 : typeof stored.get(key) === 'string' ? 32 : typeof stored.get(key) === 'number' ? 64 : 128;
+      const set = (key, value) => { stored.set(key, value); writes.push([key, value]); notify(key); };
+      const prefs = {PREF_INVALID:0, PREF_STRING:32, PREF_INT:64, PREF_BOOL:128,
+        getPrefType:type, prefHasUserValue:key => stored.has(key),
+        getStringPref:key => stored.get(key), getIntPref:key => stored.get(key), getBoolPref:key => stored.get(key),
+        setStringPref:set, setIntPref:set, setBoolPref:set, clearUserPref:key => { stored.delete(key); notify(key); },
+        addObserver:(_, o) => prefObservers.add(o), removeObserver:(_, o) => prefObservers.delete(o)};
+      const unloads = [], warnings = [];
+      const host = {document, location:{href:'about:preferences#sineMods'}, MutationObserver:CountedObserver,
+        getComputedStyle:el => getComputedStyle(el), Services:{prefs}, addUnloadListener:f => unloads.push(f),
+        console:{warn:(...a) => warnings.push(a.map(String).join(' '))}};
+      const load = async () => { const url = URL.createObjectURL(new Blob([source], {type:'text/javascript'})); try { return await import(url); } finally { URL.revokeObjectURL(url); } };
+      const first = await load(), second = await load();
+      first.bootstrapSettingsWindow(host);
+      const onlyFirst = watching.size;
+      second.bootstrapSettingsWindow(host);
+      const groups = () => document.querySelectorAll('.bzf-drawn').length;
+      const loaded = {groups: groups(), sheets: document.querySelectorAll('#bzf-drawn-style').length, observers: watching.size === onlyFirst && onlyFirst > 0, prefObservers: prefObservers.size};
+      document.querySelector('[role=radio][aria-label="Folded Corner"]').click();
+      const clicked = writes.filter(([key]) => key.endsWith('.sticky-marker'));
+      for (const unload of unloads) unload();
+      const unloaded = {groups: groups(), sheets: document.querySelectorAll('#bzf-drawn-style').length, observers: watching.size,
+        listeners: listening.size, prefObservers: prefObservers.size, dropdowns: [...document.querySelectorAll('menulist')].map(m => m.style.display)};
+      // Sine adds a row, and replaces a dropdown, after the cleanup.
+      const main = document.querySelector('main');
+      const row = document.getElementById('better-zen-folders-sticky-marker').cloneNode(true);
+      row.id = 'better-zen-folders-preview-subfolders-copy';
+      const html = row.outerHTML;
+      main.append(row);
+      const list = document.querySelector('#better-zen-folders-preview-subfolders > menulist');
+      list.replaceWith(list.cloneNode(true));
+      await new Promise(r => setTimeout(r, 50));
+      return {loaded, clicked, unloaded, after: {groups: groups(), sheets: document.querySelectorAll('#bzf-drawn-style').length, rowUntouched: row.outerHTML === html}, warnings};
+    }, source);
+    // The second copy cleaned up the first: as many observers as one copy, one preferences listener.
+    assert.deepEqual(result.loaded, {groups: 2, sheets: 1, observers: true, prefObservers: 1});
+    assert.deepEqual(result.clicked, [['better-zen-folders.sticky-marker', 'corner']]);
+    assert.deepEqual(result.unloaded, {groups: 0, sheets: 0, observers: 0, listeners: 0, prefObservers: 0, dropdowns: ['', '']});
+    assert.deepEqual(result.after, {groups: 0, sheets: 0, rowUntouched: true});
+    assert.deepEqual(result.warnings, []);
+  } finally { await browser.close(); }
 });

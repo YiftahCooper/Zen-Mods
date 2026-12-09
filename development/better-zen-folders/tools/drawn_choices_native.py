@@ -9,10 +9,15 @@ the mod's settings open in a tab. Steps:
   the folded corner;
 - keys: the clicked choice has focus; Right, Left, End and Home move the focus and save;
   Tab leaves the group (one Tab stop), Shift+Tab comes back to the chosen one;
-- a choice saved in about:config moves the mark;
+- a choice saved in about:config moves the mark while the Tab stop stays on the focused
+  choice; Tab then leaves in one step, Shift+Tab comes back to the new choice;
 - loaded twice the way Sine #790 does it (a second import of the script, no unload
   first): still one control per setting; Sine's own reload of the mods (its module
-  loader run again): still one; unload: no control, the dropdowns back.
+  loader run again): still one;
+- only the dropdown in a row replaced: the new one is hidden;
+- forced colours (Firefox's "override colours: always"): both Sticky markers in the text
+  colour (reported as INFO, not checked, if forced colours don't turn on);
+- unload: no control, the dropdowns back; a row rebuilt afterwards stays a dropdown.
 
     ZENSHOT_DISPLAY=127.0.0.1:88 python3 development/better-zen-folders/tools/drawn_choices_native.py [PACKAGE_DIR]
 
@@ -138,11 +143,22 @@ def main():
               out not in ('All Open', 'First Level Open', 'All Closed', 'Not Shown') and back['focus'] == 'All Open'
               and back['rows']['preview']['tabStops'] == ['All Open'], {'afterTab': out, 'back': back['focus']})
 
+        # Focus is on All Open. A choice saved elsewhere moves the mark, but the Tab stop
+        # stays on the focused one until focus leaves, so Tab still leaves in one step.
         z.m.chrome(f"Services.prefs.setStringPref('{P}preview-subfolders', 'children'); return 1")
         time.sleep(0.5)
         st = state()
-        check('a choice saved in about:config moves the mark', st['rows']['preview']['checked'] == ['First Level Open']
-              and st['rows']['preview']['tabStops'] == ['First Level Open'], st['rows']['preview'])
+        check('a choice saved in about:config moves the mark; the Tab stop stays on the focused one',
+              st['rows']['preview']['checked'] == ['First Level Open'] and st['focus'] == 'All Open'
+              and st['rows']['preview']['tabStops'] == ['All Open'], {'focus': st['focus'], **st['rows']['preview']})
+        x.xdo('key', 'Tab', pause=0.6)
+        out = state()
+        x.xdo('key', 'shift+Tab', pause=0.6)
+        back = state()
+        check('then Tab leaves the group in one step, and Shift+Tab comes back to the new choice',
+              out['focus'] not in ('All Open', 'First Level Open', 'All Closed', 'Not Shown')
+              and out['rows']['preview']['tabStops'] == ['First Level Open'] and back['focus'] == 'First Level Open',
+              {'afterTab': out['focus'], 'tabStops': out['rows']['preview']['tabStops'], 'back': back['focus']})
 
         # Loaded a second time without unloading first (Sine #790): a classic script in the
         # disposable profile's sine-mods folder imports the mod's script again into the page.
@@ -165,11 +181,38 @@ def main():
         check("Sine's own reload of the mods: one control per setting, one style sheet",
               st['rows']['preview']['groups'] == 1 and st['rows']['sticky']['groups'] == 1 and st['sheets'] == 1, st)
 
+        js(f"const row = {DOC}.getElementById('better-zen-folders-preview-subfolders'), old = row.querySelector(':scope > menulist');"
+           " const fresh = old.cloneNode(true); fresh.style.display = ''; fresh.removeAttribute('data-bzf-drawn-display');"
+           " old.replaceWith(fresh); await sleep(500); return true;")
+        st = state()
+        check('only the dropdown in a row replaced: the new dropdown is hidden, one control',
+              st['rows']['preview']['groups'] == 1 and st['rows']['preview']['dropdown'] == 'none', st['rows']['preview'])
+
+        # High contrast: Linux has no system switch, so Firefox's "override the page's
+        # colours: always" setting stands in for it, where it turns on forced colours here.
+        forced = js(f"Services.prefs.setIntPref('browser.display.document_color_use', 2); await sleep(800);"
+                    f" const w = T.settings.w, d = {DOC}, css = sel => w.getComputedStyle(d.querySelector(sel));"
+                    " const box = css('#better-zen-folders-sticky-marker [data-value=\"corner\"] .bzf-drawn-st');"
+                    " const out = {forced: w.matchMedia('(forced-colors: active)').matches, page: box.backgroundColor, text: box.color,"
+                    " under: css('.bzf-drawn-st-under').backgroundColor, ear: css('.bzf-drawn-st-ear').backgroundColor,"
+                    " line: css('.bzf-drawn-st-line').backgroundColor};"
+                    " Services.prefs.clearUserPref('browser.display.document_color_use'); await sleep(500); return out;")
+        if forced['forced']:
+            check('forced colours: both Sticky markers in the text colour, unlike the page colour',
+                  forced['text'] != forced['page'] and forced['under'] == forced['ear'] == forced['line'] == forced['text'], forced)
+        else:
+            print(f'[INFO] forced colours did not turn on in the settings page, not checked here: {json.dumps(forced)}', flush=True)
+
         js("T.settings.w.__betterZenFoldersSettingsCleanup(); await sleep(500); return true;")
         st = state()
         check('unload: no control, no style sheet, the dropdowns back',
               st['rows']['preview']['groups'] == 0 and st['rows']['sticky']['groups'] == 0 and st['sheets'] == 0
               and st['rows']['preview']['dropdown'] == '' and st['rows']['sticky']['dropdown'] == '', st)
+        js(f"const row = {DOC}.getElementById('better-zen-folders-sticky-marker'); row.replaceWith(row.cloneNode(true));"
+           " await sleep(500); return true;")
+        st = state()
+        check('after unload nothing is watching: a row Sine rebuilds stays a plain dropdown',
+              st['rows']['sticky']['groups'] == 0 and st['rows']['sticky']['dropdown'] == '' and st['sheets'] == 0, st['rows']['sticky'])
         server.shutdown()
     print(f'{sum(results)} of {len(results)} passed' if all(results) else 'FAILED', flush=True)
     return 0 if all(results) else 1

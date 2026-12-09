@@ -834,12 +834,19 @@ of what it produces (the owner's Round 5 decision, card `r5-bzf-drawn`).
 row's dropdown (`display: none`; its original display is kept in
 `data-bzf-drawn-display` on the dropdown). A click, or Arrow keys, Home and End (arrows
 follow the reading direction), writes the string preference; Sine's hidden dropdown
-follows through `installSettingsRowsUi`. Only the chosen drawing is a Tab stop. The
-drawings repaint when the setting or a preset colour changes. If drawing throws, the
-group is removed and the dropdown stays. Unload removes the groups and the style sheet
-(`#bzf-drawn-style`) and shows the dropdowns. A second load of the script removes a
-group left in a row by an earlier copy before adding its own (Sine #790); normally
-`bootstrapSettingsWindow` has already run the earlier copy's cleanup.
+follows through `installSettingsRowsUi`. Only the chosen drawing is a Tab stop, except
+while focus is inside the group: then the focused drawing keeps it until focus leaves
+(`focusout`), so a choice changed elsewhere can't make two Tab stops. A change of the
+setting only moves the mark; a preset colour change redraws the pictures. If drawing
+throws, the group is removed and the dropdown stays. Sine rebuilding a row, or only the
+dropdown inside it, gets a new group and hides the new dropdown. In forced colours (high
+contrast) the Sticky markers are painted `CanvasText` (`forced-color-adjust: none`) and the
+chosen outline `Highlight`. Unload removes the groups and the style sheet
+(`#bzf-drawn-style`) and shows the dropdowns. Sine #790: the installer releases an
+earlier copy still installed in the window (`__betterZenFoldersDrawnRelease`) and
+removes a group left in a row by an older copy; `bootstrapSettingsWindow` keeps each
+part's release as soon as it is installed and runs the earlier copy's cleanup, which
+runs only once.
 
 What the drawings copy, measured in a disposable Zen 1.25.1b (light and dark):
 - **Folder preview** (Zen's `#zen-folder-tabs-popup` with this mod's grouped rows), drawn
