@@ -99,7 +99,7 @@ def main(out):
             js = lambda body, *a: z.m.chrome(WRAP % body, *a)
 
             def park():
-                # The Xvfb pointer rests mid-screen and would leave a hover shade on a row.
+                # The Xvfb pointer rests mid-screen and would leave a row highlighted.
                 # Move Marionette's pointer to the window's top-left corner first.
                 z.m.command('Marionette:SetContext', {'value': 'chrome'})
                 z.m.command('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'park',

@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.14 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.15 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -17,7 +17,6 @@
     iconGap: 8,
     rowSpacing: 2,
     rounded: true,
-    hoverShade: true,
     separatorOpacity: 0.5,
     monochromeExtensions: false,
     hideUnavailable: false,
@@ -25,7 +24,7 @@
     showSeparators: true,
     preferCleanLinks: false
   });
-  var RETIRED_OPTIONS = Object.freeze(["iconAlignment"]);
+  var RETIRED_OPTIONS = Object.freeze(["iconAlignment", "hoverShade"]);
   function fail(message) {
     throw new Error(message);
   }
@@ -2033,7 +2032,6 @@
       c.cleanLinkAvailable = usable("context-stripOnShareLink");
       attr(c, c.root, "data-cme-root", c.root.id);
       attr(c, c.root, "data-cme-rounded", String(options.rounded !== false));
-      attr(c, c.root, "data-cme-hover", String(options.hoverShade !== false));
       attr(c, c.root, "data-cme-separators", separatorPercent(options) === 0 ? "off" : "on");
       style(c, c.root, "--cme-icon-size", `${options.iconSize ?? 16}px`);
       style(c, c.root, "--cme-icon-gap", `${options.iconGap ?? 8}px`);
@@ -3466,7 +3464,6 @@
         more.addEventListener("toggle", positionPopover);
         sliderControl(more, "rowSpacing", "Row Spacing", "Extra space above and below each row.", [0, 8], px);
         optionControl(more, "rounded", "Rounded Corners", "Round the corners of the highlight on the row under the mouse.");
-        optionControl(more, "hoverShade", "Hover Shading", "A light shade on the row under the mouse.");
         separatorControl(more);
         optionControl(more, "monochromeExtensions", "Grey Extension Icons", "Show the icons that extensions add in grey, to match the rest.");
         panel.append(more);
@@ -4166,11 +4163,7 @@
     const gray = read("cmi-Grayscale-Extensions-Icons", "boolean");
     if (gray !== void 0) state.options.monochromeExtensions = gray;
     const betterMenu = read("cmi-Disable-Better-Context-Menu", "boolean");
-    if (betterMenu !== void 0) {
-      state.options.rounded = !betterMenu;
-      state.options.hoverShade = !betterMenu;
-    }
-    if (read("cmi-Disable-BCM-Gradient-Effect", "boolean") === true) state.options.hoverShade = false;
+    if (betterMenu !== void 0) state.options.rounded = !betterMenu;
     for (const [id2, suffix] of [[PAGE, "ContentAreaContextMenu"], [TAB, "TabContextMenu"]]) {
       const hidden = read("cmi-Hide-Inactive-Items-" + suffix, "boolean");
       if (hidden !== void 0) root(id2).hideUnavailable = hidden;
@@ -4186,7 +4179,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.14" : "dev";
+  var VERSION = true ? "0.2.15" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {

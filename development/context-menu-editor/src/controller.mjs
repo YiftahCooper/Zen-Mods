@@ -475,7 +475,6 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   c.cleanLinkAvailable=usable('context-stripOnShareLink');
   attr(c,c.root,'data-cme-root',c.root.id);
   attr(c,c.root,'data-cme-rounded',String(options.rounded!==false));
-  attr(c,c.root,'data-cme-hover',String(options.hoverShade!==false));
   // A strength that rounds to 0% (saved by 0.2.12 and older, or imported) hides
   // the lines too, so they leave no empty gap, as the slider's Hidden says.
   attr(c,c.root,'data-cme-separators',separatorPercent(options)===0?'off':'on');

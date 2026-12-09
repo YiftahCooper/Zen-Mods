@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus (context menus) with the mouse, without writing
 any CSS. Reorder rows, hide the ones you never use, rename them, group them into
-your own submenus and give every row an icon. **Version 0.2.14.**
+your own submenus and give every row an icon. **Version 0.2.15.**
 
 ![The editor in Sine's settings showing the Tab Menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -122,10 +122,11 @@ This Icon.
 
 ### Menu look
 
-Row spacing, rounded corners, the shade under the mouse, the separator lines and
-grey extension icons can all be changed under **Appearance → Rows and Lines**.
-They apply to the menus you can edit. The menus that only get icons, such as the
-address bar's, keep Zen's own spacing and lines.
+Row spacing, rounded corners, the separator lines and grey extension icons can
+all be changed under **Appearance → Rows and Lines**. They apply to the menus
+you can edit. The menus that only get icons, such as the address bar's, keep
+Zen's own spacing and lines. The row under the mouse always shows Zen's own
+highlight colour.
 
 ### Zen's normal menu, one click away
 
@@ -169,8 +170,8 @@ while the editor is still open, puts the menus back.
 This mod replaces Zen Context Menu (by KiKaraage) and Context-Menu-Icons (by
 Starry-AXQG). The first time it runs with no saved settings of its own, it
 copies the choices it can understand from them: hidden commands, icons on or
-off, the icon style, separators, Copy Clean Link, hiding greyed-out rows and a
-few style switches. It never changes the old mods' settings, and it doesn't
+off, the icon style, separators, Copy Clean Link, hiding greyed-out rows and
+rounded corners. It never changes the old mods' settings, and it doesn't
 copy pixel offsets or custom CSS. Turn the old mods off before you turn this
 one on: their styles can clash with it.
 
@@ -200,7 +201,6 @@ icons keep Zen's own spacing and lines):
 | --- | --- | --- |
 | Row Spacing | Extra space above and below each row, 0 to 8 px. | 2 px |
 | Rounded Corners | Round the corners of the highlight on the row under the mouse. | On |
-| Hover Shading | A light shade on the row under the mouse. | On |
 | Separator Lines | How strong the lines between groups of rows are. All the way left hides them. | 50% |
 | Grey Extension Icons | Show the icons that extensions add in grey, to match the rest. | Off |
 
@@ -290,6 +290,12 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.15:** Hover Shading is gone from Appearance. It didn't add a shade: it
+  swapped Zen's own highlight on the row under the mouse for a faint tint. That
+  made the highlight weaker in dark mode, and on Linux in light mode it made the
+  row unreadable (white text on near-white). The row under the mouse now always
+  shows Zen's own highlight, as with Hover Shading off; a saved On or Off is
+  ignored.
 - **0.2.14:** Icon Alignment is gone from Appearance. It moved icons smaller
   than 20 px within their space (a 12 px icon by up to 4 px) and did nothing at
   20 px or more. Icons now always sit centred, its old default; a saved Left or

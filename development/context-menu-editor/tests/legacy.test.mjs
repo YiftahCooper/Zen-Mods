@@ -68,6 +68,16 @@ test('invalid old values cannot create invalid appearance or import arbitrary fo
  const p=preferences({'cmi-Switch-Icon-Package':9,'cmi-menuseparator-opacity':'0.5;display:none','uc.hidecontext.inspect':'true','cmi-fold_menu_item-enable':true,'cmi-fold-item-IDs':'#context-copy, body { display:none }, context-paste'});initialize(p);const state=parseState(p.data.get(OWN)||'');assert.equal(state.options.iconPack,'fluent');assert.equal(state.options.separatorOpacity,0.5);assert.equal(state.roots.contentAreaContextMenu?.legacyHiddenIds?.includes('context-inspect')??false,false);assert.doesNotMatch(JSON.stringify(state),/body|display:none|#context-copy/);
 });
 
+test('the old Better Context Menu switch still imports Rounded Corners; Hover Shading (0.2.15) is no longer imported',()=>{
+ for(const disabled of [true,false]){
+  const p=preferences({'cmi-Disable-Better-Context-Menu':disabled,'cmi-Disable-BCM-Gradient-Effect':true});initialize(p);
+  const state=parseState(p.data.get(OWN));assert.equal(state.options.rounded,!disabled);assert.equal('hoverShade' in state.options,false);
+  assert.doesNotMatch(p.data.get(OWN),/hoverShade/);
+ }
+ // The gradient switch alone has nothing left to import.
+ const p=preferences({'cmi-Disable-BCM-Gradient-Effect':true});assert.equal(initialize(p).imported,false);assert.equal(p.data.has(OWN),false);
+});
+
 test('icon disable choices and full separator strength import without being lost as falsy values',()=>{
  for(const source of [{'cmi-Switch-Icon-Package':0,'cmi-menuseparator-opacity':'0'},{'cmi-Switch-Icon-Package':2,'uc.hidecontext.icons':true,'cmi-menuseparator-opacity':'1'}]){
   const p=preferences(source);initialize(p);const state=parseState(p.data.get(OWN));assert.equal(state.options.showIcons,false);assert.equal(state.options.separatorOpacity,Number(source['cmi-menuseparator-opacity']));

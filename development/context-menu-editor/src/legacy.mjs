@@ -60,12 +60,12 @@ export function initializeLegacySettings(prefs){
  const opacity=read('cmi-menuseparator-opacity','string',value=>/^(?:0(?:\.\d+)?|1(?:\.0+)?)$/u.test(value.trim()));
  if(opacity!==undefined)state.options.separatorOpacity=Number(opacity);
  const gray=read('cmi-Grayscale-Extensions-Icons','boolean');if(gray!==undefined)state.options.monochromeExtensions=gray;
- const betterMenu=read('cmi-Disable-Better-Context-Menu','boolean');if(betterMenu!==undefined){state.options.rounded=!betterMenu;state.options.hoverShade=!betterMenu;}
- if(read('cmi-Disable-BCM-Gradient-Effect','boolean')===true)state.options.hoverShade=false;
+ const betterMenu=read('cmi-Disable-Better-Context-Menu','boolean');if(betterMenu!==undefined)state.options.rounded=!betterMenu;
  for(const [id,suffix]of [[PAGE,'ContentAreaContextMenu'],[TAB,'TabContextMenu']]){
   const hidden=read('cmi-Hide-Inactive-Items-'+suffix,'boolean');if(hidden!==undefined)root(id).hideUnavailable=hidden;
  }
- // Old checkmark/extension offsets, unrelated toolbar settings, obsolete flags,
+ // Old checkmark/extension offsets, the hover gradient switch (Hover Shading went
+ // in 0.2.15), unrelated toolbar settings, obsolete flags,
  // CSS selectors and folding scripts have no equivalent in this menu model.
  // They stay with their owner; no personal values or arbitrary CSS are copied.
  if(!found)return {imported:false,reason:'none'};

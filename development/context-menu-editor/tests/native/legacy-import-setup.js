@@ -76,7 +76,7 @@ try{
  checks.importWritesNonemptyEditorState=raw()!=='';
  if(!checks.importWritesNonemptyEditorState)throw new Error('Legacy import did not create editor settings');
  const imported=state();details.importedOptions={...imported.options};
- checks.importedVersionAndOrdinaryDefaults=imported.version===1&&imported.options.enabled===true&&imported.options.iconSize===16&&imported.options.rowSpacing===2&&imported.options.rounded===true&&imported.options.hoverShade===true;
+ checks.importedVersionAndOrdinaryDefaults=imported.version===1&&imported.options.enabled===true&&imported.options.iconSize===16&&imported.options.rowSpacing===2&&imported.options.rounded===true&&!('hoverShade' in imported.options);
  checks.importedAppearance=imported.options.iconPack==='zen'&&imported.options.showIcons===true&&imported.options.iconGap===8&&imported.options.separatorOpacity===0.6&&imported.options.monochromeExtensions===true;
  checks.legacyPackOffsetIsNotMisreadAsIconGap=imported.options.iconGap===8&&Services.prefs.getStringPref('cmi-zenui-text-leftmargin')==='12px';
  checks.importedSeparatorAndCleanLinkChoices=imported.options.showSeparators===false&&imported.options.preferCleanLinks===true;

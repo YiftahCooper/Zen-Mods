@@ -48,10 +48,10 @@ try{
  ui.option('hideUnavailable',false);await showMenu();checks.defaultKeepsDisabledCommandVisible=!fixtures[3].hidden&&fixtures[3].disabled;root.hidePopup();
  ui.option('enabled',false);await showMenu();checks.disableRestoresOwnerMenu=originalA.parentElement===root&&originalA.getAttribute('label')==='Alpha action'&&!root.querySelector('[data-cme-owned],.cme-decoration');root.hidePopup();
  ui.option('enabled',true);await showMenu();checks.reenableRestoresSavedMenu=originalA.getAttribute('label')==='My alpha action'&&originalA.parentElement.parentElement.getAttribute('label')==='QA tools';root.hidePopup();
- for(const [key,value] of [['iconSize',12],['iconSize',24],['iconGap',0],['iconGap',16],['rowSpacing',0],['rowSpacing',8],['rounded',false],['hoverShade',false],['separatorOpacity',0],['separatorOpacity',100],['monochromeExtensions',true],['iconPack','zen']])ui.option(key,value);
+ for(const [key,value] of [['iconSize',12],['iconSize',24],['iconGap',0],['iconGap',16],['rowSpacing',0],['rowSpacing',8],['rounded',false],['separatorOpacity',0],['separatorOpacity',100],['monochromeExtensions',true],['iconPack','zen']])ui.option(key,value);
  await showMenu();nativeGroup=root.querySelector('menu[label="QA tools"]');nativeGroup.open=true;await waitFor(()=>originalA.parentElement.state==='open','appearance test submenu');await pause(80);
  const deco=originalA.querySelector('.cme-decoration'),computed=w.getComputedStyle(deco),itemStyle=w.getComputedStyle(originalA);
- checks.appearanceExtremesReachNativeMenu=parseFloat(computed.height)===24&&parseFloat(computed.marginInlineEnd)===16&&parseFloat(itemStyle.paddingTop)===8&&root.dataset.cmeRounded==='false'&&root.dataset.cmeHover==='false';
+ checks.appearanceExtremesReachNativeMenu=parseFloat(computed.height)===24&&parseFloat(computed.marginInlineEnd)===16&&parseFloat(itemStyle.paddingTop)===8&&root.dataset.cmeRounded==='false'&&!('cmeHover' in root.dataset);
  details.appearance={iconHeight:computed.height,gap:computed.marginInlineEnd,padding:itemStyle.paddingTop};root.hidePopup();
  ui.option('showIcons',false);await showMenu();checks.globalIconsOffRemovesDecorations=!root.querySelector('.cme-decoration');root.hidePopup();ui.option('showIcons',true);
  ui.row(a).querySelector('[data-action="icon"]').click();ui.change(ui.pop().querySelector('[data-icon-show]'),false);ui.pop().querySelector('[data-icon-action="save"]').click();await showMenu();checks.perItemIconsOffKeepsOtherIcons=!originalA.querySelector('.cme-decoration')&&!!originalB.querySelector('.cme-decoration');root.hidePopup();

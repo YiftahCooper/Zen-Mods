@@ -311,3 +311,19 @@ test('a saved Icon Alignment (removed in 0.2.14) has no effect on the menu, even
  assert.doesNotMatch(plain.style,/align/);
  for(const alignment of ['left','right','center'])assert.deepEqual(await run(alignment),plain,alignment);
 });
+
+test('a saved Hover Shading (removed in 0.2.15) has no effect on the menu, even unvalidated',async()=>{
+ const run=async hoverShade=>{
+  const dom=makeDOM('<menupopup id="contentAreaContextMenu"><menuitem id="a" label="Owner A"></menuitem></menupopup>'),w=dom.window,root=w.document.getElementById('contentAreaContextMenu');
+  const options={enabled:true,showIcons:true,iconSize:16,iconGap:8,rowSpacing:2,rounded:true};if(hoverShade!==undefined)options.hoverShade=hoverShade;
+  const state={version:1,options,roots:{contentAreaContextMenu:{children:['a'],records:{a:{kind:'command'}}}}};
+  const ctl=createMenuController(w,{getState:()=>state,resolveIcon:()=>({type:'text',text:'★',source:'explicit'})});
+  root.dispatchEvent(new w.Event('popupshowing',{bubbles:true,cancelable:true}));await wait();
+  const result={style:root.getAttribute('style'),attrs:[...root.attributes].map(a=>`${a.name}=${a.value}`).sort().join(' '),item:w.document.getElementById('a').outerHTML};
+  ctl.destroy();dom.window.close();return result;
+ };
+ const plain=await run(undefined);
+ assert.match(plain.attrs,/data-cme-rounded=true/,'the menu was decorated');
+ assert.doesNotMatch(plain.attrs,/hover/,'no data-cme-hover attribute');
+ for(const value of [true,false])assert.deepEqual(await run(value),plain,String(value));
+});

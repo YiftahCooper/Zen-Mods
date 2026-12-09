@@ -25,6 +25,7 @@ test('fresh state round-trips without roots and validates all appearance default
   assert.equal(state.options.iconSize, 16);
   assert.equal(state.options.iconGap, 8);
   assert.equal('iconAlignment' in state.options, false, 'Icon Alignment was removed in 0.2.14');
+  assert.equal('hoverShade' in state.options, false, 'Hover Shading was removed in 0.2.15');
   assert.equal(state.options.rowSpacing, 2);
 });
 
@@ -313,5 +314,17 @@ test('Icon Alignment (removed in 0.2.14) is ignored on read and never saved agai
     assert.equal('iconAlignment' in state.options, false, String(value));
     assert.doesNotMatch(serializeState(saved), /iconAlignment/);
     assert.deepEqual(state.roots, fixture().roots);
+  }
+});
+
+test('Hover Shading (removed in 0.2.15) is ignored on read and never saved again, whatever its value', () => {
+  const plain = parseState(JSON.stringify(fixture()));
+  // On and off as 0.2.14 saved them, plus values 0.2.14 would have refused.
+  for (const value of [true, false, 'on', 1, null]) {
+    const saved = fixture(); saved.options.hoverShade = value;
+    const state = parseState(JSON.stringify(saved));
+    assert.equal('hoverShade' in state.options, false, String(value));
+    assert.deepEqual(state, plain, String(value));
+    assert.doesNotMatch(serializeState(saved), /hoverShade/);
   }
 });

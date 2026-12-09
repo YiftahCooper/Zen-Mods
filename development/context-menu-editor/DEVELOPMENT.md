@@ -478,6 +478,22 @@ original nodes and removes the editor's owned containers and styles.
   for Reset Saved Settings' backup (Codex review of 8e00866). Nothing writes the
   pref because of this change. `tools/native-retired-options-check.py` checks the
   pref on disk is byte-identical across a restart.
+- **Hover Shading removed (round 6, 0.2.15).** The owner chose to remove the
+  setting and its shade (9 Dec 2026, card `r5-cme-hover`). The rule
+  `[data-cme-root][data-cme-hover="true"] [data-cme-item]:hover { background-color:
+  color-mix(in srgb, currentColor 10%, transparent) }` did not add to Zen's
+  highlight, it replaced it (`-moz-menuhover`, toolkit `menu.css`): on Linux in light
+  mode the row became white text on near-white (round 5 pictures and measurements).
+  The rule, the `data-cme-hover` attribute, the Appearance checkbox and the default
+  are gone, so every edited menu's hovered row shows Zen's own highlight, exactly
+  as Hover Shading off did. `hoverShade` joins `RETIRED_OPTIONS`, the same way as
+  Icon Alignment: ignored on every read, left out of the next normal save, no
+  startup clean-up. The legacy importer no longer maps
+  `cmi-Disable-BCM-Gradient-Effect`, and `cmi-Disable-Better-Context-Menu` now sets
+  Rounded Corners only. `native-style.test.mjs` checks that no rule of the mod
+  paints a hovered menu row. `tools/hover-highlight-check.py` proves it in a
+  disposable Zen for all six editable menus, Linux light and dark, and takes the
+  before/after pictures (it replaces round 5's `hover-shading-shots.py`).
 - **Windows native suite (round 4).** `settings-integrity.js`, `restart-setup.js`,
   `restart-verify.js`, `legacy-import-setup.js` and `legacy-import-verify.js` set
   Icon Style through its radios (`[data-option-radio]`) and Separator Lines in whole

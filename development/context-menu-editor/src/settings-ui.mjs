@@ -639,7 +639,6 @@ export function createSettingsUI(window, {store, registry, icons}) {
       more.addEventListener('toggle',positionPopover);
       sliderControl(more,'rowSpacing','Row Spacing','Extra space above and below each row.',[0,8],px);
       optionControl(more,'rounded','Rounded Corners','Round the corners of the highlight on the row under the mouse.');
-      optionControl(more,'hoverShade','Hover Shading','A light shade on the row under the mouse.');
       separatorControl(more);
       optionControl(more,'monochromeExtensions','Grey Extension Icons','Show the icons that extensions add in grey, to match the rest.');panel.append(more);
     }else if(kind==='options'){

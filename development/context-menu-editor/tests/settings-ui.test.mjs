@@ -124,10 +124,12 @@ test('row actions open on demand, Escape returns focus, and outside clicks cance
 });
 test('appearance edits remain open for further changes and every global option is reachable',()=>{
   const f=fixture();f.el.querySelector('[data-cme-toolbar="appearance"]').click();
-  for(const option of ['showIcons','iconSize','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
+  for(const option of ['showIcons','iconSize','iconGap','rowSpacing','rounded','separatorOpacity','monochromeExtensions'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
   for(const pack of ['fluent','zen'])assert.ok(f.el.querySelector(`[data-option-choice="${pack}"]`),pack);
   assert.equal(f.el.querySelector('[data-option="iconAlignment"]'),null,'Icon Alignment was removed in 0.2.14');
   assert.doesNotMatch(f.el.querySelector('[data-cme-popover="appearance"]').textContent,/Alignment/);
+  assert.equal(f.el.querySelector('[data-option="hoverShade"]'),null,'Hover Shading was removed in 0.2.15');
+  assert.doesNotMatch(f.el.querySelector('[data-cme-popover="appearance"]').textContent,/Shading|shade/i);
   let control=f.el.querySelector('[data-option="iconSize"]');control.value='20';fire(f,control);
   assert.equal(f.state.options.iconSize,20);assert.ok(f.el.querySelector('[data-cme-popover="appearance"]'));
   control=f.el.querySelector('[data-option="iconGap"]');control.value='12';fire(f,control);assert.equal(f.state.options.iconGap,12);

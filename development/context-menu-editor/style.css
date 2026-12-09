@@ -238,7 +238,6 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 [data-cme-root] [data-cme-item][data-cme-navigation="true"] .menu-iconic-text { display: inline !important; visibility: visible !important; }
 [data-cme-root] [data-cme-item][data-cme-navigation="true"] > .menu-text { display: inline !important; visibility: visible !important; }
 [data-cme-root][data-cme-rounded="true"] [data-cme-item] { border-radius: 5px; }
-[data-cme-root][data-cme-hover="true"] [data-cme-item]:hover { background-color: color-mix(in srgb, currentColor 10%, transparent); }
 [data-cme-root] menuseparator[data-cme-item] { opacity: var(--cme-separator-opacity, .5); }
 /* Unmanaged menus with decorated browser rows (0.2.3): rows keep their native
    padding, and each undecorated row's empty native icon slot takes the same
