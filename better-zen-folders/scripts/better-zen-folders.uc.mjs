@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.37
+// Better Zen Folders 0.3.38
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3465,7 +3465,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.37", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.38", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -5008,6 +5008,328 @@ export function installPresetColoursUi(host, preferences) {
     row?.remove();
     row = null;
     records = [];
+    sheet.remove();
+  };
+}
+
+// Subfolders in the Folder Preview and Sticky Marker, drawn: each choice is a small
+// drawing of what it produces, and a click chooses it. The drawings copy the real
+// thing as measured in Zen 1.25.1b: the folder preview (Zen's folder tabs panel with
+// this mod's grouped rows) at 60% of its size, and a Sticky tab in the sidebar at its
+// real size. Sizes that come from this mod's chrome.css are tested against it
+// (drawn-choices.test.mjs); Zen's own sizes are written down here and in
+// development/better-zen-folders/reference-guide.md ("Drawn choices"), and
+// tools/drawn_choices_shots.py photographs each drawing next to the real thing.
+// Sine's dropdown stays on the page, hidden, and comes back if drawing fails or the
+// mod unloads.
+export const DRAWN_CHOICES = Object.freeze({
+  previewSubfolders: Object.freeze([
+    Object.freeze(["expanded", "All Open", "Every subfolder starts open."]),
+    Object.freeze(["children", "First Level Open", "Subfolders start open; the subfolders inside them start closed."]),
+    Object.freeze(["collapsed", "All Closed", "Every subfolder starts closed."]),
+    Object.freeze(["hide", "Not Shown", "Only the folder's own tabs are listed."]),
+  ]),
+  stickyMarker: Object.freeze([
+    Object.freeze(["underline", "Line Under the Icon", "A short line in the folder's colour under the tab's icon."]),
+    Object.freeze(["corner", "Folded Corner", "A folded corner in the folder's colour at the top corner of the tab."]),
+  ]),
+});
+export const DRAWN_PREVIEW_ZOOM = 0.6;
+export const DRAWN_CHOICES_CLASS = "bzf-drawn";
+// The folded corner's outline, the same as .better-zen-folders-sticky-ear in chrome.css.
+export const STICKY_EAR_MASK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='white' d='M20 0H76Q100 0 83 17L17 83Q0 100 0 76V20Q0 0 20 0Z'/%3E%3C/svg%3E\")";
+// Zen's folder icon (zen-folder's own SVG, 1.25.1b): back and front, each painted in
+// the folder's colour, outlined, and shaded by a faint white-to-black gradient. An
+// open folder leans its two halves apart.
+const ZEN_FOLDER_BACK = "M8 5.625H11.9473C12.4866 5.625 13.0105 5.80861 13.4316 6.14551L14.2881 6.83105C14.9308 7.34508 15.7298 7.625 16.5527 7.625H20C21.3117 7.625 22.375 8.68832 22.375 10V20C22.375 21.3117 21.3117 22.375 20 22.375H8C6.68832 22.375 5.625 21.3117 5.625 20V8C5.625 6.68832 6.68832 5.625 8 5.625Z";
+const ZEN_FOLDER_OPEN = Object.freeze({back: "matrix(0.85 0 0.243734 0.85 -3.42651 2)", front: "matrix(0.85 0 -0.243734 0.85 7.42651 2)"});
+// Sites in the drawings get favicons like the README's fictional sites: a coloured
+// rounded square with a white Lucide glyph (https://lucide.dev). The glyph paths are:
+//   ISC License. Copyright (c) 2026 Lucide Icons and Contributors.
+//   Permission to use, copy, modify, and/or distribute this software for any purpose
+//   with or without fee is hereby granted, provided that the above copyright notice
+//   and this permission notice appear in all copies.
+//   THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD
+//   TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN
+//   NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
+//   CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR
+//   PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+//   ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+const DRAWN_SITES = Object.freeze({
+  budget: ["Home budget", "#65a30d", ["M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z", "M16 10h.01", "M2 8v1a2 2 0 0 0 2 2h1"]],
+  shop: ["Shopping list", "#dc2626", ["M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12", "M7 21a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M18 21a1 1 0 1 0 2 0a1 1 0 1 0-2 0"]],
+  reading: ["Reading list", "#a16207", ["M12 5v16", "M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"]],
+  music: ["Focus music", "#c026d3", ["M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"]],
+  plan: ["Weekly plan", "#3b82f6", ["M5 3v14", "M12 3v8", "M19 3v18"]],
+});
+
+export function installDrawnChoicesUi(host, preferences) {
+  const document = host.document;
+  const prefs = host.Services?.prefs;
+  const HTML = "http://www.w3.org/1999/xhtml", SVG = "http://www.w3.org/2000/svg";
+  const html = (tag, className, text) => {
+    const node = document.createElementNS(HTML, tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+  const svg = (tag, attributes = {}, ...children) => {
+    const node = document.createElementNS(SVG, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+    node.append(...children);
+    return node;
+  };
+  const C = DRAWN_CHOICES_CLASS;
+  const sheet = html("style");
+  sheet.id = `${C}-style`;
+  // Colours measured in Zen 1.25.1b, light and dark: the folder tabs panel, the
+  // sidebar, its text, and the folder icon's outline.
+  sheet.textContent = `
+    .${C} { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px;
+      margin-block: 2px 4px; min-inline-size: 0; }
+    /* "button.…:enabled" outranks the settings page's own button states (hover, active). */
+    .${C} > button.${C}-choice:enabled { appearance: none; box-sizing: border-box; display: flex; flex-direction: column;
+      align-items: center; gap: 6px; margin: 0; padding: 6px; min-inline-size: 0; min-block-size: 0; font: inherit;
+      color: inherit; background: none; cursor: pointer; border: 2px solid transparent; border-radius: 8px; }
+    /* Pointing at a choice tints it; only the chosen one has the coloured outline. */
+    .${C} > button.${C}-choice:enabled:is(:hover, :active) { background: color-mix(in srgb, currentColor 7%, transparent);
+      border-color: transparent; }
+    .${C} > button.${C}-choice:enabled:focus-visible { outline: 2px solid var(--focus-outline-color, currentColor); outline-offset: 2px; }
+    .${C} > button.${C}-choice[aria-checked="true"]:enabled,
+    .${C} > button.${C}-choice[aria-checked="true"]:enabled:is(:hover, :active) {
+      border-color: var(--color-accent-primary, AccentColor);
+      background: color-mix(in srgb, var(--color-accent-primary, AccentColor) 14%, transparent); }
+    .${C}-name { font-size: .9em; white-space: nowrap; }
+    .${C}-choice[aria-checked="true"] > .${C}-name { font-weight: 600; }
+    .${C}-choice[aria-checked="true"] > .${C}-name::before { content: "\\2713\\00a0"; }
+    .${C}-art { display: block; pointer-events: none; }
+    .${C}-art svg { display: block; overflow: visible; }
+    .${C}-outline { stroke: light-dark(#000, #cacbcc); }
+    /* The folder preview: 250 px wide, at 60%. */
+    .${C}-pv { zoom: ${DRAWN_PREVIEW_ZOOM}; box-sizing: border-box; inline-size: 250px; overflow: hidden; text-align: start;
+      font: menu; border: 1px solid light-dark(#b9b9b9, #555); background: light-dark(#f4f4f4, #1f1f1f);
+      color: light-dark(#000, #fff); }
+    .${C}-pv-head { box-sizing: border-box; display: flex; align-items: center; gap: 9px; block-size: 49px;
+      padding-inline: 16px 6px; border-block-end: 1px solid light-dark(#dbdbdb, #363636); }
+    .${C}-pv-head > svg { flex: none; opacity: .7; }
+    .${C}-pv-search { opacity: .55; white-space: nowrap; }
+    .${C}-pv-list { padding-inline: 4px; }
+    .${C}-pv-tab { display: flex; align-items: center; gap: 10px; block-size: 48px;
+      padding-inline-start: calc(12px + var(--bzf-depth, 0) * 14px); }
+    .${C}-pv-tab > svg { flex: none; }
+    .${C}-pv-sub { font-size: .7em; font-weight: 500; opacity: .6; }
+    .${C}-pv-labels > * { white-space: nowrap; }
+    .${C}-pv-folder { box-sizing: border-box; display: flex; align-items: center; gap: 8px; block-size: 32px;
+      margin-inline-start: calc(var(--bzf-depth, 0) * 14px); padding-inline: 8px;
+      border-inline-start: 3px solid var(--bzf-colour); }
+    /* The real chevron's 1.5 px line, drawn 2 px so that it still reads at 60%. */
+    .${C}-pv-chevron { flex: 0 0 6px; inline-size: 6px; block-size: 6px; margin-inline-end: -0.5px;
+      border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; transform: rotate(-45deg); }
+    .${C}-pv-chevron[data-open] { transform: rotate(45deg); }
+    .${C}-pv-chevron:dir(rtl):not([data-open]) { transform: rotate(135deg); }
+    /* A Sticky tab in the sidebar, at its real size: the folder's row, then the tab. */
+    .${C}-st { position: relative; box-sizing: border-box; inline-size: 196px; block-size: 88px; padding-block: 4px;
+      overflow: hidden; text-align: start; font: menu; border-radius: 6px; background: light-dark(#e9e9e9, #131313);
+      color: light-dark(rgb(18 22 28 / .9), rgb(227 230 233 / .9)); }
+    .${C}-st-row { position: relative; block-size: 40px; display: flex; align-items: center; }
+    .${C}-st-folder > svg { position: absolute; inset-inline-start: 11px; inset-block-start: 7px; }
+    .${C}-st-name { position: absolute; white-space: nowrap; }
+    .${C}-st-folder > .${C}-st-name { inset-inline-start: 41px; font-size: 14px; font-weight: 600; }
+    .${C}-st-line { position: absolute; inset-inline-start: 17px; inset-block: 44px 0; inline-size: 2px; background: var(--bzf-colour); }
+    .${C}-st-tab > svg { position: absolute; inset-inline-start: 30.3px; inset-block-start: 12px; }
+    .${C}-st-tab > .${C}-st-name { inset-inline-start: 56.3px; }
+    .${C}-st-under { position: absolute; inset-inline-start: 31.3px; inset-block-start: 29px; inline-size: 14px; block-size: 2px;
+      border-radius: 999px; background: var(--bzf-colour); }
+    .${C}-st-ear { position: absolute; inset-inline-start: 19px; inset-block-start: 1px; inline-size: 11px; block-size: 11px;
+      background: var(--bzf-colour); mask: ${STICKY_EAR_MASK} center / 100% 100% no-repeat; }
+    .${C}-st-ear:dir(rtl) { transform: scaleX(-1); }
+  `;
+  document.getElementById?.(sheet.id)?.remove();
+  document.documentElement.appendChild(sheet);
+  let gradients = 0;
+  const folderIcon = (colour, size, open) => {
+    const ids = [`${C}-g${++gradients}`, `${C}-g${++gradients}`];
+    const shade = (id, y1) => svg("linearGradient", {id, gradientUnits: "userSpaceOnUse", x1: 14, y1, x2: 14, y2: 22.375},
+      svg("stop", {offset: 0, "stop-color": "#fff"}), svg("stop", {offset: 1, "stop-color": "#000"}));
+    const lean = part => (open ? {transform: ZEN_FOLDER_OPEN[part]} : {});
+    const outline = (id) => ({class: `${C}-outline`, "stroke-width": 1.5, fill: `url(#${id})`, "fill-opacity": 0.1});
+    const front = {x: 5.625, y: 9.625, width: 16.75, height: 12.75, rx: 2.375};
+    return svg("svg", {width: size, height: size, viewBox: "0 0 27 27", "aria-hidden": "true"},
+      svg("defs", {}, shade(ids[0], 5.625), shade(ids[1], 9.625)),
+      svg("path", {d: ZEN_FOLDER_BACK, fill: colour, ...lean("back")}),
+      svg("path", {d: ZEN_FOLDER_BACK, ...outline(ids[0]), ...lean("back")}),
+      svg("rect", {...front, fill: colour, ...lean("front")}),
+      svg("rect", {...front, ...outline(ids[1]), ...lean("front")}));
+  };
+  const favicon = site => {
+    const [, colour, paths] = DRAWN_SITES[site];
+    return svg("svg", {width: 16, height: 16, viewBox: "0 0 32 32", "aria-hidden": "true"},
+      svg("rect", {width: 32, height: 32, rx: 8, fill: colour}),
+      svg("g", {transform: "translate(6 6) scale(0.8333)", fill: "none", stroke: "#fff", "stroke-width": 2.2,
+        "stroke-linecap": "round", "stroke-linejoin": "round"}, ...paths.map(d => svg("path", {d}))));
+  };
+  const colour = index => folderColorSwatches(preferences)[index]?.[1] ?? DEFAULT_FOLDER_COLOR_SWATCHES[index][1];
+  // The README's folder Weekend: Home budget, Shopping list, and the subfolder Media
+  // (preset 7) holding Reading list and the subfolder Music (preset 8) with Focus music.
+  const drawPreview = mode => {
+    const box = html("div", `${C}-art ${C}-pv`);
+    box.setAttribute("aria-hidden", "true");
+    const head = html("div", `${C}-pv-head`);
+    head.append(svg("svg", {width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": "true", fill: "none",
+      stroke: "currentColor", "stroke-width": 1.4, "stroke-linecap": "round"},
+      svg("circle", {cx: 6.75, cy: 6.75, r: 5.25}), svg("path", {d: "M10.75 10.75 14.5 14.5"})),
+      html("span", `${C}-pv-search`, "Search Weekend…"));
+    const list = html("div", `${C}-pv-list`);
+    const tab = (site, folder, depth) => {
+      const row = html("div", `${C}-pv-tab`);
+      row.style.setProperty("--bzf-depth", String(depth));
+      const labels = html("div", `${C}-pv-labels`);
+      labels.append(html("div", "", DRAWN_SITES[site][0]), html("div", `${C}-pv-sub`, `Just now • ${folder}`));
+      row.append(favicon(site), labels);
+      list.appendChild(row);
+    };
+    const folder = (name, index, depth, open) => {
+      const row = html("div", `${C}-pv-folder`);
+      row.style.setProperty("--bzf-depth", String(depth));
+      row.style.setProperty("--bzf-colour", colour(index));
+      const chevron = html("span", `${C}-pv-chevron`);
+      if (open) chevron.dataset.open = "";
+      row.append(chevron, folderIcon(colour(index), 20, true), html("span", "", name));
+      list.appendChild(row);
+    };
+    tab("budget", "Weekend", 0);
+    tab("shop", "Weekend", 0);
+    if (mode !== "hide") {
+      folder("Media", 6, 0, mode !== "collapsed");
+      if (mode !== "collapsed") {
+        tab("reading", "Media", 1);
+        folder("Music", 7, 1, mode === "expanded");
+        if (mode === "expanded") tab("music", "Music", 2);
+      }
+    }
+    box.append(head, list);
+    return box;
+  };
+  // The README's folder Work (preset 1), closed, with its Sticky tab Weekly plan.
+  const drawSticky = marker => {
+    const box = html("div", `${C}-art ${C}-st`);
+    box.setAttribute("aria-hidden", "true");
+    box.dataset.marker = marker;
+    box.style.setProperty("--bzf-colour", colour(0));
+    const folderRow = html("div", `${C}-st-row ${C}-st-folder`);
+    folderRow.append(folderIcon(colour(0), 28, false), html("span", `${C}-st-name`, "Work"));
+    const tabRow = html("div", `${C}-st-row ${C}-st-tab`);
+    tabRow.append(favicon("plan"), html("span", `${C}-st-name`, DRAWN_SITES.plan[0]),
+      html("span", marker === "corner" ? `${C}-st-ear` : `${C}-st-under`));
+    box.append(html("span", `${C}-st-line`), folderRow, tabRow);
+    return box;
+  };
+  const SETTINGS = [
+    {name: "previewSubfolders", draw: drawPreview},
+    {name: "stickyMarker", draw: drawSticky},
+  ];
+  const built = new Map();
+  const paint = setting => {
+    const entry = built.get(setting.name);
+    if (!entry) return;
+    const value = preferences.get(setting.name);
+    const chosen = entry.buttons.some(button => button.dataset.value === value) ? value : entry.buttons[0].dataset.value;
+    for (const button of entry.buttons) {
+      const on = button.dataset.value === value;
+      if (button.getAttribute("aria-checked") !== String(on)) button.setAttribute("aria-checked", String(on));
+      button.tabIndex = button.dataset.value === chosen ? 0 : -1;
+      button.firstChild.replaceWith(setting.draw(button.dataset.value));
+    }
+  };
+  const choose = (setting, value) => {
+    if (preferences.get(setting.name) === value) return;
+    try { prefs?.setStringPref?.(PREFERENCE_DEFINITIONS[setting.name].property, value); }
+    catch (error) { host.console?.warn?.("Better Zen Folders: choice not saved", error); }
+  };
+  // The dropdown's own display is kept on it, so a later copy of this script (Sine
+  // can load it twice) puts back the original, not the copy's "none".
+  const KEPT = "data-bzf-drawn-display";
+  const release = entry => {
+    entry.group.remove();
+    const {row, list} = entry;
+    if (!list || list.style.display !== "none" || row.querySelector(`:scope > .${C}`)) return;
+    list.style.display = list.getAttribute(KEPT) ?? "";
+    list.removeAttribute(KEPT);
+  };
+  const build = (setting, row) => {
+    const list = row.querySelector(":scope > menulist");
+    // A copy left by an earlier load of this mod (Sine can load a script twice).
+    for (const stale of row.querySelectorAll(`:scope > .${C}`)) stale.remove();
+    const group = html("div", C);
+    group.setAttribute("role", "radiogroup");
+    group.dataset.setting = setting.name;
+    const name = row.querySelector(":scope > .sineItemPreferenceLabel")?.textContent?.split("\n")[0]?.trim();
+    group.setAttribute("aria-label", name || setting.name);
+    const choices = DRAWN_CHOICES[setting.name];
+    const buttons = choices.map(([value, label, description]) => {
+      const button = html("button", `${C}-choice`);
+      button.type = "button";
+      button.dataset.value = value;
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-label", label);
+      // Also the accessible description; the picture itself is hidden from screen readers.
+      button.title = description;
+      button.append(html("span"), html("span", `${C}-name`, label));
+      button.addEventListener("click", () => choose(setting, value));
+      group.appendChild(button);
+      return button;
+    });
+    group.addEventListener("keydown", event => {
+      const index = buttons.indexOf(event.target);
+      if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+      const rtl = host.getComputedStyle?.(group)?.direction === "rtl";
+      const step = {ArrowDown: 1, ArrowUp: -1, ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1}[event.key];
+      const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+        : step ? (index + step + buttons.length) % buttons.length : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      buttons[next].focus();
+      choose(setting, choices[next][0]);
+    });
+    const entry = {row, group, list, buttons};
+    try {
+      row.appendChild(group);
+      built.set(setting.name, entry);
+      paint(setting);
+      if (list && !list.hasAttribute(KEPT)) list.setAttribute(KEPT, list.style.display);
+      if (list) list.style.display = "none";
+    } catch (error) {
+      // Drawing failed: keep Sine's dropdown, which still works.
+      built.delete(setting.name);
+      release(entry);
+      host.console?.warn?.("Better Zen Folders: drawn choices not shown", error);
+    }
+  };
+  const refresh = () => {
+    for (const setting of SETTINGS) {
+      const row = document.getElementById?.(PREFERENCE_DEFINITIONS[setting.name].property.replaceAll(".", "-"));
+      const entry = built.get(setting.name);
+      if (entry && entry.row === row && entry.group.isConnected) continue;
+      if (entry) { release(entry); built.delete(setting.name); }
+      if (row?.querySelector?.(":scope > menulist")) build(setting, row);
+    }
+  };
+  const unsubscribes = [
+    ...SETTINGS.map(setting => preferences.subscribe(setting.name, () => paint(setting))),
+    ...DEFAULT_FOLDER_COLOR_SWATCHES.map((_, i) => preferences.subscribe(`palette${i + 1}`, () => SETTINGS.forEach(paint))),
+  ];
+  const observer = new host.MutationObserver(records => {
+    if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+      node.nodeType === 1 && (node.id?.startsWith?.("better-zen-folders-")
+        || node.querySelector?.('[id^="better-zen-folders-"]'))))) refresh();
+  });
+  observer.observe(document.documentElement, {childList: true, subtree: true});
+  refresh();
+  return () => {
+    observer.disconnect();
+    for (const unsubscribe of unsubscribes) unsubscribe();
+    for (const entry of built.values()) release(entry);
+    built.clear();
     sheet.remove();
   };
 }
@@ -10556,7 +10878,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.37 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.38 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -13559,7 +13881,8 @@ export function bootstrapSettingsWindow(host) {
   const releaseUi = installNumericSettingsUi(host, preferences);
   const releaseRows = installSettingsRowsUi(host, preferences);
   const releasePalette = installPresetColoursUi(host, preferences);
-  const cleanup = () => { releasePalette(); releaseRows(); releaseUi(); preferences.destroy(); };
+  const releaseDrawn = installDrawnChoicesUi(host, preferences);
+  const cleanup = () => { releaseDrawn(); releasePalette(); releaseRows(); releaseUi(); preferences.destroy(); };
   host.__betterZenFoldersSettingsCleanup = cleanup;
   host.addUnloadListener(cleanup);
 }

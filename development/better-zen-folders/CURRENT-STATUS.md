@@ -4,6 +4,26 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.38: two settings drawn as pictures (unreleased, on branch `round6/bzf`)
+
+- **Subfolders in the Folder Preview and Sticky Marker are drawn** (owner's Round 5
+  answer, "Draw both settings' choices"). Each choice is a small drawing of what it
+  produces, clicked to choose it: four drawings of the folder Weekend's preview at 60%
+  (All Open, First Level Open, All Closed, Not Shown) and two drawings of the Sticky tab
+  Weekly plan in the closed Work folder at real size (Line Under the Icon, Folded
+  Corner). The chosen one has the accent outline, a tint, a tick and a bold name, in
+  light and dark. Arrow keys, Home and End move and choose; each group is one Tab stop;
+  each choice is a named radio button with its description as a tooltip.
+- **Real-looking and checked against the real thing**: the drawings copy the real
+  preview's and sidebar's measurements in Zen 1.25.1b, Zen's own folder icon and the
+  README's fictional sites, and follow the preset colours. `tools/drawn_choices_shots.py`
+  photographs each drawing next to the real preview or Sticky tab. Details:
+  reference-guide.md, Drawn choices.
+- **Safe**: Sine's dropdown stays on the page, hidden, and comes back if drawing fails
+  or the mod unloads; a second load replaces the first copy's control (Sine #790).
+  Proven with real clicks and keys by `tools/drawn_choices_native.py` (10 steps).
+- No setting, preference name or stored value changes.
+
 ## 0.3.37: size limits and the first-run question's name (unreleased, on branch `round5/bzf`)
 
 - **Size limits for new edits** (owner's Round 4 answer): Folder Name Size takes 10 to

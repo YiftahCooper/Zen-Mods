@@ -518,10 +518,40 @@ def settings(s, js, full):
     grab(s, 'settings-colours', (r['x'], r['top'] - 32, r['w'], r['bottom'] - r['top'] + 40), full)
 
 
+DRAWN_ROW = r"""
+  const {tab, w, dialog} = T.settings, d = w.document, o = tab.linkedBrowser.getBoundingClientRect();
+  const row = d.getElementById(arguments[0]); row.scrollIntoView({block: 'center'}); await sleep(600);
+  const box = dialog.getBoundingClientRect(), r = row.getBoundingClientRect();
+  return {x: o.left + box.left, y: o.top + r.top, w: box.width, h: r.height, drawn: !!row.querySelector('.bzf-drawn')};
+"""
+
+
+def drawn_settings(s, js, full):
+    """Sticky Marker and Subfolders in the Folder Preview in the settings window: each
+    choice drawn (0.3.38), the defaults chosen, preset colours at their defaults."""
+    import json as _json
+    if not js('return !!T.settings;'):
+        js(OPEN_SETTINGS, _json.loads((MOD / 'theme.json').read_text())['id'])
+    saved = js("const v = Services.prefs.getStringPref('better-zen-folders.preset-colour-8', '');"
+               " Services.prefs.clearUserPref('better-zen-folders.preset-colour-8');"
+               " Services.prefs.clearUserPref('better-zen-folders.preview-subfolders');"
+               " Services.prefs.clearUserPref('better-zen-folders.sticky-marker'); await sleep(600); return v;")
+    # Park the pointer in the screen's corner, so no choice shows its hover tint.
+    import xdo_helpers
+    xdo_helpers.xdo('mousemove', str(s.size[0] - 2), str(s.size[1] - 2))
+    for name, row in (('settings-sticky-marker', 'better-zen-folders-sticky-marker'),
+                      ('settings-preview-subfolders', 'better-zen-folders-preview-subfolders')):
+        r = js(DRAWN_ROW, row)
+        print(name, r, flush=True)
+        grab(s, name, (r['x'], r['y'] - 2, r['w'], r['h'] + 6), full)
+    if saved:
+        js("Services.prefs.setStringPref('better-zen-folders.preset-colour-8', arguments[0]); return true;", saved)
+
+
 SHOTS = {'setup': setup, 'sticky-and-colours': sticky_and_colours, 'sticky-markers': sticky_markers,
          'new-tab-button': new_tab_button, 'folder-menu': folder_menu, 'move-to-folder': move_to_folder,
          'folder-colour': folder_colour, 'pinned-url': pinned_url, 'folder-previews': folder_previews,
-         'settings': settings}
+         'settings': settings, 'drawn-settings': drawn_settings}
 
 if __name__ == '__main__':
     main()

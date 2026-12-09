@@ -27,10 +27,16 @@ Click the marker again to take Sticky off. It fades for half a second first, so 
 second click in that time keeps it.
 
 The **Sticky Marker** setting picks how a Sticky item is marked: **Line Under the
-Icon** (left) or **Folded Corner** (right). With the corner, you click the top-left
-corner of the row instead.
+Icon** (left), a short line in the folder's colour under the icon, or **Folded
+Corner** (right), a small triangle in the folder's colour at the top-left corner of
+the row. With the corner, you click that corner instead.
 
 ![The closed Work folder twice. Left: Weekly plan and Design specs with a short red and blue line under their icons. Right: the same tabs with a small folded corner at the top left of each row.](screenshots/sticky-markers.png)
+
+In the settings, each choice is drawn as a Sticky tab at its real size; click the one
+you want. The arrow keys also move between them.
+
+![Sticky Marker in the settings: two drawings of the Work folder with its Sticky tab Weekly plan, one with a short red line under the tab's icon (chosen, outlined and ticked), one with a red folded corner.](screenshots/settings-sticky-marker.png)
 
 A subfolder that leads to a Sticky tab stays in view too, so you can see where the tab
 lives. When the sidebar is collapsed to icons, the marker is hidden, but the menu
@@ -85,6 +91,12 @@ two tabs, the subfolder **Media**, and inside that the subfolder **Music**.
 | ![The same preview with the Media heading closed.](screenshots/preview-all-closed.png) | ![The same preview listing only Home budget and Shopping list.](screenshots/preview-not-shown.png) |
 
 With **Not Shown**, the search box also leaves out the subfolders' tabs.
+
+In the settings, each choice is a small drawing of this same preview, at 60% of its
+real size; click the one you want, or use the arrow keys. The drawings use your preset
+colours, so Media and Music there have the colours of presets 7 and 8.
+
+![Subfolders in the Folder Preview in the settings: four small drawings of the Weekend preview, one per choice, with All Open outlined and ticked.](screenshots/settings-preview-subfolders.png)
 
 ### Opening a tab in a folder
 
@@ -257,20 +269,20 @@ shows a tab you're using; it unloads the folder's tabs to free memory.
 Open them from the gear on the mod's card in Sine's mods page. Settings that only
 matter when another one is on are hidden until it is.
 
-![The top of the mod's settings window: the Sticky Tabs and Folders group with What Can Be Sticky, Sticky Marker, Time to Undo Removing Sticky and Subfolders in a Closed Folder.](screenshots/settings.png)
+![The top of the mod's settings window: the Sticky Tabs and Folders group with What Can Be Sticky, Sticky Marker drawn as two Sticky tabs to click, Time to Undo Removing Sticky and Subfolders in a Closed Folder.](screenshots/settings.png)
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | **Sticky Tabs and Folders** | | |
 | What Can Be Sticky | Tabs and Folders | Which items can be [Sticky](#sticky-tabs-and-folders), or Off. |
-| Sticky Marker | Line Under the Icon | Line Under the Icon or Folded Corner. |
+| Sticky Marker | Line Under the Icon | Line Under the Icon or Folded Corner, each [drawn as a Sticky tab](#sticky-tabs-and-folders); click one. |
 | Time to Undo Removing Sticky | Half a Second | How long a removed marker fades before Sticky is gone. |
 | Subfolders in a Closed Folder | Hide Them | Hide Them, Show the Open Ones or Show All of Them. |
 | **Folder Colours** | | |
 | Uncoloured Folders Use the Space Colour | On | Off makes [uncoloured folders](#folder-colours) grey. |
 | Preset Colours | Red to Pink | The eight colours in Folder Colour…; click one to change it. |
 | **Folder Preview** | | |
-| Subfolders in the Folder Preview | All Open | All Open, First Level Open, All Closed or [Not Shown](#peeking-into-a-closed-folder). |
+| Subfolders in the Folder Preview | All Open | All Open, First Level Open, All Closed or Not Shown, each [drawn as the preview it gives](#peeking-into-a-closed-folder); click one. |
 | **Folder Buttons and Clicks** | | |
 | Folder + Button | When You Point at the Folder | When the [+ button](#opening-a-tab-in-a-folder) shows: also Always or Off. |
 | Double-Click a Folder Name to Rename It | On (0.3 s) | [Off, or how long a single click waits](#renaming-and-deleting-folders) for a second one. |
@@ -338,7 +350,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.37, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
+- Version 0.3.38, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
   Version 0.3.32 was also tested with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons; the two work alone or
   together. Later versions were tested with this mod alone.
