@@ -4,7 +4,7 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
-## 0.3.38: two settings drawn as pictures (unreleased, on branch `round6/bzf`)
+## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)
 
 - **Subfolders in the Folder Preview and Sticky Marker are drawn** (owner's Round 5
   answer, "Draw both settings' choices"). Each choice is a small drawing of what it
@@ -34,6 +34,12 @@ testing. Publication, source checks, native checks and user acceptance are disti
   only for a preset colour change. Drawing only when the dialog opens was not done
   (more risk than gain). Unit tests 1,539 (5 new; on de4bc7c, 4 of them and the extended
   duplicate-load test fail); native 14 of 14.
+- **Re-check fixes** (Codex re-check of 41e3e6b): when Sine replaces the dropdown in a
+  row, the rebuilt group puts keyboard focus back on the choice that had it. If the first
+  drawing fails part-way, the installer releases everything it started (observer,
+  subscriptions, style sheet) before passing the error on, so nothing of that copy keeps
+  watching the page. Two tests added to existing ones (both fail on 41e3e6b); unit tests
+  1,540; native 14 of 14.
 - No setting, preference name or stored value changes.
 
 ## 0.3.37: size limits and the first-run question's name (unreleased, on branch `round5/bzf`)

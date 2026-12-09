@@ -246,6 +246,9 @@ test('in high contrast (forced colours) both Sticky markers stay visible', {skip
 }));
 
 test('Sine replacing only the dropdown in a row: the new dropdown is hidden, and shown again on unload', {skip}, async () => fixture(async page => {
+  // Keyboard focus on a choice survives the rebuild.
+  await page.getByRole('radio', {name: 'All Open'}).focus();
+  const focusedBefore = await page.evaluate(() => document.activeElement.dataset.value);
   await page.evaluate(async () => {
     const old = document.querySelector('#better-zen-folders-preview-subfolders > menulist');
     const fresh = old.cloneNode(true); fresh.style.display = ''; fresh.removeAttribute('data-bzf-drawn-display');
@@ -256,6 +259,7 @@ test('Sine replacing only the dropdown in a row: the new dropdown is hidden, and
     return {groups: row.querySelectorAll(':scope > .bzf-drawn').length, lists: [...row.querySelectorAll(':scope > menulist')].map(m => m.style.display)};
   });
   assert.deepEqual(await row(), {groups: 1, lists: ['none']});
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.dataset.value, document.activeElement.isConnected]), [focusedBefore, true]);
   await page.getByRole('radio', {name: 'Not Shown'}).click();
   assert.equal(await page.evaluate(() => drawn.prefs.get('previewSubfolders')), 'hide');
   await page.evaluate(() => drawn.release());
@@ -285,6 +289,23 @@ test('Sine rebuilding a row gets one new control; a copy left by an earlier load
     row.replaceWith(row.cloneNode(true)); await new Promise(r => setTimeout(r, 50));
   });
   assert.deepEqual(await counts(), {groups: 0, sheets: 0, perRow: [0, 0]});
+}));
+
+test('a first drawing that fails part-way leaves nothing of that copy watching the page', {skip}, async () => fixture(async page => {
+  const result = await page.evaluate(async () => {
+    drawn.release();
+    // The settings-row lookup fails once, after the observer has started.
+    const lookup = document.getElementById; let fail = true;
+    document.getElementById = function (id) { if (fail && id.startsWith('better-zen-folders-')) { fail = false; throw new Error('lookup failed'); } return lookup.call(this, id); };
+    let threw = false;
+    try { drawn.api.installDrawnChoicesUi(drawn.host, drawn.prefs); } catch { threw = true; }
+    document.getElementById = lookup;
+    const row = document.getElementById('better-zen-folders-sticky-marker');
+    row.replaceWith(row.cloneNode(true)); await new Promise(r => setTimeout(r, 50));
+    return {threw, groups: document.querySelectorAll('.bzf-drawn').length, sheets: document.querySelectorAll('#bzf-drawn-style').length,
+      global: typeof drawn.host.__betterZenFoldersDrawnRelease};
+  });
+  assert.deepEqual(result, {threw: true, groups: 0, sheets: 0, global: 'undefined'});
 }));
 
 test('unloading removes the drawings and shows the dropdowns again', {skip}, async () => fixture(async page => {

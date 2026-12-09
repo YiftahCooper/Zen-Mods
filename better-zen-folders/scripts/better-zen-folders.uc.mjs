@@ -5334,8 +5334,11 @@ export function installDrawnChoicesUi(host, preferences) {
       // Sine can rebuild the row, or only the dropdown inside it.
       if (entry && entry.row === row && entry.group.isConnected
         && entry.list === row.querySelector(":scope > menulist")) continue;
+      // Rebuilding removes the focused choice: put focus back on the same choice.
+      const focused = entry?.buttons.find(button => button === document.activeElement)?.dataset.value;
       if (entry) { release(entry); built.delete(setting.name); }
       if (row?.querySelector?.(":scope > menulist")) build(setting, row);
+      if (focused !== undefined) built.get(setting.name)?.buttons.find(button => button.dataset.value === focused)?.focus();
     }
   };
   const unsubscribes = [
@@ -5350,8 +5353,6 @@ export function installDrawnChoicesUi(host, preferences) {
   // A copy of this script loaded earlier (Sine #790) that is still installed in this
   // window is released first, so only one copy ever watches the page.
   host.__betterZenFoldersDrawnRelease?.();
-  observer.observe(document.documentElement, {childList: true, subtree: true});
-  refresh();
   const releaseAll = () => {
     if (host.__betterZenFoldersDrawnRelease === releaseAll) delete host.__betterZenFoldersDrawnRelease;
     observer.disconnect();
@@ -5361,6 +5362,15 @@ export function installDrawnChoicesUi(host, preferences) {
     sheet.remove();
   };
   host.__betterZenFoldersDrawnRelease = releaseAll;
+  // If the first drawing fails, nothing of this copy is left watching the page: the
+  // caller never gets releaseAll back in that case.
+  try {
+    observer.observe(document.documentElement, {childList: true, subtree: true});
+    refresh();
+  } catch (error) {
+    releaseAll();
+    throw error;
+  }
   return releaseAll;
 }
 
