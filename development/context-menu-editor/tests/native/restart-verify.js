@@ -12,7 +12,7 @@ checks.persistedUnicodeIcon=records.context_duplicateTab.icon?.text==='🦊';
 checks.persistedImageIcon=records.context_reloadTab.icon?.kind==='image'&&records.context_reloadTab.icon.data.startsWith('data:image/png;base64,');
 checks.persistedSubmenuSeparatorAndOrder=Boolean(group&&separator)&&order.join('|')===['context_reloadTab',separator,'context_duplicateTab','context_pinTab'].join('|');
 checks.persistedDisabledAndRemoved=records.context_pinTab.hidden===true&&records.context_bookmarkTab.removed===true;
-checks.persistedAppearance=startup.options.iconSize===20&&!('iconAlignment' in startup.options)&&startup.options.iconGap===12&&startup.options.rowSpacing===4&&startup.options.rounded===false&&startup.options.hoverShade===false&&startup.options.separatorOpacity===0.65&&startup.options.iconPack==='zen'&&startup.options.monochromeExtensions===true;
+checks.persistedAppearance=startup.options.iconSize===20&&!('iconAlignment' in startup.options)&&startup.options.iconGap===12&&startup.options.rowSpacing===4&&startup.options.rounded===false&&!('hoverShade' in startup.options)&&startup.options.separatorOpacity===0.65&&startup.options.iconPack==='zen'&&startup.options.monochromeExtensions===true;
 const tab=w.gBrowser.addTab('about:preferences',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});w.gBrowser.selectedTab=tab;
 const p=await waitFor(()=>{const page=tab.linkedBrowser.contentWindow;return page?.document.querySelector('[mod-id="context-menu-editor"] [data-cme-settings]')&&page;},'Sine settings in restarted process');
 p.document.getElementById('category-sine-mods').activate();const card=p.document.querySelector('[mod-id="context-menu-editor"]');card.querySelector('.sineItemConfigureButton').click();await waitFor(()=>card.querySelector('dialog')?.open,'restarted Sine Configure');
@@ -34,7 +34,7 @@ try{
  checks.realUIShowsDisabledAndRemoved=ui.row('context_pinTab')?.querySelector('[data-action="enabled"]')?.checked===false&&!ui.row('context_bookmarkTab');
  checks.realUIShowsPersistedParents=order.every(key=>ui.row(key)?.dataset.parent===group);
  // 0.2.13: Icon Style is the checked radio; Separator Lines shows whole percent (0 when off).
- ui.top('appearance');const appearance={};for(const key of ['iconPack','iconSize','iconGap','rowSpacing','rounded','hoverShade','separatorOpacity','monochromeExtensions']){if(key==='iconPack'){appearance[key]=ui.pop().querySelector('[data-option-radio]:checked')?.value;continue;}const control=ui.pop().querySelector(`[data-option="${key}"]`);appearance[key]=control.type==='checkbox'?control.checked:control.value;}
+ ui.top('appearance');const appearance={};for(const key of ['iconPack','iconSize','iconGap','rowSpacing','rounded','separatorOpacity','monochromeExtensions']){if(key==='iconPack'){appearance[key]=ui.pop().querySelector('[data-option-radio]:checked')?.value;continue;}const control=ui.pop().querySelector(`[data-option="${key}"]`);appearance[key]=control.type==='checkbox'?control.checked:control.value;}
  const shown=key=>key==='separatorOpacity'?(startup.options.showSeparators===false?0:Math.round(startup.options.separatorOpacity*100)):startup.options[key];
  checks.realUIShowsPersistedAppearance=Object.entries(appearance).every(([key,value])=>String(shown(key))===String(value));ui.key(ui.pop(),'Escape');
  const duplicate=w.document.getElementById('context_duplicateTab'),reload=w.document.getElementById('context_reloadTab'),pin=w.document.getElementById('context_pinTab'),removed=w.document.getElementById('context_bookmarkTab');

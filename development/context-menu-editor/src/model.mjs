@@ -11,15 +11,17 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 const LIVE_FIELDS = new Set(['label', 'nativeId', 'iconURL', 'available', 'boundary', 'locked', 'restriction', 'dependencyGroup', 'parentKey', 'node', 'source', 'identity']);
 const DEFAULT_OPTIONS = Object.freeze({ enabled: true, showIcons: true, iconPack: 'fluent',
   iconSize: 16, iconGap: 8, rowSpacing: 2, rounded: true,
-  hoverShade: true, separatorOpacity: 0.5, monochromeExtensions: false,
+  separatorOpacity: 0.5, monochromeExtensions: false,
   hideUnavailable: false, shiftBypass: true, showSeparators: true, preferCleanLinks: false });
 /** Options earlier versions saved that no longer exist. Icon Alignment (Left,
  * Center or Right) went in 0.2.14: icons sit centred in their space, the old
- * default. validateState drops these keys on every read, so a saved value (or
+ * default. Hover Shading went in 0.2.15: it swapped Zen's own highlight on the
+ * row under the mouse for a faint tint, which made that row unreadable on
+ * Linux in light mode; every row now shows Zen's own highlight. validateState drops these keys on every read, so a saved value (or
  * one an Undo writes back) has no effect, and the next normal save leaves it
  * out. Nothing writes the saved settings just to remove it: the raw value may be
  * formatted by hand or kept for recovery, and rewriting it would change that. */
-export const RETIRED_OPTIONS = Object.freeze(['iconAlignment']);
+export const RETIRED_OPTIONS = Object.freeze(['iconAlignment', 'hoverShade']);
 
 function fail(message) { throw new Error(message); }
 function object(value) {

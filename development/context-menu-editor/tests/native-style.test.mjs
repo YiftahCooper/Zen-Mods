@@ -32,6 +32,18 @@ test('current native check and radio slots remain visible and unrelated menus st
  assert.equal(style('check').visibility,'visible');assert.equal(style('radio').visibility,'visible');
  assert.equal(style('untouched').visibility,'visible');dom.window.close();
 });
+// 0.2.15 removed Hover Shading: no rule of the mod may colour the row under the
+// mouse in a menu it edits, so Zen's own highlight (-moz-menuhover) shows.
+test('menu rows under the mouse keep Zen\'s own highlight (Hover Shading removed in 0.2.15)',()=>{
+ assert.doesNotMatch(stylesheet,/data-cme-hover/);
+ const rules=stylesheet.replace(/\/\*[\s\S]*?\*\//g,'').split('}').map(rule=>rule.split('{'));
+ const painting=rules.filter(([selector='',body=''])=>/\[data-cme-(root|item|decorated)/.test(selector)&&/:hover|_moz-menuactive/.test(selector)&&/background/.test(body));
+ assert.deepEqual(painting.map(([selector])=>selector.trim()),[]);
+ const dom=fixture(),row=dom.window.document.getElementById('current');
+ dom.window.document.querySelector('[data-cme-root]').setAttribute('data-cme-hover','true');
+ assert.equal(dom.window.getComputedStyle(row).backgroundColor,'rgba(0, 0, 0, 0)','a stale data-cme-hover attribute paints nothing');
+ dom.window.close();
+});
 test('legacy decorative icon markup remains supported',()=>{
  const dom=fixture();assert.equal(dom.window.getComputedStyle(dom.window.document.querySelector('#legacy .menu-iconic-icon')).visibility,'hidden');dom.window.close();
 });
