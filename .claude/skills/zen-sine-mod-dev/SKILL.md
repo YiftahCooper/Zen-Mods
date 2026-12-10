@@ -168,6 +168,13 @@ On Linux use `perf_ab_linux.py` next to it (same benchmark, disposable Zen from
 main-thread CPU to each mod's own code per phase, which is far less sensitive to other load on
 the shared machine than the CPU totals **(checked 2026-12-10 on 1.25.1b)**.
 
+To ask whether a cost grows with the tab count, use `perf_scaling_linux.py` (any `--tabs`,
+`--static` titles, single tab events) and judge style and layout work by its counters (elements
+restyled, frames reflowed), which don't move with load. To time Better Zen Folders per tab event,
+use `bzf_event_cost.py`. The profiler sometimes drops every sample of BZF's code (about a third
+of runs on 2026-12-11), so check each row before trusting a mod's own time
+**(checked 2026-12-11 on 1.25.1b)**.
+
 ## Profiling the real browser (the owner does this; agents only read the result)
 
 1. Open `about:profiling` and choose the "Firefox Platform" preset.
