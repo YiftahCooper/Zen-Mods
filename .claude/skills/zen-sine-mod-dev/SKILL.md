@@ -161,7 +161,12 @@ It opens 300 tabs whose titles change every second, then measures parent-process
 CPU (`ChromeUtils.requestProcInfo`) during title churn, tab switches and reloads.
 Interleave the sets (`none old new none old new`), and run a `only-<mod>` set to
 find which mod is responsible. Paths are set by `PERF_AB_*` environment variables.
-It was last run on 2026-11-07 on Windows and has not been re-run since.
+It was last run on 2026-11-07 on Windows.
+
+On Linux use `perf_ab_linux.py` next to it (same benchmark, disposable Zen from
+`zenprobe.py`; sets under `.backup-scratch/perf-ab-2026-12/<set>/`). Its `--profile` charges
+main-thread CPU to each mod's own code per phase, which is far less sensitive to other load on
+the shared machine than the CPU totals **(checked 2026-12-10 on 1.25.1b)**.
 
 ## Profiling the real browser (the owner does this; agents only read the result)
 
