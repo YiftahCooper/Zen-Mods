@@ -1483,8 +1483,6 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
     } catch { return undefined; }
   };
   const commitBaseline = (tab, entry, image, previous = snapshot(tab)) => {
-    // Zen's placeholder for a tab not loaded yet is never a pinned address.
-    if (!entry?.url || entry.url === "about:blank") throw new Error("A blank page can't be the pinned URL");
     try {
       host.gZenWindowSync.setPinnedInitialState(tab, entry, image);
       const next = snapshot(tab);
@@ -1640,6 +1638,9 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       if (!saved || typeof saved.url !== "string" || !saved.url.length) {
         throw new Error("URL pin capture has no current history entry");
       }
+      // Zen's placeholder for a tab not loaded yet is never captured as a new pinned
+      // address. Addresses saved earlier are re-applied as they are (setSavedBaseline).
+      if (saved.url === "about:blank") throw new Error("A blank page can't be the pinned URL");
       const entry = {url: saved.url, title: saved.title ?? tab.label ?? ""};
       return commitBaseline(tab, entry, editedUrl === undefined ? state.image : tab.zenStaticIcon, previous);
     },

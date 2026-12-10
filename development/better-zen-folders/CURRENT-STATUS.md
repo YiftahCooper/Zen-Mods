@@ -1,10 +1,10 @@
 # Current status and remaining investigation
 
-Baseline: **0.3.26**, runtime commit
+Current release: **0.3.39** (10 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
-## 0.3.39: Pin URL choices in every synced window (released with Round 7)
+## 0.3.39: Pin URL choices in every synced window (released 10 Dec 2026)
 
 - **The bug** (pre-existing since 0.3.19, noted under 0.3.36): the mod's list of synced
   windows (`browserSynchronizedWindows`) required `__SSi`, which Zen 1.25 windows don't
@@ -42,7 +42,8 @@ testing. Publication, source checks, native checks and user acceptance are disti
   normal, recoverable state. Only an explicit Pin URL or Unpin URL (or Keep URL Unpinned)
   writes the other copies; moving a tab, undo, duplicate clean-up and the start-up pass
   write this window's copy only, as on 0.3.38, so a move never erases another copy's
-  choice. A blank page (`about:blank`) or an empty address is never saved as a pinned URL.
+  choice. A blank page (`about:blank`) or an empty address is never captured as a new
+  pinned URL; an address saved before 0.3.39 is re-applied as it is (moves and undo).
 - **Disagreeing copies** (left by 0.3.38, or a copy not written): on that tab only, Edit
   Pinned URL, Use Current Page and Reset wait; Close and Unload don't. One explicit Pin URL
   or Unpin URL (menu or the pin before the name) writes the choice to every copy, when
@@ -87,6 +88,8 @@ testing. Publication, source checks, native checks and user acceptance are disti
   Codex's final review of that build: a move wrote other copies (erasing a pin made
   there), the way out could save `about:blank`, and a reload took the way out away; fixed
   by keeping internal writes local, Keep URL Unpinned, and the blank-address guard.
+  Codex's last check: the guard also refused an `about:blank` pin saved before 0.3.39 when
+  the tab moved, blocking it; fixed by checking only newly captured addresses (coordinator).
 - Nested undo (0.3.36) doesn't use this list and is unchanged.
 
 ## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)
@@ -293,7 +296,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   without the folder outline), so this only matters on builds that lose it.
 - The user README was rewritten: features first, each folder preview kind shown.
 
-## 0.3.33: owner's Round 3 choices (unreleased, on branch `round3/bzf`)
+## 0.3.33: owner's Round 3 choices (released 7 Dec 2026)
 
 - **Undo with subfolders (r2-7) was taken out before release.** Ctrl+Shift+T
   behaves exactly as in 0.3.32, and the delete question still warns that a
@@ -309,7 +312,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   folder's colour when Sticky, with no tick, so the words line up. Screen
   readers still get a checked/unchecked check menu item.
 
-## 0.3.32: owner's Round 2 choices (unreleased, on branch `round2/bzf`)
+## 0.3.32: owner's Round 2 choices (released 7 Dec 2026)
 
 - **Long right-to-left folder names show their start.** Zen lays the folder
   label out left to right, so a long Hebrew name lost its first words and got
@@ -347,7 +350,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   its page, and a subfolder followed by an outer tab reopens the outer folder
   with the subfolder lost. All in disposable Zen 1.25.1b with real input.
 
-## 0.3.31: fixes from an independent review (unreleased, on branch `polish/bzf`)
+## 0.3.31: fixes from an independent review (released 7 Dec 2026)
 
 - **macOS submenu icons.** On macOS, a popup with a checkbox gutter gives every
   row a hidden checkmark `::before`. After a Sticky item was ticked, reopening the
@@ -367,7 +370,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   top-level badge). Install links to the root Installation steps.
 - Script version header added (the skill asks for one).
 
-## 0.3.30: polish pass on Zen 1.25.1b (unreleased, on branch `polish/bzf`)
+## 0.3.30: polish pass on Zen 1.25.1b (released 7 Dec 2026)
 
 - **Sticky menu command lines up.** The 12px Sticky glyph took the place of a 16px
   menu icon, so an unticked **Sticky Tab** / **Sticky Folder** label sat 4px left

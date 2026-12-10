@@ -356,13 +356,20 @@ test('the way out stays closed when a copy is pinned, malformed or outside a reg
   assert.deepEqual([c.store.read(c.w.here.tab).status, c.store.read(c.w.other.tab).status], ['missing', 'missing']);
 });
 
-test('about:blank or an empty address is never saved as the pinned URL', async () => {
+test('about:blank or an empty address is never captured as a new pinned URL', async () => {
   for (const url of ['about:blank', '']) {
     const c = await commandWorld();
     c.w.here.tab.state = {entries: [{url, title: ''}], index: 1, image: null};
     assert.equal((await c.policy.pin(c.w.here.tab)).ok, false, url);
     assert.deepEqual(c.urls(), [undefined, undefined], url);
     assert.deepEqual(c.both(), [false, false], url);
-    assert.throws(() => c.a.setSavedBaseline(c.w.here.tab, {entry: {url, title: ''}, image: null}), url);
   }
+  const c = await commandWorld();
+  assert.throws(() => c.a.setSavedBaseline(c.w.here.tab, {entry: {url: '', title: ''}, image: null}));
+});
+
+test('an about:blank address saved before 0.3.39 is still re-applied (moves and undo keep working)', async () => {
+  const c = await commandWorld();
+  assert.doesNotThrow(() => c.a.setSavedBaseline(c.w.here.tab, {entry: {url: 'about:blank', title: ''}, image: null}));
+  assert.deepEqual(c.urls(), ['about:blank', 'about:blank']);
 });
