@@ -116,22 +116,39 @@ test('a verification-read failure restores the old record rather than leaving an
   assert.equal(JSON.parse(f.values.get(tab)['better-zen-folders.url-pin.v1']).explicit,false);
 });
 
-test('mirrored writes verify every record and roll back a partial failure to each distinct previous value',()=>{
-  const f=fixture(),a={id:'same'},b={id:'same'};
-  f.store.write(a,false);f.adapters.getIntentTargets=()=>[a,b];
-  f.store.write(a,true);assert.equal(f.store.read(b).explicit,true);
-  f.raw(b,'');const write=f.adapters.setTabValue;let fail=true;
-  f.adapters.setTabValue=(t,k,v)=>{write(t,k,v);if(t===b&&fail){fail=false;throw Error('second window');}};
-  assert.throws(()=>f.store.write(a,false),/second window/);
-  assert.equal(f.store.read(a).explicit,true);assert.equal(f.store.read(b).status,'missing');
+// Round 7 simplification: this copy's write is verified and rolled back on its own; the
+// other windows' copies are written best effort afterwards and never rolled back.
+test('other copies are written best effort: one that fails keeps its value and this copy\'s choice stands',()=>{
+  const f=fixture(),a={id:'same'},b={id:'same'},c={id:'same'},errors=[];
+  f.store.write(a,false);f.store.write(b,false);f.store.write(c,false);
+  f.adapters.getIntentTargets=()=>[a,b,c];f.adapters.reportError=e=>errors.push(e.message);
+  const write=f.adapters.setTabValue;
+  f.adapters.setTabValue=(t,k,v)=>{if(t===b)throw Error('second window');write(t,k,v);};
+  assert.deepEqual(f.store.write(a,true,{peers:true}),{status:'known',tabId:'same',explicit:true});
+  assert.deepEqual([a,b,c].map(t=>f.store.read(t).explicit),[true,false,true]);
+  assert.deepEqual(errors,['second window']);
 });
 
-test('mirrored transaction rejects changed identity or membership and never overwrites a newer record',()=>{
-  const f=fixture(),a={id:'same'},b={id:'same'},c={id:'same'};
-  f.store.write(a,false);f.store.write(b,false);let targets=[a,b];f.adapters.getIntentTargets=()=>targets;
-  const write=f.adapters.setTabValue;
-  f.adapters.setTabValue=(t,k,v)=>{write(t,k,v);if(t===b)targets=[a,b,c];};
-  assert.throws(()=>f.store.write(a,true),/changed/);assert.equal(f.store.read(a).explicit,false);assert.equal(f.store.read(b).explicit,false);
-  targets=[a,b];f.adapters.setTabValue=(t,k,v)=>{write(t,k,v);if(t===b){write(a,k,'foreign');throw Error('conflict');}};
-  assert.throws(()=>f.store.write(a,true),AggregateError);assert.equal(f.adapters.getTabValue(a,'better-zen-folders.url-pin.v1'),'foreign');
+test('only an explicit command writes the other copies: movement, undo, duplicate clean-up and start-up write this copy only',()=>{
+  const f=fixture(),a={id:'same'},b={id:'same'};
+  f.adapters.getIntentTargets=()=>[a,b];
+  f.store.write(a,false);f.store.write(b,true,{peers:false});
+  f.store.write(a,false);
+  assert.deepEqual([a,b].map(t=>f.store.read(t).explicit),[false,true],'the other window\'s pin survives');
+  f.store.write(a,false,{peers:true});
+  assert.deepEqual([a,b].map(t=>f.store.read(t).explicit),[false,false]);
+});
+
+test('this copy\'s own failure rolls it back before any other copy is touched, and never overwrites a newer record',()=>{
+  const f=fixture(),a={id:'same'},b={id:'same'};
+  f.store.write(a,false);f.store.write(b,false);f.adapters.getIntentTargets=()=>[a,b];
+  const write=f.adapters.setTabValue,read=f.adapters.getTabValue;let fail=true;
+  f.adapters.getTabValue=(t,k)=>{if(t===a&&fail&&read(t,k).includes('true')){fail=false;throw Error('verify');}return read(t,k);};
+  assert.throws(()=>f.store.write(a,true),/verify/);
+  assert.deepEqual([a,b].map(t=>f.store.read(t).explicit),[false,false]);
+  f.adapters.getTabValue=read;
+  f.adapters.setTabValue=(t,k,v)=>{write(t,k,v);if(t===a)write(a,k,'foreign');};
+  assert.throws(()=>f.store.write(a,true),AggregateError);
+  assert.equal(f.adapters.getTabValue(a,'better-zen-folders.url-pin.v1'),'foreign');
+  assert.equal(f.store.read(b).explicit,false);
 });

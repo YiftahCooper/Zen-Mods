@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.38
+// Better Zen Folders 0.3.39
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -672,55 +672,46 @@ export class FolderPinIntentStore {
     return {status: "known", tabId: id, explicit: value.explicit};
   }
 
-  write(tab, explicit) {
+  // peers: only an explicit Pin URL or Unpin URL also writes the other windows' copies.
+  // Movement, undo, duplicate clean-up and start-up write this copy only, as on 0.3.38.
+  write(tab, explicit, {peers = false} = {}) {
     if (typeof explicit !== "boolean") throw new TypeError("URL pin intent must be boolean");
-    const tabId = this.adapters.getId(tab);
+    const a = this.adapters, tabId = a.getId(tab);
     if (typeof tabId !== "string" || !tabId.length) {
       throw new TypeError("URL pin intent requires a stable native identity");
     }
-    const targets = [...new Set(this.adapters.getIntentTargets?.(tab) ?? [tab])];
-    if (!targets.includes(tab) || targets.some(item => this.adapters.getId(item) !== tabId)) {
-      throw new Error("URL pin identity changed before write");
-    }
-    const previous = targets.map(item => ({tab: item,
-      raw: this.adapters.getTabValue(item, FOLDER_PIN_INTENT_KEY) ?? ""}));
+    const previous = a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? "";
     const raw = JSON.stringify({schema: 1, tabId, explicit});
-    const attempted = [];
     try {
-      for (const entry of previous) {
-        attempted.push(entry);
-        this.adapters.setTabValue(entry.tab, FOLDER_PIN_INTENT_KEY, raw);
+      a.setTabValue(tab, FOLDER_PIN_INTENT_KEY, raw);
+      const saved = this.read(tab);
+      if (saved.status !== "known" || saved.tabId !== tabId || saved.explicit !== explicit) {
+        throw new Error("Unable to verify saved URL pin intent");
       }
-      for (const item of targets) {
-        const saved = this.read(item);
-        if (saved.status !== "known" || saved.tabId !== tabId || saved.explicit !== explicit) {
-          throw new Error("Unable to verify saved URL pin intent");
-        }
-      }
-      const current = [...new Set(this.adapters.getIntentTargets?.(tab) ?? [tab])];
-      if (current.length !== targets.length || current.some(item => !targets.includes(item))) {
-        throw new Error("URL pin mirror membership changed during write");
-      }
-      try { this.adapters.notifyIntentChanged?.(tab); }
-      catch (error) { this.adapters.reportError?.(error); }
-      return {status: "known", tabId, explicit};
     } catch (cause) {
-      const failures = [];
-      for (const entry of attempted.reverse()) {
-        try {
-          if (this.adapters.getId(entry.tab) !== tabId) throw new Error("URL pin identity changed during rollback");
-          const current = this.adapters.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) ?? "";
-          if (current === entry.raw) continue;
+      try {
+        if (a.getId(tab) !== tabId) throw new Error("URL pin identity changed during rollback");
+        const current = a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? "";
+        if (current !== previous) {
           if (current !== raw) throw new Error("URL pin rollback no longer owns the record");
-          this.adapters.setTabValue(entry.tab, FOLDER_PIN_INTENT_KEY, entry.raw);
-          if ((this.adapters.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) ?? "") !== entry.raw) {
-            throw new Error("Unable to verify URL pin rollback");
-          }
-        } catch (rollback) { failures.push(rollback); }
+          a.setTabValue(tab, FOLDER_PIN_INTENT_KEY, previous);
+          if ((a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? "") !== previous) throw new Error("Unable to verify URL pin rollback");
+        }
+      } catch (rollback) {
+        throw new AggregateError([cause, rollback], `URL pin rollback failed: ${cause.message}`);
       }
-      if (failures.length) throw new AggregateError([cause, ...failures], `URL pin rollback failed: ${cause.message}`);
       throw cause;
     }
+    // This tab's copies in the other synced windows: best effort, never rolled back or
+    // marked uncertain. A copy that can't be found or written keeps its old choice and
+    // shows as a disagreement, which one Pin URL or Unpin URL click settles.
+    for (const other of peers ? a.getIntentTargets?.(tab) ?? [] : []) {
+      if (other === tab || a.getId(other) !== tabId) continue;
+      try { a.setTabValue(other, FOLDER_PIN_INTENT_KEY, raw); } catch (error) { a.reportError?.(error); }
+    }
+    try { a.notifyIntentChanged?.(tab); }
+    catch (error) { a.reportError?.(error); }
+    return {status: "known", tabId, explicit};
   }
 }
 
@@ -759,7 +750,7 @@ export class FolderPinUnpinGrace {
   async toggle(tab, delayMs = 0) {
     if (!this.active) return {ok: false, reason: "cancelled"};
     if (this.cancel(tab)) return {ok: true, reason: "cancelled"};
-    const reason = this.policy.blocked(tab);
+    const reason = this.policy.blocked(tab, {resolving: true});
     if (reason) return {ok: false, reason};
     const record = this.store.read(tab);
     if (record.status !== "known" || !record.explicit) return {ok: false, reason: "not-url-pinned"};
@@ -777,7 +768,7 @@ export class FolderPinUnpinGrace {
       let result = {ok:true,reason:'cancelled'};
       try {
         if (!a.isConnected(tab) || a.getId(tab) !== token.id || a.getLocation(tab) !== token.location
-            || !a.ownsBaseline(tab, token.baseline) || this.policy.blocked(tab)) return;
+            || !a.ownsBaseline(tab, token.baseline) || this.policy.blocked(tab, {resolving: true})) return;
         const current = this.store.read(tab);
         if (current.status === "known" && current.explicit) result = await this.policy.unpin(tab);
       } catch (error) { a.reportError?.(error);result = {ok:false,reason:'failed'}; }
@@ -1155,8 +1146,7 @@ export class FolderPinRecovery {
     let before, records, after;
     try {
       before = a.captureBaseline(tab);
-      records = a.getIntentTargets(tab).map(item => ({tab: item, id: a.getId(item),
-        raw: a.getTabValue(item, FOLDER_PIN_INTENT_KEY) ?? ""}));
+      records = [{tab, id, raw: a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? ""}];
       after = value.explicit ? a.setSavedBaseline(tab, value.baseline) : before;
       this.store.write(tab, value.explicit);
     } catch (cause) {
@@ -1173,10 +1163,8 @@ export class FolderPinRecovery {
     let undone = false;
     return () => {
       if (undone) return;
-      const current = a.getIntentTargets(tab);
       if (a.coordinator.locks.has(id) || !a.ownsBaseline(tab, after)
-          || current.length !== records.length || records.some(entry => !current.includes(entry.tab)
-            || a.getId(entry.tab) !== entry.id || a.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) !== written)) {
+          || records.some(entry => a.getId(entry.tab) !== entry.id || a.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) !== written)) {
         throw new Error("URL pin recovery rollback no longer owns state (later owner)");
       }
       // All ownership checked before restoring any part of the transaction.
@@ -1223,19 +1211,47 @@ export class FolderPinPolicy {
     // In-flight transactions retain their locks until their finally block.
   }
 
-  blocked(tab) {
+  // resolving: an explicit Pin URL or Unpin URL. Copies that hold different choices
+  // (another window's copy wasn't written) block Edit, Use Current Page and Reset on
+  // this tab, but not these two: the user's choice settles them. Only when each copy sits
+  // in a regular folder and holds a readable record; a malformed record keeps blocking.
+  // keepUnpinned: Keep URL Unpinned (see needsChoice). closing: Close and Unload don't
+  // depend on the saved choice, so a disagreement doesn't block them.
+  blocked(tab, {resolving = false, closing = false, keepUnpinned = false} = {}) {
     if (!this.active) return "inactive";
     if (this.adapters.getStartupResetEnabled() !== false) return "startup-reset-enabled";
     if (this.adapters.isRestorationReady() !== true) return "restoring";
     if (this.adapters.classify(tab) !== "regular-folder") return "unsupported";
-    const nativeBlock = this.adapters.getCommandBlockReason?.(tab);
-    if (nativeBlock) return nativeBlock;
+    const nativeBlock = closing ? null : this.adapters.getCommandBlockReason?.(tab);
+    if (nativeBlock && !(resolving && nativeBlock === "conflicting-intent"
+      && this.adapters.canResolveConflict?.(tab) === true)) return nativeBlock;
+    if (keepUnpinned && this.adapters.canKeepUnpinned?.(tab) === true) return null;
+    // Pin URL on a copy with no record: only from a real page (never Zen's placeholder).
+    if (resolving && this.store.read(tab).status === "missing" && this.adapters.canKeepUnpinned?.(tab) === true
+      && this.adapters.hasPage?.(tab) === true) return null;
     if (this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab))) return "uncertain-state";
     if (this.store.read(tab).status !== "known") return "unknown-intent";
     return null;
   }
 
-  async run(tabs, action) {
+  // The way out for a tab with no record or an uncertain mark whose copies all say
+  // "ordinary" or nothing (a new folder tab; with two windows open the other window's
+  // movement handler also marks it, before or after a reload). Keep URL Unpinned records
+  // "ordinary" on every copy and clears the mark, saving no address. Pin URL is offered
+  // beside it while this copy has no record and shows a real page.
+  needsChoice(tab) {
+    return this.adapters.canKeepUnpinned?.(tab) === true && (this.store.read(tab).status !== "known"
+      || this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab)));
+  }
+
+  // After an explicit choice every copy holds it, so a mark from a missing record (see
+  // needsChoice) no longer applies.
+  settle(tab) {
+    this.uncertain.delete(tab);
+    this.coordinator.uncertain.delete(this.adapters.getId(tab));
+  }
+
+  async run(tabs, action, options) {
     const targets = [...new Set(tabs)];
     if (!targets.length) return {ok: false, reason: "no-tabs"};
     const ids = targets.map(tab => this.adapters.getId(tab));
@@ -1246,7 +1262,7 @@ export class FolderPinPolicy {
     }
     try {
       for (const tab of targets) {
-        const reason = this.blocked(tab);
+        const reason = this.blocked(tab, options);
         if (reason) return {ok: false, reason};
       }
       for (const tab of targets) this.busy.add(tab);
@@ -1275,13 +1291,18 @@ export class FolderPinPolicy {
   edit(tab) { return this.changeBaseline(tab, "edit"); }
 
   changeBaseline(tab, mode) {
+    const resolving = mode === "pin";
     return this.run([tab], async () => {
       const explicit = this.store.read(tab).explicit;
-      if (mode === "pin" && explicit) return {ok: true};
+      if (mode === "pin" && explicit) {
+        // Already pinned here; a copy elsewhere that disagrees takes this choice.
+        if (this.adapters.getCommandBlockReason?.(tab) === "conflicting-intent") this.store.write(tab, true, {peers: true});
+        return {ok: true};
+      }
       if (mode !== "pin" && !explicit) return {ok: false, reason: "not-url-pinned"};
       const token = {generation: this.generation, id: this.adapters.getId(tab),
         location: this.adapters.getLocation(tab)};
-      const stillCurrent = () => this.generation === token.generation && !this.blocked(tab)
+      const stillCurrent = () => this.generation === token.generation && !this.blocked(tab, {resolving})
         && this.store.read(tab).explicit === explicit
         && this.adapters.getId(tab) === token.id && this.adapters.getLocation(tab) === token.location;
       let url;
@@ -1304,12 +1325,13 @@ export class FolderPinPolicy {
       };
       try {
         next = mode === "edit" ? await this.adapters.setUrlAsBaseline(tab, url)
-          : await this.adapters.setCurrentAsBaseline(tab);
+          : await this.adapters.setCurrentAsBaseline(tab, {resolving});
         if (!stillCurrent() || this.adapters.ownsBaseline(tab, next) !== true) {
           if (!rollback()) return {ok: false, reason: "rollback-failed"};
           return {ok: false, reason: "cancelled"};
         }
-        this.store.write(tab, true);
+        this.store.write(tab, true, {peers: resolving});
+        if (resolving) this.settle(tab);
         return {ok: true};
       } catch (error) {
         // Adapters must roll back their own incomplete capture if they reject
@@ -1321,14 +1343,15 @@ export class FolderPinPolicy {
         if (error instanceof AggregateError) this.markUncertain(tab);
         throw error;
       }
-    });
+    }, {resolving});
   }
 
   unpin(tab) {
     return this.run([tab], () => {
-      this.store.write(tab, false);
+      this.store.write(tab, false, {peers: true});
+      this.settle(tab);
       return {ok: true};
-    });
+    }, {resolving: true, keepUnpinned: true});
   }
 
   reset(tab) {
@@ -1341,12 +1364,12 @@ export class FolderPinPolicy {
 
   close(tabs, event) {
     return this.run(tabs, async targets => (await this.adapters.closeTabs(targets, event)) === true
-      ? {ok: true} : {ok: false, reason: "refused"});
+      ? {ok: true} : {ok: false, reason: "refused"}, {closing: true});
   }
 
   unload(tabs) {
     return this.run(tabs, async targets => (await this.adapters.unloadTabs(targets)) === true
-      ? {ok: true} : {ok: false, reason: "refused"});
+      ? {ok: true} : {ok: false, reason: "refused"}, {closing: true});
   }
 }
 
@@ -1395,33 +1418,28 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       && win.gZenWorkspaces?.allStoredTabs?.includes(tab));
     return owner ? classifyInDocument(tab,owner.document) : 'unsupported';
   };
+  // A tab's copies: this tab, then the element with its id in each other synced window's
+  // document, found as Zen's setPinnedInitialState finds them (getItemFromWindow). Used to
+  // read the copies' choices and to write them best effort; the saved address and its
+  // rollback stay this window's own, as Zen writes the other windows itself.
   const mirrors = tab => {
-    const found = new Set([tab]);
-    if (host.gZenWorkspaces?.privateWindowOrDisabled) return [...found];
-    for (const win of browserSynchronizedWindows(host)) {
-      const other = win.gZenWorkspaces?.allStoredTabs?.find(item => item.id === tab.id);
-      if (other) found.add(other);
-    }
-    return [...found];
+    const found = [tab];
+    try {
+      for (const win of browserSynchronizedWindows(host)) {
+        const other = win === host ? null : win.document.getElementById(tab.id);
+        if (other?.localName === "tab" && other !== tab) found.push(other);
+      }
+    } catch (error) { reportError(error); }
+    return found;
   };
-  const snapshot = tab => mirrors(tab).map(item => ({tab: item, id: item.id,
+  const snapshot = tab => [tab].map(item => ({tab: item, id: item.id,
     owner: item._zenPinnedInitialState, value: clone(item._zenPinnedInitialState)}));
-  const ownsBaseline = (tab, expected) => {
-    const current = mirrors(tab);
-    return current.length === expected.length && expected.every(entry =>
-      current.includes(entry.tab) && entry.tab.id === entry.id
-        && entry.tab.isConnected && entry.tab._zenPinnedInitialState === entry.owner);
-  };
+  const ownsBaseline = (tab, expected) => expected.length === 1 && expected[0].tab === tab
+    && tab.id === expected[0].id && tab.isConnected && tab._zenPinnedInitialState === expected[0].owner;
   const restoreBaseline = (tab, previous, expected) => {
-    const current = mirrors(tab);
-    if (previous.length !== expected.length || current.length !== expected.length
-        || expected.some((entry, index) => entry.tab !== previous[index].tab
-          || !current.includes(entry.tab) || entry.tab.id !== entry.id
-          || !entry.tab.isConnected || entry.tab._zenPinnedInitialState !== entry.owner)) return false;
-    for (const entry of previous) {
-      if (entry.value === undefined) delete entry.tab._zenPinnedInitialState;
-      else entry.tab._zenPinnedInitialState = clone(entry.value);
-    }
+    if (previous.length !== 1 || previous[0].tab !== tab || !ownsBaseline(tab, expected)) return false;
+    if (previous[0].value === undefined) delete tab._zenPinnedInitialState;
+    else tab._zenPinnedInitialState = clone(previous[0].value);
     return true;
   };
   const getState = tab => JSON.parse(host.SessionStore.getTabState(tab));
@@ -1452,6 +1470,17 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
         if (nativeChanged) Reflect.apply(nativeChanged,manager,[target]);
       }
     }
+  };
+  // A copy's choice: true or false, null with no record, undefined when malformed or
+  // outside a regular folder.
+  const copyChoice = other => {
+    if (classifyIntentTarget(other) !== "regular-folder") return undefined;
+    const raw = adapters.getTabValue(other, FOLDER_PIN_INTENT_KEY) ?? "";
+    if (raw === "") return null;
+    try {
+      const value = JSON.parse(raw);
+      return value?.schema === 1 && value.tabId === other.id && typeof value.explicit === "boolean" ? value.explicit : undefined;
+    } catch { return undefined; }
   };
   const commitBaseline = (tab, entry, image, previous = snapshot(tab)) => {
     try {
@@ -1548,13 +1577,22 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       return mirrors(tab).some(other => adapters.getTabValue(other, FOLDER_PIN_INTENT_KEY) !== raw)
         ? "conflicting-intent" : null;
     },
+    // A disagreement an explicit Pin URL or Unpin URL may settle: every copy sits in a
+    // regular folder and holds a readable record (or none yet).
+    canResolveConflict: tab => mirrors(tab).every(other => copyChoice(other) !== undefined),
+    // Keep URL Unpinned may settle it: every copy says "ordinary" or nothing yet.
+    canKeepUnpinned: tab => mirrors(tab).every(other => [null, false].includes(copyChoice(other))),
+    hasPage: tab => {
+      try { const state = getState(tab), url = state.entries?.[state.index - 1]?.url; return Boolean(url) && url !== "about:blank"; }
+      catch { return false; }
+    },
     promptBaselineUrl(tab) {
       const value = {value: tab._zenPinnedInitialState?.entry?.url ?? ""};
       return host.Services.prompt.prompt(host, "Edit Pinned URL",
         "Change the saved address only. Use Reset to Pinned URL to open it.",
         value, null, {value: false}) ? value.value : null;
     },
-    setCurrentAsBaseline(tab) { return adapters.writeBaseline(tab); },
+    setCurrentAsBaseline(tab, options) { return adapters.writeBaseline(tab, undefined, options); },
     setUrlAsBaseline(tab, input) {
       try {
         if (typeof input !== "string" || !input.trim()) throw new Error("Enter a valid URL");
@@ -1570,8 +1608,12 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
         return adapters.writeBaseline(tab, uri.spec);
       } catch (error) { return Promise.reject(error); }
     },
-    async writeBaseline(tab, editedUrl) {
-      if (adapters.getCommandBlockReason(tab)) throw new Error("URL pin mirrors have conflicting intent");
+    async writeBaseline(tab, editedUrl, {resolving = false} = {}) {
+      const conflict = () => {
+        const reason = adapters.getCommandBlockReason(tab);
+        return Boolean(reason) && !(resolving && reason === "conflicting-intent" && adapters.canResolveConflict(tab));
+      };
+      if (conflict()) throw new Error("URL pin mirrors have conflicting intent");
       if (classify(tab) !== "regular-folder" || !adapters.isRestorationReady()
           || adapters.getStartupResetEnabled()) throw new Error("URL pin capture is not ready");
       const id = tab.id, folder = location(tab), previous = snapshot(tab);
@@ -1586,7 +1628,7 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       const current = snapshot(tab);
       if (tab.id !== id || location(tab) !== folder || classify(tab) !== "regular-folder"
           || adapters.getStartupResetEnabled() || !adapters.isRestorationReady()
-          || adapters.getCommandBlockReason(tab)
+          || conflict()
           || current.length !== previous.length || current.some((entry, index) =>
             entry.tab !== previous[index].tab || entry.owner !== previous[index].owner)) {
         throw new Error("URL pin capture changed while flushing");
@@ -1596,6 +1638,9 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       if (!saved || typeof saved.url !== "string" || !saved.url.length) {
         throw new Error("URL pin capture has no current history entry");
       }
+      // Zen's placeholder for a tab not loaded yet is never captured as a new pinned
+      // address. Addresses saved earlier are re-applied as they are (setSavedBaseline).
+      if (saved.url === "about:blank") throw new Error("A blank page can't be the pinned URL");
       const entry = {url: saved.url, title: saved.title ?? tab.label ?? ""};
       return commitBaseline(tab, entry, editedUrl === undefined ? state.image : tab.zenStaticIcon, previous);
     },
@@ -1777,7 +1822,7 @@ export class FolderPinActivation {
         a.acceptConsent();
       }
       this.cleanup = a.install();
-      let migrated = 0, unresolved = 0;
+      let migrated = 0, unresolved = 0, conflicting = 0;
       for (const tab of a.listTabs()) {
         if (!current() || !a.isRestorationReady() || a.getStartupResetEnabled() !== false) return {ok:false,reason:'cancelled'};
         const scope = a.classify(tab);
@@ -1800,17 +1845,23 @@ export class FolderPinActivation {
             continue;
           }
           const choices = new Set(records.filter(record=>record.status === 'known').map(record=>record.explicit));
-          if (records.some(record=>record.status === 'invalid') || choices.size > 1) { unresolved++;continue; }
+          if (records.some(record=>record.status === 'invalid')) { unresolved++;continue; }
+          // Valid copies that disagree (0.3.38 saved a choice on one window's copy
+          // only) are never overwritten here: a record carries no time, so no window
+          // knows which choice is newer. Only that tab's other commands wait; an
+          // explicit Pin URL or Unpin URL on it settles every copy. No alert.
+          if (choices.size > 1) { conflicting++;continue; }
           if (records.some(record=>record.status === 'missing')) {
-            // A previously saved choice in another window defeats a legacy
-            // default. Conflicting or malformed mirrors are never overwritten.
+            // A previously saved choice in another window defeats a legacy default,
+            // written only when every copy sits in a regular folder.
+            if (targets.some(target=>(a.classifyIntentTarget ?? a.classify)(target) !== 'regular-folder')) { unresolved++;continue; }
             this.store.write(tab,choices.size ? [...choices][0] : false);migrated++;
           }
           a.refreshNativePresentation?.(tab);
         } catch (error) { unresolved++;a.reportError(error); }
       }
       if (!current()) return {ok:false,reason:'cancelled'};
-      return {ok:true,migrated,unresolved};
+      return {ok:true,migrated,unresolved,conflicting};
     })().catch(error => {
       if (!current()) return {ok:false,reason:'cancelled'};
       this.cleanup?.();this.cleanup = null;this.adapters.reportError(error);return {ok:false,reason:'failed'};
@@ -2156,7 +2207,7 @@ export class FolderPinPresentation {
       const label = pending ? 'Cancel unpinning URL' : 'Unpin URL';
       setAttributeIfChanged(button,'aria-label',label);setAttributeIfChanged(button,'title',label);
       button.toggleAttribute('data-bzf-url-unpin-pending',pending);
-      const disabled = Boolean(this.policy.blocked(tab));
+      const disabled = Boolean(this.policy.blocked(tab, {resolving: true}));
       if (button.disabled !== disabled) button.disabled = disabled;
     }
     for (const [tab,button] of this.buttons) if (!wanted.has(tab)) {
@@ -2183,9 +2234,11 @@ export class FolderPinPresentation {
       const item = this.host.document.getElementById(id);
       if (item) { this.hiddenNative.set(item,item.hidden);item.hidden = true; }
     }
+    const choose = single && !explicit && this.policy.needsChoice?.(tab) === true;
     const definitions = [
       ['pin-url',single ? (explicit ? 'Unpin URL' : 'Pin URL') : 'URL pins: select one folder tab',
         () => explicit ? this.unpin(tab) : this.run(() => this.policy.pin(tab)),false],
+      ['keep-url','Keep URL Unpinned',() => this.run(() => this.policy.unpin(tab)),false,!choose],
       ['reset-url','Reset to Pinned URL',() => this.run(() => this.policy.reset(tab)),true],
       ['edit-url','Edit Pinned URL…',() => this.run(() => this.policy.edit(tab)),true],
       ['update-url','Use Current Page as Pinned URL',() => this.run(() => this.policy.update(tab)),true],
@@ -2199,7 +2252,7 @@ export class FolderPinPresentation {
     }
     this.urlMenu.hidden = false;
     setBzfCommandIcon(this.urlMenu,URL_PIN_IMAGE,this.preferences.get('commandIconMode'),this.host);
-    for (const [name,label,action,needsPin] of definitions) {
+    for (const [name,label,action,needsPin,hidden = false] of definitions) {
       let item = this.commands.get(name);
       if (!item) {
         item = this.host.document.createXULElement('menuitem');item.id = `better-zen-folders-${name}`;
@@ -2207,8 +2260,9 @@ export class FolderPinPresentation {
         this.urlPopup.appendChild(item);
         this.commands.set(name,item);
       }
-      item.hidden = false;item.setAttribute('label',label);item._bzfAction = action;
-      item.disabled = !single || record.status !== 'known' || Boolean(this.policy.blocked(tab)) || (needsPin && !explicit);
+      item.hidden = hidden;item.setAttribute('label',label);item._bzfAction = action;
+      const keep = name === 'keep-url';
+      item.disabled = !single || Boolean(this.policy.blocked(tab, {resolving: name === 'pin-url', keepUnpinned: keep})) || (needsPin && !explicit);
       setBzfCommandIcon(item,URL_PIN_COMMAND_IMAGES[name] ?? URL_PIN_IMAGE,this.preferences.get('commandIconMode'),this.host);
     }
   }
@@ -3465,7 +3519,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.38", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.39", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -7705,10 +7759,10 @@ function browserRestoredTabUrl(host, tab) {
   return sessionStateUrl(typeof raw === "string" ? JSON.parse(raw) : raw);
 }
 
-// Other open windows that mirror this one's folders. Zen 1.25 windows carry
-// no __SSi, so this does not use browserSynchronizedWindows. Unknown counts as
-// "other windows": that wording holds either way. A private window is never
-// synced, so its own Ctrl+Shift+T works.
+// Other open windows that mirror this one's folders. Counted on its own rather
+// than with browserSynchronizedWindows, which falls back to this window alone:
+// here unknown counts as "other windows", since that wording holds either way.
+// A private window is never synced, so its own Ctrl+Shift+T works.
 export function browserOtherSynchronizedWindowCount(host) {
   try {
     if (host.PrivateBrowsingUtils?.isWindowPrivate?.(host) === true) return 0;
@@ -10372,26 +10426,27 @@ function browserLiveManager(host) {
   }
 }
 
+// This window first, then the other windows Zen keeps in sync with it, chosen as
+// Zen 1.25's own ZenWindowSync chooses the windows it writes (#browserWindows and
+// #runOnAllWindows): BrowserWindowTracker's windows that SessionStore tracks, not
+// closed or closing, not private or unsynced, with the same gZenWindowSync. Zen writes
+// them whatever zen.window-sync.enabled says, so the pref plays no part. (Until 0.3.38
+// this required __SSi, which Zen 1.25 windows no longer have, so it only ever returned
+// this window.) This window must pass the same checks first. Anything missing or
+// throwing: this window alone, as 0.3.38 behaved.
 function browserSynchronizedWindows(host) {
-  const windows = [];
-  const seen = new Set();
-  const syncOwner = host.gZenWindowSync;
-  let candidates = [host];
   try {
-    const enumerator = host.Services?.wm?.getEnumerator?.("navigator:browser");
-    if (enumerator) candidates = Array.from(enumerator);
-  } catch {}
-  if (!candidates.includes(host)) candidates.unshift(host);
-  for (const candidate of candidates) {
-    if (!candidate || seen.has(candidate) || candidate.closed === true) continue;
-    const isCurrent = candidate === host;
-    const isSynchronized = syncOwner && candidate.gZenWindowSync === syncOwner
-      && candidate.__SSi && !candidate.gZenWorkspaces?.privateWindowOrDisabled;
-    if (!isCurrent && !isSynchronized) continue;
-    seen.add(candidate);
-    windows.push(candidate);
+    const owner = host.gZenWindowSync, session = host.SessionStore;
+    const synced = win => Boolean(win) && win.closed !== true && !win._zenClosingWindow
+      && win.gZenWindowSync === owner && win.gZenWorkspaces?.privateWindowOrDisabled === false
+      && Boolean(session.getWindowId(win));
+    if (!owner || !synced(host)) return [host];
+    const tracker = host.BrowserWindowTracker ?? (host.ChromeUtils ?? globalThis.ChromeUtils)
+      ?.importESModule?.("resource:///modules/BrowserWindowTracker.sys.mjs")?.BrowserWindowTracker;
+    return [host, ...[...(tracker?.orderedWindows ?? [])].filter(win => win !== host && synced(win))];
+  } catch {
+    return [host];
   }
-  return windows;
 }
 
 function browserFolderIdOccupied(host, manager, id) {
@@ -10918,7 +10973,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.38 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.39 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

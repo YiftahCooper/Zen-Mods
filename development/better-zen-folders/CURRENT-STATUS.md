@@ -1,8 +1,96 @@
 # Current status and remaining investigation
 
-Baseline: **0.3.26**, runtime commit
+Current release: **0.3.39** (10 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.39: Pin URL choices in every synced window (released 10 Dec 2026)
+
+- **The bug** (pre-existing since 0.3.19, noted under 0.3.36): the mod's list of synced
+  windows (`browserSynchronizedWindows`) required `__SSi`, which Zen 1.25 windows don't
+  have, so it only ever held the current window. Proven in a disposable Zen 1.25.1b with
+  two synced windows (`tools/windows_native.py`, run on 0.3.38):
+  - **Real:** Pin URL or Unpin URL was saved on the clicked window's copy of the tab only.
+    The other window showed no pin before the name, kept treating the tab the old way,
+    and a later choice there disagreed with the first. A restart settled it: in the case
+    tested (window 1 pinned, window 2 not), both copies held window 1's choice after it.
+  - **Real, never fired:** the "conflicting choice" check compared a copy with itself.
+  - **Real, constructed:** the folder-id check before the mod rebuilds a folder searched
+    this window only, so an id used only in another synced window counted as free. (Zen
+    would then skip creating that folder there, since an item with the id exists.) The
+    test makes such an id with Zen's sync briefly off; how often it happens in normal
+    use is not known.
+  - **Not real:** the cleanup of a duplicated tab's state. The other window's copy of a
+    duplicate never carries the source's saved address, Sticky value or undo note (Zen
+    builds it from a blank tab). It only lacked the duplicate's "ordinary tab" record.
+  - **Not affected:** a new window opened after a Pin URL keeps the choice (Zen copies the
+    tab's saved values into it), and the saved address itself (Zen writes it in every
+    window).
+- **The fix**: the list now follows Zen 1.25's own `ZenWindowSync` (`#browserWindows`,
+  `#runOnAllWindows`): this window, then `BrowserWindowTracker.orderedWindows` that
+  `SessionStore.getWindowId` knows, not closed or closing (`_zenClosingWindow`), not
+  private or unsynced (`privateWindowOrDisabled`), with the same `gZenWindowSync`. This
+  window must pass the same checks first; `zen.window-sync.enabled` plays no part (Zen's
+  setter ignores it too). A tab's copies are the elements with its id in those windows'
+  documents, found as Zen's `setPinnedInitialState` finds them (`getItemFromWindow`).
+  Anything missing or throwing: this window only, as on 0.3.38.
+- **How a choice is written (simplified after three reviews)**: no cross-window
+  transaction. Zen's setter writes the saved address in every window, as on 0.3.38. The
+  mod writes the Pin URL choice to this window's copy with 0.3.38's own verification,
+  rollback and uncertain mark (this tab only), then to the other copies best effort: a
+  copy that can't be found or written keeps its old choice. That is a disagreement, a
+  normal, recoverable state. Only an explicit Pin URL or Unpin URL (or Keep URL Unpinned)
+  writes the other copies; moving a tab, undo, duplicate clean-up and the start-up pass
+  write this window's copy only, as on 0.3.38, so a move never erases another copy's
+  choice. A blank page (`about:blank`) or an empty address is never captured as a new
+  pinned URL; an address saved before 0.3.39 is re-applied as it is (moves and undo).
+- **Disagreeing copies** (left by 0.3.38, or a copy not written): on that tab only, Edit
+  Pinned URL, Use Current Page and Reset wait; Close and Unload don't. One explicit Pin URL
+  or Unpin URL (menu or the pin before the name) writes the choice to every copy, when
+  each copy sits in a regular folder and holds a readable record. The start-up pass never
+  overwrites them (a record holds no time, so no window can tell which choice is newer),
+  counts them apart from malformed records and raises no alert. A malformed record keeps
+  the old treatment (alert, commands blocked). A missing record is filled from another
+  copy only when every copy sits in a regular folder. A duplicate's copy in another window
+  gets its "ordinary" record from that window's start-up pass or Keep URL Unpinned.
+- **Old, partly addressed**: a folder made while two windows are open is marked uncertain by
+  the other window's copy of the mod ("Moved explicit pin has no saved baseline": its
+  movement handler sees the tab Zen moved as a natively pinned root tab, so an explicit pin
+  with no saved address), and no copy has a record. Seen on 0.3.38 too. Close, Unload,
+  Edit, Use Current Page and Reset on that tab refuse until a restart. The way out added
+  here: the Pinned URL menu adds **Keep URL Unpinned** on a tab with no record or an
+  uncertain mark whose copies all say "ordinary" or nothing (each in a regular folder),
+  also after the mod loads again. It records "ordinary" on every copy, saves no address
+  and clears the mark; then Pin URL works as usual. Pin URL is offered beside it while
+  this copy has no record and shows a real page (it pins every copy with that address and
+  clears the mark); on a copy holding only Zen's `about:blank` placeholder it stays greyed
+  out. In one window a new folder tab has no record until a restart either (0.3.38 greys
+  out Pin URL there); it now offers both. The cause (the movement handler in the other window) is
+  left for a later round: it should tell Zen's mirrored move apart from a user's pin.
+- **Also left (nit, pre-existing)**: two windows' origin hooks wrap the same shared Zen
+  service; unloading the first window before the second can leave an inert wrapper that
+  forwards to native code (Codex, third check). One shared wrapper with per-window
+  registrations would fix it.
+- **Tests**: `tests/synced-windows.test.mjs` (which windows count, every fallback, the
+  sync pref ignored, copies found by id, best-effort writes, a failed local write, the
+  0.3.38 mark, a disagreement not blocking Close/Unload, the made-folder way out, the
+  duplicate cleanup, the folder-id check); `folder-pin-intent` (best-effort copies, this
+  copy's own rollback, internal writes stay local); Keep URL Unpinned (`folder-pin-menu`,
+  `synced-windows`), the blank-address guard; the activation conflict rule; two-window
+  fakes moved from `__SSi` to `BrowserWindowTracker`/`getWindowId`. Native:
+  `tools/windows_native.py`, 17 cases (intent, newwindow, conflict, later, syncoff, restart,
+  duplicate, folderid, private, reload, closing, unlisted, besteffort, madefolder, madepin,
+  reloaded, moved).
+- **History**: 9972944 (first build) settled old mismatches at start-up (dropped: it
+  erased a later choice); 6526b4b and 82a69a5 made every URL-pin write an all-or-nothing
+  transaction across windows (verify, write, roll back, mark), which three reviews kept
+  finding gaps in; the simplified build replaces it with the best-effort rule above.
+  Codex's final review of that build: a move wrote other copies (erasing a pin made
+  there), the way out could save `about:blank`, and a reload took the way out away; fixed
+  by keeping internal writes local, Keep URL Unpinned, and the blank-address guard.
+  Codex's last check: the guard also refused an `about:blank` pin saved before 0.3.39 when
+  the tab moved, blocking it; fixed by checking only newly captured addresses (coordinator).
+- Nested undo (0.3.36) doesn't use this list and is unchanged.
 
 ## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)
 
@@ -42,7 +130,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   1,540; native 14 of 14.
 - No setting, preference name or stored value changes.
 
-## 0.3.37: size limits and the first-run question's name (unreleased, on branch `round5/bzf`)
+## 0.3.37: size limits and the first-run question's name (released 9 Dec 2026)
 
 - **Size limits for new edits** (owner's Round 4 answer): Folder Name Size takes 10 to
   24 px and Outline-Free Icon Size in Move to Folder 75% to 200% in the settings window;
@@ -60,9 +148,9 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - **The first-run question** (and its follow-up alert and the unavailable notice) is
   titled Pinned URLs in Folders, the setting's name. Its button reads Enable Pinned URLs
   in Folders, or Turn Off Startup Reset and Enable when Zen's startup reset is on.
-- Not in this version: the multi-window helper (`__SSi`) noted under 0.3.36.
+- Not in this version: the multi-window helper (`__SSi`) noted under 0.3.36 (fixed in 0.3.39).
 
-## 0.3.36: undo brings subfolders back (unreleased, on branch `bzf/nested-undo-v3`)
+## 0.3.36: undo brings subfolders back (released 8 Dec 2026)
 
 - **Ctrl+Shift+T brings a deleted folder back with its subfolders**, built on 0.3.35.
   Firefox records a deleted folder as one closed group with every tab of the subtree,
@@ -159,7 +247,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   tab loose. The 3bcd986 build rebuilt one of the two trees and left empty Sub and Deep
   shells in the first window (0.3.35: empty Outer shells only); since revision 4 a
   second undo of the same folder makes both steps fall back to 0.3.35's result.
-- **Left as it was (pre-existing since 0.3.19):** `browserSynchronizedWindows`
+- **Left as it was (pre-existing since 0.3.19; fixed in 0.3.39):** `browserSynchronizedWindows`
   requires `__SSi`, which Zen 1.25 windows don't have, so it only ever returns the
   current window. The saved address of a folder tab is not affected: it goes through
   Zen's `gZenWindowSync.setPinnedInitialState`, which writes it in every synced
@@ -171,7 +259,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   Fixing it means switching on multi-window code that hasn't run on Zen 1.25, which
   needs its own tests.
 
-## 0.3.35: one control per feature (unreleased, on branch `round4/bzf-main`)
+## 0.3.35: one control per feature (released 8 Dec 2026)
 
 - Built on 0.3.33 from `main`, without 0.3.34: Ctrl+Shift+T and the delete question
   behave exactly as in 0.3.33. The subfolder undo (0.3.34) is being redesigned on
@@ -208,7 +296,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   without the folder outline), so this only matters on builds that lose it.
 - The user README was rewritten: features first, each folder preview kind shown.
 
-## 0.3.33: owner's Round 3 choices (unreleased, on branch `round3/bzf`)
+## 0.3.33: owner's Round 3 choices (released 7 Dec 2026)
 
 - **Undo with subfolders (r2-7) was taken out before release.** Ctrl+Shift+T
   behaves exactly as in 0.3.32, and the delete question still warns that a
@@ -224,7 +312,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   folder's colour when Sticky, with no tick, so the words line up. Screen
   readers still get a checked/unchecked check menu item.
 
-## 0.3.32: owner's Round 2 choices (unreleased, on branch `round2/bzf`)
+## 0.3.32: owner's Round 2 choices (released 7 Dec 2026)
 
 - **Long right-to-left folder names show their start.** Zen lays the folder
   label out left to right, so a long Hebrew name lost its first words and got
@@ -262,7 +350,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   its page, and a subfolder followed by an outer tab reopens the outer folder
   with the subfolder lost. All in disposable Zen 1.25.1b with real input.
 
-## 0.3.31: fixes from an independent review (unreleased, on branch `polish/bzf`)
+## 0.3.31: fixes from an independent review (released 7 Dec 2026)
 
 - **macOS submenu icons.** On macOS, a popup with a checkbox gutter gives every
   row a hidden checkmark `::before`. After a Sticky item was ticked, reopening the
@@ -282,7 +370,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   top-level badge). Install links to the root Installation steps.
 - Script version header added (the skill asks for one).
 
-## 0.3.30: polish pass on Zen 1.25.1b (unreleased, on branch `polish/bzf`)
+## 0.3.30: polish pass on Zen 1.25.1b (released 7 Dec 2026)
 
 - **Sticky menu command lines up.** The 12px Sticky glyph took the place of a 16px
   menu icon, so an unticked **Sticky Tab** / **Sticky Folder** label sat 4px left

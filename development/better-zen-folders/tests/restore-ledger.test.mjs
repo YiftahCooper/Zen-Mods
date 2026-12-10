@@ -2650,7 +2650,7 @@ test("browser recreation treats synchronized-window and manager-only folder IDs 
   };
   const remoteById = new Map([[remoteFolder.id, remoteFolder]]);
   const remoteWindow = {
-    __SSi: "remote-window",
+    sessionWindowId: "remote-window",
     closed: false,
     gZenWindowSync: syncOwner,
     gZenWorkspaces: { privateWindowOrDisabled: false },
@@ -2677,16 +2677,18 @@ test("browser recreation treats synchronized-window and manager-only folder IDs 
   };
   let uuid = 0;
   const host = {
-    __SSi: "local-window",
+    sessionWindowId: "local-window",
     closed: false,
     gZenWindowSync: syncOwner,
+    // Zen 1.25's own window list: BrowserWindowTracker, SessionStore window ids.
+    BrowserWindowTracker: { get orderedWindows() { return [host, remoteWindow]; } },
+    SessionStore: { getWindowId: win => win.sessionWindowId ?? null },
     ChromeUtils: {
       importESModule: () => ({ ZenLiveFoldersManager: liveManager }),
     },
     Services: {
       prefs: { getIntPref: (_name, fallback) => fallback },
       uuid: { generateUUID: () => ({ toString: () => `{safe-${++uuid}}` }) },
-      wm: { getEnumerator: () => [host, remoteWindow][Symbol.iterator]() },
     },
     console: { error() {}, warn() {} },
     document: { getElementById: id => localById.get(id) ?? null },

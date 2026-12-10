@@ -97,6 +97,24 @@ already using.
   folder preview and Sticky tab for every choice, and `compare-*.png` with each drawing
   next to the real thing. `readme_screenshots.py drawn-settings` makes the README's two
   pictures of the drawn rows.
+- `tools/windows_native.py [--package DIR] [case ...]` (0.3.39): two synced windows, headless,
+  no screen needed. `intent` (Pin URL in one window, Unpin URL in the other: both copies
+  and both windows' pins follow), `newwindow`, `conflict` (copies left disagreeing by 0.3.38,
+  then the script loaded again: left as they are, no alert; Use Current Page waits; Unpin
+  URL settles both), `later` (a later Pin URL in window 2 survives start-up passes in both
+  orders), `syncoff` (sync off, Pin URL, sync on: no mismatch), `restart`, `duplicate`, `folderid` (an
+  id used only in the other window is not free), `private` (a private window is never a
+  copy), `reload` (loaded twice without unload in both windows, Pin URL, unload), `closing`
+  (a URL-pin disagreement blocks neither the Unload or Close shortcut nor the close command),
+  `unlisted` (window 2's copy missing from its workspace list is still written, found by
+  id), `besteffort` (window 2's record write fails: Pin URL succeeds, a disagreement that one
+  Unpin URL settles), `madefolder` (a folder made with two windows open: Keep URL Unpinned
+  is offered, records "ordinary" on both copies with no address, Unload works again, Pin URL
+  on window 2's `about:blank` copy saves nothing), `madepin` (a new folder tab offers Pin URL
+  in one window; Pin URL from window 1's real page pins both copies of a two-window fresh
+  folder), `reloaded` (the same after the mod loads
+  again in both windows), `moved` (a move from window 1 leaves window 2's pin). Prints
+  PASS or FAIL per case; `--package` runs another build (for example 0.3.38 from git).
 - `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)
   and the comparison package (0.3.35, commit 298bcd2, or `NESTED_UNDO_COMPARE_REF`) load.
 
