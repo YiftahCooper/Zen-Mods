@@ -1,8 +1,7 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-07: version 0.1.12 ([`glance-bubbles/`](../../glance-bubbles/)) is on
-`main`; 0.1.13 (a loading arc that shows on any page; see "Round 3") waits on a branch for
-review. Trying 0.1.0-0.1.2 turned up three problems, all
+Status on 2026-12-10: version 0.1.14 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+`main`, including 0.1.13's loading arc that shows on any page (see "Round 3"). Trying 0.1.0-0.1.2 turned up three problems, all
 fixed (see "Owner feedback"); 0.1.4 was released after a final review. 0.1.5 adds
 the next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that
 (see "Owner requests on 0.1.5"). Two independent reviews and 47 native checks (see "Tests") back it.
