@@ -35,8 +35,10 @@ Pitfalls:
 - Refuses to start when two disposable Zens (any `zen/zen ... -no-remote`) are already running.
 - The machine is shared: CPU numbers move with other load. Interleave sets, run each at least
   twice, compare spreads, and look at loadAvg in each row before trusting a small difference.
-- Mods start with their default settings, as for a new user (a first-run question may be
-  waiting in a dialog; it does not block the benchmark).
+- Mods start with their default settings, but as for a user who has already answered their
+  first-run questions (FIRST_RUN_ANSWERED). An open modal question holds Zen in a nested event
+  loop and can keep a mod's feature uninstalled for the whole run: Better Zen Folders' URL-pins
+  question did exactly that until 2026-12-10. Each row's openDialogs must be empty.
 """
 import argparse, ast, json, os, subprocess, sys, time
 from pathlib import Path
@@ -73,6 +75,13 @@ done({startupCpuMs, idleCpuMs: (await cpu()) - startupCpuMs});
 ALLPROC = r"""
 const done = arguments[arguments.length-1];
 ChromeUtils.requestProcInfo().then(p => done((p.cpuTime + p.children.reduce((s, c) => s + c.cpuTime, 0)) / 1e6));
+"""
+
+DIALOGS = r"""
+const w = Services.wm.getMostRecentWindow("navigator:browser");
+return [...(w.gDialogBox?.isOpen ? ['window-modal dialog in the browser window'] : []),
+  ...[...Services.wm.getEnumerator(null)].map(x => x.document?.documentElement?.getAttribute('windowtype') || String(x.location))
+    .filter(t => t !== 'navigator:browser')];
 """
 
 ERRORS = r"""
@@ -154,6 +163,11 @@ done(out);
 })().catch(e => done({error: String(e)}));
 """
 
+# Answers to first-run questions, so no modal dialog sits open during the benchmark.
+FIRST_RUN_ANSWERED = {
+    'better-zen-folders.folder-url-pins-consent-version': 1,   # "Pinned URLs in Folders": Enable
+}
+
 PREFS = {
     # As perf_ab.py: no network, no session restore, no updates.
     'browser.startup.homepage': 'about:blank', 'browser.startup.homepage_override.mstone': 'ignore',
@@ -162,6 +176,7 @@ PREFS = {
     'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': 9,
     'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': 9, 'network.proxy.no_proxies_on': '',
     'browser.sessionstore.resume_from_crash': False, 'app.update.auto': False, 'app.update.enabled': False,
+    **FIRST_RUN_ANSWERED,
 }
 
 
@@ -219,6 +234,7 @@ def run_one(sets, kind, profile=False):
             res['profileCpuMsByMod'] = z.m.command('WebDriver:ExecuteAsyncScript', {
                 'script': PROFILE_ATTRIBUTE, 'args': [res.get('openWallMs', 0)]}).get('value')
         res['modErrors'] = z.m.command('WebDriver:ExecuteScript', {'script': ERRORS, 'args': []}).get('value')
+        res['openDialogs'] = z.m.command('WebDriver:ExecuteScript', {'script': DIALOGS, 'args': []}).get('value')
     finally:
         z.close()
     res.update(kind=kind, mods=[json.loads((m / 'theme.json').read_text())['version'] for m in mods],
@@ -266,7 +282,7 @@ def main():
         with open(out, 'a', encoding='utf-8') as f:
             f.write(json.dumps(r) + '\n')
         print(json.dumps({k: r.get(k) for k in ('kind', 'error', 'startupCpuMs', 'idleCpuMs', 'openCpuMs', 'churn',
-                                                 'switch', 'reload', 'tabCount', 'loadAvg', 'modErrors',
+                                                 'switch', 'reload', 'tabCount', 'loadAvg', 'modErrors', 'openDialogs',
                                                  'profileCpuMsByMod')}), flush=True)
 
 
