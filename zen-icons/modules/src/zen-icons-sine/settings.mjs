@@ -6,32 +6,13 @@ function enabled(prefs, name, fallback) {
 }
 const settingsDocument=document=>/^about:(preferences|settings)(?:[?#]|$)/.test(document?.documentURI || '');
 
-// Refresh only our rendered Sine controls. A draft text field stays untouched.
-export function syncIconSettingsDocument(document, prefs) {
+// Sine's separator label ignores the size in preferences.json; apply it here.
+// (Before 0.4.5 this also refreshed the picker-default rows, which are gone.)
+export function syncIconSettingsDocument(document) {
   if (!settingsDocument(document)) return;
-  // Sine's separator label ignores the size in preferences.json; apply it here.
-  for (const [id,size] of [['behaviour','18px'],['defaults','18px'],['tab','15px'],['folder','15px'],['space','15px']]) {
+  for (const id of ['behaviour','defaults']) {
     const label=document.getElementById(`zen-icons-${id}-heading`)?.querySelector('.separator-label');
-    if (label) { label.style.fontSize=size;label.style.fontWeight='600'; }
-  }
-  for (const kind of ['tab', 'folder', 'space']) {
-    for (const provider of ['emoji','zen','lucide','custom']) {
-      const key=`zen-icons.${kind}.show-${provider}`;
-      const shell=document.getElementById(key.replaceAll('.','-'));
-      const checkbox=shell?.querySelector('checkbox');
-      if (!checkbox) continue;
-      const value=enabled(prefs,key,true);
-      if(value)shell.setAttribute('checked','true');else shell.removeAttribute('checked');
-      checkbox.checked=value;
-    }
-    const shell=document.getElementById(`zen-icons-${kind}-hidden-categories`);
-    const input=shell?.querySelector('input');
-    if (input && document.activeElement!==input) {
-      try {
-        const current=prefs.getStringPref(`zen-icons.${kind}.hidden-categories`,'');
-        if (input.value!==current) input.value=current;
-      } catch { /* Leave a malformed preference for Sine to handle. */ }
-    }
+    if (label && label.style.fontSize!=='18px') { label.style.fontSize='18px';label.style.fontWeight='600'; }
   }
 }
 
@@ -41,7 +22,7 @@ export function connectIconSettings(host, prefs) {
   const previous=markers.map(name=>root.getAttribute(name));
   const documents=new Map();
   let stopped=false;
-  const refreshDocument=document=>syncIconSettingsDocument(document,prefs);
+  const refreshDocument=document=>syncIconSettingsDocument(document);
   const watch=document=>{
     if (!settingsDocument(document)) return;
     if (!documents.has(document) && host.MutationObserver) {

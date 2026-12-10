@@ -19,7 +19,12 @@ Scenarios:
 - `candidate.js`: standalone tab/folder/default/gesture selection.
 - `integration.js` and `restart.js`: BZF colour/outline, custom packs, Space
   selection, native SessionStore persistence and restart.
-- `settings.js`: real Sine settings, saved picker defaults, disable/re-enable.
+- `settings.js`: real Sine settings (0.4.5: General and the Picker Defaults note only,
+  none of the old Show or Hidden Categories rows, no errors from Zen Icons or Sine),
+  Save as Defaults per picker, disable/re-enable. On Linux: `settings_linux.py`.
+- `upgrade_defaults_linux.py` (Linux, private Xvfb screen): picker defaults set with
+  0.4.4's settings rows survive the update to 0.4.5, show unticked in each picker's
+  Filter, and Save as Defaults still writes each picker's own values.
 - `keyboard.js` with `--keyboard-check`: native Tab, Enter, Space and Escape,
   Filter focus hand-off and focus return, search and selection.
 - `robustness.js`: 25 repeated picker cycles, callback isolation, missing-file

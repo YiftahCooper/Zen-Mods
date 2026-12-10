@@ -69,10 +69,8 @@ test("builds a self-contained Sine mod with Sine-local Lucide sources", async ()
   assert.match(folderPresentation, /BetterZenFolderColorChanged/);
   const theme = JSON.parse(await readFile(path.join(outputDirectory, "theme.json"), "utf8"));
   const preferences = JSON.parse(await readFile(path.join(outputDirectory, theme.preferences), "utf8"));
-  for (const kind of ["tab", "folder", "space"]) {
-    assert.equal(preferences.filter(p => p.property?.startsWith(`zen-icons.${kind}.show-`) && p.type === "checkbox" && p.defaultValue === true).length, 4);
-    assert.ok(preferences.some(p => p.property === `zen-icons.${kind}.hidden-categories` && p.type === "string"));
-  }
+  // 0.4.5: picker defaults are chosen only in the picker's Filter panel.
+  assert.deepEqual(preferences.filter(p => p.property).map(p => p.property), ["zen-icons.double-click-icons", "zen-icons.tab.use-space-colour"]);
 });
 
 // 0.4.3: ZenIconRegistry.mjs imported a new module the package list missed.

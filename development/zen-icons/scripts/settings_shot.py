@@ -53,8 +53,9 @@ def main(argv):
             const r = dialog.getBoundingClientRect();
             return [win().mozInnerScreenX + r.left, win().mozInnerScreenY + r.top, r.width, r.height];''', mod_id)
         x, y, w, h = box
+        # 1 px round the dialog: a wider margin shows dimmed page text cut at the edge.
         name = ('settings-dark' if dark else 'settings') + (f'-{width}' if width != 1280 else '') + '.png'
-        print(name, box, s.grab(out / name, crop=(x - 10, y - 10, w + 20, min(h + 20, 1000 - y + 10))), flush=True)
+        print(name, box, s.grab(out / name, crop=(x - 1, y - 1, w + 2, min(h + 2, 1000 - y + 1))), flush=True)
 
 
 if __name__ == '__main__':
