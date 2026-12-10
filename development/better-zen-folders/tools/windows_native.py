@@ -28,10 +28,13 @@ These cases show, in two real synced windows, what that list changes:
   closing    Copies that disagree on Pin URL don't block the Unload shortcut (with a healthy
              tab in the batch), the close command or the Close shortcut (re-check fix).
   unlisted   Window 2's copy is in its document (Zen's setter reaches it) but missing from
-             its workspace list: Pin URL refuses and writes nothing, then works once listed.
-  rollback   Injected failures (window 2's record write and the address rollback) leave the
-             tab marked uncertain; after the mod reloads, an explicit Pin URL settles both
-             copies and clears the mark, no restart.
+             its workspace list: Pin URL still writes it, found by id as Zen finds it.
+  besteffort Window 2's record write fails (injected): Pin URL succeeds in window 1, window 2's
+             copy keeps its old choice (a disagreement, no mark), it survives the mod loading
+             again, and one Unpin URL click in window 2 settles both.
+  madefolder A folder made with two windows open (old, 0.3.38 too): window 2's copy of the mod
+             marks the tab, no copy has a record, Close/Unload refuse. Pin URL is offered and
+             gives both copies a record; then Unload works.
 
 Each case prints PASS or FAIL for the build under test (this checkout's better-zen-folders/,
 or --package <folder>), and the facts it measured. Headless: no screen needed.
@@ -140,14 +143,15 @@ class Case:
         self.on(i)
         return self.m.chrome(script, *args)
 
-    def folder_tab(self, label='T', folder='Work', url=None):
+    def folder_tab(self, label='T', folder='Work', url=None, seed=True):
         """A folder Work holding one tab; returns the tab's sync id."""
         tid = self.js(0, """const t = __w.add(arguments[0]); gZenFolders.createFolder([t], {label: arguments[1]});
 return new Promise(r => { const check = () => t.id ? r(t.id) : setTimeout(check, 100); check(); })""", label, folder)
         wait_for(self.m, f"const t = __w.tab({json.dumps(tid)}); return !!t && SessionStore.shouldSaveTabsToGroup([t])")
         # A tab moved into a new folder has no Pin URL choice until the mod's start-up pass
         # records one ("ordinary tab"). Record it the same way that pass does.
-        self.js(0, "__w.pins().store.write(__w.tab(arguments[0]), false); return 1", tid)
+        if seed:
+            self.js(0, "__w.pins().store.write(__w.tab(arguments[0]), false); return 1", tid)
         return tid
 
     def close(self):
@@ -493,67 +497,89 @@ return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({event}, t, {{}})
 
 
 def case_unlisted(pkg):
-    """Codex re-check finding 1: Zen's setter writes the copy it finds by id in each window's
-    document, even one missing from that window's workspace list. Such a copy can't be
-    checked, so Pin URL refuses and writes nothing in either window; once listed, it works."""
+    """Zen's setter writes the copy it finds by id in each window's document, even one missing
+    from that window's workspace list. The mod finds its copies the same way, so Pin URL
+    writes both choices (82a69a5 refused here; 6526b4b left window 2's copy ordinary)."""
     c = Case('w-unlisted', pkg)
     try:
         tid = c.folder_tab()
         c.open()
         time.sleep(1)
-        start = both(c, tid)
-        hide = "gZenWorkspaces._allStoredTabs = gZenWorkspaces.allStoredTabs.filter(t => t.id !== arguments[0]); return 1"
-        c.js(1, hide, tid)
+        c.js(1, "gZenWorkspaces._allStoredTabs = gZenWorkspaces.allStoredTabs.filter(t => t.id !== arguments[0]); return 1", tid)
         pinned = c.js(0, PIN, tid); time.sleep(0.5)
         hidden = both(c, tid)
-        c.js(1, "gZenWorkspaces._allStoredTabs = null; return gZenWorkspaces.allStoredTabs.some(t => t.id === arguments[0])", tid)
-        again = c.js(0, PIN, tid); time.sleep(0.5)
-        final = both(c, tid)
-        ok = (json.loads(pinned).get('reason') == 'windows-unverified'
-              and hidden[0]['intent'] is False and hidden[1]['intent'] is False
-              and hidden[0]['saved'] == start[0]['saved'] and hidden[1]['saved'] == start[1]['saved']
-              and json.loads(again).get('ok') and final[0]['intent'] is True and final[1]['intent'] is True
-              and final[0]['saved'] == final[1]['saved'] and final[0]['blocked'] is None and final[1]['blocked'] is None)
-        return verdict(ok, f'start {start}\n  window 2\'s copy hidden from its workspace list; Pin URL in window 1 -> {pinned}: {hidden}\n'
-                           f'  listed again; Pin URL -> {again}: {final}')
+        c.js(1, "gZenWorkspaces._allStoredTabs = null; return 1")
+        ok = (json.loads(pinned).get('ok') and hidden[0]['intent'] is True and hidden[1]['intent'] is True
+              and hidden[0]['saved'] == hidden[1]['saved'] and hidden[0]['blocked'] is None)
+        return verdict(ok, f'window 2\'s copy hidden from its workspace list; Pin URL in window 1 -> {pinned}: {hidden}')
     finally:
         c.close()
 
 
-def case_rollback(pkg):
-    """Codex re-check finding 4: with window 2's record write and the address rollback both
-    failing (injected), Pin URL reports rollback-failed and the tab is marked uncertain. Writes
-    work again and the mod is loaded again in window 1: an explicit Pin URL settles both copies
-    and clears the mark, without a restart."""
-    c = Case('w-rollback', pkg)
+def case_besteffort(pkg):
+    """The other window's copy is written best effort. With its record write failing
+    (injected), Pin URL still succeeds in window 1 and window 2's copy keeps its old choice:
+    a disagreement, not a mark. It survives the mod loading again; one Unpin URL click in
+    window 2 settles both copies."""
+    c = Case('w-besteffort', pkg)
     try:
         tid = c.folder_tab()
         c.open()
         time.sleep(1)
-        c.js(0, f"""const a = __w.pins().adapters;
-window.__inject = {{setTabValue: a.setTabValue, restoreBaseline: a.restoreBaseline}};
+        c.js(0, f"""const a = __w.pins().adapters; window.__set = a.setTabValue;
 a.setTabValue = (t, k, v) => {{ if (k === '{INTENT_KEY}' && t.ownerDocument !== document) throw new Error('injected');
-  return __inject.setTabValue(t, k, v); }};
-a.restoreBaseline = () => false; return 1""")
-        failed = c.js(0, PIN, tid); time.sleep(0.5)
-        marked = both(c, tid)
-        c.js(0, "const a = __w.pins().adapters; Object.assign(a, __inject); return 1")
+  return __set(t, k, v); }}; return 1""")
+        pinned = c.js(0, PIN, tid); time.sleep(0.5)
+        left = both(c, tid)
+        c.js(0, "__w.pins().adapters.setTabValue = __set; return 1")
         second_load(c, 0)
-        reloaded = both(c, tid)
-        settle = c.js(0, PIN, tid); time.sleep(0.5)
+        result = json.loads(c.js(0, 'return JSON.stringify(__w.pins().result)'))
+        settle = c.js(1, UNPIN, tid); time.sleep(0.5)
         final = both(c, tid)
-        ok = (json.loads(failed).get('reason') == 'rollback-failed'
-              and marked[0]['blocked'] == 'uncertain-state' and reloaded[0]['blocked'] == 'uncertain-state'
-              and json.loads(settle).get('ok') and final[0]['intent'] is True and final[1]['intent'] is True
-              and final[0]['saved'] == final[1]['saved'] and final[0]['blocked'] is None and final[1]['blocked'] is None)
-        return verdict(ok, f'injected failures; Pin URL in window 1 -> {failed}: {marked}\n'
-                           f'  writes work again, loaded again in window 1: {reloaded}\n  Pin URL -> {settle}: {final}')
+        ok = (json.loads(pinned).get('ok') and left[0]['intent'] is True and left[1]['intent'] is False
+              and left[0]['blocked'] == 'conflicting-intent' and left[0]['pinBlocked'] is None
+              and result.get('conflicting') == 1 and result.get('unresolved') == 0
+              and json.loads(settle).get('ok') and final[0]['intent'] is False and final[1]['intent'] is False
+              and final[0]['blocked'] is None and final[1]['blocked'] is None)
+        return verdict(ok, f'window 2\'s record write fails; Pin URL in window 1 -> {pinned}: {left}\n'
+                           f'  loaded again in window 1: start-up pass {result}\n  Unpin URL in window 2 -> {settle}: {final}')
+    finally:
+        c.close()
+
+
+def case_madefolder(pkg):
+    """Old behaviour (0.3.38 too, not fixed in round 7): a folder made while two windows are
+    open is marked uncertain by window 2's copy of the mod ("Moved explicit pin has no saved
+    baseline"), and no copy has a record, so Close and Unload refuse until a restart. The way
+    out: Pin URL is offered, gives both copies a record and clears the mark."""
+    c = Case('w-madefolder', pkg)
+    try:
+        c.open()
+        time.sleep(1)
+        tid = c.folder_tab(label='M', folder='Made', seed=False)
+        time.sleep(2)
+        c.js(0, "gBrowser.selectedTab = __w.add('S'); return 1")
+        before = both(c, tid)
+        closing = c.js(0, "return __w.pins().policy.blocked(__w.tab(arguments[0]), {closing: true})", tid)
+        pinned = c.js(0, PIN, tid); time.sleep(0.5)
+        after = both(c, tid)
+        event = "({preventDefault() {}, stopImmediatePropagation() {}, getModifierState: () => false})"
+        unload = c.js(0, f"""const t = __w.tab(arguments[0]);
+return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({event}, [t], {{alwaysUnload: true}}))
+  .then(r => JSON.stringify({{r, pending: t.hasAttribute('pending')}}))""", tid)
+        u = json.loads(unload)
+        ok = (closing == 'uncertain-state' and before[0]['pinBlocked'] is None
+              and json.loads(pinned).get('ok') and after[0]['intent'] is True and after[1]['intent'] is True
+              and after[0]['blocked'] is None and (u.get('r') or {}).get('ok') and u.get('pending'))
+        return verdict(ok, f'folder made with two windows open: {before}; Close/Unload check -> {closing}\n'
+                           f'  Pin URL in window 1 -> {pinned}: {after}\n  Unload shortcut -> {unload}')
     finally:
         c.close()
 
 
 CASES = {'intent': case_intent, 'newwindow': case_newwindow, 'conflict': case_conflict, 'later': case_later, 'syncoff': case_syncoff, 'restart': case_restart, 'duplicate': case_duplicate,
-         'folderid': case_folderid, 'private': case_private, 'reload': case_reload, 'closing': case_closing, 'unlisted': case_unlisted, 'rollback': case_rollback}
+         'folderid': case_folderid, 'private': case_private, 'reload': case_reload, 'closing': case_closing, 'unlisted': case_unlisted, 'besteffort': case_besteffort,
+         'madefolder': case_madefolder}
 
 
 def main(argv):

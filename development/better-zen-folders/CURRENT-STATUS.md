@@ -29,61 +29,50 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - **The fix**: the list now follows Zen 1.25's own `ZenWindowSync` (`#browserWindows`,
   `#runOnAllWindows`): this window, then `BrowserWindowTracker.orderedWindows` that
   `SessionStore.getWindowId` knows, not closed or closing (`_zenClosingWindow`), not
-  private or unsynced (`privateWindowOrDisabled`), with the same `gZenWindowSync`. So the
-  copies the mod checks are exactly the ones Zen's `setPinnedInitialState` writes. This
-  window passes the same checks before any other window is admitted. The pref
-  `zen.window-sync.enabled` plays no part: Zen's setter writes every synced window's copy
-  even with sync off, so the mod's Pin URL record follows the same copies. If this window
-  fails a check, or any piece is missing or throws: this window only, and the saved
-  address is not written (the command is declined before Zen's setter runs), so the
-  saved address, the Pin URL record and a rollback always cover the same tabs. The same
-  decline happens when a window Zen would write can't be checked (for example one with no
-  workspace state yet).
-- **Old mismatches**: copies left disagreeing by 0.3.38 now trip the conflicting-choice
-  check. The start-up pass never overwrites them: a record holds no time, so no window
-  can tell which choice is newer (the first review build let the first window win, which
-  erased a later Pin URL made in the other window). They are counted apart from malformed
-  records and raise no alert. On that tab only, Edit Pinned URL, Use Current Page and
-  Reset wait; an explicit Pin URL or Unpin URL (menu or the pin before the name) writes
-  the user's choice to every copy, provided each copy sits in a regular folder and holds
-  a readable record. A malformed record keeps the old treatment (alert, commands
-  blocked). A missing record is filled from another copy only when every copy sits in a
-  regular folder. A restart also settles them (window 1's choice, in the case tested).
-- **Tests**: `tests/synced-windows.test.mjs` (9, new: which windows count, every fallback,
-  the sync pref ignored, the declined saved-address write,
-  Pin URL on both copies, the mismatch block, the duplicate cleanup, the folder-id
-  check), the activation test's conflict case rewritten for the new rule, and the
-  two-window fakes in `folder-pin-adapters` and `restore-ledger` moved from `__SSi` to
-  `BrowserWindowTracker` and `getWindowId`; on the 0.3.38 script 10 of these fail. Native:
-  `tools/windows_native.py`, 13 cases (intent, newwindow, conflict, later, syncoff,
-  restart, duplicate, folderid, private, reload: loaded twice without unload in both
-  windows, Pin URL, unload; closing, unlisted, rollback from the re-check).
-- **Review fixes** (Codex review of 9972944): the start-up settling above was dropped
-  (blocker), the saved-address write declined unless the copies are verified, and this
-  window checked before any peer. New and changed tests: 8 fail on 9972944; native
-  `conflict`, `later` and `syncoff` fail on 9972944 too.
-- **Re-check fixes** (Codex re-check of 6526b4b), one rule for which tabs a URL-pin command
-  writes: one function (`urlPinTargets`) finds a tab's copies the way Zen's
-  `setPinnedInitialState` does (the element with the tab's id in each synced window's
-  document, `getItemFromWindow`), so a copy missing from a window's workspace list is no
-  longer skipped by the mod while Zen writes it. Every URL-pin command (Pin URL, Unpin
-  URL also delayed, the already-pinned Pin URL, Edit, Use Current Page, Reset) runs only
-  while that list verifies, and the saved address, the record and rollbacks use it;
-  otherwise it refuses with `windows-unverified` and writes nothing. Close, Unload and the
-  close command skip the target check and the conflict (a conflict no longer blocks them;
-  an uncertain mark or a missing record still does, as designed earlier). In a real Zen
-  the close command (Ctrl+W) on a folder tab is taken first by the folder-close handler
-  that records undo, so it never reached the URL-pin check in any build; the Close and
-  Unload shortcut wrappers did, and no longer refuse a conflict. An explicit
-  Pin URL or Unpin URL on a tab marked uncertain after a failed rollback writes every
-  copy and clears the mark, without a restart. New and changed tests: 8 fail on 6526b4b;
-  native `closing`, `unlisted` and `rollback` too.
-- **Old, not fixed**: a folder made while two windows are open is marked uncertain by the
-  other window's copy of the mod ("Moved explicit pin has no saved baseline": it sees the
-  moved tab as a natively pinned root tab, so an explicit pin, with no saved address).
-  Seen on 0.3.38 too. Until a restart, the Close and Unload shortcuts on that tab refuse
-  (uncertain-state), as do Edit, Use Current Page and Reset; since the re-check fix, a Pin
-  URL or Unpin URL on it clears the mark. Not changed in round 7 (a different mechanism).
+  private or unsynced (`privateWindowOrDisabled`), with the same `gZenWindowSync`. This
+  window must pass the same checks first; `zen.window-sync.enabled` plays no part (Zen's
+  setter ignores it too). A tab's copies are the elements with its id in those windows'
+  documents, found as Zen's `setPinnedInitialState` finds them (`getItemFromWindow`).
+  Anything missing or throwing: this window only, as on 0.3.38.
+- **How a choice is written (simplified after three reviews)**: no cross-window
+  transaction. Zen's setter writes the saved address in every window, as on 0.3.38. The
+  mod writes the Pin URL choice to this window's copy with 0.3.38's own verification,
+  rollback and uncertain mark (this tab only), then to the other copies best effort: a
+  copy that can't be found or written keeps its old choice. That is a disagreement, a
+  normal, recoverable state.
+- **Disagreeing copies** (left by 0.3.38, or a copy not written): on that tab only, Edit
+  Pinned URL, Use Current Page and Reset wait; Close and Unload don't. One explicit Pin URL
+  or Unpin URL (menu or the pin before the name) writes the choice to every copy, when
+  each copy sits in a regular folder and holds a readable record. The start-up pass never
+  overwrites them (a record holds no time, so no window can tell which choice is newer),
+  counts them apart from malformed records and raises no alert. A malformed record keeps
+  the old treatment (alert, commands blocked). A missing record is filled from another
+  copy only when every copy sits in a regular folder.
+- **Old, partly addressed**: a folder made while two windows are open is marked uncertain by
+  the other window's copy of the mod ("Moved explicit pin has no saved baseline": its
+  movement handler sees the tab Zen moved as a natively pinned root tab, so an explicit pin
+  with no saved address), and no copy has a record. Seen on 0.3.38 too. Close, Unload,
+  Edit, Use Current Page and Reset on that tab refuse until a restart. The way out added
+  here: Pin URL or Unpin URL is offered on a tab none of whose copies has a record (each
+  in a regular folder), writes the record and clears the mark. The cause (the movement
+  handler in the other window) is left for a later round: it should tell Zen's mirrored
+  move apart from a user's pin.
+- **Also left (nit, pre-existing)**: two windows' origin hooks wrap the same shared Zen
+  service; unloading the first window before the second can leave an inert wrapper that
+  forwards to native code (Codex, third check). One shared wrapper with per-window
+  registrations would fix it.
+- **Tests**: `tests/synced-windows.test.mjs` (which windows count, every fallback, the
+  sync pref ignored, copies found by id, best-effort writes, a failed local write, the
+  0.3.38 mark, a disagreement not blocking Close/Unload, the made-folder way out, the
+  duplicate cleanup, the folder-id check); `folder-pin-intent` (best-effort copies, this
+  copy's own rollback); the activation conflict rule; two-window fakes moved from `__SSi`
+  to `BrowserWindowTracker`/`getWindowId`. Native: `tools/windows_native.py`, 14 cases
+  (intent, newwindow, conflict, later, syncoff, restart, duplicate, folderid, private,
+  reload, closing, unlisted, besteffort, madefolder).
+- **History**: 9972944 (first build) settled old mismatches at start-up (dropped: it
+  erased a later choice); 6526b4b and 82a69a5 made every URL-pin write an all-or-nothing
+  transaction across windows (verify, write, roll back, mark), which three reviews kept
+  finding gaps in; the simplified build replaces it with the best-effort rule above.
 - Nested undo (0.3.36) doesn't use this list and is unchanged.
 
 ## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)

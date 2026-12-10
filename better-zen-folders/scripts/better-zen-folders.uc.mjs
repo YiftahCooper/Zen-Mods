@@ -674,53 +674,42 @@ export class FolderPinIntentStore {
 
   write(tab, explicit) {
     if (typeof explicit !== "boolean") throw new TypeError("URL pin intent must be boolean");
-    const tabId = this.adapters.getId(tab);
+    const a = this.adapters, tabId = a.getId(tab);
     if (typeof tabId !== "string" || !tabId.length) {
       throw new TypeError("URL pin intent requires a stable native identity");
     }
-    const targets = [...new Set(this.adapters.getIntentTargets?.(tab) ?? [tab])];
-    if (!targets.includes(tab) || targets.some(item => this.adapters.getId(item) !== tabId)) {
-      throw new Error("URL pin identity changed before write");
-    }
-    const previous = targets.map(item => ({tab: item,
-      raw: this.adapters.getTabValue(item, FOLDER_PIN_INTENT_KEY) ?? ""}));
+    const previous = a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? "";
     const raw = JSON.stringify({schema: 1, tabId, explicit});
-    const attempted = [];
     try {
-      for (const entry of previous) {
-        attempted.push(entry);
-        this.adapters.setTabValue(entry.tab, FOLDER_PIN_INTENT_KEY, raw);
+      a.setTabValue(tab, FOLDER_PIN_INTENT_KEY, raw);
+      const saved = this.read(tab);
+      if (saved.status !== "known" || saved.tabId !== tabId || saved.explicit !== explicit) {
+        throw new Error("Unable to verify saved URL pin intent");
       }
-      for (const item of targets) {
-        const saved = this.read(item);
-        if (saved.status !== "known" || saved.tabId !== tabId || saved.explicit !== explicit) {
-          throw new Error("Unable to verify saved URL pin intent");
-        }
-      }
-      const current = [...new Set(this.adapters.getIntentTargets?.(tab) ?? [tab])];
-      if (current.length !== targets.length || current.some(item => !targets.includes(item))) {
-        throw new Error("URL pin mirror membership changed during write");
-      }
-      try { this.adapters.notifyIntentChanged?.(tab); }
-      catch (error) { this.adapters.reportError?.(error); }
-      return {status: "known", tabId, explicit};
     } catch (cause) {
-      const failures = [];
-      for (const entry of attempted.reverse()) {
-        try {
-          if (this.adapters.getId(entry.tab) !== tabId) throw new Error("URL pin identity changed during rollback");
-          const current = this.adapters.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) ?? "";
-          if (current === entry.raw) continue;
+      try {
+        if (a.getId(tab) !== tabId) throw new Error("URL pin identity changed during rollback");
+        const current = a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? "";
+        if (current !== previous) {
           if (current !== raw) throw new Error("URL pin rollback no longer owns the record");
-          this.adapters.setTabValue(entry.tab, FOLDER_PIN_INTENT_KEY, entry.raw);
-          if ((this.adapters.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) ?? "") !== entry.raw) {
-            throw new Error("Unable to verify URL pin rollback");
-          }
-        } catch (rollback) { failures.push(rollback); }
+          a.setTabValue(tab, FOLDER_PIN_INTENT_KEY, previous);
+          if ((a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? "") !== previous) throw new Error("Unable to verify URL pin rollback");
+        }
+      } catch (rollback) {
+        throw new AggregateError([cause, rollback], `URL pin rollback failed: ${cause.message}`);
       }
-      if (failures.length) throw new AggregateError([cause, ...failures], `URL pin rollback failed: ${cause.message}`);
       throw cause;
     }
+    // This tab's copies in the other synced windows: best effort, never rolled back or
+    // marked uncertain. A copy that can't be found or written keeps its old choice and
+    // shows as a disagreement, which one Pin URL or Unpin URL click settles.
+    for (const other of a.getIntentTargets?.(tab) ?? []) {
+      if (other === tab || a.getId(other) !== tabId) continue;
+      try { a.setTabValue(other, FOLDER_PIN_INTENT_KEY, raw); } catch (error) { a.reportError?.(error); }
+    }
+    try { a.notifyIntentChanged?.(tab); }
+    catch (error) { a.reportError?.(error); }
+    return {status: "known", tabId, explicit};
   }
 }
 
@@ -1155,8 +1144,7 @@ export class FolderPinRecovery {
     let before, records, after;
     try {
       before = a.captureBaseline(tab);
-      records = a.getIntentTargets(tab).map(item => ({tab: item, id: a.getId(item),
-        raw: a.getTabValue(item, FOLDER_PIN_INTENT_KEY) ?? ""}));
+      records = [{tab, id, raw: a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? ""}];
       after = value.explicit ? a.setSavedBaseline(tab, value.baseline) : before;
       this.store.write(tab, value.explicit);
     } catch (cause) {
@@ -1173,10 +1161,8 @@ export class FolderPinRecovery {
     let undone = false;
     return () => {
       if (undone) return;
-      const current = a.getIntentTargets(tab);
       if (a.coordinator.locks.has(id) || !a.ownsBaseline(tab, after)
-          || current.length !== records.length || records.some(entry => !current.includes(entry.tab)
-            || a.getId(entry.tab) !== entry.id || a.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) !== written)) {
+          || records.some(entry => a.getId(entry.tab) !== entry.id || a.getTabValue(entry.tab, FOLDER_PIN_INTENT_KEY) !== written)) {
         throw new Error("URL pin recovery rollback no longer owns state (later owner)");
       }
       // All ownership checked before restoring any part of the transaction.
@@ -1223,36 +1209,30 @@ export class FolderPinPolicy {
     // In-flight transactions retain their locks until their finally block.
   }
 
-  // Every URL-pin command writes the copies adapters.getIntentTargets lists; it runs
-  // only while that list verifies ("windows-unverified" otherwise: retry later).
   // resolving: an explicit Pin URL or Unpin URL. Copies that hold different choices
-  // (0.3.38 saved a choice on one window's copy only), or a tab marked uncertain after
-  // a failed rollback, block the other URL-pin commands on this tab, but not these two:
-  // the user's choice is written to every copy and the mark cleared. Only when each
-  // copy sits in a regular folder and holds a readable record; a malformed record keeps
-  // blocking. closing: Close and Unload write no URL-pin state and don't depend on the
-  // saved choice, so the target check and the copies' conflict don't apply to them.
+  // (another window's copy wasn't written) block Edit, Use Current Page and Reset on
+  // this tab, but not these two: the user's choice settles them. Only when each copy sits
+  // in a regular folder and holds a readable record; a malformed record keeps blocking.
+  // They may also give a record to a tab none of whose copies has one yet (all in
+  // regular folders), even one marked uncertain: a folder made with two windows open
+  // (the other window's movement handler marks it). closing: Close and Unload don't
+  // depend on the saved choice, so a disagreement doesn't block them.
   blocked(tab, {resolving = false, closing = false} = {}) {
     if (!this.active) return "inactive";
     if (this.adapters.getStartupResetEnabled() !== false) return "startup-reset-enabled";
     if (this.adapters.isRestorationReady() !== true) return "restoring";
     if (this.adapters.classify(tab) !== "regular-folder") return "unsupported";
-    if (!closing) {
-      if (this.adapters.targetsVerified?.(tab) === false) return "windows-unverified";
-      const nativeBlock = this.adapters.getCommandBlockReason?.(tab);
-      if (nativeBlock && !(resolving && nativeBlock === "conflicting-intent"
-        && this.adapters.canResolveConflict?.(tab) === true)) return nativeBlock;
-    }
-    if (this.isUncertain(tab) && !(resolving && this.adapters.canResolveConflict?.(tab) === true)) return "uncertain-state";
-    if (this.store.read(tab).status !== "known") return "unknown-intent";
+    const nativeBlock = closing ? null : this.adapters.getCommandBlockReason?.(tab);
+    if (nativeBlock && !(resolving && nativeBlock === "conflicting-intent"
+      && this.adapters.canResolveConflict?.(tab) === true)) return nativeBlock;
+    const fresh = resolving && this.adapters.hasNoRecord?.(tab) === true;
+    if (!fresh && (this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab)))) return "uncertain-state";
+    if (!fresh && this.store.read(tab).status !== "known") return "unknown-intent";
     return null;
   }
 
-  isUncertain(tab) {
-    return this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab));
-  }
-
-  // Every copy now holds the user's explicit choice.
+  // After an explicit Pin URL or Unpin URL: the tab has a record, so a mark from a
+  // missing one (see blocked) no longer applies.
   settle(tab) {
     this.uncertain.delete(tab);
     this.coordinator.uncertain.delete(this.adapters.getId(tab));
@@ -1301,16 +1281,12 @@ export class FolderPinPolicy {
     const resolving = mode === "pin";
     return this.run([tab], async () => {
       const explicit = this.store.read(tab).explicit;
-      // Already pinned here and uncertain: this copy's saved address goes to every copy.
-      const keep = mode === "pin" && explicit && this.isUncertain(tab);
-      if (mode === "pin" && explicit && !keep) {
+      if (mode === "pin" && explicit) {
         // Already pinned here; a copy elsewhere that disagrees takes this choice.
         if (this.adapters.getCommandBlockReason?.(tab) === "conflicting-intent") this.store.write(tab, true);
         return {ok: true};
       }
       if (mode !== "pin" && !explicit) return {ok: false, reason: "not-url-pinned"};
-      const saved = keep ? this.adapters.getSavedBaseline?.(tab) : null;
-      if (keep && !saved?.entry?.url) return {ok: false, reason: "uncertain-state"};
       const token = {generation: this.generation, id: this.adapters.getId(tab),
         location: this.adapters.getLocation(tab)};
       const stillCurrent = () => this.generation === token.generation && !this.blocked(tab, {resolving})
@@ -1336,8 +1312,6 @@ export class FolderPinPolicy {
       };
       try {
         next = mode === "edit" ? await this.adapters.setUrlAsBaseline(tab, url)
-          : keep ? await this.adapters.setSavedBaseline(tab, {image: saved.image ?? null,
-            entry: {url: saved.entry.url, ...(typeof saved.entry.title === "string" ? {title: saved.entry.title} : {})}})
           : await this.adapters.setCurrentAsBaseline(tab, {resolving});
         if (!stillCurrent() || this.adapters.ownsBaseline(tab, next) !== true) {
           if (!rollback()) return {ok: false, reason: "rollback-failed"};
@@ -1431,54 +1405,28 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       && win.gZenWorkspaces?.allStoredTabs?.includes(tab));
     return owner ? classifyInDocument(tab,owner.document) : 'unsupported';
   };
-  // The one list of a tab's copies: exactly the tabs Zen's setPinnedInitialState
-  // writes, found the way Zen finds them (the element with the tab's id in each window
-  // ZenWindowSync syncs, getItemFromWindow). The saved address, the Pin URL record and
-  // every rollback use it. With `check`, `verified` says whether a URL-pin write may go
-  // ahead: every window Zen would write was checked, and each copy is a tab the mod
-  // reads (in its window's workspace list, its record readable). With `placement` too
-  // (the command gate), each copy must also sit in a regular folder; the gate checks
-  // again after writing and rolls back. Mod-internal writes (a move, a recovery) skip
-  // it, since Zen may still be moving the other window's copy.
-  // Anything missing or throwing: this tab alone, unverified.
-  const urlPinTargets = (tab, {check = false, placement = false} = {}) => {
-    const local = {tabs: [tab], verified: false};
+  // A tab's copies: this tab, then the element with its id in each other synced window's
+  // document, found as Zen's setPinnedInitialState finds them (getItemFromWindow). Used to
+  // read the copies' choices and to write them best effort; the saved address and its
+  // rollback stay this window's own, as Zen writes the other windows itself.
+  const mirrors = tab => {
+    const found = [tab];
     try {
-      const id = tab?.id;
-      if (!id) return local;
-      const scope = browserSyncWindows(host), tabs = [];
-      let verified = scope.verified;
-      for (const win of scope.windows) {
-        const item = win.document.getElementById(id);
-        if (!item) continue;
-        tabs.push(item);
-        if (check && verified && (!win.gZenWorkspaces?.allStoredTabs?.includes(item)
-            || (placement && classifyInDocument(item, win.document) !== "regular-folder"))) verified = false;
-        if (check && verified) host.SessionStore.getCustomTabValue(item, FOLDER_PIN_INTENT_KEY);
+      for (const win of browserSynchronizedWindows(host)) {
+        const other = win === host ? null : win.document.getElementById(tab.id);
+        if (other?.localName === "tab" && other !== tab) found.push(other);
       }
-      return tabs.includes(tab) ? {tabs, verified} : local;
-    } catch { return local; }
+    } catch (error) { reportError(error); }
+    return found;
   };
-  const mirrors = tab => urlPinTargets(tab).tabs;
-  const targetsVerified = tab => urlPinTargets(tab, {check: true, placement: true}).verified;
-  const snapshot = tab => mirrors(tab).map(item => ({tab: item, id: item.id,
+  const snapshot = tab => [tab].map(item => ({tab: item, id: item.id,
     owner: item._zenPinnedInitialState, value: clone(item._zenPinnedInitialState)}));
-  const ownsBaseline = (tab, expected) => {
-    const current = mirrors(tab);
-    return current.length === expected.length && expected.every(entry =>
-      current.includes(entry.tab) && entry.tab.id === entry.id
-        && entry.tab.isConnected && entry.tab._zenPinnedInitialState === entry.owner);
-  };
+  const ownsBaseline = (tab, expected) => expected.length === 1 && expected[0].tab === tab
+    && tab.id === expected[0].id && tab.isConnected && tab._zenPinnedInitialState === expected[0].owner;
   const restoreBaseline = (tab, previous, expected) => {
-    const current = mirrors(tab);
-    if (previous.length !== expected.length || current.length !== expected.length
-        || expected.some((entry, index) => entry.tab !== previous[index].tab
-          || !current.includes(entry.tab) || entry.tab.id !== entry.id
-          || !entry.tab.isConnected || entry.tab._zenPinnedInitialState !== entry.owner)) return false;
-    for (const entry of previous) {
-      if (entry.value === undefined) delete entry.tab._zenPinnedInitialState;
-      else entry.tab._zenPinnedInitialState = clone(entry.value);
-    }
+    if (previous.length !== 1 || previous[0].tab !== tab || !ownsBaseline(tab, expected)) return false;
+    if (previous[0].value === undefined) delete tab._zenPinnedInitialState;
+    else tab._zenPinnedInitialState = clone(previous[0].value);
     return true;
   };
   const getState = tab => JSON.parse(host.SessionStore.getTabState(tab));
@@ -1511,10 +1459,6 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
     }
   };
   const commitBaseline = (tab, entry, image, previous = snapshot(tab)) => {
-    // Zen's setter writes every window it syncs (ignoring zen.window-sync.enabled).
-    // Call it only when its targets are verified, so the saved address, the Pin URL
-    // record and a rollback cover the same tabs; otherwise write nothing.
-    if (!urlPinTargets(tab, {check: true}).verified) throw new Error("URL pin windows could not be verified");
     try {
       host.gZenWindowSync.setPinnedInitialState(tab, entry, image);
       const next = snapshot(tab);
@@ -1535,7 +1479,6 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
   };
   const adapters = {
     ready, classify, classifyIntentTarget, getLocation: location, reportError, coordinator, getIntentTargets: mirrors,
-    targetsVerified,
     refreshNativePresentation, getTabForBrowser: browser => host.gBrowser.getTabForBrowser?.(browser),
     notifyIntentChanged: tab => {
       refreshNativePresentation(tab);
@@ -1621,6 +1564,9 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
         return value?.schema === 1 && value.tabId === other.id && typeof value.explicit === "boolean";
       } catch { return false; }
     }),
+    // No copy has a record yet, and each sits in a regular folder.
+    hasNoRecord: tab => mirrors(tab).every(other => classifyIntentTarget(other) === "regular-folder"
+      && (adapters.getTabValue(other, FOLDER_PIN_INTENT_KEY) ?? "") === ""),
     promptBaselineUrl(tab) {
       const value = {value: tab._zenPinnedInitialState?.entry?.url ?? ""};
       return host.Services.prompt.prompt(host, "Edit Pinned URL",
@@ -2291,8 +2237,8 @@ export class FolderPinPresentation {
         this.commands.set(name,item);
       }
       item.hidden = false;item.setAttribute('label',label);item._bzfAction = action;
-      item.disabled = !single || record.status !== 'known'
-        || Boolean(this.policy.blocked(tab, {resolving: name === 'pin-url'})) || (needsPin && !explicit);
+      // blocked() refuses a tab with no readable record, except Pin URL when no copy has one.
+      item.disabled = !single || Boolean(this.policy.blocked(tab, {resolving: name === 'pin-url'})) || (needsPin && !explicit);
       setBzfCommandIcon(item,URL_PIN_COMMAND_IMAGES[name] ?? URL_PIN_IMAGE,this.preferences.get('commandIconMode'),this.host);
     }
   }
@@ -10459,42 +10405,24 @@ function browserLiveManager(host) {
 // This window first, then the other windows Zen keeps in sync with it, chosen as
 // Zen 1.25's own ZenWindowSync chooses the windows it writes (#browserWindows and
 // #runOnAllWindows): BrowserWindowTracker's windows that SessionStore tracks, not
-// closed or closing, not private or unsynced. Zen's setPinnedInitialState writes
-// all of them whatever zen.window-sync.enabled says, so the pref plays no part.
-// (Until 0.3.38 this required __SSi, which Zen 1.25 windows no longer have, so it
-// only ever returned this window.) `verified` is true only when this window passes
-// the same checks and every window Zen would write is in the list; otherwise the
-// list is this window alone (or the peers it could check) and a saved-address write
-// is declined. Anything missing or throwing: this window alone, unverified.
-function browserSyncWindows(host) {
-  const local = {windows: [host], verified: false};
+// closed or closing, not private or unsynced, with the same gZenWindowSync. Zen writes
+// them whatever zen.window-sync.enabled says, so the pref plays no part. (Until 0.3.38
+// this required __SSi, which Zen 1.25 windows no longer have, so it only ever returned
+// this window.) This window must pass the same checks first. Anything missing or
+// throwing: this window alone, as 0.3.38 behaved.
+function browserSynchronizedWindows(host) {
   try {
     const owner = host.gZenWindowSync, session = host.SessionStore;
-    if (!owner || typeof session?.getWindowId !== "function") return local;
-    const zenWrites = win => Boolean(win) && win.closed !== true && !win._zenClosingWindow
-      && !win.gZenWorkspaces?.privateWindowOrDisabled && Boolean(session.getWindowId(win));
-    const checked = win => zenWrites(win) && win.gZenWindowSync === owner
-      && win.gZenWorkspaces?.privateWindowOrDisabled === false;
-    if (!checked(host)) return local;
+    const synced = win => Boolean(win) && win.closed !== true && !win._zenClosingWindow
+      && win.gZenWindowSync === owner && win.gZenWorkspaces?.privateWindowOrDisabled === false
+      && Boolean(session.getWindowId(win));
+    if (!owner || !synced(host)) return [host];
     const tracker = host.BrowserWindowTracker ?? (host.ChromeUtils ?? globalThis.ChromeUtils)
       ?.importESModule?.("resource:///modules/BrowserWindowTracker.sys.mjs")?.BrowserWindowTracker;
-    const listed = tracker?.orderedWindows;
-    if (!listed) return local;
-    const windows = [host];
-    let verified = true;
-    for (const candidate of listed) {
-      if (windows.includes(candidate) || !zenWrites(candidate)) continue;
-      if (checked(candidate)) windows.push(candidate);
-      else verified = false;
-    }
-    return {windows, verified};
+    return [host, ...[...(tracker?.orderedWindows ?? [])].filter(win => win !== host && synced(win))];
   } catch {
-    return local;
+    return [host];
   }
-}
-
-function browserSynchronizedWindows(host) {
-  return browserSyncWindows(host).windows;
 }
 
 function browserFolderIdOccupied(host, manager, id) {

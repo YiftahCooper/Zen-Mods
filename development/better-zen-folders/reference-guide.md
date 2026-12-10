@@ -456,23 +456,20 @@ This URL-pin layer supports normal synchronized windows on the verified Zen buil
 A choice is saved on every synced window's copy of the tab (0.3.39). The synced
 windows are found as Zen 1.25's ZenWindowSync finds them: BrowserWindowTracker's
 windows that SessionStore tracks, not closing, private or unsynced, whatever
-zen.window-sync.enabled says (Zen's own saved-address setter ignores it too). This
-window must pass the same checks. A tab's copies are the tabs with its id in those
-windows' documents, exactly the ones Zen's setter writes; the saved address, the Pin URL
-record and any rollback use that one list. A URL-pin command (Pin URL, Unpin URL, also
-delayed, Edit, Use Current Page, Reset) runs only when the list verifies: every window
-Zen would write was checked, and each copy is in its window's workspace list, placed
-like this tab, its record readable. Otherwise it refuses ("windows-unverified", try
-again) and writes nothing. Close and Unload write no URL-pin state and skip the target
-check and the copies' conflict. Private/unsynchronised
-windows show an unavailable notice and retain native pin behaviour. Essentials and
-live-provider folders remain native. Invalid saved records are reported, not silently
-treated as ordinary tabs. Two valid copies that disagree (0.3.38 and earlier saved a
-choice on one window's copy only) are never overwritten at start-up and raise no
-alert; that tab's Edit, Use Current Page and Reset wait until an explicit Pin URL or
-Unpin URL writes the user's choice to every copy. The same explicit choice also clears a
-tab marked uncertain after a failed rollback (no restart needed): Pin URL on a tab
-already pinned here writes this copy's saved address to every copy.
+zen.window-sync.enabled says. This window must pass the same checks; if it doesn't, or
+anything is missing, the list is this window only (as on 0.3.38). A tab's copies are the
+tabs with its id in those windows' documents, as Zen's own setter finds them. Zen writes
+the saved address in every window; the mod writes the choice to this copy (verified,
+rolled back on failure) and to the other copies best effort. A copy that isn't written
+keeps its old choice: a disagreement. Private/unsynchronised windows show an unavailable
+notice and retain native pin behaviour. Essentials and live-provider folders remain
+native. Invalid saved records are reported, not silently treated as ordinary tabs. Two
+valid copies that disagree are never overwritten at start-up and raise no alert; that
+tab's Edit, Use Current Page and Reset wait (Close and Unload don't) until an explicit
+Pin URL or Unpin URL writes the user's choice to every copy. Pin URL and Unpin URL also
+give a record to a tab none of whose copies has one (each in a regular folder), clearing
+an uncertain mark on it: a folder made with two windows open gets one from the other
+window's movement handler.
 Root pin placement, folder-only membership and the independent Better Pins
 two-zone proposal are not redefined here.
 
