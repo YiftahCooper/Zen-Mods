@@ -228,6 +228,11 @@ Pinned URL**. Choose **Unpin URL**, or click the pin, to remove it; that doesn't
 reload or close the tab. With several Zen windows open, the choice applies to the tab in
 every window Zen keeps in sync.
 
+A tab that has just gone into a folder also shows **Keep URL Unpinned**. It records that
+the tab stays an ordinary tab, without saving an address. If you made the folder with two
+windows open and Close, Unload or the other Pinned URL items refuse that tab, choose it
+once to fix that.
+
 ![The right-click menu of the Weekly plan tab, with Sticky Tab ticked and the Pinned URL submenu open: Unpin URL, Reset to Pinned URL, Edit Pinned URL… and Use Current Page as Pinned URL. In the sidebar, a small pin sits before the name Weekly plan.](screenshots/pinned-url.png)
 
 The first time the mod starts, Zen asks whether to switch this on:

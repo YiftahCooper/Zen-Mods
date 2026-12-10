@@ -124,9 +124,19 @@ test('other copies are written best effort: one that fails keeps its value and t
   f.adapters.getIntentTargets=()=>[a,b,c];f.adapters.reportError=e=>errors.push(e.message);
   const write=f.adapters.setTabValue;
   f.adapters.setTabValue=(t,k,v)=>{if(t===b)throw Error('second window');write(t,k,v);};
-  assert.deepEqual(f.store.write(a,true),{status:'known',tabId:'same',explicit:true});
+  assert.deepEqual(f.store.write(a,true,{peers:true}),{status:'known',tabId:'same',explicit:true});
   assert.deepEqual([a,b,c].map(t=>f.store.read(t).explicit),[true,false,true]);
   assert.deepEqual(errors,['second window']);
+});
+
+test('only an explicit command writes the other copies: movement, undo, duplicate clean-up and start-up write this copy only',()=>{
+  const f=fixture(),a={id:'same'},b={id:'same'};
+  f.adapters.getIntentTargets=()=>[a,b];
+  f.store.write(a,false);f.store.write(b,true,{peers:false});
+  f.store.write(a,false);
+  assert.deepEqual([a,b].map(t=>f.store.read(t).explicit),[false,true],'the other window\'s pin survives');
+  f.store.write(a,false,{peers:true});
+  assert.deepEqual([a,b].map(t=>f.store.read(t).explicit),[false,false]);
 });
 
 test('this copy\'s own failure rolls it back before any other copy is touched, and never overwrites a newer record',()=>{

@@ -39,7 +39,10 @@ testing. Publication, source checks, native checks and user acceptance are disti
   mod writes the Pin URL choice to this window's copy with 0.3.38's own verification,
   rollback and uncertain mark (this tab only), then to the other copies best effort: a
   copy that can't be found or written keeps its old choice. That is a disagreement, a
-  normal, recoverable state.
+  normal, recoverable state. Only an explicit Pin URL or Unpin URL (or Keep URL Unpinned)
+  writes the other copies; moving a tab, undo, duplicate clean-up and the start-up pass
+  write this window's copy only, as on 0.3.38, so a move never erases another copy's
+  choice. A blank page (`about:blank`) or an empty address is never saved as a pinned URL.
 - **Disagreeing copies** (left by 0.3.38, or a copy not written): on that tab only, Edit
   Pinned URL, Use Current Page and Reset wait; Close and Unload don't. One explicit Pin URL
   or Unpin URL (menu or the pin before the name) writes the choice to every copy, when
@@ -47,16 +50,22 @@ testing. Publication, source checks, native checks and user acceptance are disti
   overwrites them (a record holds no time, so no window can tell which choice is newer),
   counts them apart from malformed records and raises no alert. A malformed record keeps
   the old treatment (alert, commands blocked). A missing record is filled from another
-  copy only when every copy sits in a regular folder.
+  copy only when every copy sits in a regular folder. A duplicate's copy in another window
+  gets its "ordinary" record from that window's start-up pass or Keep URL Unpinned.
 - **Old, partly addressed**: a folder made while two windows are open is marked uncertain by
   the other window's copy of the mod ("Moved explicit pin has no saved baseline": its
   movement handler sees the tab Zen moved as a natively pinned root tab, so an explicit pin
   with no saved address), and no copy has a record. Seen on 0.3.38 too. Close, Unload,
   Edit, Use Current Page and Reset on that tab refuse until a restart. The way out added
-  here: Pin URL or Unpin URL is offered on a tab none of whose copies has a record (each
-  in a regular folder), writes the record and clears the mark. The cause (the movement
-  handler in the other window) is left for a later round: it should tell Zen's mirrored
-  move apart from a user's pin.
+  here: the Pinned URL menu adds **Keep URL Unpinned** on a tab with no record or an
+  uncertain mark whose copies all say "ordinary" or nothing (each in a regular folder),
+  also after the mod loads again. It records "ordinary" on every copy, saves no address
+  and clears the mark; then Pin URL works as usual. Pin URL is offered beside it while
+  this copy has no record and shows a real page (it pins every copy with that address and
+  clears the mark); on a copy holding only Zen's `about:blank` placeholder it stays greyed
+  out. In one window a new folder tab has no record until a restart either (0.3.38 greys
+  out Pin URL there); it now offers both. The cause (the movement handler in the other window) is
+  left for a later round: it should tell Zen's mirrored move apart from a user's pin.
 - **Also left (nit, pre-existing)**: two windows' origin hooks wrap the same shared Zen
   service; unloading the first window before the second can leave an inert wrapper that
   forwards to native code (Codex, third check). One shared wrapper with per-window
@@ -65,14 +74,19 @@ testing. Publication, source checks, native checks and user acceptance are disti
   sync pref ignored, copies found by id, best-effort writes, a failed local write, the
   0.3.38 mark, a disagreement not blocking Close/Unload, the made-folder way out, the
   duplicate cleanup, the folder-id check); `folder-pin-intent` (best-effort copies, this
-  copy's own rollback); the activation conflict rule; two-window fakes moved from `__SSi`
-  to `BrowserWindowTracker`/`getWindowId`. Native: `tools/windows_native.py`, 14 cases
-  (intent, newwindow, conflict, later, syncoff, restart, duplicate, folderid, private,
-  reload, closing, unlisted, besteffort, madefolder).
+  copy's own rollback, internal writes stay local); Keep URL Unpinned (`folder-pin-menu`,
+  `synced-windows`), the blank-address guard; the activation conflict rule; two-window
+  fakes moved from `__SSi` to `BrowserWindowTracker`/`getWindowId`. Native:
+  `tools/windows_native.py`, 17 cases (intent, newwindow, conflict, later, syncoff, restart,
+  duplicate, folderid, private, reload, closing, unlisted, besteffort, madefolder, madepin,
+  reloaded, moved).
 - **History**: 9972944 (first build) settled old mismatches at start-up (dropped: it
   erased a later choice); 6526b4b and 82a69a5 made every URL-pin write an all-or-nothing
   transaction across windows (verify, write, roll back, mark), which three reviews kept
   finding gaps in; the simplified build replaces it with the best-effort rule above.
+  Codex's final review of that build: a move wrote other copies (erasing a pin made
+  there), the way out could save `about:blank`, and a reload took the way out away; fixed
+  by keeping internal writes local, Keep URL Unpinned, and the blank-address guard.
 - Nested undo (0.3.36) doesn't use this list and is unchanged.
 
 ## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)

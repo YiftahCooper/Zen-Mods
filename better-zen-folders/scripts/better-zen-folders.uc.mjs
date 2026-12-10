@@ -672,7 +672,9 @@ export class FolderPinIntentStore {
     return {status: "known", tabId: id, explicit: value.explicit};
   }
 
-  write(tab, explicit) {
+  // peers: only an explicit Pin URL or Unpin URL also writes the other windows' copies.
+  // Movement, undo, duplicate clean-up and start-up write this copy only, as on 0.3.38.
+  write(tab, explicit, {peers = false} = {}) {
     if (typeof explicit !== "boolean") throw new TypeError("URL pin intent must be boolean");
     const a = this.adapters, tabId = a.getId(tab);
     if (typeof tabId !== "string" || !tabId.length) {
@@ -703,7 +705,7 @@ export class FolderPinIntentStore {
     // This tab's copies in the other synced windows: best effort, never rolled back or
     // marked uncertain. A copy that can't be found or written keeps its old choice and
     // shows as a disagreement, which one Pin URL or Unpin URL click settles.
-    for (const other of a.getIntentTargets?.(tab) ?? []) {
+    for (const other of peers ? a.getIntentTargets?.(tab) ?? [] : []) {
       if (other === tab || a.getId(other) !== tabId) continue;
       try { a.setTabValue(other, FOLDER_PIN_INTENT_KEY, raw); } catch (error) { a.reportError?.(error); }
     }
@@ -1213,11 +1215,9 @@ export class FolderPinPolicy {
   // (another window's copy wasn't written) block Edit, Use Current Page and Reset on
   // this tab, but not these two: the user's choice settles them. Only when each copy sits
   // in a regular folder and holds a readable record; a malformed record keeps blocking.
-  // They may also give a record to a tab none of whose copies has one yet (all in
-  // regular folders), even one marked uncertain: a folder made with two windows open
-  // (the other window's movement handler marks it). closing: Close and Unload don't
+  // keepUnpinned: Keep URL Unpinned (see needsChoice). closing: Close and Unload don't
   // depend on the saved choice, so a disagreement doesn't block them.
-  blocked(tab, {resolving = false, closing = false} = {}) {
+  blocked(tab, {resolving = false, closing = false, keepUnpinned = false} = {}) {
     if (!this.active) return "inactive";
     if (this.adapters.getStartupResetEnabled() !== false) return "startup-reset-enabled";
     if (this.adapters.isRestorationReady() !== true) return "restoring";
@@ -1225,14 +1225,27 @@ export class FolderPinPolicy {
     const nativeBlock = closing ? null : this.adapters.getCommandBlockReason?.(tab);
     if (nativeBlock && !(resolving && nativeBlock === "conflicting-intent"
       && this.adapters.canResolveConflict?.(tab) === true)) return nativeBlock;
-    const fresh = resolving && this.adapters.hasNoRecord?.(tab) === true;
-    if (!fresh && (this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab)))) return "uncertain-state";
-    if (!fresh && this.store.read(tab).status !== "known") return "unknown-intent";
+    if (keepUnpinned && this.adapters.canKeepUnpinned?.(tab) === true) return null;
+    // Pin URL on a copy with no record: only from a real page (never Zen's placeholder).
+    if (resolving && this.store.read(tab).status === "missing" && this.adapters.canKeepUnpinned?.(tab) === true
+      && this.adapters.hasPage?.(tab) === true) return null;
+    if (this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab))) return "uncertain-state";
+    if (this.store.read(tab).status !== "known") return "unknown-intent";
     return null;
   }
 
-  // After an explicit Pin URL or Unpin URL: the tab has a record, so a mark from a
-  // missing one (see blocked) no longer applies.
+  // The way out for a tab with no record or an uncertain mark whose copies all say
+  // "ordinary" or nothing (a new folder tab; with two windows open the other window's
+  // movement handler also marks it, before or after a reload). Keep URL Unpinned records
+  // "ordinary" on every copy and clears the mark, saving no address. Pin URL is offered
+  // beside it while this copy has no record and shows a real page.
+  needsChoice(tab) {
+    return this.adapters.canKeepUnpinned?.(tab) === true && (this.store.read(tab).status !== "known"
+      || this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab)));
+  }
+
+  // After an explicit choice every copy holds it, so a mark from a missing record (see
+  // needsChoice) no longer applies.
   settle(tab) {
     this.uncertain.delete(tab);
     this.coordinator.uncertain.delete(this.adapters.getId(tab));
@@ -1283,7 +1296,7 @@ export class FolderPinPolicy {
       const explicit = this.store.read(tab).explicit;
       if (mode === "pin" && explicit) {
         // Already pinned here; a copy elsewhere that disagrees takes this choice.
-        if (this.adapters.getCommandBlockReason?.(tab) === "conflicting-intent") this.store.write(tab, true);
+        if (this.adapters.getCommandBlockReason?.(tab) === "conflicting-intent") this.store.write(tab, true, {peers: true});
         return {ok: true};
       }
       if (mode !== "pin" && !explicit) return {ok: false, reason: "not-url-pinned"};
@@ -1317,7 +1330,7 @@ export class FolderPinPolicy {
           if (!rollback()) return {ok: false, reason: "rollback-failed"};
           return {ok: false, reason: "cancelled"};
         }
-        this.store.write(tab, true);
+        this.store.write(tab, true, {peers: resolving});
         if (resolving) this.settle(tab);
         return {ok: true};
       } catch (error) {
@@ -1335,10 +1348,10 @@ export class FolderPinPolicy {
 
   unpin(tab) {
     return this.run([tab], () => {
-      this.store.write(tab, false);
+      this.store.write(tab, false, {peers: true});
       this.settle(tab);
       return {ok: true};
-    }, {resolving: true});
+    }, {resolving: true, keepUnpinned: true});
   }
 
   reset(tab) {
@@ -1458,7 +1471,20 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       }
     }
   };
+  // A copy's choice: true or false, null with no record, undefined when malformed or
+  // outside a regular folder.
+  const copyChoice = other => {
+    if (classifyIntentTarget(other) !== "regular-folder") return undefined;
+    const raw = adapters.getTabValue(other, FOLDER_PIN_INTENT_KEY) ?? "";
+    if (raw === "") return null;
+    try {
+      const value = JSON.parse(raw);
+      return value?.schema === 1 && value.tabId === other.id && typeof value.explicit === "boolean" ? value.explicit : undefined;
+    } catch { return undefined; }
+  };
   const commitBaseline = (tab, entry, image, previous = snapshot(tab)) => {
+    // Zen's placeholder for a tab not loaded yet is never a pinned address.
+    if (!entry?.url || entry.url === "about:blank") throw new Error("A blank page can't be the pinned URL");
     try {
       host.gZenWindowSync.setPinnedInitialState(tab, entry, image);
       const next = snapshot(tab);
@@ -1555,18 +1581,13 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
     },
     // A disagreement an explicit Pin URL or Unpin URL may settle: every copy sits in a
     // regular folder and holds a readable record (or none yet).
-    canResolveConflict: tab => mirrors(tab).every(other => {
-      if (classifyIntentTarget(other) !== "regular-folder") return false;
-      const raw = adapters.getTabValue(other, FOLDER_PIN_INTENT_KEY) ?? "";
-      if (raw === "") return true;
-      try {
-        const value = JSON.parse(raw);
-        return value?.schema === 1 && value.tabId === other.id && typeof value.explicit === "boolean";
-      } catch { return false; }
-    }),
-    // No copy has a record yet, and each sits in a regular folder.
-    hasNoRecord: tab => mirrors(tab).every(other => classifyIntentTarget(other) === "regular-folder"
-      && (adapters.getTabValue(other, FOLDER_PIN_INTENT_KEY) ?? "") === ""),
+    canResolveConflict: tab => mirrors(tab).every(other => copyChoice(other) !== undefined),
+    // Keep URL Unpinned may settle it: every copy says "ordinary" or nothing yet.
+    canKeepUnpinned: tab => mirrors(tab).every(other => [null, false].includes(copyChoice(other))),
+    hasPage: tab => {
+      try { const state = getState(tab), url = state.entries?.[state.index - 1]?.url; return Boolean(url) && url !== "about:blank"; }
+      catch { return false; }
+    },
     promptBaselineUrl(tab) {
       const value = {value: tab._zenPinnedInitialState?.entry?.url ?? ""};
       return host.Services.prompt.prompt(host, "Edit Pinned URL",
@@ -2212,9 +2233,11 @@ export class FolderPinPresentation {
       const item = this.host.document.getElementById(id);
       if (item) { this.hiddenNative.set(item,item.hidden);item.hidden = true; }
     }
+    const choose = single && !explicit && this.policy.needsChoice?.(tab) === true;
     const definitions = [
       ['pin-url',single ? (explicit ? 'Unpin URL' : 'Pin URL') : 'URL pins: select one folder tab',
         () => explicit ? this.unpin(tab) : this.run(() => this.policy.pin(tab)),false],
+      ['keep-url','Keep URL Unpinned',() => this.run(() => this.policy.unpin(tab)),false,!choose],
       ['reset-url','Reset to Pinned URL',() => this.run(() => this.policy.reset(tab)),true],
       ['edit-url','Edit Pinned URL…',() => this.run(() => this.policy.edit(tab)),true],
       ['update-url','Use Current Page as Pinned URL',() => this.run(() => this.policy.update(tab)),true],
@@ -2228,7 +2251,7 @@ export class FolderPinPresentation {
     }
     this.urlMenu.hidden = false;
     setBzfCommandIcon(this.urlMenu,URL_PIN_IMAGE,this.preferences.get('commandIconMode'),this.host);
-    for (const [name,label,action,needsPin] of definitions) {
+    for (const [name,label,action,needsPin,hidden = false] of definitions) {
       let item = this.commands.get(name);
       if (!item) {
         item = this.host.document.createXULElement('menuitem');item.id = `better-zen-folders-${name}`;
@@ -2236,9 +2259,9 @@ export class FolderPinPresentation {
         this.urlPopup.appendChild(item);
         this.commands.set(name,item);
       }
-      item.hidden = false;item.setAttribute('label',label);item._bzfAction = action;
-      // blocked() refuses a tab with no readable record, except Pin URL when no copy has one.
-      item.disabled = !single || Boolean(this.policy.blocked(tab, {resolving: name === 'pin-url'})) || (needsPin && !explicit);
+      item.hidden = hidden;item.setAttribute('label',label);item._bzfAction = action;
+      const keep = name === 'keep-url';
+      item.disabled = !single || Boolean(this.policy.blocked(tab, {resolving: name === 'pin-url', keepUnpinned: keep})) || (needsPin && !explicit);
       setBzfCommandIcon(item,URL_PIN_COMMAND_IMAGES[name] ?? URL_PIN_IMAGE,this.preferences.get('commandIconMode'),this.host);
     }
   }

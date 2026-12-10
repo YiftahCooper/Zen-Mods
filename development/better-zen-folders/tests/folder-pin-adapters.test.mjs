@@ -102,7 +102,7 @@ test('mirrored intent and baselines commit together; disagreeing copies block ot
     document:{getElementById:id=>id===other.id?other:null}};
   other.ownerDocument=window2.document;
   f.host.BrowserWindowTracker.orderedWindows=[f.host,window2];
-  const store=new api.FolderPinIntentStore(f.adapters);store.write(f.tab,false);
+  const store=new api.FolderPinIntentStore(f.adapters);store.write(f.tab,false,{peers:true});
   assert.equal(store.read(other).explicit,false);assert.equal(f.adapters.getCommandBlockReason(f.tab),null);
   f.host.gZenWindowSync.setPinnedInitialState=(t,entry,image)=>{t._zenPinnedInitialState=other._zenPinnedInitialState={entry,image};};
   const policy=new api.FolderPinPolicy(f.adapters,store);policy.start();
@@ -175,7 +175,7 @@ test('unpin, Edit and Use Current Page recompute native modified state on every 
  f.host.gZenWindowSync.setPinnedInitialState=(t,entry,image)=>{for(const x of [t,other])x._zenPinnedInitialState={entry,image};};
  const adapters=api.createBrowserFolderPinAdapters(f.host);await adapters.ready;
  const store=new api.FolderPinIntentStore(adapters),policy=new api.FolderPinPolicy(adapters,store);policy.start();
- store.write(f.tab,true);
+ store.write(f.tab,true,{peers:true});
  for(const t of [f.tab,other])assert.equal(t.hasAttribute('zen-pinned-changed'),true,'lazy saved B differs from pinned A');
  assert.deepEqual(await policy.update(f.tab),{ok:true});
  for(const t of [f.tab,other])assert.equal(t.hasAttribute('zen-pinned-changed'),false,'Use Current pins saved B immediately');
@@ -221,11 +221,11 @@ test('modified state uses each synchronized window history and its own native ma
  }
  remote.tab.state.index=1;
  const a=api.createBrowserFolderPinAdapters(local.host);await a.ready;
- const store=new api.FolderPinIntentStore(a);store.write(local.tab,true);
+ const store=new api.FolderPinIntentStore(a);store.write(local.tab,true,{peers:true});
  assert.equal(local.tab.hasAttribute('zen-pinned-changed'),true);
  assert.equal(remote.tab.hasAttribute('zen-pinned-changed'),false,'remote saved A matches baseline A');
  local.tab._zenPinnedInitialState=remote.tab._zenPinnedInitialState={entry:{url:'https://example.test/B'}};
- store.write(local.tab,true);
+ store.write(local.tab,true,{peers:true});
  assert.equal(local.tab.hasAttribute('zen-pinned-changed'),false);
  assert.equal(remote.tab.hasAttribute('zen-pinned-changed'),true,'remote saved A differs from baseline B');
  assert.equal(remote.host.gZenPinnedTabManager.changedTab,remote.tab);
@@ -339,6 +339,7 @@ test('reactivation validates synchronized root mirrors against their own documen
   const result=await activation.start();
   assert.equal(result.unresolved,mode==='matching'?0:1);
   assert.equal(store.read(f.tab).explicit,mode==='matching'?native:!native);
-  assert.equal(store.read(g.tab).explicit,mode==='matching'?native:!native);
+  // Start-up writes this window's copy only; the other window's own pass writes its copy.
+  assert.equal(store.read(g.tab).status,'missing');
  }
 });

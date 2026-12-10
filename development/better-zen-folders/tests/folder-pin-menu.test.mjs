@@ -44,6 +44,21 @@ test('folder URL commands share one pinned submenu, distinct icons, and one nati
  f.tab.scope='root';f.manager.showMenu();assert.equal(submenu.hidden,true);assert.equal(f.get('context_unpinTab').hidden,false);
 });
 
+test('a tab that needs a choice offers Keep URL Unpinned beside Pin URL; it records ordinary through Unpin URL',async()=>{
+ const f=fixture();f.tab.explicit=false;
+ f.manager.policy.needsChoice=()=>true;f.manager.policy.blocked=(t,o)=>o?.keepUnpinned?null:'uncertain-state';
+ f.manager.policy.pin=async()=>{f.calls.push(['pin-url']);return {ok:true};};
+ f.manager.store.read=()=>({status:'missing'});
+ f.manager.run=action=>action();
+ f.manager.showMenu();
+ const pin=f.get('better-zen-folders-pin-url'),keep=f.get('better-zen-folders-keep-url');
+ assert.equal(pin.getAttribute('label'),'Pin URL');assert.equal(pin.disabled,true,'a placeholder copy can\'t pin');
+ assert.equal(keep.getAttribute('label'),'Keep URL Unpinned');assert.equal(keep.hidden,false);assert.equal(keep.disabled,false);
+ await keep._bzfAction();assert.deepEqual(f.calls,[['unpin-url',f.tab]]);
+ f.manager.policy.blocked=()=>null;f.manager.showMenu();assert.equal(pin.disabled,false,'a real page can pin');
+ f.manager.policy.needsChoice=()=>false;f.manager.showMenu();assert.equal(keep.hidden,true);
+});
+
 test('native root Unpin context command receives a pin icon and keeps native command ownership',()=>{
  const f=fixture('root'),item=f.get('context_unpinTab');item.setAttribute('command','cmd_unpinTab');
  f.tab.isConnected=true;const roots=new api.FolderPinRootIntegration(f.host,f.preferences);roots.active=true;

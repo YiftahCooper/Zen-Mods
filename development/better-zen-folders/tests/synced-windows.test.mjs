@@ -132,7 +132,7 @@ test('the other window\'s copy is found by tab id: Pin URL saves both, a mismatc
   w.host.SessionStore.getCustomTabValue = (tab, key) => values.get(`${tab.name}:${key}`) ?? '';
   w.host.SessionStore.setCustomTabValue = (tab, key, value) => values.set(`${tab.name}:${key}`, value);
   const a = api.createBrowserFolderPinAdapters(w.host), store = new api.FolderPinIntentStore(a);
-  store.write(w.here.tab, true);
+  store.write(w.here.tab, true, {peers: true});
   assert.equal(store.read(w.other.tab).explicit, true, 'the other window\'s copy holds the choice');
   assert.equal(a.getCommandBlockReason(w.here.tab), null);
   values.set(`other:${api.FOLDER_PIN_INTENT_KEY}`, JSON.stringify({schema: 1, tabId: 'tab-1', explicit: false}));
@@ -190,7 +190,7 @@ async function commandWorld() {
     return {a, store, policy};
   };
   const first = await adapters();
-  for (const tab of [w.here.tab, w.here.second]) first.store.write(tab, false);
+  for (const tab of [w.here.tab, w.here.second]) first.store.write(tab, false, {peers: true});
   const intent = tab => first.store.read(tab).explicit;
   const both = (which = 'tab') => [intent(w.here[which]), intent(w.other[which])];
   const urls = (which = 'tab') => [w.here[which], w.other[which]].map(t => t._zenPinnedInitialState?.entry?.url);
@@ -229,7 +229,7 @@ test('when the window list can\'t be read, Pin URL and Unpin URL act on this win
   assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: true});
   assert.deepEqual(c.both(), [true, false]);
   const fresh = await commandWorld();
-  fresh.store.write(fresh.w.here.tab, true);
+  fresh.store.write(fresh.w.here.tab, true, {peers: true});
   let fire;
   const grace = new api.FolderPinUnpinGrace({...fresh.a, setTimer: fn => { fire = fn; return 1; }, clearTimer() {}},
     fresh.store, fresh.policy);
@@ -267,7 +267,7 @@ function hooked(c) {
 
 test('a URL-pin conflict does not block Close, Unload (with a healthy tab) or the close command; Use Current Page still waits', async () => {
   const c = await commandWorld();
-  c.store.write(c.w.here.tab, true);
+  c.store.write(c.w.here.tab, true, {peers: true});
   conflictWith(c, false);
   const h = hooked(c);
   assert.deepEqual(await c.policy.update(c.w.here.tab), {ok: false, reason: 'conflicting-intent'});
@@ -297,32 +297,72 @@ test('a failed rollback marks this window\'s tab as 0.3.38 did: its commands wai
 
 // Old (0.3.38 too): a folder made with two windows open; the other window's movement
 // handler marks the moved tab uncertain and no copy has a record yet, so Close and Unload
-// refuse until a restart. The way out: Pin URL or Unpin URL gives every copy a record and
-// clears the mark.
-test('a tab none of whose copies has a record, marked by the other window, is freed by an explicit Pin URL or Unpin URL', async () => {
-  for (const action of ['pin', 'unpin']) {
-    const c = await commandWorld();
-    for (const name of ['here', 'other']) c.values.delete(`${name}:${api.FOLDER_PIN_INTENT_KEY}`);
-    c.a.coordinator.uncertain.add('tab-1');
-    assert.equal(c.policy.blocked(c.w.here.tab, {closing: true}), 'uncertain-state', 'Close and Unload refuse');
-    assert.equal(c.policy.blocked(c.w.here.tab), 'uncertain-state');
-    assert.equal(c.policy.blocked(c.w.here.tab, {resolving: true}), null, 'Pin URL and Unpin URL are offered');
-    assert.deepEqual(await c.policy[action](c.w.here.tab), {ok: true}, action);
-    assert.deepEqual(c.both(), action === 'pin' ? [true, true] : [false, false], action);
-    assert.equal(c.a.coordinator.uncertain.has('tab-1'), false, action);
-    assert.equal(c.policy.blocked(c.w.here.tab, {closing: true}), null, `${action}: Close and Unload work again`);
-  }
+// refuse until a restart. The way out: Keep URL Unpinned records "ordinary" on every copy
+// and clears the mark, saving no address. Pin URL beside it only from a copy showing a real
+// page: the other window's copy may hold only Zen's about:blank placeholder.
+test('a marked tab with no records is freed by Keep URL Unpinned, or by Pin URL from a real page only', async () => {
+  const c = await commandWorld();
+  for (const name of ['here', 'other']) c.values.delete(`${name}:${api.FOLDER_PIN_INTENT_KEY}`);
+  c.a.coordinator.uncertain.add('tab-1');
+  c.w.here.tab.state = {entries: [{url: 'about:blank', title: ''}], index: 1, image: null};
+  assert.equal(c.policy.blocked(c.w.here.tab, {closing: true}), 'uncertain-state', 'Close and Unload refuse');
+  assert.equal(c.policy.needsChoice(c.w.here.tab), true);
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'uncertain-state'}, 'Pin URL waits on a placeholder');
+  assert.deepEqual(c.urls(), [undefined, undefined], 'no address saved');
+  assert.deepEqual(await c.policy.unpin(c.w.here.tab), {ok: true});
+  assert.deepEqual(c.both(), [false, false]);
+  assert.deepEqual(c.urls(), [undefined, undefined], 'still no address saved');
+  assert.equal(c.a.coordinator.uncertain.has('tab-1'), false);
+  assert.equal(c.policy.needsChoice(c.w.here.tab), false);
+  assert.equal(c.policy.blocked(c.w.here.tab, {closing: true}), null, 'Close and Unload work again');
+  c.w.here.tab.state = {entries: [{url: 'https://example.test/current', title: 'Current'}], index: 1, image: null};
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: true}, 'then Pin URL works normally');
+  assert.deepEqual(c.both(), [true, true]);
+  const d = await commandWorld();
+  for (const name of ['here', 'other']) d.values.delete(`${name}:${api.FOLDER_PIN_INTENT_KEY}`);
+  d.a.coordinator.uncertain.add('tab-1');
+  assert.deepEqual(await d.policy.pin(d.w.here.tab), {ok: true}, 'Pin URL from a real page');
+  assert.deepEqual(d.both(), [true, true]);
+  assert.deepEqual(d.urls(), ['https://example.test/current', 'https://example.test/current']);
+  assert.equal(d.a.coordinator.uncertain.has('tab-1'), false);
+  assert.equal(d.policy.blocked(d.w.here.tab, {closing: true}), null);
 });
 
-test('the way out stays closed when a copy has a malformed record or sits outside a regular folder', async () => {
+test('after a reload fills "ordinary" records, a tab still marked keeps the same way out', async () => {
+  const c = await commandWorld();
+  c.a.coordinator.uncertain.add('tab-1');
+  assert.deepEqual(c.both(), [false, false], 'records filled by the start-up pass');
+  assert.equal(c.policy.blocked(c.w.here.tab, {resolving: true}), 'uncertain-state');
+  assert.equal(c.policy.needsChoice(c.w.here.tab), true);
+  assert.deepEqual(await c.policy.unpin(c.w.here.tab), {ok: true});
+  assert.equal(c.a.coordinator.uncertain.has('tab-1'), false);
+  assert.equal(c.policy.blocked(c.w.here.tab, {closing: true}), null);
+});
+
+test('the way out stays closed when a copy is pinned, malformed or outside a regular folder', async () => {
   const c = await commandWorld();
   c.values.delete(`here:${api.FOLDER_PIN_INTENT_KEY}`);
-  c.values.set(`other:${api.FOLDER_PIN_INTENT_KEY}`, 'bad');
   c.a.coordinator.uncertain.add('tab-1');
-  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'conflicting-intent'});
-  assert.equal(c.values.get(`other:${api.FOLDER_PIN_INTENT_KEY}`), 'bad');
+  for (const value of [JSON.stringify({schema: 1, tabId: 'tab-1', explicit: true}), 'bad']) {
+    c.values.set(`other:${api.FOLDER_PIN_INTENT_KEY}`, value);
+    assert.equal(c.policy.needsChoice(c.w.here.tab), false);
+    assert.equal((await c.policy.unpin(c.w.here.tab)).ok, false);
+    assert.equal(c.values.get(`other:${api.FOLDER_PIN_INTENT_KEY}`), value);
+  }
   c.values.delete(`other:${api.FOLDER_PIN_INTENT_KEY}`);
   c.w.other.tab.closest = () => null;
-  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'uncertain-state'});
+  assert.equal(c.policy.needsChoice(c.w.here.tab), false);
+  assert.deepEqual(await c.policy.unpin(c.w.here.tab), {ok: false, reason: 'uncertain-state'});
   assert.deepEqual([c.store.read(c.w.here.tab).status, c.store.read(c.w.other.tab).status], ['missing', 'missing']);
+});
+
+test('about:blank or an empty address is never saved as the pinned URL', async () => {
+  for (const url of ['about:blank', '']) {
+    const c = await commandWorld();
+    c.w.here.tab.state = {entries: [{url, title: ''}], index: 1, image: null};
+    assert.equal((await c.policy.pin(c.w.here.tab)).ok, false, url);
+    assert.deepEqual(c.urls(), [undefined, undefined], url);
+    assert.deepEqual(c.both(), [false, false], url);
+    assert.throws(() => c.a.setSavedBaseline(c.w.here.tab, {entry: {url, title: ''}, image: null}), url);
+  }
 });

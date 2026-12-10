@@ -108,8 +108,12 @@ already using.
   (a URL-pin disagreement blocks neither the Unload or Close shortcut nor the close command),
   `unlisted` (window 2's copy missing from its workspace list is still written, found by
   id), `besteffort` (window 2's record write fails: Pin URL succeeds, a disagreement that one
-  Unpin URL settles), `madefolder` (a folder made with two windows open: Pin URL is
-  offered, gives both copies a record, Unload works again). Prints
+  Unpin URL settles), `madefolder` (a folder made with two windows open: Keep URL Unpinned
+  is offered, records "ordinary" on both copies with no address, Unload works again, Pin URL
+  on window 2's `about:blank` copy saves nothing), `madepin` (a new folder tab offers Pin URL
+  in one window; Pin URL from window 1's real page pins both copies of a two-window fresh
+  folder), `reloaded` (the same after the mod loads
+  again in both windows), `moved` (a move from window 1 leaves window 2's pin). Prints
   PASS or FAIL per case; `--package` runs another build (for example 0.3.38 from git).
 - `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)
   and the comparison package (0.3.35, commit 298bcd2, or `NESTED_UNDO_COMPARE_REF`) load.
