@@ -97,6 +97,13 @@ already using.
   folder preview and Sticky tab for every choice, and `compare-*.png` with each drawing
   next to the real thing. `readme_screenshots.py drawn-settings` makes the README's two
   pictures of the drawn rows.
+- `tools/windows_native.py [--package DIR] [case ...]` (0.3.39): two synced windows, headless,
+  no screen needed. `intent` (Pin URL in one window, Unpin URL in the other: both copies
+  and both windows' pins follow), `newwindow`, `conflict` (copies left disagreeing by 0.3.38,
+  then the script loaded again: settled, no alert), `restart`, `duplicate`, `folderid` (an
+  id used only in the other window is not free), `private` (a private window is never a
+  copy), `reload` (loaded twice without unload in both windows, Pin URL, unload). Prints
+  PASS or FAIL per case; `--package` runs another build (for example 0.3.38 from git).
 - `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)
   and the comparison package (0.3.35, commit 298bcd2, or `NESTED_UNDO_COMPARE_REF`) load.
 

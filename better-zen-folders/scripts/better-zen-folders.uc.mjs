@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.38
+// Better Zen Folders 0.3.39
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -1800,10 +1800,17 @@ export class FolderPinActivation {
             continue;
           }
           const choices = new Set(records.filter(record=>record.status === 'known').map(record=>record.explicit));
-          if (records.some(record=>record.status === 'invalid') || choices.size > 1) { unresolved++;continue; }
-          if (records.some(record=>record.status === 'missing')) {
+          if (records.some(record=>record.status === 'invalid')) { unresolved++;continue; }
+          if (choices.size > 1) {
+            // Up to 0.3.38 a Pin URL choice was saved on one window's copy only, so
+            // synced copies can disagree until Zen restarts (which keeps one window's).
+            // This window's own choice settles them; malformed records still never do.
+            const own = this.store.read(tab);
+            if (own.status !== 'known') { unresolved++;continue; }
+            this.store.write(tab,own.explicit);migrated++;
+          } else if (records.some(record=>record.status === 'missing')) {
             // A previously saved choice in another window defeats a legacy
-            // default. Conflicting or malformed mirrors are never overwritten.
+            // default. Malformed mirrors are never overwritten.
             this.store.write(tab,choices.size ? [...choices][0] : false);migrated++;
           }
           a.refreshNativePresentation?.(tab);
@@ -3465,7 +3472,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.38", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.39", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -7705,10 +7712,10 @@ function browserRestoredTabUrl(host, tab) {
   return sessionStateUrl(typeof raw === "string" ? JSON.parse(raw) : raw);
 }
 
-// Other open windows that mirror this one's folders. Zen 1.25 windows carry
-// no __SSi, so this does not use browserSynchronizedWindows. Unknown counts as
-// "other windows": that wording holds either way. A private window is never
-// synced, so its own Ctrl+Shift+T works.
+// Other open windows that mirror this one's folders. Counted on its own rather
+// than with browserSynchronizedWindows, which falls back to this window alone:
+// here unknown counts as "other windows", since that wording holds either way.
+// A private window is never synced, so its own Ctrl+Shift+T works.
 export function browserOtherSynchronizedWindowCount(host) {
   try {
     if (host.PrivateBrowsingUtils?.isWindowPrivate?.(host) === true) return 0;
@@ -10372,24 +10379,32 @@ function browserLiveManager(host) {
   }
 }
 
+// This window first, then the other windows Zen keeps in sync with it, chosen as
+// Zen 1.25's own ZenWindowSync chooses the windows it writes (its #browserWindows
+// and #runOnAllWindows): BrowserWindowTracker's windows that SessionStore tracks,
+// not closed or closing, not private or unsynced. So a mirror list matches the
+// copies Zen's setPinnedInitialState writes. (Until 0.3.38 this required __SSi,
+// which Zen 1.25 windows no longer have, so it only ever returned this window.)
+// With window sync off, or anything missing or unexpected: this window only.
 function browserSynchronizedWindows(host) {
-  const windows = [];
-  const seen = new Set();
-  const syncOwner = host.gZenWindowSync;
-  let candidates = [host];
+  const windows = [host];
   try {
-    const enumerator = host.Services?.wm?.getEnumerator?.("navigator:browser");
-    if (enumerator) candidates = Array.from(enumerator);
-  } catch {}
-  if (!candidates.includes(host)) candidates.unshift(host);
-  for (const candidate of candidates) {
-    if (!candidate || seen.has(candidate) || candidate.closed === true) continue;
-    const isCurrent = candidate === host;
-    const isSynchronized = syncOwner && candidate.gZenWindowSync === syncOwner
-      && candidate.__SSi && !candidate.gZenWorkspaces?.privateWindowOrDisabled;
-    if (!isCurrent && !isSynchronized) continue;
-    seen.add(candidate);
-    windows.push(candidate);
+    const owner = host.gZenWindowSync;
+    if (!owner || host.gZenWorkspaces?.privateWindowOrDisabled !== false) return windows;
+    if (host.Services?.prefs?.getBoolPref?.("zen.window-sync.enabled", true) === false) return windows;
+    const tracker = host.BrowserWindowTracker ?? (host.ChromeUtils ?? globalThis.ChromeUtils)
+      ?.importESModule?.("resource:///modules/BrowserWindowTracker.sys.mjs")?.BrowserWindowTracker;
+    const session = host.SessionStore;
+    if (typeof session?.getWindowId !== "function") return windows;
+    for (const candidate of tracker?.orderedWindows ?? []) {
+      if (!candidate || windows.includes(candidate) || candidate.closed === true
+        || candidate._zenClosingWindow || candidate.gZenWindowSync !== owner
+        || candidate.gZenWorkspaces?.privateWindowOrDisabled !== false
+        || !session.getWindowId(candidate)) continue;
+      windows.push(candidate);
+    }
+  } catch {
+    return [host];
   }
   return windows;
 }
@@ -10918,7 +10933,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.38 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.39 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

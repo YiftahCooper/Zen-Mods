@@ -1,0 +1,392 @@
+"""Native checks for Better Zen Folders with two synced windows, in disposable Zen 1.25.1b profiles.
+
+Round 7 (0.3.39): the mod's list of synced windows (browserSynchronizedWindows) required
+`__SSi`, which Zen 1.25 windows don't have, so it only ever returned the current window.
+These cases show, in two real synced windows, what that list changes:
+
+  intent     Pin URL in one window: is the choice saved on the other window's copy of the tab
+             too, and does that window show it (the Unpin URL button, the menu's label)?
+  newwindow  Pin URL, then open a second window: its copy keeps the choice (true on 0.3.38 too:
+             Zen copies the tab's saved values into a new window).
+  conflict   The two copies hold different Pin URL choices (as 0.3.38 left them after a Pin URL
+             with two windows open) and the mod is loaded again without a restart, as after a
+             Sine update: the start-up pass settles them with that window's choice, no alert.
+  restart    The same disagreeing copies, then a restart with both windows: both agree after.
+  duplicate  Duplicate a folder tab whose source is URL-pinned and Sticky: does the duplicate's
+             copy in the other window keep the source's saved address, Sticky or undo note?
+  folderid   A folder id in use only in the other window: does the mod's folder rebuild
+             still treat it as free (it would then create a second folder with the same id)?
+  private    A private window next to two synced ones: it is never in the list, and a Pin URL
+             in a synced window leaves it alone.
+  reload     The mod loaded a second time in both windows (Sine #790), then unloaded: the
+             list and Pin URL still work after the second load.
+
+Each case prints PASS or FAIL for the build under test (this checkout's better-zen-folders/,
+or --package <folder>), and the facts it measured. Headless: no screen needed.
+
+    python3 -I development/better-zen-folders/tools/windows_native.py [--package DIR] [case ...]
+
+Never point this at an everyday profile: zenprobe only makes new profiles in .backup-scratch/.
+"""
+import json, shutil, sys, time
+from pathlib import Path
+
+WT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(WT / 'development' / 'tools'))
+import zenprobe  # noqa: E402
+
+BUILD = WT / 'better-zen-folders'
+PREFS = {'better-zen-folders.folder-url-pins-consent-version': 1,
+         'zen.pinned-tab-manager.restore-pinned-tabs-to-pinned-url': False,
+         'zen.window-sync.enabled': True}
+INTENT_KEY = 'better-zen-folders.url-pin.v1'
+STICKY_KEY = 'betterZenFolders.stickyTab.v1'
+RESTORE_KEY = 'betterZenFolders.restore.v1'
+
+HELPERS = r"""
+window.__w = {
+  pins() { return window.__betterZenFoldersFolderPins; },
+  ready() { const p = __w.pins(); return !!(p && p.result && p.policy && p.store); },
+  tab(id) { return gZenWorkspaces.allStoredTabs.find(t => t.id === id) ?? null; },
+  byLabel(l) { return [...gBrowser.tabs].find(t => t.label === l) ?? null; },
+  add(label) { return gBrowser.addTrustedTab('data:text/html,<title>' + label + '</title>' + label, {skipAnimation: true}); },
+  state(id) {
+    const t = __w.tab(id); if (!t) return null;
+    const p = __w.pins(), read = p?.store?.read(t);
+    const v = k => SessionStore.getCustomTabValue(t, k) || '';
+    return {intent: read ? (read.status === 'known' ? read.explicit : read.status) : 'no-store',
+      raw: v('""" + INTENT_KEY + r"""'), sticky: v('""" + STICKY_KEY + r"""'), restore: !!v('""" + RESTORE_KEY + r"""'),
+      saved: t._zenPinnedInitialState?.entry?.url ?? null,
+      button: !!t.querySelector('.better-zen-folders-url-pin'),
+      blocked: p?.policy ? p.policy.blocked(t) : 'no-policy',
+      mirrors: p?.adapters?.getIntentTargets(t).length ?? null};
+  },
+};
+"""
+
+
+def wait_for(m, script, tries=150, delay=0.2, what=None):
+    for _ in range(tries):
+        try:
+            if m.chrome(script):
+                return True
+        except RuntimeError:
+            pass
+        time.sleep(delay)
+    raise RuntimeError(f'timed out waiting for: {what or script[:80]}')
+
+
+class Case:
+    def __init__(self, name, package, prefs=None, profile=None):
+        p = dict(PREFS); p.update(prefs or {})
+        self.package = package
+        self.z = zenprobe.Zen(name, mods=[package], prefs=p, profile=profile)
+        assert self.z.ready()
+        self.m = self.z.m
+        self.m.sock.settimeout(180)
+        self.m.command('WebDriver:SetTimeouts', {'script': 90000})
+        self.m.command('Marionette:SetContext', {'value': 'chrome'})
+        self.handles = [self.m.command('WebDriver:GetWindowHandle')['value']]
+        self.prepare()
+
+    def prepare(self):
+        wait_for(self.m, 'return !!window.__betterZenFoldersController?.started', what='controller')
+        self.m.chrome(HELPERS)
+        wait_for(self.m, 'return __w.ready()', what='URL pins ready')
+
+    def all(self):
+        hs = self.m.command('WebDriver:GetWindowHandles')
+        return hs if isinstance(hs, list) else hs['value']
+
+    def on(self, i):
+        self.m.command('WebDriver:SwitchToWindow', {'handle': self.handles[i], 'focus': False})
+
+    def open(self, private=False):
+        self.on(0)
+        before = set(self.all())
+        self.m.chrome(f'OpenBrowserWindow({{private: {str(private).lower()}}}); return 1')
+        for _ in range(100):
+            new = [h for h in self.all() if h not in before]
+            if new:
+                break
+            time.sleep(0.2)
+        else:
+            raise RuntimeError('no new window')
+        self.handles.append(new[0])
+        self.on(len(self.handles) - 1)
+        if private:
+            wait_for(self.m, 'return !!window.gZenWorkspaces?.promiseInitialized && !!window.__betterZenFoldersController?.started')
+            time.sleep(1.5)
+            self.m.chrome(HELPERS)
+        else:
+            self.prepare()
+        time.sleep(1)
+        return len(self.handles) - 1
+
+    def js(self, i, script, *args):
+        self.on(i)
+        return self.m.chrome(script, *args)
+
+    def folder_tab(self, label='T', folder='Work', url=None):
+        """A folder Work holding one tab; returns the tab's sync id."""
+        tid = self.js(0, """const t = __w.add(arguments[0]); gZenFolders.createFolder([t], {label: arguments[1]});
+return new Promise(r => { const check = () => t.id ? r(t.id) : setTimeout(check, 100); check(); })""", label, folder)
+        wait_for(self.m, f"const t = __w.tab({json.dumps(tid)}); return !!t && SessionStore.shouldSaveTabsToGroup([t])")
+        # A tab moved into a new folder has no Pin URL choice until the mod's start-up pass
+        # records one ("ordinary tab"). Record it the same way that pass does.
+        self.js(0, "__w.pins().store.write(__w.tab(arguments[0]), false); return 1", tid)
+        return tid
+
+    def close(self):
+        profile = self.z.profile
+        try:
+            self.z.close()
+        finally:
+            shutil.rmtree(profile, ignore_errors=True)
+
+
+def verdict(ok, detail):
+    return ('PASS' if ok else 'FAIL'), detail
+
+
+def both(c, tid, windows=(0, 1)):
+    return {i: c.js(i, 'return __w.state(arguments[0])', tid) for i in windows}
+
+
+PIN = "return __w.pins().policy.pin(__w.tab(arguments[0])).then(r => JSON.stringify(r))"
+UNPIN = "return __w.pins().policy.unpin(__w.tab(arguments[0])).then(r => JSON.stringify(r))"
+
+
+def case_intent(pkg):
+    c = Case('w-intent', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        time.sleep(1)
+        start = both(c, tid)
+        pinned = c.js(0, PIN, tid); time.sleep(0.5)
+        after_pin = both(c, tid)
+        unpinned = c.js(1, UNPIN, tid); time.sleep(0.5)
+        after_unpin = both(c, tid)
+        ok = (json.loads(pinned).get('ok') and json.loads(unpinned).get('ok')
+              and after_pin[0]['intent'] is True and after_pin[1]['intent'] is True
+              and after_pin[1]['button'] and after_unpin[0]['intent'] is False and after_unpin[1]['intent'] is False
+              and not after_unpin[0]['button'] and after_pin[0]['mirrors'] == 2)
+        return verdict(ok, f'start {start}\n  Pin URL in window 1 -> {pinned}: {after_pin}\n'
+                           f'  Unpin URL in window 2 -> {unpinned}: {after_unpin}')
+    finally:
+        c.close()
+
+
+def case_newwindow(pkg):
+    """Pin URL first, then open a second window: does its copy of the tab keep the choice?"""
+    c = Case('w-newwindow', pkg)
+    try:
+        tid = c.folder_tab()
+        pinned = c.js(0, PIN, tid); time.sleep(0.5)
+        c.open()
+        time.sleep(1)
+        states = both(c, tid)
+        ok = json.loads(pinned).get('ok') and states[0]['intent'] is True and states[1]['intent'] is True \
+            and states[1]['button'] and states[0]['blocked'] is None and states[1]['blocked'] is None
+        return verdict(ok, f'Pin URL in window 1 -> {pinned}, then a second window: {states}')
+    finally:
+        c.close()
+
+
+DIVERGE = f"""const t = __w.tab(arguments[0]);
+SessionStore.setCustomTabValue(t, '{INTENT_KEY}', JSON.stringify({{schema: 1, tabId: t.id, explicit: false}})); return 1"""
+
+
+def diverged_pair(c):
+    """Window 1's copy URL-pinned, window 2's not: the state 0.3.38 leaves after a Pin URL
+    with two windows open (written directly on window 2's copy here)."""
+    tid = c.folder_tab()
+    c.open()
+    time.sleep(1)
+    c.js(0, PIN, tid); time.sleep(0.5)
+    c.js(1, DIVERGE, tid); time.sleep(0.5)
+    return tid
+
+
+def second_load(c, i):
+    mod_id = json.loads((Path(c.package) / 'theme.json').read_text())['id']
+    helper = Path(c.z.profile) / 'chrome' / 'sine-mods' / 'bzf-import-again.js'
+    helper.write_text(f'import("chrome://sine/content/{mod_id}/scripts/better-zen-folders.uc.mjs?v=again" + Date.now());\n')
+    done = c.js(i, RELOAD, 'chrome://sine/content/bzf-import-again.js')
+    c.on(i); c.m.chrome(HELPERS); wait_for(c.m, 'return __w.ready()', what='ready after second load')
+    return done
+
+
+def case_conflict(pkg):
+    """Copies that disagree (left by 0.3.38) when the mod is loaded again without a restart,
+    as Sine does after an update: the start-up pass settles them with that window's choice,
+    with no alert, and Pin URL works again."""
+    c = Case('w-conflict', pkg)
+    try:
+        tid = diverged_pair(c)
+        before = both(c, tid)
+        second_load(c, 0)
+        result = c.js(0, 'return JSON.stringify(__w.pins().result)')
+        after = both(c, tid)
+        attempt = c.js(1, UNPIN, tid); time.sleep(0.5)
+        final = both(c, tid)
+        ok = (before[0]['blocked'] == 'conflicting-intent' and json.loads(result).get('unresolved') == 0
+              and after[0]['intent'] is True and after[1]['intent'] is True and after[1]['blocked'] is None
+              and json.loads(attempt).get('ok') and final[0]['intent'] is False and final[1]['intent'] is False)
+        return verdict(ok, f'disagreeing copies: {before}\n  loaded again in window 1: start-up pass {result}; {after}\n'
+                           f'  Unpin URL in window 2 -> {attempt}: {final}')
+    finally:
+        c.close()
+
+
+def case_restart(pkg):
+    """Copies that disagree, then a restart with both windows: what each window holds after."""
+    c = Case('w-restart', pkg, {'browser.startup.page': 3})
+    try:
+        tid = diverged_pair(c)
+        before = both(c, tid)
+        profile = c.z.profile
+        c.on(0)
+        c.z.close(graceful=True); time.sleep(1)
+        c = Case('w-restart', pkg, {'browser.startup.page': 3}, profile=profile)
+        for _ in range(50):
+            if len(c.all()) >= 2:
+                break
+            time.sleep(0.2)
+        c.handles = c.all()
+        for i in range(len(c.handles)):
+            c.on(i); c.m.chrome(HELPERS)
+            wait_for(c.m, 'return __w.ready()', what=f'window {i} ready after restart')
+        time.sleep(1)
+        after = {i: c.js(i, 'return __w.state(arguments[0])', tid) for i in range(len(c.handles))}
+        results = {i: json.loads(c.js(i, 'return JSON.stringify(__w.pins().result)')) for i in range(len(c.handles))}
+        ok = len(c.handles) == 2 and all(s['intent'] is True and s['blocked'] is None for s in after.values()) \
+            and all(r.get('unresolved') == 0 for r in results.values())
+        return verdict(ok, f'before restart: {before}\n  after restart ({len(c.handles)} windows): {after}; start-up passes {results}')
+    finally:
+        c.close()
+
+
+def case_duplicate(pkg):
+    c = Case('w-duplicate', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        time.sleep(1)
+        c.js(0, PIN, tid)
+        c.js(0, f"""const t = __w.tab(arguments[0]);
+const sticky = (() => {{ const seen = new Set(); const find = (o, d) => {{ if (!o || typeof o !== 'object' || seen.has(o) || d > 4) return null; seen.add(o);
+  if (typeof o.setSticky === 'function' && typeof o.isSticky === 'function') return o;
+  for (const k of Object.keys(o)) {{ try {{ const r = find(o[k], d + 1); if (r) return r; }} catch {{}} }} return null; }};
+  return find(window.__betterZenFoldersController, 0); }})();
+sticky?.setSticky(t, true); return !!sticky""", tid)
+        time.sleep(0.5)
+        source = both(c, tid)
+        dup = c.js(0, """const t = __w.tab(arguments[0]); const d = gBrowser.duplicateTab(t);
+return new Promise(r => { const check = () => d.id && d.id !== t.id && __w.tab(d.id) ? r(d.id) : setTimeout(check, 100); check(); })""", tid)
+        time.sleep(3)
+        state = both(c, dup)
+        present = {i: s is not None for i, s in state.items()}
+        def clean(s):
+            return s is not None and s['intent'] is False and s['saved'] is None and not s['sticky'] and not s['restore']
+        ok = present[0] and present[1] and clean(state[0]) and clean(state[1])
+        return verdict(ok, f'source {source}\n  duplicate {dup}: {state}')
+    finally:
+        c.close()
+
+
+def case_folderid(pkg):
+    """A folder id only in window 2 (made with Zen's sync briefly off, as a stand-in for the copies
+    left behind when sync misses a step). Ask the mod, from window 1, whether the id is free."""
+    c = Case('w-folderid', pkg)
+    try:
+        c.folder_tab()
+        c.open()
+        time.sleep(1)
+        both_id = c.js(0, "return gBrowser.tabGroups.find(g => g.label === 'Work')?.id")
+        c.js(1, "Services.prefs.setBoolPref('zen.window-sync.enabled', false); return 1")
+        only2 = c.js(1, """const t = __w.add('U'); const f = gZenFolders.createFolder([t], {label: 'Only here'}); return f.id""")
+        time.sleep(1)
+        c.js(1, "Services.prefs.setBoolPref('zen.window-sync.enabled', true); return 1")
+        where = {i: c.js(i, 'return !!document.getElementById(arguments[0])', only2) for i in (0, 1)}
+        # The restore code's own question, asked through the controller's restore adapters.
+        ask = r"""const seen = new Set(); const find = (o, d) => { if (!o || typeof o !== 'object' || seen.has(o) || d > 5) return null; seen.add(o);
+  if (typeof o.isIdFree === 'function' && typeof o.createFolder === 'function') return o;
+  for (const k of Object.keys(o)) { try { const r = find(o[k], d + 1); if (r) return r; } catch {} } return null; };
+const a = find(window.__betterZenFoldersController, 0); return a ? {both: a.isIdFree(arguments[0]), only2: a.isIdFree(arguments[1]), fresh: a.isIdFree('bzf-never-used-id')} : 'no adapters'"""
+        free = c.js(0, ask, both_id, only2)
+        ok = where == {0: False, 1: True} and isinstance(free, dict) and free['both'] is False \
+            and free['only2'] is False and free['fresh'] is True
+        return verdict(ok, f'id in both windows {both_id}; id only in window 2 {only2} (present {where}); '
+                           f'isIdFree from window 1: {free}')
+    finally:
+        c.close()
+
+
+def case_private(pkg):
+    c = Case('w-private', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        p = c.open(private=True)
+        time.sleep(1)
+        private_has = c.js(p, 'return !!__w.tab(arguments[0])', tid)
+        c.js(0, PIN, tid); time.sleep(0.5)
+        states = both(c, tid)
+        mirrors = c.js(0, 'return __w.pins().adapters.getIntentTargets(__w.tab(arguments[0])).map(t => t.ownerDocument.defaultView === window ? "this" : (t.ownerDocument.defaultView.gZenWorkspaces?.isPrivateWindow ? "private" : "synced"))', tid)
+        ok = states[0]['intent'] is True and states[1]['intent'] is True and 'private' not in mirrors and len(mirrors) == 2
+        return verdict(ok, f'private window has the tab: {private_has}; mirrors from window 1: {mirrors}; states {states}')
+    finally:
+        c.close()
+
+
+RELOAD = r"""const before = window.__betterZenFoldersController;
+return ChromeUtils.compileScript(arguments[0]).then(s => s.executeInGlobal(window))
+  .then(() => new Promise(r => setTimeout(r, 2000)))
+  .then(() => ({replaced: window.__betterZenFoldersController !== before, started: !!window.__betterZenFoldersController?.started}))"""
+
+
+def case_reload(pkg):
+    """Load the script a second time in both windows without unloading first (Sine #790),
+    then Pin URL, then unload both."""
+    c = Case('w-reload', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        time.sleep(1)
+        reloaded = {i: second_load(c, i) for i in (0, 1)}
+        pinned = c.js(0, PIN, tid); time.sleep(0.5)
+        states = both(c, tid)
+        unload = {i: c.js(i, "window.__betterZenFoldersController?.destroy?.(); return !window.__betterZenFoldersFolderPins") for i in (0, 1)}
+        ok = json.loads(pinned).get('ok') and states[0]['intent'] is True and states[1]['intent'] is True \
+            and all(r['replaced'] and r['started'] for r in reloaded.values()) and all(unload.values())
+        return verdict(ok, f'second load {reloaded}; Pin URL -> {pinned}; states {states}; unloaded {unload}')
+    finally:
+        c.close()
+
+
+CASES = {'intent': case_intent, 'newwindow': case_newwindow, 'conflict': case_conflict, 'restart': case_restart, 'duplicate': case_duplicate,
+         'folderid': case_folderid, 'private': case_private, 'reload': case_reload}
+
+
+def main(argv):
+    pkg = BUILD
+    if '--package' in argv:
+        i = argv.index('--package'); pkg = Path(argv[i + 1]).resolve(); del argv[i:i + 2]
+    version = json.loads((pkg / 'theme.json').read_text())['version']
+    names = [a for a in argv if not a.startswith('--')] or list(CASES)
+    failures = 0
+    for name in names:
+        try:
+            status, detail = CASES[name](pkg)
+        except Exception as error:  # noqa: BLE001
+            status, detail = 'ERROR', repr(error)
+        status = status or 'INFO'
+        failures += status in ('FAIL', 'ERROR')
+        print(f'[{status}] {name} ({version}): {detail}', flush=True)
+    return 1 if failures else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

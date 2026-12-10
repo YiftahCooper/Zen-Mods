@@ -9,13 +9,14 @@ async function fixture() {
     attrs:new Set(),hasAttribute(n){return this.attrs.has(n);},closest(){return this.folder;},folder,
     linkedBrowser:{},_zenPinnedInitialState:{entry:{url:'https://example.test/A',title:'A'}},
     state:{entries:[{url:'https://example.test/A'},{url:'https://example.test/B',title:'B'}],index:2,image:'icon'}};
-  const host={document:{},closed:false,__SSi:'one',gBrowser:{
+  const host={document:{},closed:false,sessionWindowId:'one',gBrowser:{
     removeTabs(tabs,options){host.closeOptions=options;for(const t of tabs)if(!host.refuse)t.isConnected=false;},
     async explicitUnloadTabs(tabs){for(const t of tabs)t.attrs.add('pending');return true;},
-  },gZenStartup:{promiseInitialized:Promise.resolve()},gZenWorkspaces:{promiseInitialized:Promise.resolve(),allStoredTabs:[tab]},
-    Services:{prefs:{getBoolPref:()=>false}},console:{error:e=>errors.push(e)},
+  },gZenStartup:{promiseInitialized:Promise.resolve()},gZenWorkspaces:{promiseInitialized:Promise.resolve(),allStoredTabs:[tab],privateWindowOrDisabled:false},
+    Services:{prefs:{getBoolPref:(name,fallback)=>name==='zen.window-sync.enabled'?fallback:false}},console:{error:e=>errors.push(e)},
     SessionStore:{getCustomTabValue:t=>values.get(t)??'',setCustomTabValue:(t,k,v)=>values.set(t,v),
-      getTabState:t=>JSON.stringify(t.state)},
+      getTabState:t=>JSON.stringify(t.state),getWindowId:w=>w.sessionWindowId??null},
+    BrowserWindowTracker:{orderedWindows:[]},
     gZenPinnedTabManager:{resetPinnedTab(t){t.state={...t.state,entries:[{...t._zenPinnedInitialState.entry}],index:1};}},
     gZenWindowSync:{setPinnedInitialState(t,entry,image){t._zenPinnedInitialState={entry,image};}},
   };
@@ -97,8 +98,8 @@ test('default flushing uses Zen\'s public flusher getter instead of assuming a r
 });
 
 test('mirrored intent and baselines commit together; conflicting records block every command',async()=>{
-  const f=await fixture(),other={...f.tab},window2={closed:false,__SSi:'two',gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other]}};
-  f.host.Services.wm={getEnumerator:()=>[f.host,window2]};
+  const f=await fixture(),other={...f.tab},window2={closed:false,sessionWindowId:'two',gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other],privateWindowOrDisabled:false}};
+  f.host.BrowserWindowTracker.orderedWindows=[f.host,window2];
   const store=new api.FolderPinIntentStore(f.adapters);store.write(f.tab,false);
   assert.equal(store.read(other).explicit,false);assert.equal(f.adapters.getCommandBlockReason(f.tab),null);
   f.host.gZenWindowSync.setPinnedInitialState=(t,entry,image)=>{t._zenPinnedInitialState=other._zenPinnedInitialState={entry,image};};
@@ -158,9 +159,9 @@ test('unpin, Edit and Use Current Page recompute native modified state on every 
  const manager=f.host.gZenPinnedTabManager;
  manager.resetPinChangedUrl=t=>{if(t.hasAttribute('zen-pinned-changed')){t.removeAttribute('zen-pinned-changed');t.removeAttribute('had-zen-pinned-changed');}};
  manager.pinHasChangedUrl=t=>t.setAttribute('zen-pinned-changed','true');
- const win={closed:false,__SSi:'two',document:f.host.document,SessionStore:f.host.SessionStore,
-  gZenPinnedTabManager:manager,gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other]}};
- f.host.Services.wm={getEnumerator:()=>[f.host,win]};
+ const win={closed:false,sessionWindowId:'two',document:f.host.document,SessionStore:f.host.SessionStore,
+  gZenPinnedTabManager:manager,gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other],privateWindowOrDisabled:false}};
+ f.host.BrowserWindowTracker.orderedWindows=[f.host,win];
  f.host.Services.io={newURI:input=>({spec:new URL(input).href,scheme:new URL(input).protocol.slice(0,-1)})};
  f.host.gZenWindowSync.setPinnedInitialState=(t,entry,image)=>{for(const x of [t,other])x._zenPinnedInitialState={entry,image};};
  const adapters=api.createBrowserFolderPinAdapters(f.host);await adapters.ready;
@@ -200,9 +201,9 @@ test('verified intent and baseline changes notify native preview observers after
 });
 
 test('modified state uses each synchronized window history and its own native manager',async()=>{
- const local=await fixture(),remote=await fixture();remote.host.__SSi='two';
+ const local=await fixture(),remote=await fixture();remote.host.sessionWindowId='two';
  remote.host.gZenWindowSync=local.host.gZenWindowSync;
- local.host.Services.wm={getEnumerator:()=>[local.host,remote.host]};
+ local.host.BrowserWindowTracker.orderedWindows=[local.host,remote.host];
  for(const f of [local,remote]){
   f.host.document.defaultView=f.host;f.tab.attrs.add('pending');
   f.tab.setAttribute=(n,v)=>f.tab.attrs.add(n);f.tab.removeAttribute=n=>f.tab.attrs.delete(n);
@@ -319,8 +320,8 @@ test('reactivation validates synchronized root mirrors against their own documen
  for(const native of [true,false])for(const mode of ['matching','folder','mismatch']){
   const f=await fixture(),g=await fixture();f.tab.folder=null;g.tab.folder=mode==='folder'?g.folder:null;
   f.tab.pinned=native;g.tab.pinned=mode==='mismatch'?!native:native;
-  g.host.__SSi='two';g.host.gZenWindowSync=f.host.gZenWindowSync;
-  f.host.Services.wm={getEnumerator:()=>[f.host,g.host]};
+  g.host.sessionWindowId='two';g.host.gZenWindowSync=f.host.gZenWindowSync;
+  f.host.BrowserWindowTracker.orderedWindows=[f.host,g.host];
   f.host.SessionStore=g.host.SessionStore;
   const a=api.createBrowserFolderPinAdapters(f.host);await a.ready;
   const store=new api.FolderPinIntentStore(a);store.write(f.tab,!native);

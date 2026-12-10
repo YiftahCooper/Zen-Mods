@@ -4,6 +4,52 @@ Baseline: **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
+## 0.3.39: Pin URL choices in every synced window (released with Round 7)
+
+- **The bug** (pre-existing since 0.3.19, noted under 0.3.36): the mod's list of synced
+  windows (`browserSynchronizedWindows`) required `__SSi`, which Zen 1.25 windows don't
+  have, so it only ever held the current window. Proven in a disposable Zen 1.25.1b with
+  two synced windows (`tools/windows_native.py`, run on 0.3.38):
+  - **Real:** Pin URL or Unpin URL was saved on the clicked window's copy of the tab only.
+    The other window showed no pin before the name, kept treating the tab the old way,
+    and a later choice there disagreed with the first. A restart settled it: in the case
+    tested (window 1 pinned, window 2 not), both copies held window 1's choice after it.
+  - **Real, never fired:** the "conflicting choice" check compared a copy with itself.
+  - **Real, constructed:** the folder-id check before the mod rebuilds a folder searched
+    this window only, so an id used only in another synced window counted as free. (Zen
+    would then skip creating that folder there, since an item with the id exists.) The
+    test makes such an id with Zen's sync briefly off; how often it happens in normal
+    use is not known.
+  - **Not real:** the cleanup of a duplicated tab's state. The other window's copy of a
+    duplicate never carries the source's saved address, Sticky value or undo note (Zen
+    builds it from a blank tab). It only lacked the duplicate's "ordinary tab" record.
+  - **Not affected:** a new window opened after a Pin URL keeps the choice (Zen copies the
+    tab's saved values into it), and the saved address itself (Zen writes it in every
+    window).
+- **The fix**: the list now follows Zen 1.25's own `ZenWindowSync` (`#browserWindows`,
+  `#runOnAllWindows`): this window, then `BrowserWindowTracker.orderedWindows` that
+  `SessionStore.getWindowId` knows, not closed or closing (`_zenClosingWindow`), not
+  private or unsynced (`privateWindowOrDisabled`), with the same `gZenWindowSync`. So the
+  copies the mod checks are exactly the ones Zen's `setPinnedInitialState` writes. With
+  `zen.window-sync.enabled` off, this window private or unsynced, or any piece missing or
+  throwing: this window only (the 0.3.38 behaviour).
+- **Old mismatches**: copies left disagreeing by 0.3.38 would now trip the conflicting-
+  choice check, and if the mod loads again without a restart (Sine after an update), the
+  start-up pass would have counted them as unresolved and shown the "unreadable or
+  unsaved URL-pin data" alert. Instead the start-up pass settles two valid choices with
+  this window's own (the first window to run the pass wins; a restart, in the case
+  tested, kept the first window's too). Malformed
+  records, or copies that disagree while this window's has no choice, stay unresolved
+  and untouched as before.
+- **Tests**: `tests/synced-windows.test.mjs` (6, new: which windows count, every fallback,
+  Pin URL on both copies, the mismatch block, the duplicate cleanup, the folder-id
+  check), the activation test's conflict case rewritten for the new rule, and the
+  two-window fakes in `folder-pin-adapters` and `restore-ledger` moved from `__SSi` to
+  `BrowserWindowTracker` and `getWindowId`; on the 0.3.38 script 10 of these fail. Native:
+  `tools/windows_native.py`, 8 cases (intent, newwindow, conflict, restart, duplicate,
+  folderid, private, reload: loaded twice without unload in both windows, Pin URL, unload).
+- Nested undo (0.3.36) doesn't use this list and is unchanged.
+
 ## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)
 
 - **Subfolders in the Folder Preview and Sticky Marker are drawn** (owner's Round 5
@@ -42,7 +88,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   1,540; native 14 of 14.
 - No setting, preference name or stored value changes.
 
-## 0.3.37: size limits and the first-run question's name (unreleased, on branch `round5/bzf`)
+## 0.3.37: size limits and the first-run question's name (released 9 Dec 2026)
 
 - **Size limits for new edits** (owner's Round 4 answer): Folder Name Size takes 10 to
   24 px and Outline-Free Icon Size in Move to Folder 75% to 200% in the settings window;
@@ -60,9 +106,9 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - **The first-run question** (and its follow-up alert and the unavailable notice) is
   titled Pinned URLs in Folders, the setting's name. Its button reads Enable Pinned URLs
   in Folders, or Turn Off Startup Reset and Enable when Zen's startup reset is on.
-- Not in this version: the multi-window helper (`__SSi`) noted under 0.3.36.
+- Not in this version: the multi-window helper (`__SSi`) noted under 0.3.36 (fixed in 0.3.39).
 
-## 0.3.36: undo brings subfolders back (unreleased, on branch `bzf/nested-undo-v3`)
+## 0.3.36: undo brings subfolders back (released 8 Dec 2026)
 
 - **Ctrl+Shift+T brings a deleted folder back with its subfolders**, built on 0.3.35.
   Firefox records a deleted folder as one closed group with every tab of the subtree,
@@ -159,7 +205,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   tab loose. The 3bcd986 build rebuilt one of the two trees and left empty Sub and Deep
   shells in the first window (0.3.35: empty Outer shells only); since revision 4 a
   second undo of the same folder makes both steps fall back to 0.3.35's result.
-- **Left as it was (pre-existing since 0.3.19):** `browserSynchronizedWindows`
+- **Left as it was (pre-existing since 0.3.19; fixed in 0.3.39):** `browserSynchronizedWindows`
   requires `__SSi`, which Zen 1.25 windows don't have, so it only ever returns the
   current window. The saved address of a folder tab is not affected: it goes through
   Zen's `gZenWindowSync.setPinnedInitialState`, which writes it in every synced
@@ -171,7 +217,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   Fixing it means switching on multi-window code that hasn't run on Zen 1.25, which
   needs its own tests.
 
-## 0.3.35: one control per feature (unreleased, on branch `round4/bzf-main`)
+## 0.3.35: one control per feature (released 8 Dec 2026)
 
 - Built on 0.3.33 from `main`, without 0.3.34: Ctrl+Shift+T and the delete question
   behave exactly as in 0.3.33. The subfolder undo (0.3.34) is being redesigned on

@@ -53,15 +53,26 @@ test('a rejected old consent request cannot tear down a newer activation',async(
  f.activation.destroy();assert.equal(f.events.at(-1),'cleanup');
 });
 
-test('legacy migration preserves a known mirrored choice and refuses conflicts or invalid mirrors',async()=>{
+test('legacy migration preserves a known mirrored choice, settles two choices with this window\'s, refuses invalid mirrors',async()=>{
  for(const other of ['known','conflict','invalid']){
   const f=fixture(),local=f.tabs[0],mirror={...local};f.a.getIntentTargets=t=>t===local?[local,mirror]:[t];
   f.values.set(mirror,other==='invalid'?'bad':JSON.stringify({schema:1,tabId:local.id,explicit:true}));
   if(other==='conflict')f.values.set(local,JSON.stringify({schema:1,tabId:local.id,explicit:false}));
   const before=[f.values.get(local),f.values.get(mirror)],result=await f.activation.start();
   if(other==='known'){assert.equal(f.store.read(local).explicit,true);assert.equal(f.store.read(mirror).explicit,true);assert.equal(result.unresolved,0);}
+  else if(other==='conflict'){
+   // 0.3.38 saved a Pin URL choice on one window's copy only (0.3.39 round 7).
+   assert.equal(result.unresolved,0);assert.equal(result.migrated,1);
+   assert.equal(f.store.read(local).explicit,false,'this window keeps its choice');
+   assert.equal(f.store.read(mirror).explicit,false,'the other copy takes it');
+  }
   else{assert.equal(result.unresolved,1);assert.deepEqual([f.values.get(local),f.values.get(mirror)],before);}
  }
+ // No choice of its own: two other copies that disagree stay unresolved and untouched.
+ const f=fixture(),local=f.tabs[0],m1={...local},m2={...local};f.a.getIntentTargets=t=>t===local?[local,m1,m2]:[t];
+ f.values.set(m1,JSON.stringify({schema:1,tabId:local.id,explicit:true}));f.values.set(m2,JSON.stringify({schema:1,tabId:local.id,explicit:false}));
+ const before=[local,m1,m2].map(t=>f.values.get(t)),result=await f.activation.start();
+ assert.equal(result.unresolved,1);assert.deepEqual([local,m1,m2].map(t=>f.values.get(t)),before);
 });
 
 test('reactivation reconciles known root choices with native Pin and Unpin performed while disabled',async()=>{

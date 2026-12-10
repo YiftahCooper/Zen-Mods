@@ -225,7 +225,8 @@ on. To give one a home address, right-click it and choose **Pinned URL** › **P
 A small pin appears before its name (hidden in the icon-only sidebar). The same
 submenu has **Reset to Pinned URL**, **Edit Pinned URL…** and **Use Current Page as
 Pinned URL**. Choose **Unpin URL**, or click the pin, to remove it; that doesn't move,
-reload or close the tab.
+reload or close the tab. With several Zen windows open, the choice applies to the tab in
+every window Zen keeps in sync.
 
 ![The right-click menu of the Weekly plan tab, with Sticky Tab ticked and the Pinned URL submenu open: Unpin URL, Reset to Pinned URL, Edit Pinned URL… and Use Current Page as Pinned URL. In the sidebar, a small pin sits before the name Weekly plan.](screenshots/pinned-url.png)
 
@@ -350,7 +351,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.38, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
+- Version 0.3.39, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
   Version 0.3.32 was also tested with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons; the two work alone or
   together. Later versions were tested with this mod alone.

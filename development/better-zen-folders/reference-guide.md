@@ -453,9 +453,15 @@ does not re-enable automatic startup reset or undo native actions performed whil
 disabled. Explicit root Pin/Unpin choices are recognised on reactivation.
 
 This URL-pin layer supports normal synchronized windows on the verified Zen build.
-Private/unsynchronised windows show an unavailable notice and retain native pin
-behaviour. Essentials and live-provider folders remain native. Invalid or
-conflicting saved records are reported, not silently treated as ordinary tabs.
+A choice is saved on every synced window's copy of the tab (0.3.39). The synced
+windows are found as Zen 1.25's ZenWindowSync finds them: BrowserWindowTracker's
+windows that SessionStore tracks, not closing, private or unsynced; with window sync
+off or anything missing, this window only. Private/unsynchronised windows show an
+unavailable notice and retain native pin behaviour. Essentials and live-provider
+folders remain native. Invalid saved records are reported, not silently treated as
+ordinary tabs. Two valid copies that disagree (0.3.38 and earlier saved a choice on
+one window's copy only) take the choice of the first window whose start-up pass
+meets them.
 Root pin placement, folder-only membership and the independent Better Pins
 two-zone proposal are not redefined here.
 
