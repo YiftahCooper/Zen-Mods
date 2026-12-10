@@ -10,7 +10,12 @@ These cases show, in two real synced windows, what that list changes:
              Zen copies the tab's saved values into a new window).
   conflict   The two copies hold different Pin URL choices (as 0.3.38 left them after a Pin URL
              with two windows open) and the mod is loaded again without a restart, as after a
-             Sine update: the start-up pass settles them with that window's choice, no alert.
+             Sine update: the start-up pass leaves both as they are, with no alert; Use Current
+             Page waits; an explicit Unpin URL settles both copies (review fix).
+  later      A later Pin URL made in window 2 only survives start-up passes in both orders
+             (window 1 first, window 2 first); an explicit Pin URL then settles both.
+  syncoff    Window sync off, Pin URL on another page, sync back on: both copies hold the same
+             saved address and choice, nothing blocked (Zen's setter ignores the pref).
   restart    The same disagreeing copies, then a restart with both windows: both agree after.
   duplicate  Duplicate a folder tab whose source is URL-pinned and Sticky: does the duplicate's
              copy in the other window keep the source's saved address, Sticky or undo note?
@@ -59,6 +64,7 @@ window.__w = {
       saved: t._zenPinnedInitialState?.entry?.url ?? null,
       button: !!t.querySelector('.better-zen-folders-url-pin'),
       blocked: p?.policy ? p.policy.blocked(t) : 'no-policy',
+      pinBlocked: p?.policy ? p.policy.blocked(t, {resolving: true}) : 'no-policy',
       mirrors: p?.adapters?.getIntentTargets(t).length ?? null};
   },
 };
@@ -195,7 +201,7 @@ def case_newwindow(pkg):
 
 
 DIVERGE = f"""const t = __w.tab(arguments[0]);
-SessionStore.setCustomTabValue(t, '{INTENT_KEY}', JSON.stringify({{schema: 1, tabId: t.id, explicit: false}})); return 1"""
+SessionStore.setCustomTabValue(t, '{INTENT_KEY}', JSON.stringify({{schema: 1, tabId: t.id, explicit: arguments[1] ?? false}})); return 1"""
 
 
 def diverged_pair(c):
@@ -220,22 +226,83 @@ def second_load(c, i):
 
 def case_conflict(pkg):
     """Copies that disagree (left by 0.3.38) when the mod is loaded again without a restart,
-    as Sine does after an update: the start-up pass settles them with that window's choice,
-    with no alert, and Pin URL works again."""
+    as Sine does after an update: the start-up pass leaves both copies as they are (no alert,
+    counted as conflicting); Use Current Page waits, and an explicit Unpin URL settles both."""
     c = Case('w-conflict', pkg)
     try:
         tid = diverged_pair(c)
         before = both(c, tid)
         second_load(c, 0)
-        result = c.js(0, 'return JSON.stringify(__w.pins().result)')
+        result = json.loads(c.js(0, 'return JSON.stringify(__w.pins().result)'))
         after = both(c, tid)
+        update = c.js(0, "return __w.pins().policy.update(__w.tab(arguments[0])).then(r => JSON.stringify(r))", tid)
         attempt = c.js(1, UNPIN, tid); time.sleep(0.5)
         final = both(c, tid)
-        ok = (before[0]['blocked'] == 'conflicting-intent' and json.loads(result).get('unresolved') == 0
-              and after[0]['intent'] is True and after[1]['intent'] is True and after[1]['blocked'] is None
-              and json.loads(attempt).get('ok') and final[0]['intent'] is False and final[1]['intent'] is False)
+        ok = (before[0]['blocked'] == 'conflicting-intent' and result.get('unresolved') == 0
+              and result.get('conflicting') == 1
+              and after[0]['intent'] is True and after[1]['intent'] is False
+              and after[0]['pinBlocked'] is None and after[1]['pinBlocked'] is None
+              and json.loads(update).get('reason') == 'conflicting-intent'
+              and json.loads(attempt).get('ok') and final[0]['intent'] is False and final[1]['intent'] is False
+              and final[0]['blocked'] is None and final[1]['blocked'] is None)
         return verdict(ok, f'disagreeing copies: {before}\n  loaded again in window 1: start-up pass {result}; {after}\n'
-                           f'  Unpin URL in window 2 -> {attempt}: {final}')
+                           f'  Use Current Page in window 1 -> {update}; Unpin URL in window 2 -> {attempt}: {final}')
+    finally:
+        c.close()
+
+
+def case_later(pkg):
+    """Codex's case: window 1's copy ordinary, then Pin URL made in window 2 only (as 0.3.38
+    saved it). The mod loads again in window 1 first, then window 2, then in the other order:
+    window 2's later choice survives every start-up pass. Then an explicit Pin URL in window 1
+    settles both copies."""
+    c = Case('w-later', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        time.sleep(1)
+        c.js(1, DIVERGE, tid, True); time.sleep(0.5)
+        before = both(c, tid)
+        passes = []
+        for order in ((0, 1), (1, 0)):
+            for i in order:
+                second_load(c, i)
+                passes.append((i + 1, json.loads(c.js(i, 'return JSON.stringify(__w.pins().result)'))))
+            passes.append(('states', {i: s['intent'] for i, s in both(c, tid).items()}))
+        kept = all(p[1] == {0: False, 1: True} for p in passes if p[0] == 'states')
+        settle = c.js(0, PIN, tid); time.sleep(0.5)
+        final = both(c, tid)
+        ok = (kept and all(p[1].get('unresolved') == 0 for p in passes if p[0] != 'states')
+              and json.loads(settle).get('ok') and final[0]['intent'] is True and final[1]['intent'] is True
+              and final[0]['blocked'] is None and final[1]['blocked'] is None)
+        return verdict(ok, f'start {before}\n  start-up passes (window, result) and states: {passes}\n'
+                           f'  Pin URL in window 1 -> {settle}: {final}')
+    finally:
+        c.close()
+
+
+def case_syncoff(pkg):
+    """Window sync off with two copies already open, a different page and Pin URL in window 1,
+    sync back on: Zen's setter writes the saved address in both windows whatever the pref
+    says, so the Pin URL record must reach both as well. No blocked command, no mismatch."""
+    c = Case('w-syncoff', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        time.sleep(1)
+        c.js(0, "Services.prefs.setBoolPref('zen.window-sync.enabled', false); return 1")
+        c.js(0, """const t = __w.tab(arguments[0]), url = 'data:text/html,<title>T2</title>moved';
+t.linkedBrowser.fixupAndLoadURIString(url, {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()});
+return new Promise(r => { const check = () => t.linkedBrowser.currentURI?.spec === url ? r(1) : setTimeout(check, 100); check(); })""", tid)
+        pinned = c.js(0, PIN, tid); time.sleep(0.5)
+        off = both(c, tid)
+        c.js(0, "Services.prefs.setBoolPref('zen.window-sync.enabled', true); return 1")
+        time.sleep(0.5)
+        on = both(c, tid)
+        ok = (json.loads(pinned).get('ok') and on[0]['intent'] is True and on[1]['intent'] is True
+              and on[0]['saved'] == on[1]['saved'] and 'moved' in (on[0]['saved'] or '')
+              and on[0]['blocked'] is None and on[1]['blocked'] is None)
+        return verdict(ok, f'Pin URL with sync off -> {pinned}: {off}\n  sync back on: {on}')
     finally:
         c.close()
 
@@ -366,7 +433,7 @@ def case_reload(pkg):
         c.close()
 
 
-CASES = {'intent': case_intent, 'newwindow': case_newwindow, 'conflict': case_conflict, 'restart': case_restart, 'duplicate': case_duplicate,
+CASES = {'intent': case_intent, 'newwindow': case_newwindow, 'conflict': case_conflict, 'later': case_later, 'syncoff': case_syncoff, 'restart': case_restart, 'duplicate': case_duplicate,
          'folderid': case_folderid, 'private': case_private, 'reload': case_reload}
 
 

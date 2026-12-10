@@ -2,9 +2,12 @@
 // Until 0.3.38 the list required __SSi, which Zen 1.25 windows don't have, so it only
 // ever held this window. It now follows Zen 1.25's own ZenWindowSync: windows from
 // BrowserWindowTracker.orderedWindows that SessionStore tracks (getWindowId), not
-// closed or closing, not private or unsynced, sharing this window's sync owner; and
-// this window only when window sync is off or anything is missing or unexpected.
-// Native proof: tools/windows_native.py.
+// closed or closing, not private or unsynced, sharing this window's sync owner. This
+// window must pass the same checks before any peer is admitted. Zen's
+// setPinnedInitialState writes every such window whatever zen.window-sync.enabled says,
+// so the pref plays no part, and the saved address is written only when the mod's
+// copies are exactly the ones Zen would write (review fixes). Native proof:
+// tools/windows_native.py.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as api from '../scripts/better-zen-folders.uc.mjs';
@@ -54,20 +57,72 @@ test('windows Zen does not write are left out, as in ZenWindowSync', () => {
   }
 });
 
-test('this window alone when it is private, unsynced, sync is off, or Zen\'s pieces are missing or throw', () => {
+// Each way this window, or Zen's pieces, can fail, with a healthy peer present.
+const ORIGIN_FAILURES = {
+  'this window private or unsynced': w => { w.host.gZenWorkspaces.privateWindowOrDisabled = true; },
+  'this window has no workspaces state': w => { delete w.host.gZenWorkspaces.privateWindowOrDisabled; },
+  'this window closed': w => { w.host.closed = true; },
+  'this window closing': w => { w.host._zenClosingWindow = true; },
+  'this window has no SessionStore id': w => { w.host.sessionWindowId = null; },
+  'no sync owner': w => { w.host.gZenWindowSync = null; },
+  'no getWindowId': w => { delete w.host.SessionStore.getWindowId; },
+  'no tracker': w => { delete w.host.BrowserWindowTracker; w.host.ChromeUtils = {importESModule: () => { throw new Error('gone'); }}; },
+  'tracker throws': w => { Object.defineProperty(w.host.BrowserWindowTracker, 'orderedWindows', {get() { throw new Error('gone'); }}); },
+  'getWindowId throws': w => { w.host.SessionStore.getWindowId = () => { throw new Error('gone'); }; },
+};
+
+test('this window alone when it fails a check or Zen\'s pieces are missing or throw, even with a healthy peer', () => {
+  for (const [label, change] of Object.entries(ORIGIN_FAILURES)) {
+    const w = world();
+    change(w);
+    assert.deepEqual(names(w.host, w.here.tab), ['here'], label);
+  }
+});
+
+test('the sync pref plays no part, as in Zen\'s own setter: off, missing or throwing, the peer is still a copy', () => {
   const cases = {
-    'this window private or unsynced': w => { w.host.gZenWorkspaces.privateWindowOrDisabled = true; },
-    'window sync turned off': null,
-    'no sync owner': w => { w.host.gZenWindowSync = null; },
-    'no getWindowId': w => { delete w.host.SessionStore.getWindowId; },
-    'no tracker': w => { delete w.host.BrowserWindowTracker; w.host.ChromeUtils = {importESModule: () => { throw new Error('gone'); }}; },
-    'tracker throws': w => { Object.defineProperty(w.host.BrowserWindowTracker, 'orderedWindows', {get() { throw new Error('gone'); }}); },
-    'getWindowId throws': w => { w.host.SessionStore.getWindowId = () => { throw new Error('gone'); }; },
+    off: w => { w.host.Services.prefs.getBoolPref = () => false; },
+    'no pref reader': w => { delete w.host.Services; },
+    'pref read throws': w => { w.host.Services.prefs.getBoolPref = () => { throw new Error('gone'); }; },
   };
   for (const [label, change] of Object.entries(cases)) {
-    const w = world(change ? {} : {prefs: {'zen.window-sync.enabled': false}});
-    change?.(w);
-    assert.deepEqual(names(w.host, w.here.tab), ['here'], label);
+    const w = world();
+    change(w);
+    assert.deepEqual(names(w.host, w.here.tab), ['here', 'other'], label);
+  }
+});
+
+const BASELINE = {entry: {url: 'https://example.test/new', title: 'New'}, image: null};
+function setterCalls(w) {
+  const calls = [];
+  w.owner.setPinnedInitialState = (tab, entry, image) => {
+    calls.push(tab.name);
+    for (const t of [w.here.tab, w.other.tab]) t._zenPinnedInitialState = {entry, image};
+  };
+  return calls;
+}
+
+test('the saved address is written through Zen when the copies are exactly the ones Zen writes', () => {
+  const w = world(), calls = setterCalls(w);
+  api.createBrowserFolderPinAdapters(w.host).setSavedBaseline(w.here.tab, BASELINE);
+  assert.deepEqual(calls, ['here']);
+  assert.equal(w.other.tab._zenPinnedInitialState.entry.url, 'https://example.test/new');
+});
+
+test('the saved-address write is declined before Zen\'s setter when the copies can\'t be verified', () => {
+  const cases = {
+    ...ORIGIN_FAILURES,
+    'a window Zen writes is not checkable (no workspaces state yet)': w => { delete w.other.win.gZenWorkspaces.privateWindowOrDisabled; },
+    'a window Zen writes has another sync owner': w => { w.other.win.gZenWindowSync = {}; },
+  };
+  for (const [label, change] of Object.entries(cases)) {
+    const w = world(), calls = setterCalls(w);
+    change(w);
+    const a = api.createBrowserFolderPinAdapters(w.host);
+    assert.throws(() => a.setSavedBaseline(w.here.tab, BASELINE), /could not be verified/, label);
+    assert.deepEqual(calls, [], label);
+    assert.equal(w.other.tab._zenPinnedInitialState, undefined, label);
+    assert.equal(w.here.tab._zenPinnedInitialState, undefined, label);
   }
 });
 

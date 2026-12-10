@@ -15,7 +15,7 @@ function fixture(){
 }
 test('first activation explains legacy conversion before writes and leaves root/provider/known choices alone',async()=>{
  const f=fixture();f.a.requestConsent=async()=>{assert.equal(f.store.read(f.tabs[0]).status,'missing');f.events.push('consent');return true;};
- assert.deepEqual(await f.activation.start(),{ok:true,migrated:1,unresolved:0});
+ assert.deepEqual(await f.activation.start(),{ok:true,migrated:1,unresolved:0,conflicting:0});
  assert.deepEqual(f.events,['consent','accepted','install']);assert.equal(f.store.read(f.tabs[0]).explicit,false);
  assert.equal(f.store.read(f.tabs[1]).explicit,true);assert.equal(f.store.read(f.tabs[2]).status,'missing');assert.equal(f.store.read(f.tabs[3]).status,'missing');
  f.activation.destroy();assert.equal(f.events.at(-1),'cleanup');
@@ -34,8 +34,8 @@ test('teardown while consent is pending prevents late preference or session chan
 });
 test('partial migration is reported and retry only touches missing records, not invalid or established intent',async()=>{
  const f=fixture();f.a.hasConsent=()=>true;f.values.set(f.tabs[0],'invalid');
- assert.deepEqual(await f.activation.start(),{ok:true,migrated:0,unresolved:1});assert.equal(f.values.get(f.tabs[0]),'invalid');
- f.activation.destroy();f.values.delete(f.tabs[0]);assert.deepEqual(await f.activation.start(),{ok:true,migrated:1,unresolved:0});
+ assert.deepEqual(await f.activation.start(),{ok:true,migrated:0,unresolved:1,conflicting:0});assert.equal(f.values.get(f.tabs[0]),'invalid');
+ f.activation.destroy();f.values.delete(f.tabs[0]);assert.deepEqual(await f.activation.start(),{ok:true,migrated:1,unresolved:0,conflicting:0});
  assert.equal(f.store.read(f.tabs[1]).explicit,true);
 });
 
@@ -53,7 +53,7 @@ test('a rejected old consent request cannot tear down a newer activation',async(
  f.activation.destroy();assert.equal(f.events.at(-1),'cleanup');
 });
 
-test('legacy migration preserves a known mirrored choice, settles two choices with this window\'s, refuses invalid mirrors',async()=>{
+test('legacy migration preserves a known mirrored choice and never overwrites disagreeing or invalid mirrors',async()=>{
  for(const other of ['known','conflict','invalid']){
   const f=fixture(),local=f.tabs[0],mirror={...local};f.a.getIntentTargets=t=>t===local?[local,mirror]:[t];
   f.values.set(mirror,other==='invalid'?'bad':JSON.stringify({schema:1,tabId:local.id,explicit:true}));
@@ -61,18 +61,21 @@ test('legacy migration preserves a known mirrored choice, settles two choices wi
   const before=[f.values.get(local),f.values.get(mirror)],result=await f.activation.start();
   if(other==='known'){assert.equal(f.store.read(local).explicit,true);assert.equal(f.store.read(mirror).explicit,true);assert.equal(result.unresolved,0);}
   else if(other==='conflict'){
-   // 0.3.38 saved a Pin URL choice on one window's copy only (0.3.39 round 7).
-   assert.equal(result.unresolved,0);assert.equal(result.migrated,1);
-   assert.equal(f.store.read(local).explicit,false,'this window keeps its choice');
-   assert.equal(f.store.read(mirror).explicit,false,'the other copy takes it');
+   // Round 7 review: a record carries no time, so start-up never picks a winner.
+   // Counted apart from malformed data, which is what the alert is for.
+   assert.deepEqual([result.unresolved,result.conflicting,result.migrated],[0,1,0]);
+   assert.deepEqual([f.values.get(local),f.values.get(mirror)],before);
   }
-  else{assert.equal(result.unresolved,1);assert.deepEqual([f.values.get(local),f.values.get(mirror)],before);}
+  else{assert.deepEqual([result.unresolved,result.conflicting],[1,0]);assert.deepEqual([f.values.get(local),f.values.get(mirror)],before);}
  }
- // No choice of its own: two other copies that disagree stay unresolved and untouched.
- const f=fixture(),local=f.tabs[0],m1={...local},m2={...local};f.a.getIntentTargets=t=>t===local?[local,m1,m2]:[t];
- f.values.set(m1,JSON.stringify({schema:1,tabId:local.id,explicit:true}));f.values.set(m2,JSON.stringify({schema:1,tabId:local.id,explicit:false}));
- const before=[local,m1,m2].map(t=>f.values.get(t)),result=await f.activation.start();
- assert.equal(result.unresolved,1);assert.deepEqual([local,m1,m2].map(t=>f.values.get(t)),before);
+});
+
+test('a missing record is filled from a mirror only when every copy sits in a regular folder',async()=>{
+ const f=fixture(),local=f.tabs[0],mirror={...local,scope:'root'};f.a.getIntentTargets=t=>t===local?[local,mirror]:[t];
+ f.a.classifyIntentTarget=t=>t.scope;
+ f.values.set(mirror,JSON.stringify({schema:1,tabId:local.id,explicit:true}));
+ const result=await f.activation.start();
+ assert.equal(result.unresolved,1);assert.equal(f.store.read(local).status,'missing');
 });
 
 test('reactivation reconciles known root choices with native Pin and Unpin performed while disabled',async()=>{

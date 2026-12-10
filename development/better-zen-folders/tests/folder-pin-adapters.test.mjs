@@ -97,7 +97,7 @@ test('default flushing uses Zen\'s public flusher getter instead of assuming a r
   await a.setCurrentAsBaseline(f.tab);assert.equal(calls,1);
 });
 
-test('mirrored intent and baselines commit together; conflicting records block every command',async()=>{
+test('mirrored intent and baselines commit together; disagreeing copies block other commands until Pin URL or Unpin URL settles them',async()=>{
   const f=await fixture(),other={...f.tab},window2={closed:false,sessionWindowId:'two',gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other],privateWindowOrDisabled:false}};
   f.host.BrowserWindowTracker.orderedWindows=[f.host,window2];
   const store=new api.FolderPinIntentStore(f.adapters);store.write(f.tab,false);
@@ -106,8 +106,15 @@ test('mirrored intent and baselines commit together; conflicting records block e
   const policy=new api.FolderPinPolicy(f.adapters,store);policy.start();
   assert.deepEqual(await policy.pin(f.tab),{ok:true});assert.equal(store.read(other).explicit,true);
   assert.equal(other._zenPinnedInitialState.entry.url,'https://example.test/B');
-  f.host.SessionStore.setCustomTabValue(other,api.FOLDER_PIN_INTENT_KEY,'');
-  assert.deepEqual(await policy.unpin(f.tab),{ok:false,reason:'conflicting-intent'});
+  // Round 7 review: a valid disagreement blocks Use Current Page, but an explicit
+  // Unpin URL settles every copy; a malformed copy keeps blocking even Unpin URL.
+  f.host.SessionStore.setCustomTabValue(other,api.FOLDER_PIN_INTENT_KEY,JSON.stringify({schema:1,tabId:other.id,explicit:false}));
+  assert.deepEqual(await policy.update(f.tab),{ok:false,reason:'conflicting-intent'});
+  assert.deepEqual(await policy.unpin(f.tab),{ok:true});
+  assert.equal(store.read(f.tab).explicit,false);assert.equal(store.read(other).explicit,false);
+  f.host.SessionStore.setCustomTabValue(other,api.FOLDER_PIN_INTENT_KEY,'bad');
+  assert.deepEqual(await policy.pin(f.tab),{ok:false,reason:'conflicting-intent'});
+  assert.equal(f.host.SessionStore.getCustomTabValue(other),'bad');
 });
 
 test('shared-window transactions serialize by stable identity without locking unrelated private windows',async()=>{

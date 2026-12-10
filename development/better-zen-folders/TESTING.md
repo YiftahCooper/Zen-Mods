@@ -100,7 +100,9 @@ already using.
 - `tools/windows_native.py [--package DIR] [case ...]` (0.3.39): two synced windows, headless,
   no screen needed. `intent` (Pin URL in one window, Unpin URL in the other: both copies
   and both windows' pins follow), `newwindow`, `conflict` (copies left disagreeing by 0.3.38,
-  then the script loaded again: settled, no alert), `restart`, `duplicate`, `folderid` (an
+  then the script loaded again: left as they are, no alert; Use Current Page waits; Unpin
+  URL settles both), `later` (a later Pin URL in window 2 survives start-up passes in both
+  orders), `syncoff` (sync off, Pin URL, sync on: no mismatch), `restart`, `duplicate`, `folderid` (an
   id used only in the other window is not free), `private` (a private window is never a
   copy), `reload` (loaded twice without unload in both windows, Pin URL, unload). Prints
   PASS or FAIL per case; `--package` runs another build (for example 0.3.38 from git).

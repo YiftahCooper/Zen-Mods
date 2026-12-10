@@ -30,24 +30,38 @@ testing. Publication, source checks, native checks and user acceptance are disti
   `#runOnAllWindows`): this window, then `BrowserWindowTracker.orderedWindows` that
   `SessionStore.getWindowId` knows, not closed or closing (`_zenClosingWindow`), not
   private or unsynced (`privateWindowOrDisabled`), with the same `gZenWindowSync`. So the
-  copies the mod checks are exactly the ones Zen's `setPinnedInitialState` writes. With
-  `zen.window-sync.enabled` off, this window private or unsynced, or any piece missing or
-  throwing: this window only (the 0.3.38 behaviour).
-- **Old mismatches**: copies left disagreeing by 0.3.38 would now trip the conflicting-
-  choice check, and if the mod loads again without a restart (Sine after an update), the
-  start-up pass would have counted them as unresolved and shown the "unreadable or
-  unsaved URL-pin data" alert. Instead the start-up pass settles two valid choices with
-  this window's own (the first window to run the pass wins; a restart, in the case
-  tested, kept the first window's too). Malformed
-  records, or copies that disagree while this window's has no choice, stay unresolved
-  and untouched as before.
-- **Tests**: `tests/synced-windows.test.mjs` (6, new: which windows count, every fallback,
+  copies the mod checks are exactly the ones Zen's `setPinnedInitialState` writes. This
+  window passes the same checks before any other window is admitted. The pref
+  `zen.window-sync.enabled` plays no part: Zen's setter writes every synced window's copy
+  even with sync off, so the mod's Pin URL record follows the same copies. If this window
+  fails a check, or any piece is missing or throws: this window only, and the saved
+  address is not written (the command is declined before Zen's setter runs), so the
+  saved address, the Pin URL record and a rollback always cover the same tabs. The same
+  decline happens when a window Zen would write can't be checked (for example one with no
+  workspace state yet).
+- **Old mismatches**: copies left disagreeing by 0.3.38 now trip the conflicting-choice
+  check. The start-up pass never overwrites them: a record holds no time, so no window
+  can tell which choice is newer (the first review build let the first window win, which
+  erased a later Pin URL made in the other window). They are counted apart from malformed
+  records and raise no alert. On that tab only, Edit Pinned URL, Use Current Page and
+  Reset wait; an explicit Pin URL or Unpin URL (menu or the pin before the name) writes
+  the user's choice to every copy, provided each copy sits in a regular folder and holds
+  a readable record. A malformed record keeps the old treatment (alert, commands
+  blocked). A missing record is filled from another copy only when every copy sits in a
+  regular folder. A restart also settles them (window 1's choice, in the case tested).
+- **Tests**: `tests/synced-windows.test.mjs` (9, new: which windows count, every fallback,
+  the sync pref ignored, the declined saved-address write,
   Pin URL on both copies, the mismatch block, the duplicate cleanup, the folder-id
   check), the activation test's conflict case rewritten for the new rule, and the
   two-window fakes in `folder-pin-adapters` and `restore-ledger` moved from `__SSi` to
   `BrowserWindowTracker` and `getWindowId`; on the 0.3.38 script 10 of these fail. Native:
-  `tools/windows_native.py`, 8 cases (intent, newwindow, conflict, restart, duplicate,
-  folderid, private, reload: loaded twice without unload in both windows, Pin URL, unload).
+  `tools/windows_native.py`, 10 cases (intent, newwindow, conflict, later, syncoff,
+  restart, duplicate, folderid, private, reload: loaded twice without unload in both
+  windows, Pin URL, unload).
+- **Review fixes** (Codex review of 9972944): the start-up settling above was dropped
+  (blocker), the saved-address write declined unless the copies are verified, and this
+  window checked before any peer. New and changed tests: 8 fail on 9972944; native
+  `conflict`, `later` and `syncoff` fail on 9972944 too.
 - Nested undo (0.3.36) doesn't use this list and is unchanged.
 
 ## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)
