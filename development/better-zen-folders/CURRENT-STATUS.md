@@ -55,13 +55,35 @@ testing. Publication, source checks, native checks and user acceptance are disti
   check), the activation test's conflict case rewritten for the new rule, and the
   two-window fakes in `folder-pin-adapters` and `restore-ledger` moved from `__SSi` to
   `BrowserWindowTracker` and `getWindowId`; on the 0.3.38 script 10 of these fail. Native:
-  `tools/windows_native.py`, 10 cases (intent, newwindow, conflict, later, syncoff,
+  `tools/windows_native.py`, 13 cases (intent, newwindow, conflict, later, syncoff,
   restart, duplicate, folderid, private, reload: loaded twice without unload in both
-  windows, Pin URL, unload).
+  windows, Pin URL, unload; closing, unlisted, rollback from the re-check).
 - **Review fixes** (Codex review of 9972944): the start-up settling above was dropped
   (blocker), the saved-address write declined unless the copies are verified, and this
   window checked before any peer. New and changed tests: 8 fail on 9972944; native
   `conflict`, `later` and `syncoff` fail on 9972944 too.
+- **Re-check fixes** (Codex re-check of 6526b4b), one rule for which tabs a URL-pin command
+  writes: one function (`urlPinTargets`) finds a tab's copies the way Zen's
+  `setPinnedInitialState` does (the element with the tab's id in each synced window's
+  document, `getItemFromWindow`), so a copy missing from a window's workspace list is no
+  longer skipped by the mod while Zen writes it. Every URL-pin command (Pin URL, Unpin
+  URL also delayed, the already-pinned Pin URL, Edit, Use Current Page, Reset) runs only
+  while that list verifies, and the saved address, the record and rollbacks use it;
+  otherwise it refuses with `windows-unverified` and writes nothing. Close, Unload and the
+  close command skip the target check and the conflict (a conflict no longer blocks them;
+  an uncertain mark or a missing record still does, as designed earlier). In a real Zen
+  the close command (Ctrl+W) on a folder tab is taken first by the folder-close handler
+  that records undo, so it never reached the URL-pin check in any build; the Close and
+  Unload shortcut wrappers did, and no longer refuse a conflict. An explicit
+  Pin URL or Unpin URL on a tab marked uncertain after a failed rollback writes every
+  copy and clears the mark, without a restart. New and changed tests: 8 fail on 6526b4b;
+  native `closing`, `unlisted` and `rollback` too.
+- **Old, not fixed**: a folder made while two windows are open is marked uncertain by the
+  other window's copy of the mod ("Moved explicit pin has no saved baseline": it sees the
+  moved tab as a natively pinned root tab, so an explicit pin, with no saved address).
+  Seen on 0.3.38 too. Until a restart, the Close and Unload shortcuts on that tab refuse
+  (uncertain-state), as do Edit, Use Current Page and Reset; since the re-check fix, a Pin
+  URL or Unpin URL on it clears the mark. Not changed in round 7 (a different mechanism).
 - Nested undo (0.3.36) doesn't use this list and is unchanged.
 
 ## 0.3.38: two settings drawn as pictures (released 9 Dec 2026)

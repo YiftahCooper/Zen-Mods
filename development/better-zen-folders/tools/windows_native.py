@@ -25,6 +25,13 @@ These cases show, in two real synced windows, what that list changes:
              in a synced window leaves it alone.
   reload     The mod loaded a second time in both windows (Sine #790), then unloaded: the
              list and Pin URL still work after the second load.
+  closing    Copies that disagree on Pin URL don't block the Unload shortcut (with a healthy
+             tab in the batch), the close command or the Close shortcut (re-check fix).
+  unlisted   Window 2's copy is in its document (Zen's setter reaches it) but missing from
+             its workspace list: Pin URL refuses and writes nothing, then works once listed.
+  rollback   Injected failures (window 2's record write and the address rollback) leave the
+             tab marked uncertain; after the mod reloads, an explicit Pin URL settles both
+             copies and clears the mark, no restart.
 
 Each case prints PASS or FAIL for the build under test (this checkout's better-zen-folders/,
 or --package <folder>), and the facts it measured. Headless: no screen needed.
@@ -52,7 +59,7 @@ HELPERS = r"""
 window.__w = {
   pins() { return window.__betterZenFoldersFolderPins; },
   ready() { const p = __w.pins(); return !!(p && p.result && p.policy && p.store); },
-  tab(id) { return gZenWorkspaces.allStoredTabs.find(t => t.id === id) ?? null; },
+  tab(id) { return gZenWorkspaces.allStoredTabs.find(t => t.id === id) ?? document.getElementById(id); },
   byLabel(l) { return [...gBrowser.tabs].find(t => t.label === l) ?? null; },
   add(label) { return gBrowser.addTrustedTab('data:text/html,<title>' + label + '</title>' + label, {skipAnimation: true}); },
   state(id) {
@@ -433,8 +440,120 @@ def case_reload(pkg):
         c.close()
 
 
+def case_closing(pkg):
+    """Codex re-check finding 3: a URL-pin conflict must not block Close, Unload or the close
+    command (they change no URL-pin state); Use Current Page still waits."""
+    c = Case('w-closing', pkg)
+    try:
+        # Folders made before window 2 opens: one made with two windows open is marked
+        # uncertain by window 2's copy of the mod (old behaviour, 0.3.38 too).
+        tid = c.folder_tab()
+        healthy = c.folder_tab(label='U', folder='Other')
+        made = c.folder_tab(label='M', folder='Made')
+        c.open()
+        time.sleep(1)
+        c.js(0, PIN, tid); time.sleep(0.5)
+        c.js(1, DIVERGE, tid); time.sleep(0.5)
+        c.js(1, DIVERGE, made, True)  # a second conflicting tab, for the close command
+        # What the mod reports for a Close/Unload it handled (a refusal shows a message).
+        c.js(0, """window.__closeResults = [];
+const h = __w.pins().hooks, report = h.onResult;
+h.onResult = r => { __closeResults.push(r); return report(r); };
+gBrowser.selectedTab = __w.add('S'); return 1""")
+        time.sleep(0.5)
+        before = both(c, tid)
+        update = c.js(0, "return __w.pins().policy.update(__w.tab(arguments[0])).then(r => JSON.stringify(r))", tid)
+        event = "({preventDefault() {}, stopImmediatePropagation() {}, getModifierState: () => false})"
+        unload = c.js(0, f"""const ts = [__w.tab(arguments[0]), __w.tab(arguments[1])];
+return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({event}, ts, {{alwaysUnload: true}}))
+  .then(r => JSON.stringify({{r, pending: ts.map(t => t.hasAttribute('pending'))}}))""", tid, healthy)
+        # Ctrl+W reaches cmd_close as a XUL command event (doCommand() skips DOM listeners).
+        command = c.js(0, """const t = __w.tab(arguments[0]); gBrowser.selectedTab = t; __closeResults.length = 0;
+const e = document.createEvent('XULCommandEvent');
+e.initCommandEvent('command', true, true, window, 0, false, false, false, false, 0, null, 0);
+document.getElementById('cmd_close').dispatchEvent(e);
+return new Promise(r => setTimeout(() => r(JSON.stringify({handled: e.defaultPrevented, results: __closeResults,
+  closed: !t.isConnected || t.closing})), 1500))""", made)
+        c.js(0, "gBrowser.selectedTab = __w.add('S2'); return 1")
+        shortcut = c.js(0, f"""const t = __w.tab(arguments[0]);
+return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({event}, t, {{}}))
+  .then(r => new Promise(done => setTimeout(() => done(JSON.stringify({{r, closed: !t.isConnected || t.closing}})), 1000)))""", tid)
+        u, cm, sh = json.loads(unload), json.loads(command), json.loads(shortcut)
+        ok = (before[0]['blocked'] == 'conflicting-intent' and json.loads(update).get('reason') == 'conflicting-intent'
+              and (u.get('r') or {}).get('ok') and u.get('pending') == [True, True]
+              # The folder-close handler (undo record) takes cmd_close for a folder tab before
+              # the URL-pin hooks, in every build so far: handled, closed, no refusal reported.
+              and cm.get('handled') and cm.get('closed') and all(r.get('ok') for r in cm['results'])
+              and (sh.get('r') or {}).get('ok') and sh.get('closed'))
+        return verdict(ok, f'disagreeing copies: blocked {before[0]["blocked"]}; Use Current Page -> {update}\n'
+                           f'  Unload shortcut on it and a healthy tab -> {unload}\n'
+                           f'  close command on a second disagreeing tab -> {command}\n  Close shortcut -> {shortcut}')
+    finally:
+        c.close()
+
+
+def case_unlisted(pkg):
+    """Codex re-check finding 1: Zen's setter writes the copy it finds by id in each window's
+    document, even one missing from that window's workspace list. Such a copy can't be
+    checked, so Pin URL refuses and writes nothing in either window; once listed, it works."""
+    c = Case('w-unlisted', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        time.sleep(1)
+        start = both(c, tid)
+        hide = "gZenWorkspaces._allStoredTabs = gZenWorkspaces.allStoredTabs.filter(t => t.id !== arguments[0]); return 1"
+        c.js(1, hide, tid)
+        pinned = c.js(0, PIN, tid); time.sleep(0.5)
+        hidden = both(c, tid)
+        c.js(1, "gZenWorkspaces._allStoredTabs = null; return gZenWorkspaces.allStoredTabs.some(t => t.id === arguments[0])", tid)
+        again = c.js(0, PIN, tid); time.sleep(0.5)
+        final = both(c, tid)
+        ok = (json.loads(pinned).get('reason') == 'windows-unverified'
+              and hidden[0]['intent'] is False and hidden[1]['intent'] is False
+              and hidden[0]['saved'] == start[0]['saved'] and hidden[1]['saved'] == start[1]['saved']
+              and json.loads(again).get('ok') and final[0]['intent'] is True and final[1]['intent'] is True
+              and final[0]['saved'] == final[1]['saved'] and final[0]['blocked'] is None and final[1]['blocked'] is None)
+        return verdict(ok, f'start {start}\n  window 2\'s copy hidden from its workspace list; Pin URL in window 1 -> {pinned}: {hidden}\n'
+                           f'  listed again; Pin URL -> {again}: {final}')
+    finally:
+        c.close()
+
+
+def case_rollback(pkg):
+    """Codex re-check finding 4: with window 2's record write and the address rollback both
+    failing (injected), Pin URL reports rollback-failed and the tab is marked uncertain. Writes
+    work again and the mod is loaded again in window 1: an explicit Pin URL settles both copies
+    and clears the mark, without a restart."""
+    c = Case('w-rollback', pkg)
+    try:
+        tid = c.folder_tab()
+        c.open()
+        time.sleep(1)
+        c.js(0, f"""const a = __w.pins().adapters;
+window.__inject = {{setTabValue: a.setTabValue, restoreBaseline: a.restoreBaseline}};
+a.setTabValue = (t, k, v) => {{ if (k === '{INTENT_KEY}' && t.ownerDocument !== document) throw new Error('injected');
+  return __inject.setTabValue(t, k, v); }};
+a.restoreBaseline = () => false; return 1""")
+        failed = c.js(0, PIN, tid); time.sleep(0.5)
+        marked = both(c, tid)
+        c.js(0, "const a = __w.pins().adapters; Object.assign(a, __inject); return 1")
+        second_load(c, 0)
+        reloaded = both(c, tid)
+        settle = c.js(0, PIN, tid); time.sleep(0.5)
+        final = both(c, tid)
+        ok = (json.loads(failed).get('reason') == 'rollback-failed'
+              and marked[0]['blocked'] == 'uncertain-state' and reloaded[0]['blocked'] == 'uncertain-state'
+              and json.loads(settle).get('ok') and final[0]['intent'] is True and final[1]['intent'] is True
+              and final[0]['saved'] == final[1]['saved'] and final[0]['blocked'] is None and final[1]['blocked'] is None)
+        return verdict(ok, f'injected failures; Pin URL in window 1 -> {failed}: {marked}\n'
+                           f'  writes work again, loaded again in window 1: {reloaded}\n  Pin URL -> {settle}: {final}')
+    finally:
+        c.close()
+
+
 CASES = {'intent': case_intent, 'newwindow': case_newwindow, 'conflict': case_conflict, 'later': case_later, 'syncoff': case_syncoff, 'restart': case_restart, 'duplicate': case_duplicate,
-         'folderid': case_folderid, 'private': case_private, 'reload': case_reload}
+         'folderid': case_folderid, 'private': case_private, 'reload': case_reload, 'closing': case_closing, 'unlisted': case_unlisted, 'rollback': case_rollback}
 
 
 def main(argv):

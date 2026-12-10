@@ -104,7 +104,11 @@ already using.
   URL settles both), `later` (a later Pin URL in window 2 survives start-up passes in both
   orders), `syncoff` (sync off, Pin URL, sync on: no mismatch), `restart`, `duplicate`, `folderid` (an
   id used only in the other window is not free), `private` (a private window is never a
-  copy), `reload` (loaded twice without unload in both windows, Pin URL, unload). Prints
+  copy), `reload` (loaded twice without unload in both windows, Pin URL, unload), `closing`
+  (a URL-pin conflict blocks neither the Unload or Close shortcut nor the close command),
+  `unlisted` (window 2's copy missing from its workspace list: Pin URL refuses, nothing
+  written), `rollback` (injected failures mark the tab uncertain; after a reload an explicit
+  Pin URL settles both copies). Prints
   PASS or FAIL per case; `--package` runs another build (for example 0.3.38 from git).
 - `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)
   and the comparison package (0.3.35, commit 298bcd2, or `NESTED_UNDO_COMPARE_REF`) load.

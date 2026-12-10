@@ -9,7 +9,7 @@ async function fixture() {
     attrs:new Set(),hasAttribute(n){return this.attrs.has(n);},closest(){return this.folder;},folder,
     linkedBrowser:{},_zenPinnedInitialState:{entry:{url:'https://example.test/A',title:'A'}},
     state:{entries:[{url:'https://example.test/A'},{url:'https://example.test/B',title:'B'}],index:2,image:'icon'}};
-  const host={document:{},closed:false,sessionWindowId:'one',gBrowser:{
+  const host={document:{getElementById:id=>id===tab.id?tab:null},closed:false,sessionWindowId:'one',gBrowser:{
     removeTabs(tabs,options){host.closeOptions=options;for(const t of tabs)if(!host.refuse)t.isConnected=false;},
     async explicitUnloadTabs(tabs){for(const t of tabs)t.attrs.add('pending');return true;},
   },gZenStartup:{promiseInitialized:Promise.resolve()},gZenWorkspaces:{promiseInitialized:Promise.resolve(),allStoredTabs:[tab],privateWindowOrDisabled:false},
@@ -98,7 +98,9 @@ test('default flushing uses Zen\'s public flusher getter instead of assuming a r
 });
 
 test('mirrored intent and baselines commit together; disagreeing copies block other commands until Pin URL or Unpin URL settles them',async()=>{
-  const f=await fixture(),other={...f.tab},window2={closed:false,sessionWindowId:'two',gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other],privateWindowOrDisabled:false}};
+  const f=await fixture(),other={...f.tab},window2={closed:false,sessionWindowId:'two',gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other],privateWindowOrDisabled:false},
+    document:{getElementById:id=>id===other.id?other:null}};
+  other.ownerDocument=window2.document;
   f.host.BrowserWindowTracker.orderedWindows=[f.host,window2];
   const store=new api.FolderPinIntentStore(f.adapters);store.write(f.tab,false);
   assert.equal(store.read(other).explicit,false);assert.equal(f.adapters.getCommandBlockReason(f.tab),null);
@@ -166,9 +168,9 @@ test('unpin, Edit and Use Current Page recompute native modified state on every 
  const manager=f.host.gZenPinnedTabManager;
  manager.resetPinChangedUrl=t=>{if(t.hasAttribute('zen-pinned-changed')){t.removeAttribute('zen-pinned-changed');t.removeAttribute('had-zen-pinned-changed');}};
  manager.pinHasChangedUrl=t=>t.setAttribute('zen-pinned-changed','true');
- const win={closed:false,sessionWindowId:'two',document:f.host.document,SessionStore:f.host.SessionStore,
+ const win={closed:false,sessionWindowId:'two',document:{getElementById:id=>id===other.id?other:null},SessionStore:f.host.SessionStore,
   gZenPinnedTabManager:manager,gZenWindowSync:f.host.gZenWindowSync,gZenWorkspaces:{allStoredTabs:[other],privateWindowOrDisabled:false}};
- f.host.BrowserWindowTracker.orderedWindows=[f.host,win];
+ f.host.BrowserWindowTracker.orderedWindows=[f.host,win];other.ownerDocument=win.document;
  f.host.Services.io={newURI:input=>({spec:new URL(input).href,scheme:new URL(input).protocol.slice(0,-1)})};
  f.host.gZenWindowSync.setPinnedInitialState=(t,entry,image)=>{for(const x of [t,other])x._zenPinnedInitialState={entry,image};};
  const adapters=api.createBrowserFolderPinAdapters(f.host);await adapters.ready;

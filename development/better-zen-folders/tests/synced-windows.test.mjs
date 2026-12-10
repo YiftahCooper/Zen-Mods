@@ -6,18 +6,26 @@
 // window must pass the same checks before any peer is admitted. Zen's
 // setPinnedInitialState writes every such window whatever zen.window-sync.enabled says,
 // so the pref plays no part, and the saved address is written only when the mod's
-// copies are exactly the ones Zen would write (review fixes). Native proof:
-// tools/windows_native.py.
+// copies are exactly the ones Zen would write (review fixes). Re-check fixes: the copies
+// are found by id in each window's document, as Zen's setter finds them, and every URL-pin
+// command runs only while that list verifies. Native proof: tools/windows_native.py.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as api from '../scripts/better-zen-folders.uc.mjs';
 
+// Each window's copy of the tab: a pinned tab in a regular folder, found by id in its
+// own document, as Zen's getItemFromWindow finds it.
 function makeWindow(name, owner, extra = {}) {
-  const tab = {id: 'tab-1', localName: 'tab', name};
+  const folder = {isZenFolder: true, parentFolder: null};
+  const make = (id, label) => ({id, localName: 'tab', name: label, isConnected: true, pinned: true, closing: false,
+    attrs: new Set(), hasAttribute(n) { return this.attrs.has(n); }, closest: () => folder,
+    state: {entries: [{url: 'https://example.test/current', title: 'Current'}], index: 1, image: null}});
+  const tab = make('tab-1', name), second = make('tab-2', `${name}-2`), cmd = {id: 'cmd_close'};
   const win = {name, closed: false, sessionWindowId: name, gZenWindowSync: owner,
-    gZenWorkspaces: {allStoredTabs: [tab], privateWindowOrDisabled: false}, document: {getElementById: () => null}, ...extra};
-  tab.ownerDocument = win.document;
-  return {win, tab};
+    gZenWorkspaces: {allStoredTabs: [tab, second], privateWindowOrDisabled: false},
+    document: {getElementById: id => id === 'cmd_close' ? cmd : [tab, second].find(t => t.id === id) ?? null}, ...extra};
+  tab.ownerDocument = second.ownerDocument = win.document;
+  return {win, tab, second, cmd};
 }
 
 function world({prefs = {}} = {}) {
@@ -161,4 +169,189 @@ test('the folder rebuild treats an id used only in a synced window as taken', ()
   assert.equal(restore.isIdFree('folder-nowhere'), true);
   w.other.win.gZenWorkspaces.privateWindowOrDisabled = true;
   assert.equal(restore.isIdFree('folder-there'), true, 'an unsynced window\'s ids are not Zen\'s concern');
+});
+
+// ---- Round 7 re-check: one list of copies for every URL-pin command ----
+// Zen's setter writes the element with the tab's id in each synced window's document,
+// so the mod's list is found the same way; a command writes only when that list
+// verifies, and the saved address, the Pin URL record and a rollback use the same list.
+
+// A world the real adapters, policy and hooks can run in: Zen's setter writes by id in
+// both documents (even a tab missing from a window's workspace list), records live in
+// a fake SessionStore.
+async function commandWorld() {
+  const w = world(), values = new Map(), calls = [];
+  const key = (tab, name) => `${tab.name}:${name}`;
+  Object.assign(w.host.SessionStore, {
+    getCustomTabValue: (tab, name) => values.get(key(tab, name)) ?? '',
+    setCustomTabValue: (tab, name, value) => {
+      if (w.fail?.(tab, name)) throw new Error('injected write failure');
+      values.set(key(tab, name), value);
+    },
+    getTabState: tab => JSON.stringify(tab.state),
+  });
+  w.host.gZenWorkspaces.promiseInitialized = Promise.resolve();
+  w.owner.setPinnedInitialState = (tab, entry, image) => {
+    calls.push(tab.name);
+    const initial = {entry, image};
+    for (const win of [w.here.win, w.other.win]) {
+      const target = win.document.getElementById(tab.id);
+      if (target) target._zenPinnedInitialState = initial;
+    }
+  };
+  const adapters = async () => {
+    const a = api.createBrowserFolderPinAdapters(w.host, {flushTab: async () => {}});
+    await a.ready;
+    const store = new api.FolderPinIntentStore(a), policy = new api.FolderPinPolicy(a, store);
+    policy.start();
+    return {a, store, policy};
+  };
+  const first = await adapters();
+  for (const tab of [w.here.tab, w.here.second]) first.store.write(tab, false);
+  const intent = tab => first.store.read(tab).explicit;
+  const both = (which = 'tab') => [intent(w.here[which]), intent(w.other[which])];
+  const urls = (which = 'tab') => [w.here[which], w.other[which]].map(t => t._zenPinnedInitialState?.entry?.url);
+  return {w, values, calls, adapters, ...first, intent, both, urls};
+}
+const breakDiscovery = w => { Object.defineProperty(w.host.BrowserWindowTracker, 'orderedWindows', {get() { throw new Error('gone'); }}); };
+const conflictWith = (c, explicit) => c.values.set(`other:${api.FOLDER_PIN_INTENT_KEY}`,
+  JSON.stringify({schema: 1, tabId: 'tab-1', explicit}));
+
+test('Pin URL on a tab whose other copy Zen would write is missing from that window\'s workspace list: refused, nothing written', async () => {
+  const c = await commandWorld();
+  c.w.other.win.gZenWorkspaces.allStoredTabs = [c.w.other.second];
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'windows-unverified'});
+  assert.deepEqual(c.calls, [], 'Zen\'s setter never called');
+  assert.deepEqual(c.both(), [false, false]);
+  assert.deepEqual(c.urls(), [undefined, undefined]);
+  c.w.other.win.gZenWorkspaces.allStoredTabs = [c.w.other.tab, c.w.other.second];
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: true}, 'once the copy is listed again, Pin URL works');
+  assert.deepEqual(c.both(), [true, true]);
+  assert.deepEqual(c.urls(), ['https://example.test/current', 'https://example.test/current']);
+});
+
+test('a failed Pin URL record write rolls back the saved address on every copy Zen wrote', async () => {
+  const c = await commandWorld();
+  c.w.fail = (tab, name) => tab.name === 'here' && name === api.FOLDER_PIN_INTENT_KEY;
+  assert.equal((await c.policy.pin(c.w.here.tab)).ok, false);
+  assert.deepEqual(c.calls, ['here']);
+  assert.deepEqual(c.both(), [false, false]);
+  assert.deepEqual(c.urls(), [undefined, undefined]);
+});
+
+test('when the window list can\'t be read, Unpin URL (now or delayed) and the already-pinned Pin URL refuse and write nothing', async () => {
+  const c = await commandWorld();
+  c.store.write(c.w.here.tab, true);
+  breakDiscovery(c.w);
+  assert.deepEqual(await c.policy.unpin(c.w.here.tab), {ok: false, reason: 'windows-unverified'});
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'windows-unverified'});
+  assert.deepEqual(await c.policy.update(c.w.here.tab), {ok: false, reason: 'windows-unverified'});
+  assert.deepEqual(c.both(), [true, true]);
+});
+
+test('a delayed Unpin URL writes nothing when the window list breaks before it fires', async () => {
+  const c = await commandWorld();
+  c.store.write(c.w.here.tab, true);
+  let fire;
+  const grace = new api.FolderPinUnpinGrace({...c.a, setTimer: fn => { fire = fn; return 1; }, clearTimer() {}},
+    c.store, c.policy);
+  assert.deepEqual(await grace.toggle(c.w.here.tab, 5000), {ok: true, reason: 'pending'});
+  breakDiscovery(c.w);
+  await fire();
+  assert.deepEqual(c.both(), [true, true]);
+  breakDiscovery(c.w);
+  assert.deepEqual(await grace.toggle(c.w.here.tab, 0), {ok: false, reason: 'windows-unverified'});
+  assert.deepEqual(c.both(), [true, true]);
+});
+
+test('the already-pinned Pin URL with a disagreeing copy refuses when the list can\'t be verified', async () => {
+  const c = await commandWorld();
+  c.store.write(c.w.here.tab, true);
+  conflictWith(c, false);
+  c.w.other.win.gZenWorkspaces.allStoredTabs = [c.w.other.second];
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'windows-unverified'});
+  assert.deepEqual(c.both(), [true, false]);
+  c.w.other.win.gZenWorkspaces.allStoredTabs = [c.w.other.tab, c.w.other.second];
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: true});
+  assert.deepEqual(c.both(), [true, true]);
+});
+
+function hooked(c) {
+  const results = [], manager = {};
+  for (const name of ['resetPinnedTab', 'editPinnedUrl', 'replacePinnedUrlWithCurrent', 'onCloseTabShortcut', '_onTabResetPinButton']) {
+    manager[name] = () => 'native';
+  }
+  const listeners = new Map();
+  Object.assign(c.w.host, {gZenPinnedTabManager: manager, gBrowser: {
+    selectedTab: c.w.here.tab,
+    removeTabs(tabs) { for (const t of tabs) t.isConnected = false; },
+    async explicitUnloadTabs(tabs) { for (const t of tabs) t.attrs.add('pending'); return true; },
+  }});
+  Object.assign(c.w.host.document, {addEventListener: (n, f) => listeners.set(n, f), removeEventListener: n => listeners.delete(n)});
+  const hooks = new api.FolderPinNativeHooks(c.w.host, c.policy, c.a, r => results.push(r));
+  hooks.start();
+  const event = () => ({target: c.w.here.cmd, preventDefault() {}, stopImmediatePropagation() {}, getModifierState: () => false});
+  return {manager, listeners, results, hooks, event};
+}
+
+test('a URL-pin conflict does not block Close, Unload (with a healthy tab) or the close command; Use Current Page still waits', async () => {
+  const c = await commandWorld();
+  c.store.write(c.w.here.tab, true);
+  conflictWith(c, false);
+  const h = hooked(c);
+  assert.deepEqual(await c.policy.update(c.w.here.tab), {ok: false, reason: 'conflicting-intent'});
+  assert.deepEqual(await h.manager.onCloseTabShortcut(h.event(), [c.w.here.tab, c.w.here.second], {alwaysUnload: true}), {ok: true});
+  assert.deepEqual([c.w.here.tab, c.w.here.second].map(t => t.hasAttribute('pending')), [true, true]);
+  assert.deepEqual(await h.manager.onCloseTabShortcut(h.event(), c.w.here.tab, {}), {ok: true});
+  assert.equal(c.w.here.tab.isConnected, false);
+  c.w.host.gBrowser.selectedTab = c.w.here.second;
+  c.values.set(`other-2:${api.FOLDER_PIN_INTENT_KEY}`, JSON.stringify({schema: 1, tabId: 'tab-2', explicit: true}));
+  assert.equal(c.a.getCommandBlockReason(c.w.here.second), 'conflicting-intent');
+  h.listeners.get('command')(h.event());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.results.at(-1), {ok: true}, 'the close command reports no refusal');
+  assert.equal(c.w.here.second.isConnected, false);
+  h.hooks.destroy();
+});
+
+test('after a failed rollback, an explicit Pin URL or Unpin URL settles every copy and clears the mark, even after a reload', async () => {
+  const c = await commandWorld();
+  // Injected: the other copy's record can't be written, and the address rollback fails.
+  c.w.fail = (tab, name) => tab.name === 'other' && name === api.FOLDER_PIN_INTENT_KEY;
+  const restore = c.a.restoreBaseline;
+  c.a.restoreBaseline = () => false;
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'rollback-failed'});
+  assert.deepEqual(c.urls(), ['https://example.test/current', 'https://example.test/current'], 'the address stayed new');
+  assert.equal(c.policy.blocked(c.w.here.tab), 'uncertain-state');
+  // Writes work again; the mod is loaded again in this window (a new policy, same Zen).
+  c.w.fail = null;
+  c.a.restoreBaseline = restore;
+  const again = await c.adapters();
+  assert.equal(again.policy.blocked(c.w.here.tab), 'uncertain-state', 'the mark outlives a reload');
+  c.w.here.tab.state = {entries: [{url: 'https://example.test/chosen', title: 'Chosen'}], index: 1, image: null};
+  assert.deepEqual(await again.policy.pin(c.w.here.tab), {ok: true});
+  assert.deepEqual(c.both(), [true, true]);
+  assert.deepEqual(c.urls(), ['https://example.test/chosen', 'https://example.test/chosen']);
+  assert.equal(again.policy.blocked(c.w.here.tab), null, 'mark cleared: other commands work again');
+  assert.equal(again.a.coordinator.uncertain.has('tab-1'), false, 'the shared mark every window reads is gone');
+  // Unpin URL settles a marked tab too; an already-pinned Pin URL rewrites this copy's address everywhere.
+  again.a.coordinator.uncertain.add('tab-1');
+  c.w.other.tab._zenPinnedInitialState = {entry: {url: 'https://example.test/stale'}, image: null};
+  assert.deepEqual(await again.policy.pin(c.w.here.tab), {ok: true});
+  assert.deepEqual(c.urls(), ['https://example.test/chosen', 'https://example.test/chosen']);
+  assert.equal(again.policy.blocked(c.w.here.tab), null);
+  again.a.coordinator.uncertain.add('tab-1');
+  assert.deepEqual(await again.policy.unpin(c.w.here.tab), {ok: true});
+  assert.deepEqual(c.both(), [false, false]);
+  assert.equal(again.policy.blocked(c.w.here.tab), null);
+});
+
+test('a marked tab with a malformed copy stays blocked, even for Pin URL and Unpin URL', async () => {
+  const c = await commandWorld();
+  c.a.coordinator.uncertain.add('tab-1');
+  c.values.set(`other:${api.FOLDER_PIN_INTENT_KEY}`, 'bad');
+  assert.deepEqual(await c.policy.pin(c.w.here.tab), {ok: false, reason: 'conflicting-intent'});
+  c.values.set(`other:${api.FOLDER_PIN_INTENT_KEY}`, JSON.stringify({schema: 1, tabId: 'tab-1', explicit: false}));
+  c.w.other.tab.closest = () => null;
+  assert.equal(c.policy.blocked(c.w.here.tab, {resolving: true}), 'windows-unverified');
 });

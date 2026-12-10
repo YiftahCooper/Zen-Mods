@@ -155,8 +155,12 @@ test('a baseline changed after capture cannot be acknowledged as our new explici
   assert.equal(f.store.read(f.tab).explicit,false);assert.equal(f.tab.baseline.entry.url,'external');
 });
 
-test('native coordination block applies to every command before any mutation',async()=>{
-  const f=fixture();f.adapters.getCommandBlockReason=()=> 'mirrored-identity';
-  for(const action of ['pin','unpin','reset'])assert.deepEqual(await f.policy[action](f.tab),{ok:false,reason:'mirrored-identity'});
-  for(const action of ['close','unload'])assert.deepEqual(await f.policy[action]([f.tab]),{ok:false,reason:'mirrored-identity'});
+// Round 7 re-check: the copies' block (a URL-pin conflict) and the target check apply
+// to the URL-pin commands only; Close and Unload change no URL-pin state.
+test('native coordination block applies to every URL-pin command before any mutation, not to Close or Unload',async()=>{
+  for(const [name,reason] of [['getCommandBlockReason','mirrored-identity'],['targetsVerified','windows-unverified']]){
+    const f=fixture();f.adapters[name]=name==='targetsVerified'?()=>false:()=>reason;
+    for(const action of ['pin','unpin','reset','update'])assert.deepEqual(await f.policy[action](f.tab),{ok:false,reason},`${name} ${action}`);
+    for(const action of ['close','unload'])assert.deepEqual(await f.policy[action]([f.tab]),{ok:true},`${name} ${action}`);
+  }
 });
