@@ -24,7 +24,9 @@ test('native squircle rule cannot turn the Space Default dot into a square',opti
   await p.setContent('<div id="zen-icons-sine-root"><span class="zen-icons-default-placeholder no-squircles" data-default-shape="circle"></span></div>');
   await p.addStyleTag({content:css+'\n*:not(.no-squircles){corner-shape:superellipse(0)}'});
   const style=await p.locator('span').evaluate(n=>{const s=getComputedStyle(n);return {width:s.width,height:s.height,corner:s.cornerShape,radius:s.borderRadius};});
-  assert.deepEqual(style,{width:'8px',height:'8px',corner:'round',radius:'50%'});
+  // Newer Chromium reports `round` as its equivalent `superellipse(1)`.
+  assert.ok(['round','superellipse(1)'].includes(style.corner),style.corner);
+  assert.deepEqual({...style,corner:'round'},{width:'8px',height:'8px',corner:'round',radius:'50%'});
 }));
 test('folder Default SVG fits its hover target at narrow widths',options,()=>page(async p=>{
   await p.setContent('<div id="zen-icons-sine-root" style="width:250px;--zen-icons-grid-size:30px"><div class="zen-icons-default-container"><button class="zen-icons-result zen-icons-default-choice"><svg xmlns="http://www.w3.org/2000/svg" class="zen-icons-default-folder-preview" width="28" height="28" viewBox="0 0 27 27"><rect x="4" y="5" width="19" height="18"/></svg></button></div></div>');

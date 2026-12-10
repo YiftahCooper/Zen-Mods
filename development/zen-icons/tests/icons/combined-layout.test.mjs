@@ -26,21 +26,17 @@ test('neutral tab placeholders stay independent of Space colour while enabled pr
     assert.equal(colours[0][0],colours[0][1]);assert.deepEqual(colours[0],colours[1]);
   }
 }));
-test('Sine defaults refresh rendered controls without replacing a focused text draft',{skip},()=>page(async p=>{
-  await p.setContent('<div id="zen-icons-tab-heading"><label class="separator-label">Tabs</label></div><div id="zen-icons-tab-show-emoji"><checkbox></checkbox></div><div id="zen-icons-tab-hidden-categories"><input value="draft"></div>');
+test('settings sync sizes only the two group headings and leaves other Sine rows alone',{skip},()=>page(async p=>{
+  await p.setContent('<div id="zen-icons-behaviour-heading"><label class="separator-label">General</label></div><div id="zen-icons-defaults-heading"><label class="separator-label">Picker Defaults</label></div><div id="zen-icons-tab-show-emoji" checked="true"><checkbox></checkbox></div>');
   const result=await p.evaluate(async source=>{
     const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));const api=await import(url);URL.revokeObjectURL(url);
-    const doc={documentURI:'about:preferences#sineMods',getElementById:id=>document.getElementById(id),get activeElement(){return document.activeElement;}};
-    const input=document.querySelector('input');input.focus();
-    api.syncIconSettingsDocument(doc,{getBoolPref:()=>false,getStringPref:()=>'animals'});
-    const focused=input.value;input.blur();api.syncIconSettingsDocument(doc,{getBoolPref:()=>false,getStringPref:()=>'animals'});
-    const checked=document.querySelector('checkbox').checked;
-    api.syncIconSettingsDocument(doc,{getBoolPref:()=>true,getStringPref:()=>'animals'});
-    // Sine applyCheckbox uses getAttribute truthiness, not hasAttribute.
-    const nextSineClickEnables=!document.getElementById('zen-icons-tab-show-emoji').getAttribute('checked');
-    return {focused,unfocused:input.value,checked,nextSineClickEnables,font:document.querySelector('label').style.fontSize};
+    const doc={documentURI:'about:preferences#sineMods',getElementById:id=>document.getElementById(id)};
+    const before=document.getElementById('zen-icons-tab-show-emoji').outerHTML;
+    api.syncIconSettingsDocument(doc);api.syncIconSettingsDocument(doc);
+    api.syncIconSettingsDocument({documentURI:'https://example.com/',getElementById:()=>{throw Error('not a settings page');}});
+    return {fonts:[...document.querySelectorAll('label')].map(l=>[l.style.fontSize,l.style.fontWeight]),untouched:document.getElementById('zen-icons-tab-show-emoji').outerHTML===before};
   },settings);
-  assert.deepEqual(result,{focused:'draft',unfocused:'animals',checked:false,nextSineClickEnables:false,font:'18px'});
+  assert.deepEqual(result,{fonts:[['18px','600'],['18px','600']],untouched:true});
 }));
 
 test('real DOM resolver distinguishes nested folders, tabs, both Space icons and competing controls',{skip},()=>page(async p=>{

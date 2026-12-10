@@ -23,6 +23,8 @@ with zenprobe.Zen('zen-icons-settings-check', mods=[PACKAGE]) as z:
     result = z.m.command('WebDriver:ExecuteAsyncScript', {'script': SCRIPT, 'args': []}).get('value')
 for check in result.get('checks', []):
     print('PASS' if check['passed'] else 'FAIL', check['name'])
+for error in result.get('errors', []):
+    print('logged:', error)
 if not result.get('passed'):
     print('FAIL', result.get('error'))
     sys.exit(1)

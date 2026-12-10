@@ -73,9 +73,15 @@ is here too (see [Folders](#folders)).
 
 Ticking or unticking icon sets and categories lasts until the picker closes. To start
 with the same choice every time, click **Save as Defaults for Tabs** (or Folders, or
-Spaces). The tab, folder and Space pickers each keep their own defaults, and you can also
-change them in the settings under [Picker Defaults](#settings). **Show Folder Outline** is
-different: it changes that folder at once and stays that way.
+Spaces). The tab, folder and Space pickers each keep their own defaults, and Filter is the
+only place to change them. Out of the box every icon set is ticked and no category is
+hidden. Defaults change what the picker shows next time, not icons you already chose. A
+hidden category is left out of search too. **Show Folder Outline** is different: it
+changes that folder at once and stays that way.
+
+Since 0.4.4, a Lucide icon that draws the same thing as one of Zen's sits in Zen's
+category: Lucide's Heart is under Symbols, not Other. So hiding Other no longer hides
+Lucide's Heart, and hiding Symbols hides both hearts.
 
 ![The Filter panel of a folder's picker, its top and bottom side by side: Icon Sets, Show Folder Outline, categories with Animals unticked, Open Custom Icons Folder and Save as Defaults for Folders](screenshots/picker-filter.png)
 
@@ -189,7 +195,7 @@ use, choose it again.
 In Zen's settings, **More settings → Sine Mods**, then the settings button on the Zen
 Icons card.
 
-![The Zen Icons settings window: General with two settings, then Picker Defaults with a short explanation and a group each for the Tab, Folder and Space pickers](screenshots/settings.png)
+![The Zen Icons settings window: General with its two settings, then Picker Defaults with one line saying where to choose them](screenshots/settings.png)
 
 **General**
 
@@ -198,20 +204,11 @@ Icons card.
 | Double-Click an Icon to Change It | A double-click on a tab's, folder's or Space's icon opens the picker. See [A bigger picker](#a-bigger-picker-in-the-usual-place). | Off |
 | Tint Blank Tab Icons in the Space's Colour | Off shows a clearer grey square on tabs without an icon. See [Blank tab icons](#blank-tab-icons). | On |
 
-**Picker Defaults**: what each picker shows when it opens. The Tab Picker, Folder Picker
-and Space Picker groups each have these. **Save as Defaults** in the picker's
-[Filter](#filter) fills them in for you.
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| Show Emojis, Show Zen Icons, Show Lucide Icons, Show Custom Icons | Which icon sets are ticked. | All on |
-| Hidden Categories | Categories to hide, separated by commas, for example `Animals, Flags`. Capital letters don't matter. They are left out of search too. | Empty |
-
-These settings change what the picker shows next time, not icons you already chose.
-
-Since 0.4.4, a Lucide icon that draws the same thing as one of Zen's sits in Zen's
-category: Lucide's Heart is under Symbols, not Other. So hiding Other no longer hides
-Lucide's Heart, and hiding Symbols hides both hearts.
+**Picker Defaults** has only a line that points to [Filter](#filter): each picker's icon
+sets and hidden categories are chosen there, with **Save as Defaults**. Out of the box every
+icon set is ticked and no category is hidden. Up to 0.4.4 the settings also had Show and
+Hidden Categories rows for each picker; a choice saved there still works and shows in
+Filter.
 
 ## Limits
 
@@ -249,7 +246,7 @@ Lucide's Heart, and hiding Symbols hides both hearts.
 
 ## Credits and licence
 
-Version 0.4.4. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
+Version 0.4.5. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
 like the Zen code it builds on. Lucide and its Feather-derived artwork keep their complete
 [ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants. The 8 added
 icons in the Zen Icons set come from [Ionicons](https://github.com/ionic-team/ionicons)

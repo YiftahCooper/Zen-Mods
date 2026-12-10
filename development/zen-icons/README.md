@@ -382,6 +382,30 @@ white when black would have less than 3:1 contrast with the folder colour
 (near-black, navy, dark red). The Better Zen Folders presets and other mid
 colours keep black. `innerIconColorOnFolder` in `folder-presentation.mjs`.
 
+## 0.4.5 (December 2026, round 7: picker defaults only in Filter)
+
+The owner's answers on the Round 7 page (cards r7-zi-hidden and r7-zi-show), by his rule
+"one control per feature":
+
+- The settings window lost the twelve Show rows (Show Emojis, Show Zen Icons, Show Lucide
+  Icons, Show Custom Icons for each picker), the three Hidden Categories rows and the three
+  picker headings (Tab Picker, Folder Picker, Space Picker). `createSinePreferences` now
+  returns General (two settings) and the Picker Defaults heading with its note
+  (`PICKER_DEFAULTS_NOTE`).
+- The prefs themselves stay: `zen-icons.<kind>.show-<provider>` and
+  `zen-icons.<kind>.hidden-categories` are still read by `readPickerDefaults` when a
+  picker opens and written by `writePickerDefaults` from Filter's Save as Defaults. Sine
+  never clears a pref when it leaves `preferences.json`, so a value saved before 0.4.5
+  keeps working and shows unticked in Filter. Nothing rewrites saved prefs; no migration.
+- `syncIconSettingsDocument` now only sizes the two group headings (18 px, bold). It no
+  longer refreshes Sine's checkboxes and text field after Save as Defaults, because those
+  rows are gone.
+- Tests: `picker-defaults.test.mjs` (the window's rows, the note's wording, a value saved
+  before 0.4.5 still read), `sine-package.test.mjs`, `combined-layout.test.mjs` (heading
+  sizes only). Native: `tests/native/settings.js` checks the window in a disposable Zen;
+  `tests/native/upgrade_defaults_linux.py` sets the old rows in 0.4.4, updates to the new
+  package and checks Filter and Save as Defaults for tab, folder and Space pickers.
+
 ## 0.4.4 (December 2026, round 5: search order and headings)
 
 The owner's answers of 8 Dec 2026 (Round 4 cards r4-zi-emoji, r4-zi-headings, r4-zi-star):
