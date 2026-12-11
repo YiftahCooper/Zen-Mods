@@ -59,7 +59,9 @@ if(bzf)for(const order of ['icons-first','folders-first'])for(const direction of
   test(`actual BZF pin presentation and Icons gestures keep separate targets (${order}, ${direction})`,{skip},()=>page(async p=>{
     const bzfSource=await readFile(path.join(bzf,'scripts/better-zen-folders.uc.mjs'),'utf8');
     const bzfCss=await readFile(path.join(bzf,'chrome.css'),'utf8');
-    await p.setContent(`<div id="tabs" dir="${direction}"><zen-folder><tab id="t" class="tabbrowser-tab"><div class="tab-content"><div class="tab-icon-stack"><img class="tab-icon-image"><button class="better-zen-folders-sticky-underline">S</button></div><span class="tab-label-container">Page</span></div></tab></zen-folder></div>`);
+    // Zen marks the expanded sidebar on the root; since BZF 0.3.30 the pin badge
+    // is hidden without it (the collapsed sidebar shows only the favicon).
+    await p.setContent(`<html zen-sidebar-expanded="true"><body><div id="tabs" dir="${direction}"><zen-folder><tab id="t" class="tabbrowser-tab"><div class="tab-content"><div class="tab-icon-stack"><img class="tab-icon-image"><button class="better-zen-folders-sticky-underline">S</button></div><span class="tab-label-container">Page</span></div></tab></zen-folder></div></body></html>`);
     await p.addStyleTag({content:(order==='icons-first'?css+'\n'+bzfCss:bzfCss+'\n'+css)+'\nbody{font:14px sans-serif}.tab-content{display:flex;align-items:center;width:220px;height:36px}.tab-icon-stack{width:20px;height:20px;flex-shrink:0}.tab-icon-image{display:block;width:16px;height:16px}.tab-label-container{flex:1;min-width:0}'});
     await p.evaluate(async({bzfSource,gestures,order})=>{
       const load=async source=>{const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));try{return await import(url);}finally{URL.revokeObjectURL(url);}};
@@ -80,6 +82,8 @@ if(bzf)for(const order of ['icons-first','folders-first'])for(const direction of
       window.finish=()=>{disconnect();pins.destroy();};
     },{bzfSource,gestures,order});
     const boxes=await p.evaluate(()=>['.better-zen-folders-url-pin','.tab-icon-image','.better-zen-folders-sticky-underline'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
+    // A hidden badge has an empty box, which would pass the overlap check without testing anything.
+    for(const box of boxes)assert.ok(box.right>box.x&&box.bottom>box.y,'a target has no size (hidden)');
     for(const other of boxes.slice(1))assert.ok(boxes[0].right<=other.x||other.right<=boxes[0].x||boxes[0].bottom<=other.y||other.bottom<=boxes[0].y,'pin badge overlaps another target');
     await p.locator('.tab-icon-image').dblclick();
     assert.deepEqual(await p.evaluate(()=>calls),{open:1,unpin:0,sticky:0,close:0,reset:0});
