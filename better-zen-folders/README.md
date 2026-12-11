@@ -229,8 +229,8 @@ reload or close the tab. With several Zen windows open, the choice applies to th
 every window Zen keeps in sync.
 
 A tab that has just gone into a folder also shows **Keep URL Unpinned**. It records that
-the tab stays an ordinary tab, without saving an address. If Close, Unload or the other
-Pinned URL items ever refuse such a tab, choose it once to fix that.
+the tab stays an ordinary tab, without saving an address. If the other Pinned URL items
+refuse such a tab, choose it once to fix that.
 
 ![The right-click menu of the Weekly plan tab, with Sticky Tab ticked and the Pinned URL submenu open: Unpin URL, Reset to Pinned URL, Edit Pinned URL… and Use Current Page as Pinned URL. In the sidebar, a small pin sits before the name Weekly plan.](screenshots/pinned-url.png)
 

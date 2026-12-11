@@ -4,7 +4,7 @@ Current release: **0.3.40** (11 Dec 2026). The original baseline was **0.3.26**,
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
 
-## 0.3.40: a folder made with two windows open is no longer marked (11 Dec 2026)
+## 0.3.40: a folder made with two windows open is no longer marked; Close and Unload work on a tab just moved into a folder (11 Dec 2026)
 
 - **The cause of finding 5** (0.3.38 and 0.3.39): Zen 1.25's window sync mirrors a move
   made in window 1 into window 2 from `ZenWindowSync.sys.mjs`: `#syncItemPosition` pins
@@ -23,16 +23,33 @@ testing. Publication, source checks, native checks and user acceptance are disti
   own move is unchanged (still refused and marked), and so is a mirrored move of a tab
   with a saved address (still kept URL-pinned). If Zen renames the file, the check stops
   matching and the 0.3.39 behaviour (and its way out, Keep URL Unpinned) returns.
-- **Not changed, found while testing (pre-existing, also in one window)**: a tab moved into
-  a new folder from the ordinary tab list has no Pin URL record until a restart, so the
-  Close and Unload shortcuts refuse it (`unknown-intent`) until Keep URL Unpinned or Pin
-  URL is chosen. The README now says that in general terms instead of tying it to two
-  windows.
+- **Close and Unload on a tab with no record yet** (found while testing the above,
+  pre-existing): with two windows open, a tab moved into a folder (new or existing) gets an
+  "ordinary" record in the window where it was moved, but Zen's copy in the other window
+  gets none until the next start-up pass. On that copy the Unload shortcut and middle-click
+  close (`onCloseTabShortcut`) refused it (`unknown-intent`) until Keep URL Unpinned or Pin
+  URL was chosen; Ctrl+W worked, because the folder-close handler takes `cmd_close` first.
+  In one window, a tab that existed for a moment is recorded "ordinary" when it moves (checked
+  native, new and existing folder); only a tab put into a folder before Zen gives it an id
+  (the test harness's `folder_tab`) has no record there.
+  **The fix**: `FolderPinPolicy.blocked` lets Close and Unload through on a *missing*
+  record, as it already did for disagreeing copies. Both act the same for either choice
+  (`removeTabs`, `explicitUnloadTabs`), write no record and no saved address, and Reopen
+  Closed Tab is unaffected (no record, nothing captured). Before the first-run pass the
+  feature is off (`inactive`), so no unconverted tab is affected. A malformed record and an
+  uncertain mark still block them: one is unreadable data the start-up alert reports, the
+  other a failed rollback. Edit, Use Current Page and Reset still wait for a choice.
+  The refusal came from the first design's blanket rule (no command on a tab of unknown
+  intent; `folder-pin-policy` "unknown states cause no mutations"), not a Close-specific risk.
 - **Tests**: `tests/synced-windows.test.mjs`, three cases through the real `zenHandleTabMove`
   hook and the real `isSyncMirror` (a stand-in named `ZenWindowSync.sys.mjs` on the stack):
   the mirrored move (fails on 0.3.39 with that error), the user's own move, and a mirrored
   move with a saved address. Native `madefolder` and `reloaded` now expect no error and no
   mark (both fail on 0.3.39); `reloaded` sets a mark by hand to keep checking the way out.
+  Missing record: `folder-pin-policy` (Close and Unload work, Edit/Use Current Page/Reset
+  wait; a malformed record or a mark still blocks them; fails on the first 0.3.40 build,
+  4227a29); native `freshclose` (fails on 4227a29: Unload and middle-click refused in window
+  2) and `madefolder` now expects Close and Unload unblocked.
 
 ## 0.3.39: Pin URL choices in every synced window (released 10 Dec 2026)
 
@@ -108,7 +125,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   copy's own rollback, internal writes stay local); Keep URL Unpinned (`folder-pin-menu`,
   `synced-windows`), the blank-address guard; the activation conflict rule; two-window
   fakes moved from `__SSi` to `BrowserWindowTracker`/`getWindowId`. Native:
-  `tools/windows_native.py`, 17 cases (intent, newwindow, conflict, later, syncoff, restart,
+  `tools/windows_native.py`, 17 cases (18 since 0.3.40, with `freshclose`) (intent, newwindow, conflict, later, syncoff, restart,
   duplicate, folderid, private, reload, closing, unlisted, besteffort, madefolder, madepin,
   reloaded, moved).
 - **History**: 9972944 (first build) settled old mismatches at start-up (dropped: it

@@ -1220,7 +1220,9 @@ export class FolderPinPolicy {
   // this tab, but not these two: the user's choice settles them. Only when each copy sits
   // in a regular folder and holds a readable record; a malformed record keeps blocking.
   // keepUnpinned: Keep URL Unpinned (see needsChoice). closing: Close and Unload don't
-  // depend on the saved choice, so a disagreement doesn't block them.
+  // depend on the saved choice, so a disagreement or a missing record (a tab just moved
+  // into a folder, or another window's copy of it) doesn't block them. A malformed
+  // record or an uncertain mark still does.
   blocked(tab, {resolving = false, closing = false, keepUnpinned = false} = {}) {
     if (!this.active) return "inactive";
     if (this.adapters.getStartupResetEnabled() !== false) return "startup-reset-enabled";
@@ -1234,7 +1236,8 @@ export class FolderPinPolicy {
     if (resolving && this.store.read(tab).status === "missing" && this.adapters.canKeepUnpinned?.(tab) === true
       && this.adapters.hasPage?.(tab) === true) return null;
     if (this.uncertain.has(tab) || this.coordinator.uncertain.has(this.adapters.getId(tab))) return "uncertain-state";
-    if (this.store.read(tab).status !== "known") return "unknown-intent";
+    const status = this.store.read(tab).status;
+    if (status !== "known" && !(closing && status === "missing")) return "unknown-intent";
     return null;
   }
 

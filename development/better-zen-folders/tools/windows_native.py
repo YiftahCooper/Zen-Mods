@@ -35,9 +35,8 @@ These cases show, in two real synced windows, what that list changes:
   madefolder A folder made with two windows open. Up to 0.3.39 window 2's copy of the mod took
              Zen's mirrored move for an explicit pin with no saved address, reported "Moved
              explicit pin has no saved baseline" and marked the tab, so Close/Unload refused
-             (finding 5). 0.3.40: no error and no mark in either window. The tab is left as a
-             new folder tab is in one window: no record yet, so Close/Unload wait for a choice
-             (unknown-intent, not uncertain-state). Window 2's copy holds only Zen's about:blank
+             (finding 5). 0.3.40: no error and no mark in either window, and no record yet;
+             Close and Unload work all the same. Window 2's copy holds only Zen's about:blank
              placeholder. Its menu offers Keep URL Unpinned (Pin URL greyed out there); it
              records "ordinary" on both copies and saves no address; then Unload works, and Pin
              URL on the placeholder copy saves nothing.
@@ -50,6 +49,10 @@ These cases show, in two real synced windows, what that list changes:
   moved      Window 2's copy URL-pinned, window 1's ordinary; the tab moved to another folder
              from window 1: each copy keeps its own choice (only Pin URL and Unpin URL write
              the other window's copy).
+  freshclose Tabs moved into a new and an existing folder, in one window and with two windows
+             open (window 2's copy then has no record): middle-click close, the Close command
+             (Ctrl+W) and the Unload shortcut work at once in either window (0.3.40; before,
+             a copy with no record refused middle-click and Unload: unknown-intent).
 
 Each case prints PASS or FAIL for the build under test (this checkout's better-zen-folders/,
 or --package <folder>), and the facts it measured. Headless: no screen needed.
@@ -163,8 +166,9 @@ class Case:
         tid = self.js(0, """const t = __w.add(arguments[0]); gZenFolders.createFolder([t], {label: arguments[1]});
 return new Promise(r => { const check = () => t.id ? r(t.id) : setTimeout(check, 100); check(); })""", label, folder)
         wait_for(self.m, f"const t = __w.tab({json.dumps(tid)}); return !!t && SessionStore.shouldSaveTabsToGroup([t])")
-        # A tab moved into a new folder has no Pin URL choice until the mod's start-up pass
-        # records one ("ordinary tab"). Record it the same way that pass does.
+        # This tab goes into the folder before Zen gives it an id, so the move records no Pin
+        # URL choice (a tab that existed a moment longer gets "ordinary"). Record it the same
+        # way the mod's start-up pass does.
         if seed:
             self.js(0, "__w.pins().store.write(__w.tab(arguments[0]), false); return 1", tid)
         return tid
@@ -603,9 +607,8 @@ def made_folder(c):
 def case_madefolder(pkg):
     """Finding 5: up to 0.3.39 a folder made while two windows are open was marked uncertain by
     window 2's copy of the mod ("Moved explicit pin has no saved baseline": Zen's mirrored move
-    taken for a pin). 0.3.40: no error, no mark; the tab is left as a new folder tab is in one
-    window (no record yet, so Close and Unload wait for a choice). Window 2's copy holds only
-    about:blank. Keep URL Unpinned records "ordinary" and saves no address."""
+    taken for a pin). 0.3.40: no error, no mark and no record yet; Close and Unload work all
+    the same. Window 2's copy holds only about:blank. Keep URL Unpinned records "ordinary" and saves no address."""
     c = Case('w-madefolder', pkg)
     try:
         tid = made_folder(c)
@@ -623,7 +626,7 @@ def case_madefolder(pkg):
         blank = c.js(1, PIN, tid); time.sleep(0.5)
         final = both(c, tid)
         u = json.loads(c.js(0, UNLOAD, tid))
-        ok = (errors == [[], []] and marked == [False, False] and closing == 'unknown-intent'
+        ok = (errors == [[], []] and marked == [False, False] and closing is None
               and all(s['intent'] == 'missing' and s['blocked'] == 'unknown-intent' for s in before.values())
               and offered[0]['label'] == 'Pin URL' and offered[0]['disabled'] is True
               and offered[1] == KEEP and json.loads(pin).get('ok') is False and clicked == KEEP
@@ -697,6 +700,65 @@ def case_reloaded(pkg):
         c.close()
 
 
+CLOSE_CMD = """const t = __w.tab(arguments[0]); gBrowser.selectedTab = t;
+const e = document.createEvent('XULCommandEvent');
+e.initCommandEvent('command', true, true, window, 0, false, false, false, false, 0, null, 0);
+document.getElementById('cmd_close').dispatchEvent(e);
+return new Promise(r => setTimeout(() => r(!t.isConnected || t.closing), 1500))"""
+MIDDLE = f"""const t = __w.tab(arguments[0]);
+return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({EVENT}, t, {{}}))
+  .then(r => new Promise(done => setTimeout(() => done(JSON.stringify({{r, closed: !t.isConnected || t.closing}})), 1000)))"""
+
+
+def case_freshclose(pkg):
+    """Tabs that have existed a moment, moved into a new folder and into an existing one, then
+    closed or unloaded at once: one window, then two (window 2's copy of a moved tab has no
+    Pin URL record). Before this fix (4227a29) a copy with no record refused middle-click
+    close and Unload (unknown-intent); Ctrl+W reached the folder-close handler first."""
+    c = Case('w-freshclose', pkg)
+    try:
+        def moved(i, label, existing=None):
+            tid = c.js(i, """const t = __w.add(arguments[0]);
+return new Promise(r => { const check = () => t.id ? r(t.id) : setTimeout(check, 100); check(); })""", label)
+            time.sleep(1)
+            if existing:
+                c.js(i, "gBrowser.moveTabToExistingGroup(__w.tab(arguments[0]), __w.tab(arguments[1]).closest('zen-folder')); return 1", tid, existing)
+            else:
+                c.js(i, "gZenFolders.createFolder([__w.tab(arguments[0])], {label: arguments[0]}); return 1", tid)
+            time.sleep(1.5)
+            return tid
+        def check(window, tabs):
+            records = [c.js(window, 'return __w.state(arguments[0]).intent', t) for t in tabs.values()]
+            u = json.loads(c.js(window, UNLOAD, tabs['new']))
+            mid = json.loads(c.js(window, MIDDLE, tabs['existing']))
+            cmd = c.js(window, CLOSE_CMD, tabs['close'])
+            ok = ((u.get('r') or {}).get('ok') and u.get('pending') and (mid.get('r') or {}).get('ok')
+                  and mid.get('closed') and cmd)
+            return ok, f'records {records}; Unload (new folder) -> {u}; ' \
+                       f'middle-click (existing folder) -> {mid}; Ctrl+W command -> closed {cmd}'
+        one = {'new': moved(0, 'A')}
+        one['existing'] = moved(0, 'B', one['new']); one['close'] = moved(0, 'C', one['new'])
+        one_records = [c.js(0, 'return __w.state(arguments[0]).intent', t) for t in one.values()]
+        ok1, d1 = check(0, one)
+        c.open(); time.sleep(1)
+        for i in (0, 1):
+            c.js(i, ERRORS)
+        two = {'new': moved(0, 'D')}
+        two['existing'] = moved(0, 'E', two['new']); two['close'] = moved(0, 'F', two['new'])
+        window2 = [c.js(1, 'return __w.state(arguments[0]).intent', t) for t in two.values()]
+        # Window 2's copy is never loaded until shown, and Zen can't unload a tab that isn't
+        # loaded (no 'pending' after it): show it once first.
+        c.js(1, "gBrowser.selectedTab = __w.tab(arguments[0]); return 1", two['new']); time.sleep(2)
+        c.js(1, "gBrowser.selectedTab = __w.add('S'); return 1"); time.sleep(1)
+        ok2, d2 = check(1, two)
+        errors = [c.js(i, 'return __errors') for i in (0, 1)]
+        ok = ok1 and ok2 and one_records == [False] * 3 and window2 == ['missing'] * 3 and errors == [[], []]
+        return verdict(ok, f'one window: {d1}\n  two windows, moved in window 1, acted on in window 2 '
+                           f'(window 2 records {window2}): {d2}; errors {errors}')
+    finally:
+        c.close()
+
+
 def case_moved(pkg):
     """Window 2's copy URL-pinned and window 1's ordinary (as 0.3.38 leaves them); the tab is
     moved to another folder from window 1. Each copy keeps its choice."""
@@ -725,7 +787,8 @@ gBrowser.moveTabToExistingGroup(t, to); return to.id""", tid, dest_tab)
 
 CASES = {'intent': case_intent, 'newwindow': case_newwindow, 'conflict': case_conflict, 'later': case_later, 'syncoff': case_syncoff, 'restart': case_restart, 'duplicate': case_duplicate,
          'folderid': case_folderid, 'private': case_private, 'reload': case_reload, 'closing': case_closing, 'unlisted': case_unlisted, 'besteffort': case_besteffort,
-         'madefolder': case_madefolder, 'madepin': case_madepin, 'reloaded': case_reloaded, 'moved': case_moved}
+         'madefolder': case_madefolder, 'madepin': case_madepin, 'reloaded': case_reloaded, 'moved': case_moved,
+         'freshclose': case_freshclose}
 
 
 def main(argv):
