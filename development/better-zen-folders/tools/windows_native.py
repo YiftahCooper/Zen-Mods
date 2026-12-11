@@ -32,20 +32,27 @@ These cases show, in two real synced windows, what that list changes:
   besteffort Window 2's record write fails (injected): Pin URL succeeds in window 1, window 2's
              copy keeps its old choice (a disagreement, no mark), it survives the mod loading
              again, and one Unpin URL click in window 2 settles both.
-  madefolder A folder made with two windows open (old, 0.3.38 too): window 2's copy of the mod
-             marks the tab, no copy has a record, Close/Unload refuse; window 2's copy holds
-             only Zen's about:blank placeholder. Its menu offers Keep URL Unpinned (Pin URL
-             greyed out there); it records "ordinary" on both copies, saves no address and
-             clears the mark; then Unload works, and Pin URL on the placeholder copy saves
-             nothing.
+  madefolder A folder made with two windows open. Up to 0.3.39 window 2's copy of the mod took
+             Zen's mirrored move for an explicit pin with no saved address, reported "Moved
+             explicit pin has no saved baseline" and marked the tab, so Close/Unload refused
+             (finding 5). 0.3.40: no error and no mark in either window, and no record yet;
+             Close and Unload work all the same. Window 2's copy holds only Zen's about:blank
+             placeholder. Its menu offers Keep URL Unpinned (Pin URL greyed out there); it
+             records "ordinary" on both copies and saves no address; then Unload works, and Pin
+             URL on the placeholder copy saves nothing.
   madepin    A new folder tab in one window offers Pin URL (and Keep URL Unpinned); then the
              two-window fresh folder: Pin URL from window 1's real page pins both copies with
-             that address, clears the mark, and Unload works.
-  reloaded   The same fresh folder after the mod loads again in both windows (records filled
-             "ordinary", the mark kept): Keep URL Unpinned is still offered and frees the tab.
+             that address, and Unload works.
+  reloaded   The same fresh folder after the mod loads again in both windows: records filled
+             "ordinary", nothing blocked (0.3.39: the mark stayed). A mark set by hand (from
+             another cause) still gets Keep URL Unpinned, which frees the tab.
   moved      Window 2's copy URL-pinned, window 1's ordinary; the tab moved to another folder
              from window 1: each copy keeps its own choice (only Pin URL and Unpin URL write
              the other window's copy).
+  freshclose Tabs moved into a new and an existing folder, in one window and with two windows
+             open (window 2's copy then has no record): Zen's pinned-tab × button, the Close
+             command (Ctrl+W) and the Unload shortcut work at once in either window (0.3.40;
+             before, a copy with no record refused the × button and Unload: unknown-intent).
 
 Each case prints PASS or FAIL for the build under test (this checkout's better-zen-folders/,
 or --package <folder>), and the facts it measured. Headless: no screen needed.
@@ -159,8 +166,9 @@ class Case:
         tid = self.js(0, """const t = __w.add(arguments[0]); gZenFolders.createFolder([t], {label: arguments[1]});
 return new Promise(r => { const check = () => t.id ? r(t.id) : setTimeout(check, 100); check(); })""", label, folder)
         wait_for(self.m, f"const t = __w.tab({json.dumps(tid)}); return !!t && SessionStore.shouldSaveTabsToGroup([t])")
-        # A tab moved into a new folder has no Pin URL choice until the mod's start-up pass
-        # records one ("ordinary tab"). Record it the same way that pass does.
+        # This tab goes into the folder before Zen gives it an id, so the move records no Pin
+        # URL choice (a tab that existed a moment longer gets "ordinary"). Record it the same
+        # way the mod's start-up pass does.
         if seed:
             self.js(0, "__w.pins().store.write(__w.tab(arguments[0]), false); return 1", tid)
         return tid
@@ -463,8 +471,8 @@ def case_closing(pkg):
     command (they change no URL-pin state); Use Current Page still waits."""
     c = Case('w-closing', pkg)
     try:
-        # Folders made before window 2 opens: one made with two windows open is marked
-        # uncertain by window 2's copy of the mod (old behaviour, 0.3.38 too).
+        # Folders made before window 2 opens: up to 0.3.39 one made with two windows open was
+        # marked uncertain by window 2's copy of the mod (finding 5).
         tid = c.folder_tab()
         healthy = c.folder_tab(label='U', folder='Other')
         made = c.folder_tab(label='M', folder='Made')
@@ -579,10 +587,17 @@ def menu(c, i, tid, click=False, name='pin-url'):
 KEEP = {'label': 'Keep URL Unpinned', 'disabled': False, 'hidden': False}
 
 
+ERRORS = """window.__errors = []; const a = __w.pins().adapters, report = a.reportError;
+a.reportError = e => { __errors.push(String(e?.message ?? e)); return report(e); }; return 1"""
+
+
 def made_folder(c):
-    """A folder made while two windows are open; returns the tab's sync id."""
+    """A folder made while two windows are open; returns the tab's sync id. The mod's errors
+    in each window are collected in window.__errors."""
     c.open()
     time.sleep(1)
+    for i in (0, 1):
+        c.js(i, ERRORS)
     tid = c.folder_tab(label='M', folder='Made', seed=False)
     time.sleep(2)
     c.js(0, "gBrowser.selectedTab = __w.add('S'); return 1")
@@ -590,13 +605,15 @@ def made_folder(c):
 
 
 def case_madefolder(pkg):
-    """Old behaviour (0.3.38 too, cause not fixed in round 7): a folder made while two windows
-    are open is marked uncertain by window 2's copy of the mod ("Moved explicit pin has no saved
-    baseline"), and no copy has a record, so Close and Unload refuse until a restart. Window 2's
-    copy holds only about:blank. The way out: Keep URL Unpinned, which saves no address."""
+    """Finding 5: up to 0.3.39 a folder made while two windows are open was marked uncertain by
+    window 2's copy of the mod ("Moved explicit pin has no saved baseline": Zen's mirrored move
+    taken for a pin). 0.3.40: no error, no mark and no record yet; Close and Unload work all
+    the same. Window 2's copy holds only about:blank. Keep URL Unpinned records "ordinary" and saves no address."""
     c = Case('w-madefolder', pkg)
     try:
         tid = made_folder(c)
+        errors = [c.js(i, 'return __errors') for i in (0, 1)]
+        marked = [c.js(i, "return __w.pins().adapters.coordinator.uncertain.has(arguments[0])", tid) for i in (0, 1)]
         history = c.js(1, "return JSON.parse(SessionStore.getTabState(__w.tab(arguments[0]))).entries?.map(e => e.url)", tid)
         before = both(c, tid)
         closing = c.js(0, "return __w.pins().policy.blocked(__w.tab(arguments[0]), {closing: true})", tid)
@@ -609,13 +626,15 @@ def case_madefolder(pkg):
         blank = c.js(1, PIN, tid); time.sleep(0.5)
         final = both(c, tid)
         u = json.loads(c.js(0, UNLOAD, tid))
-        ok = (closing == 'uncertain-state' and offered[0]['label'] == 'Pin URL' and offered[0]['disabled'] is True
+        ok = (errors == [[], []] and marked == [False, False] and closing is None
+              and all(s['intent'] == 'missing' and s['blocked'] == 'unknown-intent' for s in before.values())
+              and offered[0]['label'] == 'Pin URL' and offered[0]['disabled'] is True
               and offered[1] == KEEP and json.loads(pin).get('ok') is False and clicked == KEEP
               and after[0]['intent'] is False and after[1]['intent'] is False
               and after[0]['saved'] is None and after[1]['saved'] is None and closing_after is None
               and then['label'] == 'Pin URL' and menu(c, 1, tid, name='keep-url')['hidden'] is True and all(s['saved'] != 'about:blank' and s['intent'] is not True for s in final.values())
               and (u.get('r') or {}).get('ok') and u.get('pending'))
-        return verdict(ok, f'folder made with two windows open (window 2 history {history}): {before}\n'
+        return verdict(ok, f'folder made with two windows open (window 2 history {history}): errors {errors}; marked {marked}; {before}\n'
                            f'  Close/Unload check -> {closing}; window 2 menu {offered}; Pin URL -> {pin}\n'
                            f'  Keep URL Unpinned in window 2: {after}; Close/Unload check -> {closing_after}; menu then {then}\n'
                            f'  Pin URL on window 2\'s placeholder copy -> {blank}: {final}\n  Unload shortcut -> {u}')
@@ -626,8 +645,7 @@ def case_madefolder(pkg):
 def case_madepin(pkg):
     """A new folder tab in one window has no record (0.3.38 greys out Pin URL until a restart):
     Pin URL and Keep URL Unpinned are both offered. Then the two-window fresh folder: Pin URL
-    from window 1, which shows the real page, pins both copies with that address and clears
-    the mark."""
+    from window 1, which shows the real page, pins both copies with that address."""
     c = Case('w-madepin', pkg)
     try:
         one = c.folder_tab(label='O', folder='One', seed=False)
@@ -654,26 +672,90 @@ def case_madepin(pkg):
 
 def case_reloaded(pkg):
     """The fresh folder above, then the mod loads again in both windows (as after a Sine update):
-    the start-up pass fills "ordinary" records but the shared mark stays. Keep URL Unpinned is
-    still offered and frees the tab."""
+    the start-up pass fills "ordinary" records and nothing is blocked (0.3.39: the shared mark
+    stayed). A mark from another cause, set by hand here, still gets Keep URL Unpinned, which
+    frees the tab."""
     c = Case('w-reloaded', pkg)
     try:
         tid = made_folder(c)
         loads = [second_load(c, i) for i in (0, 1)]
+        clean = both(c, tid)
+        c.js(0, "__w.pins().adapters.coordinator.uncertain.add(arguments[0]); return 1", tid)
         before = both(c, tid)
         offered = [menu(c, i, tid, name='keep-url') for i in (0, 1)]
         clicked = menu(c, 0, tid, True, 'keep-url'); time.sleep(0.8)
         after = both(c, tid)
         closing = c.js(0, "return __w.pins().policy.blocked(__w.tab(arguments[0]), {closing: true})", tid)
         u = json.loads(c.js(0, UNLOAD, tid))
-        ok = (before[0]['blocked'] == 'uncertain-state'
+        ok = (all(s['intent'] is False and s['blocked'] is None for s in clean.values())
+              and before[0]['blocked'] == 'uncertain-state'
               and all(m == KEEP for m in offered)
               and after[0]['intent'] is False and after[1]['intent'] is False
               and after[0]['blocked'] is None and after[1]['blocked'] is None and closing is None
               and (u.get('r') or {}).get('ok') and u.get('pending'))
-        return verdict(ok, f'loaded again in both windows {loads}: {before}\n  menus {offered}\n'
+        return verdict(ok, f'loaded again in both windows {loads}: {clean}\n  marked by hand: {before}\n  menus {offered}\n'
                            f'  Keep URL Unpinned in window 1 ({clicked}): {after}; Close/Unload check -> {closing}\n'
                            f'  Unload shortcut -> {u}')
+    finally:
+        c.close()
+
+
+CLOSE_CMD = """const t = __w.tab(arguments[0]); gBrowser.selectedTab = t;
+const e = document.createEvent('XULCommandEvent');
+e.initCommandEvent('command', true, true, window, 0, false, false, false, false, 0, null, 0);
+document.getElementById('cmd_close').dispatchEvent(e);
+return new Promise(r => setTimeout(() => r(!t.isConnected || t.closing), 1500))"""
+PIN_CLOSE_BUTTON = f"""const t = __w.tab(arguments[0]);
+return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({EVENT}, t, {{}}))
+  .then(r => new Promise(done => setTimeout(() => done(JSON.stringify({{r, closed: !t.isConnected || t.closing}})), 1000)))"""
+
+
+def case_freshclose(pkg):
+    """Tabs that have existed a moment, moved into a new folder and into an existing one, then
+    closed or unloaded at once: one window, then two (window 2's copy of a moved tab has no
+    Pin URL record). Before this fix (4227a29) a copy with no record refused Zen's pinned-tab
+    × button (onCloseTabShortcut) and Unload (unknown-intent); Ctrl+W reached the
+    folder-close handler first."""
+    c = Case('w-freshclose', pkg)
+    try:
+        def moved(i, label, existing=None):
+            tid = c.js(i, """const t = __w.add(arguments[0]);
+return new Promise(r => { const check = () => t.id ? r(t.id) : setTimeout(check, 100); check(); })""", label)
+            time.sleep(1)
+            if existing:
+                c.js(i, "gBrowser.moveTabToExistingGroup(__w.tab(arguments[0]), __w.tab(arguments[1]).closest('zen-folder')); return 1", tid, existing)
+            else:
+                c.js(i, "gZenFolders.createFolder([__w.tab(arguments[0])], {label: arguments[0]}); return 1", tid)
+            time.sleep(1.5)
+            return tid
+        def check(window, tabs):
+            records = [c.js(window, 'return __w.state(arguments[0]).intent', t) for t in tabs.values()]
+            u = json.loads(c.js(window, UNLOAD, tabs['new']))
+            btn = json.loads(c.js(window, PIN_CLOSE_BUTTON, tabs['existing']))
+            cmd = c.js(window, CLOSE_CMD, tabs['close'])
+            ok = ((u.get('r') or {}).get('ok') and u.get('pending') and (btn.get('r') or {}).get('ok')
+                  and btn.get('closed') and cmd)
+            return ok, f'records {records}; Unload (new folder) -> {u}; ' \
+                       f'pinned-tab x button (existing folder) -> {btn}; Ctrl+W command -> closed {cmd}'
+        one = {'new': moved(0, 'A')}
+        one['existing'] = moved(0, 'B', one['new']); one['close'] = moved(0, 'C', one['new'])
+        one_records = [c.js(0, 'return __w.state(arguments[0]).intent', t) for t in one.values()]
+        ok1, d1 = check(0, one)
+        c.open(); time.sleep(1)
+        for i in (0, 1):
+            c.js(i, ERRORS)
+        two = {'new': moved(0, 'D')}
+        two['existing'] = moved(0, 'E', two['new']); two['close'] = moved(0, 'F', two['new'])
+        window2 = [c.js(1, 'return __w.state(arguments[0]).intent', t) for t in two.values()]
+        # Window 2's copy is never loaded until shown, and Zen can't unload a tab that isn't
+        # loaded (no 'pending' after it): show it once first.
+        c.js(1, "gBrowser.selectedTab = __w.tab(arguments[0]); return 1", two['new']); time.sleep(2)
+        c.js(1, "gBrowser.selectedTab = __w.add('S'); return 1"); time.sleep(1)
+        ok2, d2 = check(1, two)
+        errors = [c.js(i, 'return __errors') for i in (0, 1)]
+        ok = ok1 and ok2 and one_records == [False] * 3 and window2 == ['missing'] * 3 and errors == [[], []]
+        return verdict(ok, f'one window: {d1}\n  two windows, moved in window 1, acted on in window 2 '
+                           f'(window 2 records {window2}): {d2}; errors {errors}')
     finally:
         c.close()
 
@@ -706,7 +788,8 @@ gBrowser.moveTabToExistingGroup(t, to); return to.id""", tid, dest_tab)
 
 CASES = {'intent': case_intent, 'newwindow': case_newwindow, 'conflict': case_conflict, 'later': case_later, 'syncoff': case_syncoff, 'restart': case_restart, 'duplicate': case_duplicate,
          'folderid': case_folderid, 'private': case_private, 'reload': case_reload, 'closing': case_closing, 'unlisted': case_unlisted, 'besteffort': case_besteffort,
-         'madefolder': case_madefolder, 'madepin': case_madepin, 'reloaded': case_reloaded, 'moved': case_moved}
+         'madefolder': case_madefolder, 'madepin': case_madepin, 'reloaded': case_reloaded, 'moved': case_moved,
+         'freshclose': case_freshclose}
 
 
 def main(argv):

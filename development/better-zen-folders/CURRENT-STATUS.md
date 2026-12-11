@@ -1,8 +1,60 @@
 # Current status and remaining investigation
 
-Current release: **0.3.39** (10 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.40** (11 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.40: a folder made with two windows open is no longer marked; Close and Unload work on a tab just moved into a folder (11 Dec 2026)
+
+- **The cause of finding 5** (0.3.38 and 0.3.39): Zen 1.25's window sync mirrors a move
+  made in window 1 into window 2 from `ZenWindowSync.sys.mjs`: `#syncItemPosition` pins
+  window 2's copy with `gBrowser.pinTab`, then `#moveItemToMatchOriginal` calls window 2's
+  `gBrowser.zenHandleTabMove`. Window 2's movement handler (`FolderPinLifecycle.begin`,
+  through the `zenHandleTabMove` origin hook) saw a natively pinned root tab with no record
+  and took it for an explicit pin; with no saved address it reported "Moved explicit pin
+  has no saved baseline" and marked the tab in every window. Proven in disposable Zen
+  1.25.1b: the call stack of each such move runs through ZenWindowSync (same file in 1.25b
+  and 1.25.1b).
+- **The fix**: in `begin`, only where the old code would fail (a native pin, no record and
+  no valid saved address), a move whose call stack includes `ZenWindowSync.sys.mjs`
+  (adapter `isSyncMirror`) is not counted as a pin choice: no record, no error, no mark.
+  Window 2's copy is then left as window 1's is, and as a new folder tab is in one window.
+  The stack is read only in that rare case, so ordinary moves cost nothing extra. A user's
+  own move is unchanged (still refused and marked), and so is a mirrored move of a tab
+  with a saved address (still kept URL-pinned). If Zen renames the file, the check stops
+  matching and the 0.3.39 behaviour (and its way out, Keep URL Unpinned) returns.
+- **Close and Unload on a tab with no record yet** (found while testing the above,
+  pre-existing): with two windows open, a tab moved into a folder (new or existing) gets an
+  "ordinary" record in the window where it was moved, but Zen's copy in the other window
+  gets none until the next start-up pass. On that copy the Unload shortcut and Zen's
+  pinned-tab close (×) button (`onCloseTabShortcut`) refused it (`unknown-intent`) until Keep
+  URL Unpinned or Pin URL was chosen. Ctrl+W (`cmd_close`) and a middle-click on the row
+  already worked: the mod's own close handlers take those first and don't consult this policy.
+  In one window, a tab that existed for a moment is recorded "ordinary" when it moves (checked
+  native, new and existing folder); only a tab put into a folder before Zen gives it an id
+  (the test harness's `folder_tab`) has no record there.
+  **The fix**: `FolderPinPolicy.blocked` lets Close and Unload through on a *missing*
+  record while no copy holds a URL pin (`canKeepUnpinned`, the rule Keep URL Unpinned uses).
+  Both act the same for either choice (`removeTabs`, `explicitUnloadTabs`) and write no
+  record or saved address. If another window's copy holds a URL pin this copy missed (a
+  failed best-effort Pin URL write), they still wait: closing that copy would let Reopen
+  Closed Tab bring it back with the current page as its address (Codex review of b7e577b,
+  reproduced in a disposable Zen with the write failure injected). Before the first-run pass the
+  feature is off (`inactive`), so no unconverted tab is affected. A malformed record and an
+  uncertain mark still block them in this policy: one is unreadable data the start-up alert
+  reports, the other a failed rollback. (Ctrl+W and a row middle-click don't go through the
+  policy, so they close such a tab as before.) Edit, Use Current Page and Reset still wait for a choice.
+  The refusal came from the first design's blanket rule (no command on a tab of unknown
+  intent; `folder-pin-policy` "unknown states cause no mutations"), not a Close-specific risk.
+- **Tests**: `tests/synced-windows.test.mjs`, three cases through the real `zenHandleTabMove`
+  hook and the real `isSyncMirror` (a stand-in named `ZenWindowSync.sys.mjs` on the stack):
+  the mirrored move (fails on 0.3.39 with that error), the user's own move, and a mirrored
+  move with a saved address. Native `madefolder` and `reloaded` now expect no error and no
+  mark (both fail on 0.3.39); `reloaded` sets a mark by hand to keep checking the way out.
+  Missing record: `folder-pin-policy` (Close and Unload work, Edit/Use Current Page/Reset
+  wait; a malformed record, a mark, or another copy's URL pin still blocks them; fails on
+  the first 0.3.40 build, 4227a29); native `freshclose` (fails on 4227a29: Unload and the
+  pinned-tab × button refused in window 2) and `madefolder` now expects Close and Unload unblocked.
 
 ## 0.3.39: Pin URL choices in every synced window (released 10 Dec 2026)
 
@@ -78,7 +130,7 @@ testing. Publication, source checks, native checks and user acceptance are disti
   copy's own rollback, internal writes stay local); Keep URL Unpinned (`folder-pin-menu`,
   `synced-windows`), the blank-address guard; the activation conflict rule; two-window
   fakes moved from `__SSi` to `BrowserWindowTracker`/`getWindowId`. Native:
-  `tools/windows_native.py`, 17 cases (intent, newwindow, conflict, later, syncoff, restart,
+  `tools/windows_native.py`, 17 cases (18 since 0.3.40, with `freshclose`) (intent, newwindow, conflict, later, syncoff, restart,
   duplicate, folderid, private, reload, closing, unlisted, besteffort, madefolder, madepin,
   reloaded, moved).
 - **History**: 9972944 (first build) settled old mismatches at start-up (dropped: it
