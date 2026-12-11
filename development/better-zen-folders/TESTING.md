@@ -114,7 +114,7 @@ already using.
   in one window; Pin URL from window 1's real page pins both copies of a two-window fresh
   folder), `reloaded` (the same after the mod loads
   again in both windows: nothing blocked; a mark set by hand still gets Keep URL Unpinned), `moved` (a move from window 1 leaves window 2's pin), `freshclose` (tabs moved
-  into a new and an existing folder, one window and two: middle-click close, the close
+  into a new and an existing folder, one window and two: Zen's pinned-tab × button, the close
   command and the Unload shortcut work at once, also on window 2's copy, which has no record). Prints
   PASS or FAIL per case; `--package` runs another build (for example 0.3.38 from git).
 - `tools/nested_undo_native.py --versions`: checks that the build (version from theme.json)

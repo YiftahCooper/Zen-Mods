@@ -50,9 +50,9 @@ These cases show, in two real synced windows, what that list changes:
              from window 1: each copy keeps its own choice (only Pin URL and Unpin URL write
              the other window's copy).
   freshclose Tabs moved into a new and an existing folder, in one window and with two windows
-             open (window 2's copy then has no record): middle-click close, the Close command
-             (Ctrl+W) and the Unload shortcut work at once in either window (0.3.40; before,
-             a copy with no record refused middle-click and Unload: unknown-intent).
+             open (window 2's copy then has no record): Zen's pinned-tab × button, the Close
+             command (Ctrl+W) and the Unload shortcut work at once in either window (0.3.40;
+             before, a copy with no record refused the × button and Unload: unknown-intent).
 
 Each case prints PASS or FAIL for the build under test (this checkout's better-zen-folders/,
 or --package <folder>), and the facts it measured. Headless: no screen needed.
@@ -705,7 +705,7 @@ const e = document.createEvent('XULCommandEvent');
 e.initCommandEvent('command', true, true, window, 0, false, false, false, false, 0, null, 0);
 document.getElementById('cmd_close').dispatchEvent(e);
 return new Promise(r => setTimeout(() => r(!t.isConnected || t.closing), 1500))"""
-MIDDLE = f"""const t = __w.tab(arguments[0]);
+PIN_CLOSE_BUTTON = f"""const t = __w.tab(arguments[0]);
 return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({EVENT}, t, {{}}))
   .then(r => new Promise(done => setTimeout(() => done(JSON.stringify({{r, closed: !t.isConnected || t.closing}})), 1000)))"""
 
@@ -713,8 +713,9 @@ return Promise.resolve(gZenPinnedTabManager.onCloseTabShortcut({EVENT}, t, {{}})
 def case_freshclose(pkg):
     """Tabs that have existed a moment, moved into a new folder and into an existing one, then
     closed or unloaded at once: one window, then two (window 2's copy of a moved tab has no
-    Pin URL record). Before this fix (4227a29) a copy with no record refused middle-click
-    close and Unload (unknown-intent); Ctrl+W reached the folder-close handler first."""
+    Pin URL record). Before this fix (4227a29) a copy with no record refused Zen's pinned-tab
+    × button (onCloseTabShortcut) and Unload (unknown-intent); Ctrl+W reached the
+    folder-close handler first."""
     c = Case('w-freshclose', pkg)
     try:
         def moved(i, label, existing=None):
@@ -730,12 +731,12 @@ return new Promise(r => { const check = () => t.id ? r(t.id) : setTimeout(check,
         def check(window, tabs):
             records = [c.js(window, 'return __w.state(arguments[0]).intent', t) for t in tabs.values()]
             u = json.loads(c.js(window, UNLOAD, tabs['new']))
-            mid = json.loads(c.js(window, MIDDLE, tabs['existing']))
+            btn = json.loads(c.js(window, PIN_CLOSE_BUTTON, tabs['existing']))
             cmd = c.js(window, CLOSE_CMD, tabs['close'])
-            ok = ((u.get('r') or {}).get('ok') and u.get('pending') and (mid.get('r') or {}).get('ok')
-                  and mid.get('closed') and cmd)
+            ok = ((u.get('r') or {}).get('ok') and u.get('pending') and (btn.get('r') or {}).get('ok')
+                  and btn.get('closed') and cmd)
             return ok, f'records {records}; Unload (new folder) -> {u}; ' \
-                       f'middle-click (existing folder) -> {mid}; Ctrl+W command -> closed {cmd}'
+                       f'pinned-tab x button (existing folder) -> {btn}; Ctrl+W command -> closed {cmd}'
         one = {'new': moved(0, 'A')}
         one['existing'] = moved(0, 'B', one['new']); one['close'] = moved(0, 'C', one['new'])
         one_records = [c.js(0, 'return __w.state(arguments[0]).intent', t) for t in one.values()]

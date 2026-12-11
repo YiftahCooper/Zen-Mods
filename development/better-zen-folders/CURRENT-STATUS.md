@@ -26,19 +26,24 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - **Close and Unload on a tab with no record yet** (found while testing the above,
   pre-existing): with two windows open, a tab moved into a folder (new or existing) gets an
   "ordinary" record in the window where it was moved, but Zen's copy in the other window
-  gets none until the next start-up pass. On that copy the Unload shortcut and middle-click
-  close (`onCloseTabShortcut`) refused it (`unknown-intent`) until Keep URL Unpinned or Pin
-  URL was chosen; Ctrl+W worked, because the folder-close handler takes `cmd_close` first.
+  gets none until the next start-up pass. On that copy the Unload shortcut and Zen's
+  pinned-tab close (×) button (`onCloseTabShortcut`) refused it (`unknown-intent`) until Keep
+  URL Unpinned or Pin URL was chosen. Ctrl+W (`cmd_close`) and a middle-click on the row
+  already worked: the mod's own close handlers take those first and don't consult this policy.
   In one window, a tab that existed for a moment is recorded "ordinary" when it moves (checked
   native, new and existing folder); only a tab put into a folder before Zen gives it an id
   (the test harness's `folder_tab`) has no record there.
   **The fix**: `FolderPinPolicy.blocked` lets Close and Unload through on a *missing*
-  record, as it already did for disagreeing copies. Both act the same for either choice
-  (`removeTabs`, `explicitUnloadTabs`), write no record and no saved address, and Reopen
-  Closed Tab is unaffected (no record, nothing captured). Before the first-run pass the
+  record while no copy holds a URL pin (`canKeepUnpinned`, the rule Keep URL Unpinned uses).
+  Both act the same for either choice (`removeTabs`, `explicitUnloadTabs`) and write no
+  record or saved address. If another window's copy holds a URL pin this copy missed (a
+  failed best-effort Pin URL write), they still wait: closing that copy would let Reopen
+  Closed Tab bring it back with the current page as its address (Codex review of b7e577b,
+  reproduced in a disposable Zen with the write failure injected). Before the first-run pass the
   feature is off (`inactive`), so no unconverted tab is affected. A malformed record and an
-  uncertain mark still block them: one is unreadable data the start-up alert reports, the
-  other a failed rollback. Edit, Use Current Page and Reset still wait for a choice.
+  uncertain mark still block them in this policy: one is unreadable data the start-up alert
+  reports, the other a failed rollback. (Ctrl+W and a row middle-click don't go through the
+  policy, so they close such a tab as before.) Edit, Use Current Page and Reset still wait for a choice.
   The refusal came from the first design's blanket rule (no command on a tab of unknown
   intent; `folder-pin-policy` "unknown states cause no mutations"), not a Close-specific risk.
 - **Tests**: `tests/synced-windows.test.mjs`, three cases through the real `zenHandleTabMove`
@@ -47,9 +52,9 @@ testing. Publication, source checks, native checks and user acceptance are disti
   move with a saved address. Native `madefolder` and `reloaded` now expect no error and no
   mark (both fail on 0.3.39); `reloaded` sets a mark by hand to keep checking the way out.
   Missing record: `folder-pin-policy` (Close and Unload work, Edit/Use Current Page/Reset
-  wait; a malformed record or a mark still blocks them; fails on the first 0.3.40 build,
-  4227a29); native `freshclose` (fails on 4227a29: Unload and middle-click refused in window
-  2) and `madefolder` now expects Close and Unload unblocked.
+  wait; a malformed record, a mark, or another copy's URL pin still blocks them; fails on
+  the first 0.3.40 build, 4227a29); native `freshclose` (fails on 4227a29: Unload and the
+  pinned-tab × button refused in window 2) and `madefolder` now expects Close and Unload unblocked.
 
 ## 0.3.39: Pin URL choices in every synced window (released 10 Dec 2026)
 

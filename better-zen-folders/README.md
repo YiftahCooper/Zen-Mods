@@ -228,7 +228,7 @@ Pinned URL**. Choose **Unpin URL**, or click the pin, to remove it; that doesn't
 reload or close the tab. With several Zen windows open, the choice applies to the tab in
 every window Zen keeps in sync.
 
-A tab that has just gone into a folder also shows **Keep URL Unpinned**. It records that
+A tab that has just gone into a folder may also show **Keep URL Unpinned**. It records that
 the tab stays an ordinary tab, without saving an address. If the other Pinned URL items
 refuse such a tab, choose it once to fix that.
 

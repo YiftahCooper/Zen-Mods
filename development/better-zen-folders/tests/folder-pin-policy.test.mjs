@@ -89,7 +89,7 @@ test('disabled, incompatible, not-ready, unsupported and unknown states cause no
 });
 
 test('a tab with no record yet (just moved into a folder) can be closed and unloaded; a malformed record or a mark still blocks them',async()=>{
-  const f=fixture();f.values.delete(f.tab);
+  const f=fixture();f.values.delete(f.tab);f.adapters.canKeepUnpinned=()=>true;
   assert.equal(f.store.read(f.tab).status,'missing');
   for(const action of ['update','edit','reset'])assert.deepEqual(await f.policy[action](f.tab),{ok:false,reason:'unknown-intent'},action);
   assert.deepEqual(await f.policy.unload([f.tab]),{ok:true});assert.equal(f.tab.pending,true);
@@ -100,6 +100,11 @@ test('a tab with no record yet (just moved into a folder) can be closed and unlo
   const h=fixture();h.values.delete(h.tab);h.policy.markUncertain(h.tab);
   for(const action of ['close','unload'])assert.deepEqual(await h.policy[action]([h.tab]),{ok:false,reason:'uncertain-state'},action);
   assert.equal(g.tab.closed,undefined);assert.equal(h.tab.closed,undefined);
+  // Another window's copy holds a URL pin this copy missed (a failed best-effort write):
+  // closing here would lose the chosen address on Reopen Closed Tab, so it waits.
+  const p=fixture();p.values.delete(p.tab);p.adapters.canKeepUnpinned=()=>false;
+  for(const action of ['close','unload'])assert.deepEqual(await p.policy[action]([p.tab]),{ok:false,reason:'unknown-intent'},action);
+  assert.equal(p.tab.closed,undefined);assert.equal(p.tab.pending,undefined);
 });
 
 test('mixed unsupported batches are rejected before touching any tab; duplicate targets act once',async()=>{
