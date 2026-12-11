@@ -32,17 +32,21 @@ These cases show, in two real synced windows, what that list changes:
   besteffort Window 2's record write fails (injected): Pin URL succeeds in window 1, window 2's
              copy keeps its old choice (a disagreement, no mark), it survives the mod loading
              again, and one Unpin URL click in window 2 settles both.
-  madefolder A folder made with two windows open (old, 0.3.38 too): window 2's copy of the mod
-             marks the tab, no copy has a record, Close/Unload refuse; window 2's copy holds
-             only Zen's about:blank placeholder. Its menu offers Keep URL Unpinned (Pin URL
-             greyed out there); it records "ordinary" on both copies, saves no address and
-             clears the mark; then Unload works, and Pin URL on the placeholder copy saves
-             nothing.
+  madefolder A folder made with two windows open. Up to 0.3.39 window 2's copy of the mod took
+             Zen's mirrored move for an explicit pin with no saved address, reported "Moved
+             explicit pin has no saved baseline" and marked the tab, so Close/Unload refused
+             (finding 5). 0.3.40: no error and no mark in either window. The tab is left as a
+             new folder tab is in one window: no record yet, so Close/Unload wait for a choice
+             (unknown-intent, not uncertain-state). Window 2's copy holds only Zen's about:blank
+             placeholder. Its menu offers Keep URL Unpinned (Pin URL greyed out there); it
+             records "ordinary" on both copies and saves no address; then Unload works, and Pin
+             URL on the placeholder copy saves nothing.
   madepin    A new folder tab in one window offers Pin URL (and Keep URL Unpinned); then the
              two-window fresh folder: Pin URL from window 1's real page pins both copies with
-             that address, clears the mark, and Unload works.
-  reloaded   The same fresh folder after the mod loads again in both windows (records filled
-             "ordinary", the mark kept): Keep URL Unpinned is still offered and frees the tab.
+             that address, and Unload works.
+  reloaded   The same fresh folder after the mod loads again in both windows: records filled
+             "ordinary", nothing blocked (0.3.39: the mark stayed). A mark set by hand (from
+             another cause) still gets Keep URL Unpinned, which frees the tab.
   moved      Window 2's copy URL-pinned, window 1's ordinary; the tab moved to another folder
              from window 1: each copy keeps its own choice (only Pin URL and Unpin URL write
              the other window's copy).
@@ -463,8 +467,8 @@ def case_closing(pkg):
     command (they change no URL-pin state); Use Current Page still waits."""
     c = Case('w-closing', pkg)
     try:
-        # Folders made before window 2 opens: one made with two windows open is marked
-        # uncertain by window 2's copy of the mod (old behaviour, 0.3.38 too).
+        # Folders made before window 2 opens: up to 0.3.39 one made with two windows open was
+        # marked uncertain by window 2's copy of the mod (finding 5).
         tid = c.folder_tab()
         healthy = c.folder_tab(label='U', folder='Other')
         made = c.folder_tab(label='M', folder='Made')
@@ -579,10 +583,17 @@ def menu(c, i, tid, click=False, name='pin-url'):
 KEEP = {'label': 'Keep URL Unpinned', 'disabled': False, 'hidden': False}
 
 
+ERRORS = """window.__errors = []; const a = __w.pins().adapters, report = a.reportError;
+a.reportError = e => { __errors.push(String(e?.message ?? e)); return report(e); }; return 1"""
+
+
 def made_folder(c):
-    """A folder made while two windows are open; returns the tab's sync id."""
+    """A folder made while two windows are open; returns the tab's sync id. The mod's errors
+    in each window are collected in window.__errors."""
     c.open()
     time.sleep(1)
+    for i in (0, 1):
+        c.js(i, ERRORS)
     tid = c.folder_tab(label='M', folder='Made', seed=False)
     time.sleep(2)
     c.js(0, "gBrowser.selectedTab = __w.add('S'); return 1")
@@ -590,13 +601,16 @@ def made_folder(c):
 
 
 def case_madefolder(pkg):
-    """Old behaviour (0.3.38 too, cause not fixed in round 7): a folder made while two windows
-    are open is marked uncertain by window 2's copy of the mod ("Moved explicit pin has no saved
-    baseline"), and no copy has a record, so Close and Unload refuse until a restart. Window 2's
-    copy holds only about:blank. The way out: Keep URL Unpinned, which saves no address."""
+    """Finding 5: up to 0.3.39 a folder made while two windows are open was marked uncertain by
+    window 2's copy of the mod ("Moved explicit pin has no saved baseline": Zen's mirrored move
+    taken for a pin). 0.3.40: no error, no mark; the tab is left as a new folder tab is in one
+    window (no record yet, so Close and Unload wait for a choice). Window 2's copy holds only
+    about:blank. Keep URL Unpinned records "ordinary" and saves no address."""
     c = Case('w-madefolder', pkg)
     try:
         tid = made_folder(c)
+        errors = [c.js(i, 'return __errors') for i in (0, 1)]
+        marked = [c.js(i, "return __w.pins().adapters.coordinator.uncertain.has(arguments[0])", tid) for i in (0, 1)]
         history = c.js(1, "return JSON.parse(SessionStore.getTabState(__w.tab(arguments[0]))).entries?.map(e => e.url)", tid)
         before = both(c, tid)
         closing = c.js(0, "return __w.pins().policy.blocked(__w.tab(arguments[0]), {closing: true})", tid)
@@ -609,13 +623,15 @@ def case_madefolder(pkg):
         blank = c.js(1, PIN, tid); time.sleep(0.5)
         final = both(c, tid)
         u = json.loads(c.js(0, UNLOAD, tid))
-        ok = (closing == 'uncertain-state' and offered[0]['label'] == 'Pin URL' and offered[0]['disabled'] is True
+        ok = (errors == [[], []] and marked == [False, False] and closing == 'unknown-intent'
+              and all(s['intent'] == 'missing' and s['blocked'] == 'unknown-intent' for s in before.values())
+              and offered[0]['label'] == 'Pin URL' and offered[0]['disabled'] is True
               and offered[1] == KEEP and json.loads(pin).get('ok') is False and clicked == KEEP
               and after[0]['intent'] is False and after[1]['intent'] is False
               and after[0]['saved'] is None and after[1]['saved'] is None and closing_after is None
               and then['label'] == 'Pin URL' and menu(c, 1, tid, name='keep-url')['hidden'] is True and all(s['saved'] != 'about:blank' and s['intent'] is not True for s in final.values())
               and (u.get('r') or {}).get('ok') and u.get('pending'))
-        return verdict(ok, f'folder made with two windows open (window 2 history {history}): {before}\n'
+        return verdict(ok, f'folder made with two windows open (window 2 history {history}): errors {errors}; marked {marked}; {before}\n'
                            f'  Close/Unload check -> {closing}; window 2 menu {offered}; Pin URL -> {pin}\n'
                            f'  Keep URL Unpinned in window 2: {after}; Close/Unload check -> {closing_after}; menu then {then}\n'
                            f'  Pin URL on window 2\'s placeholder copy -> {blank}: {final}\n  Unload shortcut -> {u}')
@@ -626,8 +642,7 @@ def case_madefolder(pkg):
 def case_madepin(pkg):
     """A new folder tab in one window has no record (0.3.38 greys out Pin URL until a restart):
     Pin URL and Keep URL Unpinned are both offered. Then the two-window fresh folder: Pin URL
-    from window 1, which shows the real page, pins both copies with that address and clears
-    the mark."""
+    from window 1, which shows the real page, pins both copies with that address."""
     c = Case('w-madepin', pkg)
     try:
         one = c.folder_tab(label='O', folder='One', seed=False)
@@ -654,24 +669,28 @@ def case_madepin(pkg):
 
 def case_reloaded(pkg):
     """The fresh folder above, then the mod loads again in both windows (as after a Sine update):
-    the start-up pass fills "ordinary" records but the shared mark stays. Keep URL Unpinned is
-    still offered and frees the tab."""
+    the start-up pass fills "ordinary" records and nothing is blocked (0.3.39: the shared mark
+    stayed). A mark from another cause, set by hand here, still gets Keep URL Unpinned, which
+    frees the tab."""
     c = Case('w-reloaded', pkg)
     try:
         tid = made_folder(c)
         loads = [second_load(c, i) for i in (0, 1)]
+        clean = both(c, tid)
+        c.js(0, "__w.pins().adapters.coordinator.uncertain.add(arguments[0]); return 1", tid)
         before = both(c, tid)
         offered = [menu(c, i, tid, name='keep-url') for i in (0, 1)]
         clicked = menu(c, 0, tid, True, 'keep-url'); time.sleep(0.8)
         after = both(c, tid)
         closing = c.js(0, "return __w.pins().policy.blocked(__w.tab(arguments[0]), {closing: true})", tid)
         u = json.loads(c.js(0, UNLOAD, tid))
-        ok = (before[0]['blocked'] == 'uncertain-state'
+        ok = (all(s['intent'] is False and s['blocked'] is None for s in clean.values())
+              and before[0]['blocked'] == 'uncertain-state'
               and all(m == KEEP for m in offered)
               and after[0]['intent'] is False and after[1]['intent'] is False
               and after[0]['blocked'] is None and after[1]['blocked'] is None and closing is None
               and (u.get('r') or {}).get('ok') and u.get('pending'))
-        return verdict(ok, f'loaded again in both windows {loads}: {before}\n  menus {offered}\n'
+        return verdict(ok, f'loaded again in both windows {loads}: {clean}\n  marked by hand: {before}\n  menus {offered}\n'
                            f'  Keep URL Unpinned in window 1 ({clicked}): {after}; Close/Unload check -> {closing}\n'
                            f'  Unload shortcut -> {u}')
     finally:

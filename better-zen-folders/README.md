@@ -229,9 +229,8 @@ reload or close the tab. With several Zen windows open, the choice applies to th
 every window Zen keeps in sync.
 
 A tab that has just gone into a folder also shows **Keep URL Unpinned**. It records that
-the tab stays an ordinary tab, without saving an address. If you made the folder with two
-windows open and Close, Unload or the other Pinned URL items refuse that tab, choose it
-once to fix that.
+the tab stays an ordinary tab, without saving an address. If Close, Unload or the other
+Pinned URL items ever refuse such a tab, choose it once to fix that.
 
 ![The right-click menu of the Weekly plan tab, with Sticky Tab ticked and the Pinned URL submenu open: Unpin URL, Reset to Pinned URL, Edit Pinned URL… and Use Current Page as Pinned URL. In the sidebar, a small pin sits before the name Weekly plan.](screenshots/pinned-url.png)
 
@@ -356,7 +355,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.39, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
+- Version 0.3.40, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
   Version 0.3.32 was also tested with the other mods in this repository, including
   [Zen Icons](../zen-icons/), which also paints folder icons; the two work alone or
   together. Later versions were tested with this mod alone.

@@ -373,3 +373,56 @@ test('an about:blank address saved before 0.3.39 is still re-applied (moves and 
   assert.doesNotThrow(() => c.a.setSavedBaseline(c.w.here.tab, {entry: {url: 'about:blank', title: ''}, image: null}));
   assert.deepEqual(c.urls(), ['about:blank', 'about:blank']);
 });
+
+// Finding 5's cause (0.3.40): a folder made in window 1 while window 2 is open. Zen's
+// window sync mirrors it into window 2 from ZenWindowSync.sys.mjs: it pins window 2's copy,
+// then calls window 2's gBrowser.zenHandleTabMove to put it in the folder. Up to 0.3.39,
+// window 2's copy of the mod took that pinned root tab for an explicit user pin with no
+// saved address: "Moved explicit pin has no saved baseline", and the tab was marked. The
+// stand-in below is named as Zen's file, as Firefox reports it on the call stack.
+const zenWindowSync = new Function('move', 'return move();\n//# sourceURL=resource:///modules/zen/ZenWindowSync.sys.mjs');
+
+function moveWorld() {
+  const w = world(), real = api.createBrowserFolderPinAdapters(w.host);
+  const values = new Map(), errors = [], folder = {id: 'made'};
+  const tab = {id: 'tab-1', localName: 'tab', pinned: true, scope: 'root', folder: null, baseline: null, isConnected: true,
+    hasAttribute: () => false};
+  const adapters = {getId: t => t.id, classify: t => t.scope, getLocation: t => t.folder, isNativePinned: t => t.pinned,
+    getTabValue: t => values.get(t) ?? '', setTabValue: (t, k, v) => values.set(t, v),
+    getSavedBaseline: t => structuredClone(t.baseline), setSavedBaseline: (t, v) => { t.baseline = structuredClone(v); return t.baseline; },
+    captureBaseline: t => t.baseline, restoreBaseline: () => true, coordinator: {locks: new Map(), uncertain: new Set()},
+    setRootPlacement() {}, isRestorationReady: () => true, getStartupResetEnabled: () => false,
+    reportError: error => errors.push(error.message), isConnected: t => t.isConnected, isSyncMirror: real.isSyncMirror};
+  const store = new api.FolderPinIntentStore(adapters);
+  const lifecycle = new api.FolderPinLifecycle(adapters, store, {});lifecycle.start();
+  const host = {gBrowser: {zenHandleTabMove(item, place) { place(); }}, gZenFolders: {}, gZenWorkspaces: {},
+    document: {querySelectorAll: () => []}, addEventListener() {}, removeEventListener() {}};
+  const hooks = new api.FolderPinOriginHooks(host, lifecycle, adapters, {get: () => false});hooks.start();
+  const enterFolder = () => { tab.scope = 'regular-folder'; tab.folder = folder; };
+  return {tab, adapters, store, hooks, errors, move: () => host.gBrowser.zenHandleTabMove(tab, enterFolder)};
+}
+
+test('Zen\'s mirrored move into another window is not taken for a pin with no saved address (finding 5)', async () => {
+  const m = moveWorld();
+  zenWindowSync(m.move);await m.hooks.flush();
+  assert.equal(m.tab.folder?.id, 'made', 'Zen still moves the copy');
+  assert.deepEqual(m.errors, [], 'no "Moved explicit pin has no saved baseline"');
+  assert.equal(m.adapters.coordinator.uncertain.has('tab-1'), false, 'no mark: Close and Unload keep working');
+  assert.equal(m.store.read(m.tab).status, 'missing', 'no choice recorded for the user');
+});
+
+test('the user\'s own move of a pinned tab with no saved address is still refused and marked, as before', async () => {
+  const m = moveWorld();
+  m.move();await m.hooks.flush();
+  assert.ok(m.errors.includes('Moved explicit pin has no saved baseline'));
+  assert.equal(m.adapters.coordinator.uncertain.has('tab-1'), true);
+});
+
+test('a mirrored move of a pinned tab with a saved address still keeps it URL-pinned, as before', async () => {
+  const m = moveWorld();
+  m.tab.baseline = {entry: {url: 'https://example.test/saved', title: 'Saved'}, image: null};
+  zenWindowSync(m.move);await m.hooks.flush();
+  assert.deepEqual(m.errors, []);
+  assert.equal(m.store.read(m.tab).explicit, true);
+  assert.equal(m.tab.baseline.entry.url, 'https://example.test/saved');
+});

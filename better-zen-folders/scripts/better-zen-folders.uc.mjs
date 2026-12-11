@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.39
+// Better Zen Folders 0.3.40
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -793,10 +793,14 @@ export class FolderPinLifecycle {
   start() { this.active = true; }
   destroy() { this.active = false; this.generation++; }
   begin(tab, origin) {
-    const a = this.adapters, record = this.store.read(tab), scope = a.classify(tab);
+    const a = this.adapters, record = this.store.read(tab), scope = a.classify(tab), baseline = a.getSavedBaseline(tab);
+    let incomingExplicit = scope === "root" ? a.isNativePinned(tab) : undefined;
+    // Zen's window sync mirrors another window's move here by pinning this copy, then
+    // moving it: no choice of the user's. Checked only where it would fail (finding 5).
+    if (incomingExplicit && record.status === "missing" && !isValidUrlPinRecovery({explicit: true, baseline})
+        && a.isSyncMirror?.()) incomingExplicit = undefined;
     return {tab, origin, id: a.getId(tab), generation: this.generation, record, scope,
-      location: a.getLocation(tab), incomingExplicit: scope === "root" ? a.isNativePinned(tab) : undefined,
-      baseline: a.getSavedBaseline(tab), done: false};
+      location: a.getLocation(tab), incomingExplicit, baseline, done: false};
   }
   async settle(token, {settled = true, pinNew = false} = {}) {
     const a = this.adapters, tab = token?.tab;
@@ -1235,8 +1239,8 @@ export class FolderPinPolicy {
   }
 
   // The way out for a tab with no record or an uncertain mark whose copies all say
-  // "ordinary" or nothing (a new folder tab; with two windows open the other window's
-  // movement handler also marks it, before or after a reload). Keep URL Unpinned records
+  // "ordinary" or nothing (a new folder tab, in one window or several; a tab marked for
+  // another reason, before or after a reload). Keep URL Unpinned records
   // "ordinary" on every copy and clears the mark, saving no address. Pin URL is offered
   // beside it while this copy has no record and shows a real page.
   needsChoice(tab) {
@@ -1547,6 +1551,9 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       host.addEventListener("TabClose", close, true);signal?.addEventListener("abort", abort, {once: true});check();
     }),
     isNativePinned: tab => tab?.pinned === true,
+    // Zen 1.25 mirrors a move into this window from ZenWindowSync.sys.mjs
+    // (#moveItemToMatchOriginal calls this window's gBrowser.zenHandleTabMove).
+    isSyncMirror: () => String(new Error().stack).includes("/ZenWindowSync.sys.mjs:"),
     isConnected: tab => tab?.isConnected === true && !tab.closing,
     getSavedBaseline: tab => clone(tab?._zenPinnedInitialState ?? null),
     setRootPlacement: (tab, pinned) => {
@@ -3519,7 +3526,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.39", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.40", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -10973,7 +10980,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.39 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.40 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

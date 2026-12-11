@@ -1,8 +1,38 @@
 # Current status and remaining investigation
 
-Current release: **0.3.39** (10 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.40** (11 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.40: a folder made with two windows open is no longer marked (11 Dec 2026)
+
+- **The cause of finding 5** (0.3.38 and 0.3.39): Zen 1.25's window sync mirrors a move
+  made in window 1 into window 2 from `ZenWindowSync.sys.mjs`: `#syncItemPosition` pins
+  window 2's copy with `gBrowser.pinTab`, then `#moveItemToMatchOriginal` calls window 2's
+  `gBrowser.zenHandleTabMove`. Window 2's movement handler (`FolderPinLifecycle.begin`,
+  through the `zenHandleTabMove` origin hook) saw a natively pinned root tab with no record
+  and took it for an explicit pin; with no saved address it reported "Moved explicit pin
+  has no saved baseline" and marked the tab in every window. Proven in disposable Zen
+  1.25.1b: the call stack of each such move runs through ZenWindowSync (same file in 1.25b
+  and 1.25.1b).
+- **The fix**: in `begin`, only where the old code would fail (a native pin, no record and
+  no valid saved address), a move whose call stack includes `ZenWindowSync.sys.mjs`
+  (adapter `isSyncMirror`) is not counted as a pin choice: no record, no error, no mark.
+  Window 2's copy is then left as window 1's is, and as a new folder tab is in one window.
+  The stack is read only in that rare case, so ordinary moves cost nothing extra. A user's
+  own move is unchanged (still refused and marked), and so is a mirrored move of a tab
+  with a saved address (still kept URL-pinned). If Zen renames the file, the check stops
+  matching and the 0.3.39 behaviour (and its way out, Keep URL Unpinned) returns.
+- **Not changed, found while testing (pre-existing, also in one window)**: a tab moved into
+  a new folder from the ordinary tab list has no Pin URL record until a restart, so the
+  Close and Unload shortcuts refuse it (`unknown-intent`) until Keep URL Unpinned or Pin
+  URL is chosen. The README now says that in general terms instead of tying it to two
+  windows.
+- **Tests**: `tests/synced-windows.test.mjs`, three cases through the real `zenHandleTabMove`
+  hook and the real `isSyncMirror` (a stand-in named `ZenWindowSync.sys.mjs` on the stack):
+  the mirrored move (fails on 0.3.39 with that error), the user's own move, and a mirrored
+  move with a saved address. Native `madefolder` and `reloaded` now expect no error and no
+  mark (both fail on 0.3.39); `reloaded` sets a mark by hand to keep checking the way out.
 
 ## 0.3.39: Pin URL choices in every synced window (released 10 Dec 2026)
 
