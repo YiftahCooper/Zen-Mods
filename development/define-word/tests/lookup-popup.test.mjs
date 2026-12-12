@@ -58,6 +58,24 @@ test('a Free API origin error stays an availability failure rather than claiming
   assert.deepEqual(await lookup.lookup({term:{original:'computer',query:'computer',language:'en'},providerId:'free-en'}),{status:'unavailable'});
 });
 
+for(const provider of ['free-en','mw-collegiate']){
+  test(`no-result instructions work without suggestions from ${provider}`,async t=>{
+    const dom=new JSDOM('<div id="contentAreaContextMenu"></div><div id="mainPopupSet"></div>');
+    const window=dom.window;
+    window.document.createXULElement=tag=>{const node=window.document.createElement(tag);node.openPopup=()=>{};node.openPopupAtScreen=()=>{};node.hidePopup=()=>{};return node;};
+    window.gBrowser={selectedBrowser:window.document.body,tabContainer:new window.EventTarget(),addTabsProgressListener(){},removeTabsProgressListener(){}};
+    const lookup=createLookupService({providers,credentials:{get:async()=>'fixture-only-key'},
+      fetch:async()=>provider==='free-en'?new Response('',{status:404}):Response.json([])});
+    const controller=createController(window,{providers,lookup,settings:()=>({englishProvider:provider,textSize:14}),selection:{capture:async()=>({rawText:'snese'}),isCurrent:()=>true,release(){}}});
+    t.after(()=>{controller.destroy();window.close();});
+    await controller.define();await tick();
+    const result=window.document.querySelector('[data-result]').textContent;
+    assert.match(result,/No entry/);
+    assert.equal(window.document.querySelectorAll('#dw-matches [role=option]').length,0);
+    assert.doesNotMatch(result,/matching word|choose a suggestion/i);
+  });
+}
+
 test('a Merriam-Webster definition costs one request and still shows its matching words',async t=>{
   const dom=new JSDOM('<div id="contentAreaContextMenu"></div><div id="mainPopupSet"></div>');
   const window=dom.window;
@@ -77,6 +95,10 @@ test('a Merriam-Webster definition costs one request and still shows its matchin
   assert.equal(requests.length,2);assert.equal(reads,2);
   assert.deepEqual(options(),['Sense','Snide'],'spelling suggestions come from the lookup response');
   assert.match(window.document.querySelector('.dw-matches').textContent,/Matching words/);
+  const query=window.document.querySelector('.dw-search input');
+  query.value='winter';query.dispatchEvent(new window.Event('input'));
+  assert.deepEqual(options(),[]);
+  assert.equal(window.document.querySelector('[data-result]').textContent,'Press Enter to look up this word.');
 });
 
 test('an Academy lookup makes one request and shows one deterministic list under one label (0.3.6)',async t=>{

@@ -108,8 +108,8 @@ that folder.
 
 Links you open in a new tab from a folder tab land in the same folder, right after the
 tab they came from. So does a Glance (Zen's pop-up preview of a link) that you open as
-a full tab. Zen's live folders (RSS or GitHub folders) keep their own behaviour and get
-no +.
+a full tab. In a long folder, the list scrolls just enough to show that tab.
+Zen's live folders (RSS or GitHub folders) keep their own behaviour and get no +.
 
 Settings: **Folder + Button** shows the + **When You Point at the Folder** (default),
 **Always**, or turns it **Off**. **Place New Tabs** puts new tabs **At the Bottom**
@@ -355,7 +355,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.42 was tested on Zen 1.26b in fresh Linux profiles
+- Version 0.3.43 was tested on Zen 1.26b in fresh Linux profiles
   with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
   Button and SuperPins. New folder tabs stay in view in long folders, even
   when Zen reuses an empty tab. Closing tabs no longer fade over their neighbours.

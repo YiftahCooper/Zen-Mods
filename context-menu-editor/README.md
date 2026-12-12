@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus (context menus) with the mouse, without writing
 any CSS. Reorder rows, hide the ones you never use, rename them, group them into
-your own submenus and give every row an icon. **Version 0.2.16.**
+your own submenus and give every row an icon. **Version 0.2.17.**
 
 ![The editor in Sine's settings showing the Tab Menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -290,6 +290,8 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.17** keeps your latest icon choice if an earlier paste takes a while.
+  Closing an edit also clears the instructions for that edit.
 - **0.2.16** keeps the icon style previews and icon picker labels visible
   when you zoom in or make the settings window narrow.
 - **0.2.15:** Hover Shading is gone from Appearance. It didn't add a shade: it

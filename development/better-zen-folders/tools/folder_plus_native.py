@@ -134,7 +134,32 @@ def run(screen, zen, base):
     order = js("""const tab = gBrowser.selectedTab, tabs = gBrowser.tabs;
        return [tab.index, tabs.indexOf(tab), tabs.filter(t => t.group === T.folder).at(-1) === tab];""")
     check('moved blank has matching browser order', order[0] == order[1] and order[2], order)
+    if js('return !!window.__evenBetterNewTabSlotSizing'):
+        # With Keep in View, the regular + can reuse an off-screen blank.
+        # There is no TabSelect to tell the separate scroller to reveal it.
+        check('selected blank scrolled out of view', js("""
+           const blank = gBrowser.addTrustedTab('about:newtab', {inBackground:true});
+           gBrowser.pinTab(blank); T.folder.addTabs([blank]); gBrowser.selectedTab = blank;
+           await sleep(600);
+           T.label(T.folder).scrollIntoView({block:'start',behavior:'instant'});
+           await sleep(300); return !T.shown(blank);"""))
+        enter('regular', 'calendar', 'bottom', reused=True)
     js("Services.prefs.clearUserPref('zen.tabs.open-pinned-in-new-tab')")
+    # Open a Glance on the last row, where its promoted tab starts below
+    # the visible part of the pinned section.
+    check('Glance from last folder tab', js("""
+       T.source = gBrowser.selectedTab;
+       T.source.scrollIntoView({block:'end',behavior:'instant'});
+       await sleep(350);
+       await gZenGlanceManager.openGlance({url:T.base + '/preview', clientX:420, clientY:260,
+         width:100, height:30, triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+       await sleep(800); T.preview = gBrowser.selectedTab;
+       return T.preview.hasAttribute('zen-glance-tab') && T.folder.tabs.at(-1) === T.source;"""))
+    x.click(m, 'js:return gZenGlanceManager.browserWrapper.querySelector(".zen-glance-sidebar-open")')
+    check('expanded Glance visible after its source', js("""
+       const tabs = T.folder.tabs;
+       return gBrowser.selectedTab === T.preview && !T.preview.hasAttribute('zen-glance-tab')
+          && tabs.at(-2) === T.source && tabs.at(-1) === T.preview && T.shown(T.preview);"""))
     enter('regular', 'mail')
     js("Services.prefs.setStringPref('better-zen-folders.new-tab-position','top')")
     enter('menu', 'reading', 'top')

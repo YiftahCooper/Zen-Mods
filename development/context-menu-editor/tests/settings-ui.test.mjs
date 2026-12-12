@@ -370,6 +370,34 @@ test('lifecycle reset cancels drafts and search without saving or resetting cust
   const before=f.saves;f.ui.reset();assert.equal(f.saves,before);assert.equal(f.state.roots.content.records.copy.name,'My copy');
   assert.equal(f.el.querySelector('[data-cme-find]').value,'');assert.equal(f.el.querySelector('[data-icon-editor]'),null);f.ui.destroy();
 });
+test('cancelled edits and a reopened editor do not keep instructions for controls that are gone',()=>{
+  const f=fixture(),status=()=>f.el.querySelector('[data-cme-status]').textContent;
+  try {
+    const name=action(f,'copy','name');assert.match(status(),/Enter to save/);
+    key(f,name,'Escape');assert.equal(status(),'');
+    action(f,'copy','name').blur();assert.equal(status(),'');
+    action(f,'copy','icon').click();
+    const text=f.el.querySelector('[data-icon-text]');text.value='AB';fire(f,text,'input');
+    assert.match(status(),/Choose Save Icon/);key(f,text,'Escape');assert.equal(status(),'');
+    assert.equal(f.saves,0);
+    const next=action(f,'paste','name');next.value='Insert';key(f,next,'Enter');
+    assert.equal(status(),'Name saved.');f.ui.reset();assert.equal(status(),'');
+  } finally { f.ui.destroy();f.dom.window.close(); }
+});
+test('a delayed clipboard result cannot replace a newer symbol or report an error in another row',async()=>{
+  const f=fixture();let finish,fail;
+  Object.defineProperty(f.dom.window.navigator,'clipboard',{value:{readText:()=>new Promise((resolve,reject)=>{finish=resolve;fail=reject;})}});
+  try {
+    action(f,'copy','icon').click();f.el.querySelector('[data-icon-action="paste"]').click();
+    const text=f.el.querySelector('[data-icon-text]');text.value='AB';fire(f,text,'input');
+    finish('★');await tick();f.el.querySelector('[data-icon-action="save"]').click();
+    assert.equal(f.state.roots.content.records.copy.icon.text,'AB');
+    action(f,'copy','icon').click();f.el.querySelector('[data-icon-action="paste"]').click();
+    action(f,'paste','icon').click();fail(Error('Outdated request'));await tick();
+    assert.equal(f.el.querySelector('[data-cme-feedback]').textContent,'');
+    assert.equal(f.saves,1);
+  } finally { f.ui.destroy();f.dom.window.close(); }
+});
 test('icon names in the gallery break only between words and keep the full name as a tooltip',async()=>{
   // 0.2.7 let names break anywhere in 68 px cells ("Essentia / l add"). In Zen 1.25b on
   // Linux the widest name word, "Accessibility", is 77 px; an 86 px cell with 3 px
@@ -452,7 +480,13 @@ test('file selection and a direct clipboard button stage normalized icons withou
   Object.defineProperty(f.dom.window.navigator,'clipboard',{value:{readText:async()=> '★'}});
   action(f,'copy','icon').click();const input=f.el.querySelector('[data-icon-file]');Object.defineProperty(input,'files',{value:[new f.dom.window.File(['art'],'art.png',{type:'image/png'})]});fire(f,input);await tick();assert.equal(f.saves,0);
   f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.state.roots.content.records.copy.icon.kind,'image');
-  action(f,'copy','icon').click();f.el.querySelector('[data-icon-action="paste"]').click();await tick();assert.equal(f.saves,1);f.el.querySelector('[data-icon-action="save"]').click();assert.deepEqual(seen,['art.png','★']);assert.equal(f.state.roots.content.records.copy.icon.text,'★');f.ui.destroy();
+  action(f,'copy','icon').click();
+  const symbol=f.el.querySelector('[data-icon-text]');
+  symbol.value='AB';fire(f,symbol,'input');
+  f.el.querySelector('[data-icon-action="paste"]').click();await tick();assert.equal(f.saves,1);
+  f.el.querySelector('[data-icon-tab="symbol"]').click();
+  assert.equal(symbol.value,'★','the field, preview and saved symbol agree');
+  f.el.querySelector('[data-icon-action="save"]').click();assert.deepEqual(seen,['art.png','★']);assert.equal(f.state.roots.content.records.copy.icon.text,'★');f.ui.destroy();
 });
 test('image clipboard flavors take precedence over accompanying text and remain drafts until Save',async()=>{
   for(const route of ['button','event']){

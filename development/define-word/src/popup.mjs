@@ -48,11 +48,21 @@ export function createPopup(window,callbacks){
     else if(event.key==='Escape'&&!matches.hidden){event.preventDefault();event.stopPropagation();clearMatches();}
   });
   panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();callbacks.onClose({restoreFocus:true});}});
+  // Opening a native panel can clear focus before it becomes visible. Wait
+  // until Zen has finished so typing replaces the selected word immediately.
+  panel.addEventListener('popupshown',event=>{
+    if(event.target!==panel||!active)return;
+    query.focus({preventScroll:true});query.select();
+  });
   panel.addEventListener('popuphidden',event=>{if(event.target===panel&&active){resizer.stop();positioner.stop();active=false;callbacks.onClose({restoreFocus:false});}});
   return {
-    show(anchor){if(active)return;if(!panel.contains(document.activeElement)){origin=document.activeElement;originBrowser=window.gBrowser.selectedBrowser;}resizer.prepare(anchor);active=true;positioner.open(anchor);query.focus();query.select();},
+    show(anchor){if(active)return;if(!panel.contains(document.activeElement)){origin=document.activeElement;originBrowser=window.gBrowser.selectedBrowser;}resizer.prepare(anchor);active=true;positioner.open(anchor);},
     setTextSize,
-    editing({term,providerId,providers}){clearResult();word.textContent='';status.textContent=term.status?messages[term.status]:'Press Enter to look up this word, or choose a suggestion.';status.dir='ltr';chooseProviders(term,providerId,providers);},
+    editing({term,providerId,providers}){
+      clearResult();word.textContent='';
+      status.textContent=term.status?messages[term.status]:'Press Enter to look up this word.';
+      status.dir='ltr';status.lang='en';chooseProviders(term,providerId,providers);
+    },
     renderSuggestions({outcome,label}){clearMatches();if(outcome.status==='unsupported-suggestions')return;matches.hidden=false;matchLabel.textContent=outcome.status==='ok'?label:outcome.status==='timeout'?'Suggestions timed out. Press Enter to retry.':outcome.status==='missing-key'?'Add an API key in Configure to use this dictionary.':'Suggestions unavailable. You can still press Enter to look up a word.';
       if(outcome.status!=='ok')return;const seen=new Set();candidates=(outcome.suggestions||[]).filter(item=>{const key=wordKey(item.word);if(!key||seen.has(key))return false;seen.add(key);return true;}).slice(0,8);if(!candidates.length){matchLabel.textContent='No matching words found.';return;}query.setAttribute('aria-expanded','true');
       for(const [index,item] of candidates.entries()){const li=el('li',displayWord(item.word,item.language));li.id=`dw-match-${index}`;li.setAttribute('role','option');li.setAttribute('aria-selected','false');li.dir=item.language==='he'?'rtl':'ltr';li.lang=item.language||'en';li.addEventListener('mousedown',event=>event.preventDefault());li.addEventListener('click',()=>choose(item.word));list.append(li);}
@@ -66,7 +76,7 @@ export function createPopup(window,callbacks){
       if(outcome.status==='access-denied'&&!providers.find(p=>p.id===providerId)?.keyRequired)status.textContent='This dictionary refused the request. Try again later, or choose another dictionary.';
       if(outcome.status==='no-result'){
         const label=providers.find(p=>p.id===providerId)?.label||'This dictionary';
-        status.textContent=term.language==='he'?`לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו מילה מההצעות או חפשו את צורת הבסיס.`:`No entry for “${term.original}” in ${label}. Try a matching word or edit your search.`;
+        status.textContent=term.language==='he'?`לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו לחפש את צורת הבסיס.`:`No entry for “${term.original}” in ${label}. Edit your search.`;
         if(providers.length>1)status.textContent+=term.language==='he'?' אפשר לבחור מילון אחר.':' Choose another dictionary above.';
         status.dir=term.language==='he'?'rtl':'ltr';status.lang=term.language||'en';
       }

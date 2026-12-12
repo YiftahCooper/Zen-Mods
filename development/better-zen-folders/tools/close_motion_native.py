@@ -83,6 +83,47 @@ def run(screen, zen, base):
             raise AssertionError(f'{action} jumped, overlapped or did not fade: {frames}')
         print(f'PASS {action}, {len(moving)} intermediate frames')
 
+    if js('return !!window.__evenBetterNewTabSlotSizing'):
+        # Measuring the closing row alone misses an instant jump of the
+        # entire list when Zen returns to a different part of the folder.
+        for reduced, down in ((False, False), (False, True), (True, False)):
+            ready = js("""
+                const [reduced, down] = arguments;
+                Services.prefs.setIntPref('ui.prefersReducedMotion', Number(reduced));
+                if (!await until(() => gReduceMotion === reduced)) return false;
+                const tabs = T.folder.tabs.filter(t => !t.hasAttribute('zen-empty-tab'));
+                T.destination = down ? tabs.at(-1) : tabs[0];
+                T.target = down ? tabs[2] : tabs.at(-3);
+                gBrowser.selectedTab = T.destination; await sleep(300);
+                gBrowser.selectedTab = T.target; await sleep(400);
+                gBrowser.setSuccessor(T.target, T.destination);
+                T.target.scrollIntoView({block:'center',behavior:'instant'}); await sleep(300);
+                const pane = T.folder.closest('.zen-workspace-pinned-tabs-section');
+                T.offsets = [pane.scrollTop];
+                T.target.addEventListener('TabClose', () => {
+                  const start = performance.now();
+                  function record() {
+                    T.offsets.push(pane.scrollTop);
+                    if (performance.now() - start < 900) requestAnimationFrame(record);
+                  }
+                  requestAnimationFrame(record);
+                }, {once:true});
+                return true;
+            """, reduced, down)
+            if not ready:
+                raise AssertionError('Motion preference did not take effect')
+            x.xdo('key', 'ctrl+w', pause=1.1)
+            shown, offsets = js("""
+                const t = T.destination, r = t.getBoundingClientRect();
+                return [gBrowser.selectedTab === t && [r.top+2, r.bottom-2].every(y =>
+                  document.elementFromPoint(r.left+r.width/2, y)?.closest('tab') === t), T.offsets];
+            """)
+            lo, hi = sorted((offsets[0], offsets[-1]))
+            motion = set(round(n) for n in offsets if lo + 1 < n < hi - 1)
+            if not shown or hi - lo < 50 or (len(motion) < 2 if not reduced else motion):
+                raise AssertionError(f'Return to distant tab, {down=} {reduced=} {shown=} {offsets=}')
+            print(f'PASS distant return, {down=} {reduced=}, {len(motion)} intermediate positions')
+
 
 if __name__ == '__main__':
     main(run, __doc__)

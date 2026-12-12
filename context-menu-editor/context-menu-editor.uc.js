@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.16 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.17 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -2523,6 +2523,7 @@
       return image;
     }
     const status = node("p", "", { class: "cme-status", role: "status", "aria-live": "polite", "data-cme-status": "" });
+    const renameHint = "Enter to save · Escape to cancel.";
     const ownerToken = window2.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     status.id = `cme-${ownerToken}-status`;
     const expanded = /* @__PURE__ */ new Set();
@@ -2584,6 +2585,7 @@
       const old = popover;
       if (!old) return;
       popover = null;
+      if (old.kind === "icon") announce("");
       if (draft?.element === old.element) {
         const key = draft.key;
         draft.controller?.abort();
@@ -3078,6 +3080,7 @@
       input.value = value;
       input.dataset.savedName = value;
       function finish(focus = false) {
+        if (statusMessage === renameHint) announce("");
         input.value = input.dataset.savedName;
         if (input.isConnected) {
           input.replaceWith(label);
@@ -3100,7 +3103,7 @@
       label.replaceWith(input);
       input.focus();
       input.select();
-      announce("Enter to save · Escape to cancel.");
+      announce(renameHint);
     }
     function openActions(key, trigger = rowFor(key)?.querySelector('[data-action="more"]')) {
       const record = records()[key], label = labelFor(key), descriptor = descriptors().find((item) => item.key === key);
@@ -3331,6 +3334,10 @@
         local.valid = true;
         announce("Loading icon…");
         try {
+          if (typeof value === "function") {
+            value = await value();
+            if (controller.signal.aborted) return;
+          }
           const result = await icons[method](value, controller.signal);
           if (destroyed || draft !== local || controller.signal.aborted || local.controller !== controller) return;
           if (local.raw !== store.read().raw || local.revision !== revision) {
@@ -3339,6 +3346,7 @@
             announce("Settings changed. Open the icon editor again.");
             return;
           }
+          if (result?.kind === "text") text.value = result.text;
           local.value = result;
           local.pending = false;
           draw();
@@ -3362,24 +3370,19 @@
       const urlLabel = node("label", "Image Link");
       urlLabel.append(url);
       panels.image.append(urlLabel, draftButton("Load Image", "load", () => importValue("importURL", url.value)));
-      const paste = draftButton("Paste", "paste", async () => {
-        try {
-          if (window2.navigator.clipboard?.read) {
-            const clipboard = await window2.navigator.clipboard.read();
-            const image = clipboard.find((item) => item.types.some((type) => type.startsWith("image/")));
-            if (image) {
-              const type = image.types.find((type2) => type2.startsWith("image/"));
-              return importValue("importPaste", await image.getType(type));
-            }
-            const text2 = clipboard.find((item) => item.types.includes("text/plain"));
-            if (text2) return importValue("importPaste", await (await text2.getType("text/plain")).text());
-          }
-          if (window2.navigator.clipboard?.readText) return importValue("importPaste", await window2.navigator.clipboard.readText());
-          announce("Paste an image or text into this icon editor.");
-        } catch (error) {
-          announce(error.message || "Clipboard access was unavailable. Paste into this editor.");
+      async function readClipboard() {
+        const clipboard = window2.navigator.clipboard;
+        if (clipboard?.read) {
+          const items = await clipboard.read();
+          const image = items.find((item) => item.types.some((type) => type.startsWith("image/")));
+          if (image) return image.getType(image.types.find((type) => type.startsWith("image/")));
+          const text2 = items.find((item) => item.types.includes("text/plain"));
+          if (text2) return (await text2.getType("text/plain")).text();
         }
-      });
+        if (clipboard?.readText) return clipboard.readText();
+        throw Error("Paste an image or text into this icon editor.");
+      }
+      const paste = draftButton("Paste", "paste", () => importValue("importPaste", readClipboard));
       const pasteTarget = node("div", "Click here and paste an image, link or symbol.", { tabindex: 0, contenteditable: "plaintext-only", role: "textbox", "aria-multiline": "false", "data-icon-paste-target": "", class: "cme-paste-target", "aria-label": "Paste an image, link or symbol" });
       panels.image.append(paste, pasteTarget);
       editor.addEventListener("paste", (event) => {
@@ -3626,6 +3629,7 @@
       focusPopover();
     }
     function render() {
+      if (statusMessage === renameHint) announce("");
       const keepScroll = tree && renderedRoot === currentRoot ? tree.scrollTop : null;
       element.replaceChildren();
       if (readError) {
@@ -3784,6 +3788,7 @@
     function reset() {
       cancelDraft();
       closePopover(false);
+      announce("");
       clearDrag();
       query = "";
       findOpen = false;
@@ -4179,7 +4184,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.16" : "dev";
+  var VERSION = true ? "0.2.17" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {

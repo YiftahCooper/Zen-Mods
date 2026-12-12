@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.42
+// Better Zen Folders 0.3.43
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -127,7 +127,7 @@ function setStylePropertyIfChanged(style, name, value) {
 export class RelatedFolderTabsManager {
   constructor(host) {
     this.host = host;this.active = false;this.owned = [];
-    this.openingGlance = 0;this.expandingGlance = 0;this.freshGlances = new WeakSet();
+    this.openingGlance = 0;this.expandingGlance = null;this.freshGlances = new WeakSet();
     this.creatingRelated = null;
     this.folderCreationRequest = null;this.creatingFolderTab = null;
     this.onAbort = () => this.destroy();
@@ -208,9 +208,23 @@ export class RelatedFolderTabsManager {
       this.openingGlance++;
       try { return native(); } finally { this.openingGlance--; }
     });
-    this.wrap(glance,'fullyOpenGlance',(_args,native)=>{
-      this.expandingGlance++;
-      try { return native(); } finally { this.expandingGlance--; }
+    this.wrap(glance,'fullyOpenGlance',([options],native)=>{
+      const previous = this.expandingGlance, promotion = {};
+      this.expandingGlance = promotion;
+      let result;
+      try { result = native(); } finally { this.expandingGlance = previous; }
+      // Glance is already selected. Zen moves it while the row is still
+      // hidden, then animates its margin. Wait for the full scroll range.
+      const {tab,folder} = promotion;
+      if (tab && !options?.forSplit) {
+        Promise.resolve(result).then(() => {
+          if (this.active && browser.selectedTab === tab && tab.isConnected && !tab.closing
+              && !tab.hasAttribute('zen-glance-tab') && this.sourceFolder(tab) === folder) {
+            tab.scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'instant'});
+          }
+        }).catch(() => {});
+      }
+      return result;
     });
     this.wrap(glance,'getTabOrGlanceParent',([tab],native)=>this.pinningGlance === tab ? tab : native());
     this.wrap(browser,'addTab',(args,native)=>{
@@ -231,7 +245,9 @@ export class RelatedFolderTabsManager {
       const hooks = this.host.__betterZenFoldersFolderPins?.origins;
       const origin = this.freshGlances.has(tab) ? 'new' : 'move';
       const result = hooks?.active ? hooks.placeCreatedTab(tab,origin,place) : place();
-      this.freshGlances.delete(tab);return result;
+      this.freshGlances.delete(tab);
+      if (tab.group === source.group) Object.assign(this.expandingGlance,{tab,folder:source.group});
+      return result;
     });
   }
   openTab([url,options = {}],native,scope = null) {
@@ -3612,7 +3628,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.42", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.43", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -11074,7 +11090,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.42 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.43 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

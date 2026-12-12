@@ -1,8 +1,8 @@
-// Define Word 0.4.2 - generated from src/entry.js; run node build.mjs.
+// Define Word 0.4.3 - generated from src/entry.js; run node build.mjs.
 // Local candidate; native Zen verification required.
 (() => {
   // project:src/version.mjs
-  var VERSION = "0.4.2";
+  var VERSION = "0.4.3";
 
   // project:src/providers/http.mjs
   function failure(code) {
@@ -1379,6 +1379,11 @@
         callbacks.onClose({ restoreFocus: true });
       }
     });
+    panel.addEventListener("popupshown", (event) => {
+      if (event.target !== panel || !active) return;
+      query.focus({ preventScroll: true });
+      query.select();
+    });
     panel.addEventListener("popuphidden", (event) => {
       if (event.target === panel && active) {
         resizer.stop();
@@ -1397,15 +1402,14 @@
         resizer.prepare(anchor);
         active = true;
         positioner.open(anchor);
-        query.focus();
-        query.select();
       },
       setTextSize,
       editing({ term, providerId, providers: providers2 }) {
         clearResult();
         word.textContent = "";
-        status.textContent = term.status ? messages[term.status] : "Press Enter to look up this word, or choose a suggestion.";
+        status.textContent = term.status ? messages[term.status] : "Press Enter to look up this word.";
         status.dir = "ltr";
+        status.lang = "en";
         chooseProviders(term, providerId, providers2);
       },
       renderSuggestions({ outcome, label }) {
@@ -1456,7 +1460,7 @@
         if (outcome.status === "access-denied" && !providers2.find((p) => p.id === providerId)?.keyRequired) status.textContent = "This dictionary refused the request. Try again later, or choose another dictionary.";
         if (outcome.status === "no-result") {
           const label = providers2.find((p) => p.id === providerId)?.label || "This dictionary";
-          status.textContent = term.language === "he" ? `לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו מילה מההצעות או חפשו את צורת הבסיס.` : `No entry for “${term.original}” in ${label}. Try a matching word or edit your search.`;
+          status.textContent = term.language === "he" ? `לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו לחפש את צורת הבסיס.` : `No entry for “${term.original}” in ${label}. Edit your search.`;
           if (providers2.length > 1) status.textContent += term.language === "he" ? " אפשר לבחור מילון אחר." : " Choose another dictionary above.";
           status.dir = term.language === "he" ? "rtl" : "ltr";
           status.lang = term.language || "en";

@@ -24,7 +24,7 @@ selected inside a text box, but never in a password box.
 
 ### The popup
 
-The selected word is already in the search box. Type another word and press Enter to look
+The popup selects the word in the search box. Type a new word and press Enter to look
 that up instead; English or Hebrew is detected from the letters. The buttons under the
 search box are matching entries or other spellings: click one, or reach it with the arrow
 keys and press Enter.
@@ -130,7 +130,7 @@ Every setting applies at once, without a restart.
   keys.
 - Lexicala was removed in version 0.3.9. If it was your Hebrew dictionary, the Academy's
   is used instead, and its saved key is deleted.
-- Version 0.4.2, tested on Zen 1.26b on Linux (December 2026), including with Context Menu Editor.
+- Version 0.4.3, tested on Zen 1.26b on Linux (December 2026), including with Context Menu Editor.
   Zen has no official interface for mods, so a Zen update can break parts of it.
 
 ## Credits and licence

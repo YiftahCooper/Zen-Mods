@@ -149,6 +149,22 @@ for(const existing of [false,true]) {
     assert.deepEqual(origins,[existing?'move':'new'],'new defaults must not erase existing URL-pin intent');
   });
 }
+for (const interruption of ['none','switch','move','abort','split']) {
+  test(`Glance reveals its new row only after full-open finishes (${interruption})`,async t=>{
+    const f=fixture(t),folder=f.folders[1],source=f.tab(folder),other=f.tab();
+    const glance=f.host.gZenGlanceManager;
+    const preview=await glance.openGlance({url:'preview'},null,source);
+    const calls=[];
+    preview.scrollIntoView=options=>calls.push(options);
+    const done=glance.fullyOpenGlance({forSplit:interruption==='split'});
+    assert.deepEqual(calls,[],'the opening row still has a collapsed margin');
+    if(interruption==='switch')f.browser.selectedTab=other;
+    if(interruption==='move')preview.group=f.folders[2];
+    if(interruption==='abort')f.abort.abort();
+    await done;
+    assert.deepEqual(calls,interruption==='none'?[{block:'nearest',inline:'nearest',behavior:'instant'}]:[]);
+  });
+}
 test('abort restores owned hooks and leaves a later foreign wrapper intact',t=>{
   const f=fixture(t);const owned=f.browser.addTab;
   const foreign=function(...args){return Reflect.apply(owned,this,args);};f.browser.addTab=foreign;

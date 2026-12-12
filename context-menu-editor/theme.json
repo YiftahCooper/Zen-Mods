@@ -4,9 +4,9 @@
   "description": "Arrange right-click menus, create submenus and choose icons.",
   "author": "YiftahCooper",
   "ai": "yes",
-  "version": "0.2.16",
+  "version": "0.2.17",
   "createdAt": "2026-10-13",
-  "updatedAt": "2026-12-12T17:18:00.000Z",
+  "updatedAt": "2026-12-12T18:29:09.000Z",
   "supportsUnload": true,
   "preferences": "preferences.json",
   "style": {

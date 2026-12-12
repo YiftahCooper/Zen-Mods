@@ -97,9 +97,18 @@ test('closing a popup reopened while its input owns focus restores the original 
   window.gBrowser={selectedBrowser:window.document.body};
   window.document.createXULElement=tag=>{const node=window.document.createElement(tag);node.openPopup=()=>{};node.hidePopup=()=>node.dispatchEvent(new window.Event('popuphidden'));return node;};
   const popup=createPopup(window,{});t.after(()=>{popup.destroy();dom.window.close();});
-  const invoker=window.document.querySelector('#invoker');invoker.focus();popup.show();
-  const query=window.document.querySelector('[role=combobox]');assert.equal(window.document.activeElement,query);
+  const invoker=window.document.querySelector('#invoker'),panel=window.document.getElementById('define-word-panel');
+  const query=window.document.querySelector('[role=combobox]');query.value='resilient';
+  function open(){
+    popup.show();
+    // Zen can clear focus as it opens the panel, before popupshown arrives.
+    query.blur();panel.dispatchEvent(new window.Event('popupshown'));
+    assert.equal(window.document.activeElement,query);
+    assert.deepEqual([query.selectionStart,query.selectionEnd],[0,query.value.length]);
+  }
+  invoker.focus();open();
   // A repeated shortcut closes and reopens without an intermediate focus restore.
-  popup.close();popup.show();popup.close({restoreFocus:true});
+  popup.close();open();popup.close({restoreFocus:true});
+  panel.dispatchEvent(new window.Event('popupshown'));
   assert.equal(window.document.activeElement,invoker,'explicit close must restore the page invoker, never the hidden popup input');
 });

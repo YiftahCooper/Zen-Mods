@@ -26,6 +26,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     return image;
   }
   const status = node('p', '', {class:'cme-status', role:'status', 'aria-live':'polite', 'data-cme-status':''});
+  const renameHint = 'Enter to save · Escape to cancel.';
   const ownerToken = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
   status.id=`cme-${ownerToken}-status`;
   const expanded = new Set();
@@ -68,6 +69,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function rowFor(key) { return [...element.querySelectorAll('[data-cme-key]')].find(row=>row.dataset.cmeKey===key); }
   function closePopover(restore=true) {
     const old=popover;if(!old)return;popover=null;
+    if(old.kind==='icon')announce('');
     if(draft?.element===old.element){const key=draft.key;draft.controller?.abort();draft=null;paintRowIcon(key);flushDeferredInventory();}
     old.trigger?.setAttribute('aria-expanded','false');
     if(typeof old.element.hidePopover==='function')old.element.hidePopover();
@@ -427,11 +429,14 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const existing=row.querySelector('[data-action="name"]');if(existing){existing.focus();existing.select();return;}
     const label=row.querySelector('[data-action="label"]'),value=labelFor(key);
     const input=node('input',null,{type:'text',class:'cme-name','data-action':'name','data-focus':`${key}:name`,'aria-label':`Name for ${value}`,'aria-describedby':status.id,maxlength:256});input.value=value;input.dataset.savedName=value;
-    function finish(focus=false){input.value=input.dataset.savedName;if(input.isConnected){input.replaceWith(label);if(focus)label.focus();}flushDeferredInventory();}
+    function finish(focus=false){
+      if(statusMessage===renameHint)announce('');
+      input.value=input.dataset.savedName;if(input.isConnected){input.replaceWith(label);if(focus)label.focus();}flushDeferredInventory();
+    }
     input.addEventListener('keydown',event=>{
       if(event.key==='Enter'){event.preventDefault();const value=input.value.trim()||(records()[key]?.kind==='submenu'?'New submenu':null);itemChange(key,{name:value},'Name saved.');}
       if(event.key==='Escape'){event.preventDefault();finish(true);}
-    });input.addEventListener('blur',()=>finish());label.replaceWith(input);input.focus();input.select();announce('Enter to save · Escape to cancel.');
+    });input.addEventListener('blur',()=>finish());label.replaceWith(input);input.focus();input.select();announce(renameHint);
   }
   function openActions(key,trigger=rowFor(key)?.querySelector('[data-action="more"]')) {
     const record=records()[key],label=labelFor(key),descriptor=descriptors().find(item=>item.key===key);
@@ -575,9 +580,16 @@ export function createSettingsUI(window, {store, registry, icons}) {
       if(destroyed || draft!==local)return;
       local.controller?.abort();const controller=new window.AbortController();local.controller=controller;local.pending=true;local.valid=true;announce('Loading icon…');
       try {
+        // Start the request before asking for clipboard access. Another choice
+        // can cancel it while the clipboard is still waiting for permission.
+        if(typeof value==='function'){
+          value=await value();
+          if(controller.signal.aborted)return;
+        }
         const result=await icons[method](value,controller.signal);
         if (destroyed || draft!==local || controller.signal.aborted || local.controller!==controller) return;
         if(local.raw!==store.read().raw || local.revision!==revision){cancelDraft();refresh(true);announce('Settings changed. Open the icon editor again.');return;}
+        if(result?.kind==='text')text.value=result.text;
         local.value=result;local.pending=false;draw();announce('Icon ready. Choose Save Icon.');
       } catch(error) {
         if (destroyed || draft!==local || controller.signal.aborted || local.controller!==controller) return;
@@ -587,17 +599,20 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const file=node('input',null,{type:'file',accept:'image/*','data-icon-file':'','aria-label':`Choose image file for ${label}`});file.addEventListener('change',()=>{if(file.files?.[0])importValue('importFile',file.files[0]);});
     const fileLabel=node('label','Choose File');fileLabel.append(file);panels.image.append(fileLabel);
     const url=node('input',null,{type:'url',placeholder:'https://…','data-icon-url':'','aria-label':`Image link for ${label}`});const urlLabel=node('label','Image Link');urlLabel.append(url);panels.image.append(urlLabel,draftButton('Load Image','load',()=>importValue('importURL',url.value)));
-    const paste=draftButton('Paste','paste',async()=>{
-      try {
-        if(window.navigator.clipboard?.read){const clipboard=await window.navigator.clipboard.read();
-          const image=clipboard.find(item=>item.types.some(type=>type.startsWith('image/')));
-          if(image){const type=image.types.find(type=>type.startsWith('image/'));return importValue('importPaste',await image.getType(type));}
-          const text=clipboard.find(item=>item.types.includes('text/plain'));if(text)return importValue('importPaste',await (await text.getType('text/plain')).text());
-        }
-        if(window.navigator.clipboard?.readText)return importValue('importPaste',await window.navigator.clipboard.readText());
-        announce('Paste an image or text into this icon editor.');
-      }catch(error){announce(error.message || 'Clipboard access was unavailable. Paste into this editor.');}
-    });const pasteTarget=node('div','Click here and paste an image, link or symbol.',{tabindex:0,contenteditable:'plaintext-only',role:'textbox','aria-multiline':'false','data-icon-paste-target':'',class:'cme-paste-target','aria-label':'Paste an image, link or symbol'});panels.image.append(paste,pasteTarget);
+    async function readClipboard(){
+      const clipboard=window.navigator.clipboard;
+      if(clipboard?.read){
+        const items=await clipboard.read();
+        const image=items.find(item=>item.types.some(type=>type.startsWith('image/')));
+        if(image)return image.getType(image.types.find(type=>type.startsWith('image/')));
+        const text=items.find(item=>item.types.includes('text/plain'));
+        if(text)return (await text.getType('text/plain')).text();
+      }
+      if(clipboard?.readText)return clipboard.readText();
+      throw Error('Paste an image or text into this icon editor.');
+    }
+    const paste=draftButton('Paste','paste',()=>importValue('importPaste',readClipboard));
+    const pasteTarget=node('div','Click here and paste an image, link or symbol.',{tabindex:0,contenteditable:'plaintext-only',role:'textbox','aria-multiline':'false','data-icon-paste-target':'',class:'cme-paste-target','aria-label':'Paste an image, link or symbol'});panels.image.append(paste,pasteTarget);
     editor.addEventListener('paste',event=>{
       // Keep native paste in the URL, symbol and gallery-search fields. Only
       // the dedicated target (or a non-editable surface) imports immediately.
@@ -763,6 +778,8 @@ export function createSettingsUI(window, {store, registry, icons}) {
   }
 
   function render() {
+    // Rebuilding the list can remove a rename field without a blur event.
+    if(statusMessage===renameHint)announce('');
     // Every change redraws the list; keep the same menu at the same scroll position.
     const keepScroll=tree&&renderedRoot===currentRoot?tree.scrollTop:null;
     element.replaceChildren();
@@ -820,7 +837,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     revision++;cancelDraft();closePopover(false);clearDrag();render();restoreFocus(focus);
   }
   // Sine invokes reset while closing/rebuilding. It is a draft lifecycle operation.
-  function reset() { cancelDraft();closePopover(false);clearDrag();query='';findOpen=false;matchIndex=0;selected=null;expanded.clear();refresh(true); }
+  function reset() { cancelDraft();closePopover(false);announce('');clearDrag();query='';findOpen=false;matchIndex=0;selected=null;expanded.clear();refresh(true); }
   const unsubscribeStore=store.subscribe(refresh),unsubscribeInventory=registry.subscribe(refresh);
   refresh();
   return {element,refresh,reset,destroy(){if(destroyed)return;destroyed=true;cancelDraft();closePopover(false);clearDrag();symbolResize?.disconnect();if(deferredRefresh!==null)window.clearTimeout(deferredRefresh);document.removeEventListener('pointerdown',outsidePointer,true);document.removeEventListener('keydown',popupKey,true);window.removeEventListener('resize',positionPopover);document.removeEventListener('scroll',positionPopover,true);unsubscribeStore?.();unsubscribeInventory?.();element.remove();}};

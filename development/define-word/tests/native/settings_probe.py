@@ -158,8 +158,10 @@ def main(out):
             await until(() => p.querySelector('[data-result] h2, [data-result] li, [data-result] p'), 12000).catch(() => {});
             const cs = n => n ? [getComputedStyle(n).fontFamily, getComputedStyle(n).fontSize, getComputedStyle(n).fontWeight] : null;
             window.popupFonts = {body: cs(p.querySelector('.dw-shell')), head: cs(p.querySelector('[data-result] h2'))};
-            return [true, v, size];''')
+            const input = p.querySelector('.dw-search input');
+            return [true, v, size, document.activeElement === input && input.selectionStart === 0 && input.selectionEnd === v.length];''')
         check('the recorded keys open the popup on the selected word', opened[0] and opened[1] == 'resilient', opened)
+        check('typing immediately replaces the selected word in the popup', opened[0] and opened[3], opened)
         check('the popup uses the new text size', opened[0] and opened[2] == '18px', opened)
 
         # Gecko's select reports scrollWidth == clientWidth even if it clips

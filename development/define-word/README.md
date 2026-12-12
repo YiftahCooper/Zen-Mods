@@ -17,6 +17,11 @@ release notes, dictionary-adapter details and test records.
   private Xvfb screen (Linux/WSL; see its docstring). It looks words up live, so it needs
   internet access.
 
+## New in 0.4.3
+
+When the popup opens, you can start typing straight away to replace the selected word.
+The instructions also work when there are no suggested spellings.
+
 ## New in 0.4.2
 
 At high zoom or in a narrow settings tab, each dictionary selector moves below its label. The Close button and text size slider also wrap when needed.

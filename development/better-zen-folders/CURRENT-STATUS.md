@@ -1,8 +1,22 @@
 # Current status and remaining investigation
 
-Current release: **0.3.42** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.43** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.43 (12 Dec 2026)
+
+- Expanding a Glance from the last row of a long folder could leave the
+  selected tab below the visible list. Reveal it when the animation finishes
+  if it is still selected in that folder. Leave split view to Zen.
+- In disposable Zen 1.26b with ten mods, checked direct expansion and expansion
+  after minimising to a bubble. The selected tab was visible immediately after
+  its source in both cases. The folder + and ordinary + also opened the right
+  tabs from a split.
+- With Even Better New Tab Button 1.0.11, the native tests now also cover
+  regular + reuse of a scrolled-away blank and the whole list's motion on
+  returning to a distant tab after a close. See `folder_plus_native.py` and
+  `close_motion_native.py` in `tools/`.
 
 ## 0.3.42: reusing an empty tab in a long folder (12 Dec 2026)
 
