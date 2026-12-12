@@ -13,6 +13,8 @@ could have left, and checks:
   uses is refused with the command's menu name and the box goes back to the saved
   shortcut, Tab cancels recording and moves on, Reset and Turn off work;
 - the slider moves in half pixels, so a half size can be chosen again;
+- the dictionary names fit at the default and minimum popup widths, including
+  at the largest text size;
 - the size sample uses the popup's font and colours, and an older fractional size is
   kept until the slider moves.
 It saves settings.png (the settings dialog) in the output folder when one is given.
@@ -156,9 +158,48 @@ def main(out):
             await until(() => p.querySelector('[data-result] h2, [data-result] li, [data-result] p'), 12000).catch(() => {});
             const cs = n => n ? [getComputedStyle(n).fontFamily, getComputedStyle(n).fontSize, getComputedStyle(n).fontWeight] : null;
             window.popupFonts = {body: cs(p.querySelector('.dw-shell')), head: cs(p.querySelector('[data-result] h2'))};
-            p.hidePopup(); await sleep(400); return [true, v, size];''')
+            return [true, v, size];''')
         check('the recorded keys open the popup on the selected word', opened[0] and opened[1] == 'resilient', opened)
         check('the popup uses the new text size', opened[0] and opened[2] == '18px', opened)
+
+        # Gecko's select reports scrollWidth == clientWidth even if it clips
+        # the selected option. Measure the actual names at the rendered font.
+        if opened[0]:
+            for width in (480, 320):
+                for size in (10, 14, 32):
+                    layout = js('''const p = document.getElementById('define-word-panel');
+                        const shell = p.querySelector('.dw-shell'), select = p.querySelector('.dw-bar select');
+                        shell.style.width = arguments[0] + 'px';
+                        Services.prefs.setStringPref('extension.define-word.text-size', String(arguments[1]));
+                        await sleep(250);
+                        const canvas = document.createElementNS('http://www.w3.org/1999/xhtml','canvas');
+                        const ctx = canvas.getContext('2d'), style = getComputedStyle(select);
+                        ctx.font = style.fontSize + ' ' + style.fontFamily;
+                        const texts = Array.from(select.options, o => ctx.measureText(o.text).width);
+                        const bar = p.querySelector('.dw-bar'), close = bar.querySelector('button');
+                        const edge = close.getBoundingClientRect(), bounds = bar.getBoundingClientRect();
+                        return {width:shell.clientWidth, size:getComputedStyle(shell).fontSize,
+                            longest:Math.max(...texts), count:texts.length,
+                            available:select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-20,
+                            overflow:bar.scrollWidth-bar.clientWidth, closeFits:edge.left >= bounds.left && edge.right <= bounds.right,
+                            rect:p.getOuterScreenRect().toJSON()};''', width, size)
+                    check(f'dictionary labels fit at {width}px wide with {size}px text',
+                          layout['width'] == width and layout['size'] == f'{size}px'
+                          and layout['count'] >= 4 and layout['longest'] <= layout['available']
+                          and layout['overflow'] <= 1 and layout['closeFits'], layout)
+                    if out:
+                        r = layout['rect']
+                        s.grab(out / f'header-{width}-{size}.png', crop=(r['x'], r['y'], r['width'], min(230, r['height'])))
+            body = js('''const p=document.getElementById('define-word-panel'), shell=p.querySelector('.dw-shell');
+                shell.style.height='200px'; shell.dataset.resized=''; await sleep(250);
+                const card=p.querySelector('.dw-card'); card.scrollTop=card.scrollHeight;
+                return {height:card.clientHeight, scroll:card.scrollTop, fits:card.scrollWidth<=card.clientWidth+1};''')
+            check('320 by 200 popup keeps a scrollable definition at 32px',
+                  body['height'] >= 48 and body['scroll'] > 0 and body['fits'], body)
+            js('''const p=document.getElementById('define-word-panel'), shell=p.querySelector('.dw-shell');
+                shell.style.removeProperty('width'); shell.style.removeProperty('height'); delete shell.dataset.resized;
+                Services.prefs.setStringPref('extension.define-word.text-size', '18');
+                p.hidePopup(); await sleep(400); return 1;''')
 
         # The settings sample draws text exactly as the popup does at the same size.
         fonts = js('''const pf = window.popupFonts; const smp = dialog().querySelector('.dw-size-sample');

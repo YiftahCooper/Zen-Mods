@@ -17,6 +17,16 @@ release notes, dictionary-adapter details and test records.
   private Xvfb screen (Linux/WSL; see its docstring). It looks words up live, so it needs
   internet access.
 
+## New in 0.4.1
+
+The dictionary selector moves below the heading when there is too little room
+for a single row. Its text scales to fit the longest dictionary name and API key
+hint. The definitions still use the chosen size. The Linux native check in
+`tests/native/settings_probe.py` measures the English names at 480 and 320 px
+wide, each with 10, 14 and 32 px text. The native select can clip its text even
+when its scroll width matches its visible width, so the check measures the
+text itself and reserves room for the dropdown arrow.
+
 ## New in 0.4.0
 
 Settings window review (Round 4 of the December 2026 polish).

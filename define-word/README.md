@@ -39,8 +39,9 @@ bigger steps). Escape or **×** closes it, and so does switching tab or leaving 
 You can select and copy the text in it.
 
 **Popup Text Size** in the settings sets the size of the popup's text, from 10 to 32 px
-in half-pixel steps (14 by default). Headings and buttons grow with it. The settings show a sample at the
-chosen size while you drag the slider.
+in half-pixel steps (14 by default). Headings and buttons grow with it. When space is
+tight, the dictionary list moves to its own line and uses smaller text so the full
+names fit. The settings show a sample as you drag the slider.
 
 ### English and Hebrew
 
@@ -129,7 +130,7 @@ Every setting applies at once, without a restart.
   keys.
 - Lexicala was removed in version 0.3.9. If it was your Hebrew dictionary, the Academy's
   is used instead, and its saved key is deleted.
-- Version 0.4.0, tested on Zen 1.25.1b (December 2026), alongside the other mods in this collection.
+- Version 0.4.1, tested on Zen 1.26b on Linux (December 2026), including with Context Menu Editor.
   Zen has no official interface for mods, so a Zen update can break parts of it.
 
 ## Credits and licence
