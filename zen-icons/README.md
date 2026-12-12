@@ -67,9 +67,10 @@ have names in any language.
 
 ### Filter
 
-The button beside the search box opens **Filter**. Untick an icon set or a category to hide
-it, or click a category's name to jump to it. In a folder's picker, **Show Folder Outline**
-is here too (see [Folders](#folders)).
+Open **Filter** beside the search box. Untick an icon set or a category to hide it.
+Click a category name to clear the search and jump there. If the name is dimmed, turn
+on an icon set that includes it. In a folder's picker, **Show Folder Outline** is here
+too (see [Folders](#folders)).
 
 Ticking or unticking icon sets and categories lasts until the picker closes. To start
 with the same choice every time, click **Save as Defaults for Tabs** (or Folders, or
@@ -137,7 +138,9 @@ add a picture in one of three ways:
   It is downloaded once, without your cookies or logins, and from then on used from the
   copy on your computer.
 
-The new picture shows under **Added Pictures**, highlighted, so Enter or a click uses it.
+The picker highlights the new picture under **Added Pictures**. Press Enter or click
+the picture to use it. If you start another search or open a different picker while
+it downloads, the picture is still saved and your new selection stays put.
 
 ![The picker with Add Your Own Picture open: From a File…, Paste Picture, a Web address field with Download, the limits, the message Added “Red Apple”, and the new apple highlighted under Added Pictures](screenshots/add-picture.png)
 
@@ -212,9 +215,9 @@ Filter.
 
 ## Limits
 
-- In a narrow window, the filter list uses one column to keep category names
-  readable. Tested on Zen 1.26b with the sidebar on the left and in a right-to-left layout.
-- Tested on Zen 1.25.1b (December 2026), on its own and with Better Zen Folders. Zen has
+- In a narrow window the filter list uses one column. If space is tight, scroll below
+  the search box to reach the pictures.
+- Tested on Zen 1.26b (December 2026), on its own and with Better Zen Folders. Zen has
   no official interface for mods, so a Zen update can break the picker. If Zen Icons can't
   find Zen's picker, Zen keeps its own.
 - Zen's little pop-up windows have no sidebar, so there is nothing to change there.
@@ -248,7 +251,7 @@ Filter.
 
 ## Credits and licence
 
-Version 0.4.6. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
+Version 0.4.7. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
 like the Zen code it builds on. Lucide and its Feather-derived artwork keep their complete
 [ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants. The 8 added
 icons in the Zen Icons set come from [Ionicons](https://github.com/ionic-team/ionicons)

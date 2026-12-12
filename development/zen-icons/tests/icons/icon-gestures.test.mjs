@@ -32,7 +32,12 @@ test('a single reset click retains its native action after the double-click inte
   assert.equal(f.host.gBrowser.selectedTab,f.tab,'select the background tab immediately, before the URL reset timer');
   assert.deepEqual(f.resets,[]);f.flush();assert.deepEqual(f.resets,[f.tab]);f.stop();
 });
-for(const reason of ['navigate','move','close','disable','destroy','drag'])test(`a deferred reset is cancelled by ${reason}`,()=>{
+test('focus changes inside Zen while selecting a background pin do not swallow its reset',()=>{
+  const f=fixture();f.fire('click',f.reset);
+  f.fire('blur',f.tab.linkedBrowser);f.fire('blur',f.host);f.flush();
+  assert.deepEqual(f.resets,[f.tab]);f.stop();
+});
+for(const reason of ['navigate','move','close','disable','destroy','drag','deactivate','switch'])test(`a deferred reset is cancelled by ${reason}`,()=>{
   const f=fixture();f.fire('click',f.reset);
   if(reason==='navigate')f.tab.linkedBrowser.currentURI.spec='https://example.invalid/changed';
   if(reason==='move')f.fire('TabMove',f.tab);
@@ -40,6 +45,8 @@ for(const reason of ['navigate','move','close','disable','destroy','drag'])test(
   if(reason==='disable')f.disable();
   if(reason==='destroy')f.stop();
   if(reason==='drag')f.fire('dragstart',f.reset);
+  if(reason==='deactivate')f.fire('deactivate',f.host);
+  if(reason==='switch')f.host.gBrowser.selectedTab={};
   f.flush();assert.deepEqual(f.resets,[]);f.stop();
 });
 test('URL-pin badges, Sticky controls, modified clicks and disabled gestures pass through',()=>{

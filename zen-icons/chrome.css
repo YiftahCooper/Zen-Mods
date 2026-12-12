@@ -27,6 +27,17 @@
   overflow-x: hidden;
 }
 
+/* A short popup can be only half a window high. Keep Search in view
+   while the picture form and list scroll below it. */
+#zen-icons-sine-root .zen-icons-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
 #zen-icons-sine-root .zen-icons-toolbar {
   display: flex;
   box-sizing: border-box;
@@ -36,9 +47,6 @@
   flex: 0 0 auto;
   align-items: stretch;
   gap: 6px;
-  position: sticky;
-  top: 0;
-  z-index: 2;
   overflow: visible;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   border-radius: 8px;
@@ -258,6 +266,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  min-height: 94px;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -270,6 +279,8 @@
 #zen-icons-sine-root .zen-icons-group-header {
   display: block;
   width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-align: start;
   font-weight: 600;
   font-size: 17px;
@@ -524,7 +535,11 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
   overflow-wrap: anywhere;
 }
 
-#zen-icons-sine-filter-panel .zen-icons-category-link:hover,
+#zen-icons-sine-filter-panel .zen-icons-category-link:disabled {
+  opacity: 0.6;
+}
+
+#zen-icons-sine-filter-panel .zen-icons-category-link:enabled:hover,
 #zen-icons-sine-filter-panel .zen-icons-category-link:focus-visible {
   background: color-mix(in srgb, currentColor 13%, transparent);
 }
@@ -791,12 +806,25 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
 
 #zen-icons-sine-root :is(.zen-icons-add-note, .zen-icons-add-status, .zen-icons-remove-question) {
   margin: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
   font-size: 12px;
   line-height: 1.35;
 }
 
 #zen-icons-sine-root .zen-icons-add-note {
   opacity: 0.75;
+}
+
+#zen-icons-sine-root .zen-icons-add-section:has([data-state="error"]) .zen-icons-add-note {
+  display: none;
+}
+
+#zen-icons-sine-root > .zen-icons-add-status {
+  flex: none;
+  max-height: 18vh;
+  overflow: auto;
+  padding-block: 6px;
 }
 
 #zen-icons-sine-root .zen-icons-add-status[data-state="done"] {

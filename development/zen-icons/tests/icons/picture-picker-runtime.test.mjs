@@ -37,6 +37,7 @@ async function picker({ pictures = null } = {}) {
     bridge: { selectCustom() {} },
     getOptions: () => ({}),
     getFolder: () => null,
+    saveDefaults() {},
     pictures: service,
   });
   view.startDeferredRendering();
@@ -65,7 +66,7 @@ test("the Add Picture button opens and closes its section", async () => {
   assert.equal(section.hidden, false);
   assert.equal(add.getAttribute("aria-expanded"), "true");
   assert.match(p.find("zen-icons-add-note").textContent, /PNG, JPG, WebP, AVIF or ICO, up to 5 MB/);
-  assert.match(p.find("zen-icons-add-note").textContent, /downloaded once, saved on your computer and used from that copy/);
+  assert.match(p.find("zen-icons-add-note").textContent, /Web pictures are saved locally/);
   p.click(add);
   assert.equal(section.hidden, true);
 });
@@ -92,6 +93,80 @@ test("a web address is downloaded, the field cleared and the picture highlighted
   assert.equal(p.find("zen-icons-add-status").dataset.state, "done");
   assert.equal(p.icon(added.id).getAttribute("zen-icons-active"), "true", "the new picture is highlighted");
   assert.equal(p.f.document.activeElement, p.find("zen-icons-search"), "so Enter in the search box chooses it");
+});
+
+test("a finished download leaves a newer search or a different target alone", async () => {
+  for (const sameTarget of [true, false]) {
+    const p = await picker();
+    const search = p.find("zen-icons-search");
+    p.view.showPictureBusy("Downloading…", sameTarget);
+    if (sameTarget) {
+      search.value = "dog";
+      search.fire("input");
+    }
+    p.view.showPictureOutcome({ result: { id: added.id, message: "Added “Cat”.", instruction: "Press Enter to use it." } });
+    assert.equal(search.value || "", sameTarget ? "dog" : "");
+    assert.equal(search.hasAttribute("aria-activedescendant"), false);
+    assert.doesNotMatch(p.find("zen-icons-add-status").textContent, /Press Enter/);
+    assert.equal(p.button("Download").disabled, false);
+    p.view.destroy();
+    p.f.dispose();
+  }
+});
+
+test("tabbing to another tile keeps it focused when a download completes", async () => {
+  const p = await picker();
+  p.view.showPictureBusy("Downloading…");
+  const dog = p.icon(own.id);
+  dog.focus();
+  p.view.showPictureOutcome({ result: { id: added.id, message: "Added “Cat”." } });
+  assert.equal(p.f.document.activeElement, dog);
+  assert.equal(p.icon(added.id).hasAttribute("zen-icons-active"), false);
+});
+
+test("revealing a picture marks a changed filter unsaved and typing ends the Enter prompt", async () => {
+  const p = await picker();
+  const d = p.f.document;
+  const custom = d.querySelectorAll("input").find(e => e.dataset.provider === "custom");
+  custom.checked = false;
+  custom.fire("change");
+  d.querySelector(".zen-icons-save-defaults").fire("click");
+  const note = d.querySelector(".zen-icons-defaults-note");
+  assert.match(note.textContent, /^Saved/);
+  p.view.showPictureOutcome({ result: { id: added.id, message: "Added “Cat”.", instruction: "Press Enter to use it." } });
+  assert.doesNotMatch(note.textContent, /^Saved/);
+  assert.match(p.find("zen-icons-add-status").textContent, /Press Enter/);
+  p.find("zen-icons-search").value = "dog";
+  p.find("zen-icons-search").fire("input");
+  assert.doesNotMatch(p.find("zen-icons-add-status").textContent, /Press Enter/);
+});
+
+test("clicking a heading ends the Enter hint, without moving the heading before the click", async () => {
+  const p = await picker();
+  const status = p.find("zen-icons-add-status");
+  const outcome = { result: { id: added.id, message: "Added Cat.", instruction: "Press Enter to use it." } };
+  p.view.showPictureBusy("Downloading…");
+  p.root.fire("click"); // the same click that started the task bubbles up
+  p.view.showPictureOutcome(outcome);
+  const header = p.find("zen-icons-group-header");
+  header.focus();
+  assert.match(status.textContent, /Press Enter/);
+  header.fire("click");
+  p.root.fire("click");
+  assert.equal(header.getAttribute("aria-expanded"), "false");
+  assert.doesNotMatch(status.textContent, /Press Enter/);
+});
+
+test("a broken picture leaves an explanation instead of a blank group", async () => {
+  const p = await picker();
+  const search = p.find("zen-icons-search");
+  search.value = "cat";
+  search.fire("input");
+  const tile = p.icon(added.id);
+  const grid = tile.closest(".zen-icons-grid");
+  for (const handle of grid.listeners.get("error") ?? []) handle({ target: tile.children[0] });
+  assert.equal(p.icon(added.id), undefined);
+  assert.ok(p.find("zen-icons-empty"));
 });
 
 test("errors are shown in plain words and nothing else changes", async () => {

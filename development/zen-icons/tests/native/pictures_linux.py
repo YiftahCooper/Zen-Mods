@@ -184,11 +184,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header('Content-Type', 'image/png')
             self.send_header('Content-Length', str(len(PLUM)))
             self.end_headers()
-            step = len(PLUM) // 10 + 1
-            for i in range(0, len(PLUM), step):
-                time.sleep(0.8)
-                self.wfile.write(PLUM[i:i + step])
-                self.wfile.flush()
+            # Keep the request in flight until the reopened picker has been inspected.
+            self.server.resume_download.wait(timeout=18)
+            self.wfile.write(PLUM)
             return
         if path == '/slow.png':
             self.send_response(200)
@@ -330,6 +328,7 @@ def main():
             failures.append(name)
 
     server = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Handler)
+    server.resume_download = threading.Event()
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f'http://127.0.0.1:{server.server_address[1]}'
@@ -740,17 +739,20 @@ def main():
                   await T.closeMenus(); return true;''', apple_id)
 
                 # One task at a time: close and reopen the picker during a slow download.
-                r = js('''await T.openPicker(); T.root().querySelector('.zen-icons-add-address-input').value = arguments[0];
-                  T.action('Download').click(); await sleep(400); await T.closeMenus(); await sleep(300);
-                  await T.openPicker(); await sleep(200);
-                  const busy = {...T.result(), disabled: T.action('Paste Picture').disabled};
-                  T.action('Paste Picture').click(); await T.idle();
-                  return {busy, after: {...T.result(), files: await T.added()}};''', base + '/slow-ok.png')
+                try:
+                    busy = js('''await T.openPicker(); T.root().querySelector('.zen-icons-add-address-input').value = arguments[0];
+                      T.action('Download').click(); await sleep(400); await T.closeMenus(); await sleep(300);
+                      await T.openPicker(); await sleep(200);
+                      const busy = {...T.result(), disabled: T.action('Paste Picture').disabled};
+                      T.action('Paste Picture').click(); return busy;''', base + '/slow-ok.png')
+                finally:
+                    server.resume_download.set()
                 check('a picker reopened during a slow download shows it busy, with its buttons off',
-                      r['busy']['status'] == 'Downloading…' and r['busy']['disabled'] is True, r)
+                      busy['status'] == 'Downloading…' and busy['disabled'] is True, busy)
+                after = js('''await T.idle(); return {...T.result(), files: await T.added()};''')
                 check('...and then shows its result, with the picture added once',
-                      labels(r['after']['files']).count('slow-ok') == 1 and r['after']['state'] == 'done'
-                      and 'Added “slow-ok”' in (r['after']['status'] or ''), r)
+                      labels(after['files']).count('slow-ok') == 1 and after['state'] == 'done'
+                      and 'Added “slow-ok”' in (after['status'] or ''), after)
 
                 # Loaded a second time (Sine #790) while a download runs: it stops, nothing is saved.
                 files_before = js('return await T.added();')

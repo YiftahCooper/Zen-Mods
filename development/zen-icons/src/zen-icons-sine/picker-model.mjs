@@ -50,6 +50,7 @@ export function createPickerModel(
   const hiddenCategories = new Set(disabledCategories.map(categoryKey));
   let availableProviders,
     availableCategories,
+    categoryProviders,
     mergedCategoryMetadata,
     presentations;
   // snapshot() is pure over this model's state; mutators clear the memo.
@@ -66,6 +67,8 @@ export function createPickerModel(
     availableCategories = [
       ...new Set(categoriesByRecord.map((categories) => categories[0] || "Other")),
     ].sort(compareCategoryNames);
+    categoryProviders = new Map(availableCategories.map(name => [name, new Set()]));
+    nextRecords.forEach((record, i) => categoryProviders.get(categoriesByRecord[i][0] || "Other").add(record.provider));
     presentations = Object.fromEntries(
       [
         ...new Set(
@@ -171,6 +174,9 @@ export function createPickerModel(
           availableProviders.has(provider),
         ),
         availableCategories,
+        // A category jump clears the search, but respects the chosen icon sets.
+        jumpCategories: availableCategories.filter(name =>
+          [...categoryProviders.get(name)].some(provider => providers.has(provider))),
         disabledCategories: availableCategories.filter(name => hiddenCategories.has(categoryKey(name))),
         hiddenCategoryNames: [...hiddenCategories],
         navigationTarget,

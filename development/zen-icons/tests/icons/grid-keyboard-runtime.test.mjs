@@ -69,6 +69,23 @@ async function picker({ resizeObserver = false } = {}) {
     highlightedId() { return this.highlighted()?.dataset?.iconId?.replace(/^zen:/, "") ?? null; }, close() { view.destroy(); f.dispose(); } };
 }
 
+test("jumping to a category draws its next row before unrelated groups", async () => {
+  const p = await picker();
+  try {
+    p.view.updateCatalog(records({ Alpha: 70, Beta: 55, Gamma: 60 }), {});
+    p.flush();
+    const before = p.f.frames.length;
+    p.f.document.querySelectorAll(".zen-icons-category-link")
+      .find(b => b.dataset.category === "Gamma").fire("click");
+    assert.ok(p.icon("gamma-0"));
+    p.f.frames[before]();
+    assert.ok(p.icon("gamma-30"), "the next batch follows on the next animation frame");
+    p.flush();
+    assert.ok(p.icon("alpha-69"));
+    assert.ok(p.icon("beta-54"));
+  } finally { p.close(); }
+});
+
 test("a catalogue refresh keeps keyboard focus on the same icon", async () => {
   const p = await picker();
   try {
@@ -188,6 +205,7 @@ test("a highlighted icon drawn after a refresh is highlighted again once drawn",
     assert.equal(p.highlightedId(), "beta-0");
     p.view.updateCatalog(records(), {});
     assert.equal(p.highlighted(), null, "Beta is not drawn yet");
+    assert.equal(p.press("Enter").defaultPrevented, false, "Enter waits for a visible choice");
     p.flush();
     assert.equal(p.highlightedId(), "beta-0");
     p.view.updateCatalog(records({ Alpha: 6, Beta: 0 }), {});

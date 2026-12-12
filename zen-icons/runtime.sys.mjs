@@ -339,7 +339,6 @@ function createRecordButton(document, record, onSelect) {
       image.setAttribute("src", record.source);
     }
     image.setAttribute("alt", "");
-    image.addEventListener("error", () => button.remove(), { once: true });
     button.append(image);
   }
   button.addEventListener("click", () => onSelect(record));
@@ -348,7 +347,7 @@ function createRecordButton(document, record, onSelect) {
 
 // Shown instead of an empty list, so a search with no matches (or a Filter
 // that hides everything) does not look like a broken picker.
-function emptyMessage(document, state) {
+function emptyMessage(document, state, unreadable = false) {
   const box = html(document, "div", "zen-icons-empty");
   box.setAttribute("role", "status");
   const title = html(document, "p", "zen-icons-empty-title");
@@ -356,7 +355,10 @@ function emptyMessage(document, state) {
   const filtered =
     state.enabledProviders.length < state.availableProviders.length ||
     state.disabledCategories.length > 0;
-  if (state.query) {
+  if (unreadable) {
+    title.textContent = "Couldn’t load the pictures";
+    hint.textContent = "Check that the files still open, then reopen the picker.";
+  } else if (state.query) {
     title.textContent = "No icons found";
     hint.textContent = "Built-in icons have English names. Try another word"
       + (filtered ? ", or show more in Filter." : ".");
@@ -464,9 +466,9 @@ function createPickerView({
     addressRow.append(addressInput, downloadButton);
     const note = html(document, "p", "zen-icons-add-note");
     note.textContent =
-      "PNG, JPG, WebP, AVIF or ICO, up to 5 MB. A picture from a web address " +
-      "is downloaded once, saved on your computer and used from that copy.";
+      "PNG, JPG, WebP, AVIF or ICO, up to 5 MB. Web pictures are saved locally.";
     addStatus = html(document, "p", "zen-icons-add-status");
+    addStatus.dir = "auto";
     addStatus.setAttribute("role", "status");
     addStatus.textContent = ADD_PICTURE_HINT;
     addSection.append(actions, addressRow, note, addStatus);
@@ -613,10 +615,12 @@ function createPickerView({
   defaultSection.append(defaultHeading, defaultContainer);
   const groupsContainer = html(document, "div", "zen-icons-groups");
   root.append(toolbar);
-  if (removeBar) root.append(removeBar);
-  if (addSection) root.append(addSection);
-  if (isTabPicker) root.append(resetButton);
-  root.append(defaultSection, groupsContainer);
+  const body = html(document, "div", "zen-icons-body");
+  if (removeBar) body.append(removeBar);
+  if (addSection) body.append(addSection);
+  if (isTabPicker) body.append(resetButton);
+  body.append(defaultSection, groupsContainer);
+  root.append(body);
   panel.append(root);
   const collapsed = new Set();
   // Keyboard state. Category grids are all as wide as the results list, so
@@ -675,7 +679,10 @@ function createPickerView({
     );
   // Focus moving onto an icon (Tab or a click) ends the highlight.
   root.addEventListener("focusin", (event) => {
-    if (event.target !== search) setActive(null);
+    if (event.target === search) return;
+    if (pictureBusy) followPicture = false;
+    pendingActiveKey = null;
+    setActive(null);
   });
   let deferredRenderingStarted = false;
   let renderGeneration = 0;
@@ -692,6 +699,7 @@ function createPickerView({
   }
 
   const selectValue = (value) => {
+    keepCurrentChoice();
     const tab = getTab();
     if (tab) tabIcons?.changed(tab);
     const openingOptions = getOptions();
@@ -749,6 +757,11 @@ function createPickerView({
 
   function showAddSection(show) {
     if (!addSection) return;
+    if (addStatus.parentNode !== addSection) {
+      addSection.append(addStatus);
+      setPictureStatus(ADD_PICTURE_HINT);
+    }
+    if (show) body.scrollTop = 0;
     addSection.hidden = !show;
     addButton.setAttribute("aria-expanded", String(show));
     addButton.toggleAttribute("zen-icons-pressed", show);
@@ -763,11 +776,22 @@ function createPickerView({
   // it when this picker closes; a picker opened meanwhile shows it as busy and
   // then shows its outcome (see initializeZenIcons).
   let pictureBusy = false;
-  function setPictureBusy(busy, text = null) {
+  // A download can finish after the user starts a new search, chooses
+  // another icon or opens a different folder's picker. In that case the
+  // picture is still saved, but must not become the target of Enter.
+  let followPicture = true;
+  function keepCurrentChoice() {
+    if (pictureBusy) followPicture = false;
+    if (addStatus?.dataset.state !== "done") return;
+    if (addStatus.parentNode !== addSection) showAddSection(false);
+    else setPictureStatus(ADD_PICTURE_HINT);
+  }
+  function setPictureBusy(busy, text = null, sameTarget = true) {
     pictureBusy = busy;
     for (const control of pictureControls) control.disabled = busy;
     if (busy) {
-      showAddSection(true);
+      followPicture = sameTarget;
+      if (sameTarget) showAddSection(true);
       setPictureStatus(text, "busy");
     }
   }
@@ -782,7 +806,15 @@ function createPickerView({
       setPictureStatus(ADD_PICTURE_HINT);
     } else {
       onDone?.();
-      setPictureStatus(result.message, "done");
+      const hint = followPicture && result.instruction ? " " + result.instruction : "";
+      setPictureStatus(result.message + hint, "done");
+      if (!followPicture) return;
+      // Zen can fit the popup only above or below its anchor. In a short
+      // popup leave room for both the outcome and the new picture.
+      if (body.scrollHeight > body.clientHeight + 1) {
+        showAddSection(false);
+        root.insertBefore(addStatus, body);
+      }
       if (result.id) revealRecord(result.id);
     }
   }
@@ -806,19 +838,18 @@ function createPickerView({
     if (destroyed) return;
     cancelPendingSearch();
     search.value = "";
-    model.setQuery("");
+    const state = model.snapshot();
+    if (!state.enabledProviders.includes("custom") || state.disabledCategories.includes(ADDED_PICTURES_PACK))
+      defaultsNote.textContent = FILTER_UNSAVED;
     model.setProviderEnabled("custom", true);
-    model.setCategoryEnabled(ADDED_PICTURES_PACK, true);
+    model.navigateCategory(ADDED_PICTURES_PACK);
     collapsed.delete(ADDED_PICTURES_PACK);
     pendingFocusIconId = null;
     setActive(null);
     pendingActiveKey = id;
     search.focus({ preventScroll: true });
     render();
-    // Its category may be drawn a frame later; show its heading at the top.
-    [...groupsContainer.querySelectorAll(".zen-icons-group")]
-      .find((group) => group.dataset.category === ADDED_PICTURES_PACK)
-      ?.scrollIntoView({ block: "start" });
+    model.clearNavigationTarget();
   }
   // While the removal question shows, the add section steps aside so the
   // list keeps its room; it comes back afterwards if it was open.
@@ -837,6 +868,7 @@ function createPickerView({
     preview.setAttribute("src", record.source);
     preview.setAttribute("alt", "");
     const words = html(document, "span");
+    words.dir = "auto";
     words.textContent = `Remove “${record.name}” from Added Pictures? ` +
       "Tabs, folders or Spaces using it lose this icon.";
     question.append(preview, words);
@@ -853,6 +885,7 @@ function createPickerView({
     if (removeBar.hidden) addSectionWasOpen = !addSection.hidden;
     showAddSection(false);
     removeBar.hidden = false;
+    body.scrollTop = 0;
     cancel.addEventListener("click", () => {
       hideRemoveBar();
       const again = findResult(groupsContainer, record.id);
@@ -894,6 +927,7 @@ function createPickerView({
     grid.append(fragment);
     if (complete) {
       grid.dataset.populated = "true";
+      grid.style.removeProperty("grid-template-rows");
       grid.removeAttribute("aria-busy");
     }
     // A refresh moved focus to the search box because the focused icon was not
@@ -1035,6 +1069,7 @@ function createPickerView({
       checkbox.dataset.provider = provider;
       checkbox.checked = state.enabledProviders.includes(provider);
       checkbox.addEventListener("change", () => {
+        keepCurrentChoice();
         model.setProviderEnabled(provider, checkbox.checked);
         defaultsNote.textContent = FILTER_UNSAVED;
         render();
@@ -1055,6 +1090,7 @@ function createPickerView({
       categoryToggle.setAttribute("aria-label", `Show ${categoryDisplayName(category,state.availableCategories)}`);
       categoryToggle.checked = !state.disabledCategories.includes(category);
       categoryToggle.addEventListener("change", () => {
+        keepCurrentChoice();
         model.setCategoryEnabled(category, categoryToggle.checked);
         defaultsNote.textContent = FILTER_UNSAVED;
         render();
@@ -1066,6 +1102,9 @@ function createPickerView({
       );
       categoryButton.type = "button";
       categoryButton.dataset.category = category;
+      categoryButton.disabled = !state.jumpCategories.includes(category);
+      if (categoryButton.disabled)
+        categoryButton.title = "Turn on an icon set with pictures in this category.";
       const presentation = state.categoryPresentations[category];
       const categoryIcon = categoryArtwork(document, presentation.icon, presentation.imageSources);
       // The name gets its own box so a long name wraps beside the icon
@@ -1074,17 +1113,14 @@ function createPickerView({
       categoryName.textContent = categoryDisplayName(category,state.availableCategories);
       categoryButton.append(categoryIcon, categoryName);
       categoryButton.addEventListener("click", () => {
+        keepCurrentChoice();
         cancelPendingSearch();
+        if (!categoryToggle.checked) defaultsNote.textContent = FILTER_UNSAVED;
         model.navigateCategory(category);
         search.value = "";
         collapsed.delete(category);
         filterPanel.hidePopup();
         render();
-        root
-          .querySelector(
-            `[data-category="${document.defaultView.CSS.escape(category)}"]`,
-          )
-          ?.scrollIntoView({ block: "start" });
         model.clearNavigationTarget();
       });
       categoryRow.append(categoryToggle, categoryButton);
@@ -1093,32 +1129,51 @@ function createPickerView({
 
     groupsContainer.replaceChildren();
     const deferredGrids = [];
+    let jumpTo = null;
     for (const [index, group] of state.groups.entries()) {
       const groupElement = html(document, "section", "zen-icons-group");
       groupElement.dataset.category = group.category;
       const header = html(document, "button", "zen-icons-group-header");
       header.type = "button";
       const categoryIcon = categoryArtwork(document, group.categoryIcon, group.categoryImages);
-      header.append(
-        categoryIcon,
-        document.createTextNode(`${group.categoryName} (${group.records.length})`),
-      );
+      let available = group.records.length;
+      const count = () => `${group.categoryName} (${available})`;
+      const heading = document.createTextNode(count());
+      header.append(categoryIcon, heading);
       const isExpanded = Boolean(state.query) || !collapsed.has(group.category);
       header.setAttribute("aria-expanded", String(isExpanded));
       const grid = html(document, "div", "zen-icons-grid");
       grid.hidden = !isExpanded;
+      // A file in a custom pack can exist but fail to decode. Keep the
+      // number in the heading accurate and explain an otherwise empty list.
+      grid.addEventListener("error", event => {
+        const button = event.target.closest(".zen-icons-result");
+        if (!button || !groupsContainer.contains(button)) return;
+        if (button === activeButton) setActive(null);
+        button.remove();
+        available--;
+        heading.textContent = count();
+        if (!available) {
+          groupElement.remove();
+          if (!groupsContainer.children.length)
+            groupsContainer.append(emptyMessage(document, state, true));
+        }
+      }, true);
+      if (group.category === state.navigationTarget) jumpTo = groupElement;
       if (isExpanded) {
-        if (index === 0) {
+        if (index === 0 || jumpTo === groupElement) {
           const firstBatch = group.records.slice(0, INITIAL_RECORD_BATCH);
           populateGrid(grid, firstBatch);
           if (firstBatch.length < group.records.length) {
             delete grid.dataset.populated;
             grid.setAttribute("aria-busy", "true");
-            deferredGrids.push({
+            const rest = {
               grid,
               records: group.records.slice(INITIAL_RECORD_BATCH),
               append: true,
-            });
+            };
+            if (jumpTo === groupElement) deferredGrids.unshift(rest);
+            else deferredGrids.push(rest);
           }
         } else {
           grid.setAttribute("aria-busy", "true");
@@ -1130,12 +1185,15 @@ function createPickerView({
           collapsed.add(group.category);
           grid.hidden = true;
           grid.replaceChildren();
+          grid.style.removeProperty("grid-template-rows");
           delete grid.dataset.populated;
           grid.removeAttribute("aria-busy");
           header.setAttribute("aria-expanded", "false");
         } else {
           collapsed.delete(group.category);
           grid.hidden = false;
+          available = group.records.length;
+          heading.textContent = count();
           populateGrid(grid, group.records);
           header.setAttribute("aria-expanded", "true");
         }
@@ -1145,6 +1203,20 @@ function createPickerView({
     }
     if (!state.groups.length) {
       groupsContainer.append(emptyMessage(document, state));
+    }
+    if (jumpTo) {
+      // Reserve the rows above the destination while icons are drawn in
+      // batches. All grids share the same columns and square buttons.
+      const first = groupsContainer.querySelector(".zen-icons-grid:not([hidden])");
+      const tracks = document.defaultView.getComputedStyle(first).gridTemplateColumns?.split(/\s+/);
+      if (tracks?.length && parseFloat(tracks[0]) > 0) {
+        for (const { grid, records } of deferredGrids) {
+          const rows = Math.ceil((grid.children.length + records.length) / tracks.length);
+          grid.style.setProperty("grid-template-rows", `repeat(${rows}, ${tracks[0]})`);
+        }
+      }
+      jumpTo.scrollIntoView({ block: "start" });
+      if (jumpTo.contains(activeButton)) activeButton.scrollIntoView({ block: "nearest" });
     }
     deferGridRendering(deferredGrids, generation);
     if (focusedProvider) {
@@ -1197,6 +1269,7 @@ function createPickerView({
     render();
   };
   search.addEventListener("input", () => {
+    keepCurrentChoice();
     // Typing starts a new search: the highlight goes.
     pendingFocusIconId = null;
     pendingActiveKey = null;
@@ -1222,10 +1295,16 @@ function createPickerView({
       event.metaKey
     )
       return;
+    // Clear the Enter prompt on Tab. On pointer input, wait for the click
+    // so collapsing the message doesn't move the button under the pointer.
+    if (event.key === "Tab") keepCurrentChoice();
     const target = event.target;
     const onIcon =
       target !== search && target?.classList?.contains("zen-icons-result");
     if (target !== search && !onIcon) return;
+    // Enter before a later batch arrives must neither choose a different
+    // icon nor cancel the pending highlight.
+    if (target === search && event.key === "Enter" && pendingActiveKey) return;
     pendingFocusIconId = null;
     pendingActiveKey = null;
     // Typing while an icon has focus goes on with the search: any printable
@@ -1274,6 +1353,7 @@ function createPickerView({
       rtl: root.matches(":dir(rtl)"),
     });
     if (!action) return;
+    keepCurrentChoice();
     event.preventDefault();
     event.stopPropagation();
     if (action.type === "choose") {
@@ -1288,6 +1368,11 @@ function createPickerView({
     }
   });
   if (pictures) {
+    // Focus can leave the highlighted picture on mousedown. Wait for the
+    // click before removing the hint, so the control stays under the pointer.
+    root.addEventListener("click", () => {
+      if (!pictureBusy && !activeButton && !pendingActiveKey) keepCurrentChoice();
+    });
     // Right-click (or the menu key) on a picture added here asks to remove it.
     root.addEventListener("contextmenu", (event) => {
       const button = event.target?.closest?.(".zen-icons-result");
@@ -1355,13 +1440,13 @@ function createPickerView({
     // file chooser had closed it.
     showPictureOutcome(outcome) {
       if (!pictures || destroyed) return;
-      showAddSection(true);
+      if (!pictureBusy) showAddSection(true);
       applyPictureOutcome(outcome);
     },
     // A picture task of this window is still running.
-    showPictureBusy(text) {
+    showPictureBusy(text, sameTarget) {
       if (!pictures || destroyed) return;
-      setPictureBusy(true, text);
+      setPictureBusy(true, text, sameTarget);
     },
     updateCatalog(nextRecords, categoryMetadata) {
       model.updateRecords(nextRecords, categoryMetadata);
@@ -1405,6 +1490,24 @@ export function initializeZenIcons(browserWindow) {
     console.error(`${PREFIX} cleanup of an earlier copy failed`, error);
   }
   let stopped = false;
+  // Zen 1.26 moved the tab cache. Look it up only on the first icon
+  // change and keep the older location for earlier releases.
+  let tabStateCache;
+  function persistImage(tab, image) {
+    if (tabStateCache === undefined) {
+      tabStateCache = null;
+      for (const uri of [
+        "moz-src:///browser/components/sessionstore/TabStateCache.sys.mjs",
+        "resource:///modules/sessionstore/TabStateCache.sys.mjs",
+      ]) {
+        try {
+          tabStateCache = ChromeUtils.importESModule(uri).TabStateCache;
+          if (tabStateCache?.update) break;
+        } catch {}
+      }
+    }
+    tabStateCache?.update?.(tab.permanentKey, { image });
+  }
   const tabIcons = createTabIconController({
     isActive: () => !stopped,
     lookupFavicon: async uri => {
@@ -1413,10 +1516,7 @@ export function initializeZenIcons(browserWindow) {
       return favicon?.dataURI?.spec || null;
     },
     setIcon: (tab, image) => browserWindow.gBrowser.setIcon(tab, image),
-    persistImage: (tab, image) => {
-      const { TabStateCache } = ChromeUtils.importESModule("resource:///modules/sessionstore/TabStateCache.sys.mjs");
-      TabStateCache.update(tab.permanentKey, { image });
-    },
+    persistImage,
   });
   let interval = null;
   let panel = null;
@@ -1468,8 +1568,7 @@ export function initializeZenIcons(browserWindow) {
     if (!next || next === previous) return;
     tab.zenStaticIcon = next;
     browserWindow.gBrowser.setIcon(tab, next);
-    const {TabStateCache}=ChromeUtils.importESModule('resource:///modules/sessionstore/TabStateCache.sys.mjs');
-    TabStateCache.update(tab.permanentKey,{image:next});
+    persistImage(tab, next);
   };
   const migrateWorkspaces = () => {
     if (!customStoragePrepared || stopped) return;
@@ -1844,7 +1943,7 @@ export function initializeZenIcons(browserWindow) {
     if (stopped) return Promise.reject(new PictureError("cancelled"));
     if (pictureTask) return Promise.reject(new PictureError("busy"));
     const controller = new browserWindow.AbortController();
-    const task = { controller, busyText, view };
+    const task = { controller, busyText, view, anchor: currentAnchor };
     task.release = () => {
       if (pictureTask === task) pictureTask = null;
     };
@@ -1882,10 +1981,10 @@ export function initializeZenIcons(browserWindow) {
       signal,
     });
     await rescanCustomCatalog();
-    let message = `Added “${saved.name}”. Press Enter or click it to use it.`;
+    let message = `Added “${saved.name}”.`;
     if (prepared.small)
       message += ` It is only ${prepared.originalWidth} × ${prepared.originalHeight} pixels, so it may look blurry.`;
-    return { id: saved.id, message };
+    return { id: saved.id, message, instruction: "Press Enter or click it to use it." };
   };
   const addChosenFile = async (file, signal) => {
     let stat;
@@ -2074,7 +2173,7 @@ export function initializeZenIcons(browserWindow) {
       view.showPictureOutcome(pendingPictureOutcome);
       pendingPictureOutcome = null;
     } else if (pictureTask) {
-      view.showPictureBusy(pictureTask.busyText);
+      view.showPictureBusy(pictureTask.busyText, pictureTask.anchor === openingAnchor);
     }
   };
 
@@ -2197,8 +2296,7 @@ export function initializeZenIcons(browserWindow) {
             if(tab.closing || tab.isConnected===false) return;
             if(icon) tab.zenStaticIcon=icon;else delete tab.zenStaticIcon;
             browserWindow.gBrowser.setIcon(tab,icon);
-            const {TabStateCache}=ChromeUtils.importESModule('resource:///modules/sessionstore/TabStateCache.sys.mjs');
-            TabStateCache.update(tab.permanentKey,{image:icon || null});
+            persistImage(tab, icon || null);
           }});
         }
       },

@@ -55,6 +55,29 @@ test('real DOM resolver distinguishes nested folders, tabs, both Space icons and
     'tab-icon':{kind:'tab',item:'tab-a',reset:false},'reset-icon':{kind:'tab',item:'tab-a',reset:true},sticky:null,pin:null,'switcher-icon':{kind:'space',item:'space-b',reset:false}});
 }));
 
+test('Zen delivers icon double-clicks to the folder label, the Space chevron and the switcher button',{skip},()=>page(async p=>{
+  await p.setContent(`<zen-workspace id="home"><span class="zen-current-workspace-indicator-stack">
+    <span class="zen-current-workspace-indicator-chevron">v</span></span>
+    <zen-folder id="projects"><div class="tab-group-label-container" style="position:relative">
+      <div class="tab-group-folder-icon" style="position:absolute;pointer-events:none;width:28px;height:28px"></div>
+      <div class="tab-group-label" style="padding:8px 32px">Projects</div>
+    </div></zen-folder></zen-workspace>
+    <div id="zen-workspaces-button"><toolbarbutton zen-workspace-id="work">Work</toolbarbutton></div>`);
+  const targets=await p.evaluate(async source=>{
+    const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+    const {resolveIconTarget}=await import(url);URL.revokeObjectURL(url);
+    const hit=(selector,x=4)=>{
+      const {left,top}=document.querySelector(selector).getBoundingClientRect();
+      const event={type:'dblclick',clientX:left+x,clientY:top+5};
+      const target=resolveIconTarget(document.elementFromPoint(event.clientX,event.clientY),event);
+      return target?.item?.id || target?.item || null;
+    };
+    return [hit('.tab-group-folder-icon'),hit('.tab-group-label',50),
+      hit('.zen-current-workspace-indicator-chevron'),hit('toolbarbutton')];
+  },gestures);
+  assert.deepEqual(targets,['projects',null,'home','work']);
+}));
+
 if(bzf)for(const order of ['icons-first','folders-first'])for(const direction of ['ltr','rtl']) {
   test(`actual BZF pin presentation and Icons gestures keep separate targets (${order}, ${direction})`,{skip},()=>page(async p=>{
     const bzfSource=await readFile(path.join(bzf,'scripts/better-zen-folders.uc.mjs'),'utf8');

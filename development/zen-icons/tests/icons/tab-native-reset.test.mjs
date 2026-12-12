@@ -15,7 +15,7 @@ for (const url of ['about:preferences', 'about:settings#zenLooksAndFeel']) {
     const images = [];
     const f = await fixture({ imports: {
       'resource://gre/modules/PlacesUtils.sys.mjs': { PlacesUtils: { favicons: { getFaviconForPage: async () => null } } },
-      'resource:///modules/sessionstore/TabStateCache.sys.mjs': { TabStateCache: { update: (_, data) => images.push(data.image) } },
+      'moz-src:///browser/components/sessionstore/TabStateCache.sys.mjs': { TabStateCache: { update: (_, data) => images.push(data.image) } },
     } });
     await tick();
     try {
