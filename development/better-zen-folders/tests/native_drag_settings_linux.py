@@ -1,0 +1,182 @@
+"""Real folder drops, menu moves and settings input on a private Xvfb screen.
+
+Run with heavy python3 development/better-zen-folders/tests/native_drag_settings_linux.py.
+Set up xdotool, zenshot and zenprobe as in ../tools/xdo_helpers.py. To use a newer
+Zen, set ZENPROBE_ZEN. ZENSHOT_DISPLAY chooses the private screen.
+"""
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+import settings_native as sn
+import xdo_helpers as x
+
+
+SETUP = """
+  document.querySelectorAll('zen-sidebar-notification').forEach(n => n.remove());
+  gNavToolbox.style.width = '268px';
+  const t = window.__dragFixture = {drops:0};
+  for (const n of 'abcdefghi') t[n] = gBrowser.addTrustedTab('about:blank', {inBackground:true});
+  await sleep(400);
+  t.work = gZenFolders.createFolder([t.a,t.b], {label:'Work', renameFolder:false});
+  await sleep(300);
+  t.media = gZenFolders.createFolder([t.c,t.d], {label:'Media', renameFolder:false,
+      insertAfter:t.work.groupContainer.lastElementChild});
+  await sleep(300);
+  t.home = gZenFolders.createFolder([t.e,t.f], {label:'Home', renameFolder:false});
+  t.header = t.home.querySelector(':scope > .tab-group-label-container');
+  gBrowser.selectedTab = t.i;
+  for (const n of 'abcdefghi') t[n].setAttribute('label', n.toUpperCase() + ' project');
+  window.addEventListener('drop', e => { if (e.isTrusted) t.drops++; }, true);
+  await sleep(600);
+  return t.media.group === t.work && !t.g.pinned;
+"""
+
+
+def move(xy, pause=.2):
+    x.xdo('mousemove', *map(str, xy), pause=pause)
+
+
+def press_drag(start, end):
+    # XTEST needs several mouse moves while the button is down so Gecko
+    # starts a native drag session before the pointer reaches its destination.
+    move(start)
+    x.xdo('mousedown', '1', pause=.2)
+    for i in range(1, 19):
+        move([round(a + (b - a) * i / 18) for a, b in zip(start, end)], .04)
+
+
+def exercise(screen, z, out):
+    def js(body, *args):
+        return sn.js(z, 'const T = window.__dragFixture; ' + body, *args)
+
+    def center(expr):
+        return js(f"""const r = ({expr}).getBoundingClientRect();
+            if (!r.width || !r.height) throw Error('Missing target');
+            return [Math.round(r.x + r.width/2), Math.round(r.y + r.height/2)]""")
+
+    z.ready()
+    screen.fit(z)
+    x.focus_x_window(z.m)
+    assert js(SETUP)
+    end = center('T.d')
+    end[1] += 14
+    try:
+        press_drag(center('T.g'), end)
+        assert js("""return await until(() => document.querySelectorAll('.better-zen-folders-drop-row').length === 3, 3000)""")
+        rows = "document.querySelectorAll('.better-zen-folders-drop-row')"
+        assert js(f'return [...{rows}].map(r => r.innerText)') == [
+            'End of Media', 'After Media in Work', 'After Work in Pinned Tabs']
+        screen.grab(out / 'places.png', (0, 90, 310, 490))
+        for i in [0, 2, 1]:
+            move(center(f'{rows}[{i}]'))
+            state = js(f"""const row = {rows}[{i}], line = document.querySelector('#zen-drag-indicator');
+                return [row.hasAttribute('data-bzf-drop-active'), row.getBoundingClientRect().bottom,
+                  line?.getBoundingClientRect().top, line?.getBoundingClientRect().width];""")
+            screen.grab(out / f'destination-{i}.png', (0, 90, 310, 760))
+            active, bottom, top, width = state
+            assert active and width and abs(bottom - top) <= 1, state
+            print('PASS drop destination', i, 'row bottom and line', bottom, top)
+    finally:
+        x.xdo('mouseup', '1', pause=.8)
+    assert js("""return T.drops === 1 && T.g.group === T.work && T.g.previousElementSibling === T.media
+        && !document.querySelector('.better-zen-folders-drop-footer')""")
+    print('PASS trusted drop placed the tab after Media, inside Work')
+
+    # While dragging an ordinary tab, a closed target opens temporarily.
+    move(center('T.header'))
+    x.xdo('click', '1', pause=.9)
+    assert js('return T.home.collapsed')
+    try:
+        press_drag(center('T.h'), center('T.header'))
+        assert js('return await until(() => !T.home.collapsed, 2500)')
+        move(center('T.a'))
+        assert js('return await until(() => T.home.collapsed, 2500)')
+    finally:
+        x.xdo('key', 'Escape', 'mouseup', '1', pause=.8)
+    assert js('return T.drops === 1 && !T.h.pinned && !T.h.group')
+    print('PASS hover opens, moving away closes, Escape leaves tab in place')
+
+    x.click(z.m, 'js:return window.__dragFixture.header', button='3', wait=.4)
+    menu = "document.querySelector('#better-zen-folders-move-folder')"
+    move(center(menu), .6)
+    assert js(f"return [...{menu}.querySelectorAll('menuitem')].map(e=>e.label)") == ['Work', 'Work / Media']
+    screen.grab(out / 'move-menu.png', (0, 350, 520, 540))
+    move(center(menu + ".querySelectorAll('menuitem')[1]"))
+    x.xdo('click', '1', pause=.8)
+    assert js("""return T.home.group === T.media && T.media.groupContainer.lastElementChild === T.home &&
+        T.e.group === T.home && T.f.group === T.home""")
+    print('PASS Move to Folder nested Home with both its tabs')
+
+    # Moving the tab through its own menu goes through a different Zen command.
+    for name, position in [('g', 'bottom'), ('h', 'top')]:
+        js("Services.prefs.setStringPref('better-zen-folders.moved-tab-position', arguments[0]); await sleep(350)", position)
+        move(center('T.' + name))
+        x.xdo('click', '3', pause=.5)
+        move(center("document.querySelector('#context_zenMoveToFolder')"), .7)
+        move(center("""[...document.querySelectorAll('#context_zenMoveToFolder menuitem')]
+            .find(e => e._group === T.media)"""))
+        x.xdo('click', '1', pause=.8)
+        assert js("""const tab = T[arguments[0]];
+            return tab.group === T.media && (arguments[1] === 'top'
+              ? tab.nextElementSibling === T.c : tab === T.media.groupContainer.lastElementChild)""", name, position)
+        print('PASS Move Tab to Folder', position)
+
+    js(sn.OPEN_SETTINGS)
+    fits = js(sn.FITS)
+    assert not fits['problems'] and not fits['overflow'], fits
+
+    def choose(key, part, keys, want):
+        xy = js("""const w = window.__settings.w, d = w.document;
+          const el = d.querySelector('#better-zen-folders-' + arguments[0] + ' ' + arguments[1]);
+          el.scrollIntoView({block:'center', behavior:'instant'}); await sleep(60);
+          const r = el.getBoundingClientRect(); if (!r.height) return null;
+          return [Math.round(w.mozInnerScreenX+r.left+r.width/2), Math.round(w.mozInnerScreenY+r.top+r.height/2)];
+        """, key, part)
+        assert xy, (key, part)
+        move(xy, .05)
+        x.xdo('click', '1', pause=.18)
+        if keys:
+            x.xdo('key', *keys, pause=.18)
+        saved = js(sn.PREFS, [key])[key]
+        assert saved == want, (key, saved, want)
+
+    for row in json.loads((sn.MOD / 'preferences.json').read_text()):
+        if 'property' not in row:
+            continue
+        key = row['property'].split('.')[-1]
+        default = row['defaultValue']
+        if row['type'] == 'checkbox':
+            for value in (not default, default):
+                choose(key, 'checkbox', [], value)
+        elif row['type'] == 'dropdown':
+            options = row['options']
+            for i, option in sorted(enumerate(options), key=lambda item: item[1]['value'] == default):
+                if key in ('sticky-marker', 'preview-subfolders'):
+                    choose(key, f'.bzf-drawn-choice[aria-label="{option["label"]}"]', [], option['value'])
+                else:
+                    choose(key, 'menulist', ['Home'] + ['Down'] * i + ['Return'], option['value'])
+        elif key == 'folder-name-size':
+            choose(key, 'input', ['ctrl+a', '2', '4', 'Tab'], '24')
+            choose(key, 'input', ['ctrl+a', '1', '4', 'period', '5', 'Tab'], '14.5')
+        elif key == 'menu-icon-size-percent':
+            choose(key, 'input', ['ctrl+a', '3', '0', '0', 'Tab'], '200')
+        else:
+            raise AssertionError(f'Unhandled setting {key}')
+        print('PASS', key, flush=True)
+    screen.grab(out / 'settings.png')
+
+
+def main():
+    out = sn.zenprobe.HERE / 'bzf-drag'
+    out.mkdir(parents=True, exist_ok=True)
+    with sn.Screen(display=x.DISPLAY, size=(1280, 950)) as screen:
+        with screen.zen('bzf-drag', mods=[sn.MOD], prefs=sn.BASE) as z:
+            exercise(screen, z, out)
+        shutil.rmtree(z.profile)
+
+
+if __name__ == '__main__':
+    main()

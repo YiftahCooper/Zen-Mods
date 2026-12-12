@@ -25,6 +25,19 @@ function fixture(t,position='bottom'){
  host.gURLBar={focused:false,_untrimmedValue:'',view:{close(){}},search(){},handleRevert(){},setURI(){},updateTextOverflow(){},getBrowserState:()=>({}),hasAttribute:n=>attrs.has(n),setAttribute(n,v){attrs.set(n,v);queueMicrotask(()=>observers.forEach(o=>o.f()));},removeAttribute(n){attrs.delete(n);queueMicrotask(()=>observers.forEach(o=>o.f()));}};
  host.gZenUIManager=createNativeNewTabManager({window:host,document:{documentElement:{hasAttribute:()=>false},getElementById:()=>({doCommand:()=>{host.gURLBar.focused=true;}})},gBrowser:host.gBrowser,gURLBar:host.gURLBar,gZenVerticalTabsManager:{_canReplaceNewTab:true},setTimeout:host.setTimeout,clearTimeout:host.clearTimeout,CustomEvent,console:host.console});
  host.openTrustedLinkIn=function(url,where,options){if(where==='current')return;const result=host.gBrowser.addTab(url,options);if(!options.inBackground)host.gBrowser.selectedTab=result;host.gURLBar._zenHandleUrlbarClose?.(true,true);return result;};
+ // Current Zen's address bar bypasses window.openTrustedLinkIn. The parent
+ // controller calls URILoadingHelper directly, passing the same history options
+ // through to addTab, including for an engine search with no URL in the request.
+ host.gURLBar.parentController={loadURL({loadRequest,where,params,blurOnly}){
+  if(where!=='tab')return;
+  if (blurOnly) host.gURLBar._zenHandleUrlbarClose?.();
+  else host.gURLBar._zenHandleUrlbarClose?.(true,true);
+  params.initiatedByURLBar=true;
+  const url=loadRequest.urlLoad?.url??'https://search.test/';
+  params.onFocus?.(url);
+  const result=host.gBrowser.addTab(url,{globalHistoryOptions:params.globalHistoryOptions});
+  host.gBrowser.selectedTab=result;return result;
+ }};
  const related=new RelatedFolderTabsManager(host);related.start();host.__betterZenFoldersController={adapters:{managers:[related]}};
  const tx=new NewTabInFolderTransaction(createBrowserNewTabTransactionAdapters(host,container,new FolderPopulationRegistry(),{get:()=>position}));
  t.after(()=>{tx.destroy();related.destroy();});
@@ -33,6 +46,53 @@ function fixture(t,position='bottom'){
  const flush=async()=>{for(let i=0;i<40;i++){await Promise.resolve();const next=[...timers].find(([,v])=>v.ms===0);if(!next){await Promise.resolve();return;}timers.delete(next[0]);next[1].f();}throw Error('timer loop');};
  return {host,folder,a,b,related,tx,opened,nativeOptions,roots,tab,flush,errors,
   choose:(url='https://chosen.test/',params={})=>host.openTrustedLinkIn(url,'tab',{initiatedByURLBar:true,...params})};
+}
+
+test('the controller reserves the full row only for the confirmed load, including when focus opens another tab',async t=>{
+ const f=fixture(t),pending=f.tx.activate(f.folder),animations=[];
+ f.host.gZenVerticalTabsManager={
+  _canAnimateItemOpen:()=>true,
+  _startItemOpenAnimation:(tab,margin)=>animations.push([tab,margin]),
+ };
+ let unrelated;
+ const chosen=f.host.gURLBar.parentController.loadURL({
+  where:'tab',loadRequest:{engineSearch:{query:'work'}},
+  params:{globalHistoryOptions:{},onFocus(url){
+   unrelated=f.host.gBrowser.addTab(url,{inBackground:true,globalHistoryOptions:{}});
+  }},
+ });
+ await f.flush();assert.equal(await pending,true);
+ assert.equal(unrelated.group,null);
+ assert.equal(f.nativeOptions[0].skipAnimation,undefined);
+ assert.equal(f.nativeOptions[1].skipAnimation,true);
+ assert.deepEqual(animations,[[chosen,['0px','0px']]]);
+ assert.equal(chosen.group,f.folder);
+});
+
+test('Paste and Go opens in the folder even with no history options or picked result',async t=>{
+ const f=fixture(t,'top'),pending=f.tx.activate(f.folder);
+ const load={where:'tab',loadRequest:{urlLoad:{url:'https://chosen.test/'}},params:{},blurOnly:true};
+ const chosen=f.host.gURLBar.parentController.loadURL(load);
+ assert.equal(f.opened[0].group,f.folder);
+ await f.flush();await pending;
+ assert.deepEqual(f.folder.allItems,[chosen,f.a,f.b]);
+ assert.equal(f.tx.activating,false);
+ const ordinary=f.host.gURLBar.parentController.loadURL(load);
+ assert.equal(ordinary.group,null);
+ assert.equal(f.nativeOptions.at(-1).globalHistoryOptions,undefined);
+});
+
+for (const loadRequest of [{urlLoad:{url:'https://chosen.test/'}},{engineSearch:{query:'work'}}]) {
+ test(`parent controller opens ${Object.keys(loadRequest)[0]} in the folder from its first frame`,async t=>{
+  const f=fixture(t,'top'),pending=f.tx.activate(f.folder);
+  const chosen=f.host.gURLBar.parentController.loadURL({loadRequest,where:'tab',params:{globalHistoryOptions:{}}});
+  assert.equal(f.opened[0].group,f.folder);
+  assert.deepEqual(f.folder.allItems,[chosen,f.a,f.b]);
+  await f.flush();assert.equal(await pending,true);
+  assert.deepEqual(f.folder.allItems,[chosen,f.a,f.b]);
+  const ordinary=f.host.gURLBar.parentController.loadURL({loadRequest,where:'tab',params:{globalHistoryOptions:{}}});
+  assert.equal(ordinary.group,null);
+ });
 }
 
 for(const position of ['top','bottom'])test(`folder plus creates in its folder at TabOpen and applies ${position} before confirmation`,async t=>{

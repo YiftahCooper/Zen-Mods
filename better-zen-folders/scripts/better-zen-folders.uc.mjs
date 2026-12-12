@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.40
+// Better Zen Folders 0.3.41
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -160,24 +160,44 @@ export class RelatedFolderTabsManager {
     if (this.active || signal?.aborted) return;
     this.active = true;this.signal = signal;signal?.addEventListener('abort',this.onAbort,{once:true});
     const browser = this.host.gBrowser, glance = this.host.gZenGlanceManager;
-    this.wrap(this.host,'openTrustedLinkIn',(args,native)=>{
+    const folderLoad = (where, matches, native, replacement) => {
       const request = this.folderCreationRequest;
-      if (!request?.isCurrent() || !['tab','tabshifted'].includes(args[1])
-          || args[2]?.initiatedByURLBar !== true) return native();
+      if (!request?.isCurrent() || !['tab','tabshifted'].includes(where)) return native();
       // Scope the destination to the confirmed URL-bar load, never to every
       // TabOpen while its dialogue is waiting. Clear it across native addTab
       // callbacks so reentrant work cannot borrow this one-use capability.
       const previous = this.creatingFolderTab;
-      const scope = {request,url:args[0],claimed:false,created:null};
+      const scope = {request,matches,claimed:false,created:null};
       this.creatingFolderTab = scope;
       try {
-        const value = native();
+        const value = native(replacement);
         if (scope.created && this.active && this.folderCreationRequest === request) {
           request.onCreated(scope.created);
         }
         return value;
       } finally { this.creatingFolderTab = previous; }
-    });
+    };
+    this.wrap(this.host,'openTrustedLinkIn',([url,where,params],native)=>
+      params?.initiatedByURLBar === true ? folderLoad(where, value => value === url, native) : native());
+    // Zen 1.25+ calls URILoadingHelper directly. The per-window controller
+    // passes the same history options object to addTab for both an address and
+    // a search. Match that exact load, even if another tab opens during focus.
+    // If Zen no longer exposes this controller, retain the close-event fallback.
+    try {
+      this.wrap(this.host.gURLBar?.parentController,'loadURL',([load,...rest],native)=>{
+        if (!this.folderCreationRequest || !load?.params) return native();
+        // Paste and Go has no selected result and can omit history options.
+        // Give only that folder load its own identity, leaving the caller's
+        // params and all ordinary new-tab loads untouched.
+        const history = load.params.globalHistoryOptions ?? {};
+        if (typeof history !== 'object') return native();
+        const params = load.params.globalHistoryOptions === history ? load.params
+          : {...load.params, globalHistoryOptions:history};
+        return folderLoad(load.where, (_url, options) =>
+          params.initiatedByURLBar === true && options.globalHistoryOptions === history,
+          native, params === load.params ? undefined : [{...load,params},...rest]);
+      });
+    } catch {}
     this.wrap(this.host.gZenWorkspaces,'fixTabInsertLocation',([tab],native)=>{
       // Zen 1.23.2b otherwise takes a correctly inserted structural pin back
       // out of its folder before TabOpen. Exempt only our synchronous creation.
@@ -228,15 +248,30 @@ export class RelatedFolderTabsManager {
         source = related ? browser.selectedTab : null;
       }
       if (source?.hasAttribute?.('zen-glance-tab')) source = glance?.getTabOrGlanceParent?.(source);
-      const explicit = scope && !scope.claimed && url === scope.url && scope.request.isCurrent();
+      const explicit = scope && !scope.claimed && scope.matches(url,options) && scope.request.isCurrent();
       const folder = explicit ? scope.request.folder : this.sourceFolder(source);
       if (!folder || (options.tabGroup != null && options.tabGroup !== folder)) return native();
       // "pinned" is native section membership here, not a saved URL choice.
       // Existing FolderPinOriginHooks apply the new-folder-tab URL-pin default.
       this.creatingRelated = folder;
       if (explicit) scope.claimed = true;
-      const tab = native([url,{...options,pinned:true,tabGroup:folder}]);
-      if (explicit && tab?.group === folder) scope.created = tab;
+      // Zen's opening animation starts with a negative bottom margin. In a
+      // scrolling folder the selected row is revealed before the scroll range
+      // grows, so the entire new tab can end up below the viewport. Keep the
+      // native fade and scale but reserve the row's full height from the start.
+      const strip = this.host.gZenVerticalTabsManager;
+      const animate = explicit && !options.skipAnimation
+        && typeof strip?._canAnimateItemOpen === 'function'
+        && typeof strip?._startItemOpenAnimation === 'function';
+      const tab = native([url,{...options,pinned:true,tabGroup:folder,...(animate && {skipAnimation:true})}]);
+      if (explicit && tab?.group === folder) {
+        scope.created = tab;
+        if (animate) {
+          try {
+            if (strip._canAnimateItemOpen(tab)) strip._startItemOpenAnimation(tab,['0px','0px']);
+          } catch { /* The tab is already open, even if Zen changed its animation. */ }
+        }
+      }
       return tab;
   }
   destroy() {
@@ -2446,7 +2481,16 @@ export class StickyFolderVisibilityManager {
     if (!node?.getAttribute) return;
     let attributes = this.records.get(node);
     if (!attributes) this.records.set(node, attributes = new Map());
-    if (!attributes.has(name)) attributes.set(name, {before:node.getAttribute(name), last:null});
+    if (!attributes.has(name)) {
+      const before = node.getAttribute(name);
+      const record = {before, last:null};
+      // Zen marks unselected tabs hidden before TabGroupCollapse. That value
+      // is valid only while the folder stays closed.
+      if (name === 'aria-hidden' && before === 'true' && node.group?.isZenFolder && node.group.collapsed) {
+        record.hiddenByCollapse = true;
+      }
+      attributes.set(name, record);
+    }
     const record = attributes.get(name);
     const text = value === null ? null : String(value);
     if (node.getAttribute(name) !== text) {
@@ -2457,7 +2501,9 @@ export class StickyFolderVisibilityManager {
   restoreAttribute(node, name) {
     const attributes = this.records.get(node), record = attributes?.get(name);
     if (!record) return;
-    if (node.getAttribute(name) === record.last) {
+    // On expansion Zen removes aria-hidden. For a Sticky tab that is also
+    // our last value, so restoring the snapshot would hide it again.
+    if (node.getAttribute(name) === record.last && !(record.hiddenByCollapse && !node.group?.collapsed)) {
       if (record.before === null) node.removeAttribute(name); else node.setAttribute(name, record.before);
     }
     attributes.delete(name);
@@ -3222,6 +3268,39 @@ export class StickyProjectionMotion {
       const descriptor = Object.getOwnPropertyDescriptor(native, name);
       native[name] = wrapper; this.hooks.push({native, name, original, wrapper, descriptor});
     }
+    const strip = this.host.gZenVerticalTabsManager;
+    const name = 'animateItemClose', original = strip?.[name], motion = this;
+    if (typeof original !== 'function') return;
+    const descriptor = Object.getOwnPropertyDescriptor(strip, name);
+    if (descriptor ? !descriptor.writable : !Object.isExtensible(strip)) return;
+    const wrapper = function(tab, ...args) {
+      if (this === strip && motion.manager.started && tab?.localName === 'tab'
+          && tab.closing && tab.group?.localName === 'zen-folder' && isRegularFolder(tab.group)
+          && !tab.hasAttribute('zen-empty-tab') && !tab.hasAttribute('zen-glance-tab')
+          && !tab.hasAttribute('zen-essential') && !tab.hasAttribute('data-bzf-motion')
+          && !tab.group.hasAttribute('split-view-group') && motion.host.gZenUIManager?.motion
+          && !motion.host.gReduceMotion && !motion.host.document.hidden) {
+        try {
+          // Zen fades a full-height row over the next tab as its margin shrinks.
+          // Clip to the space left on each frame, including at the scroll limit
+          // where the preceding rows move down instead of the next row moving up.
+          const height = motion.host.windowUtils.getBoundsWithoutFlushing(tab).height;
+          if (height > 0) {
+            const animation = tab.animate({
+              marginBottom: ['0px', `-${height}px`],
+              clipPath: ['inset(0 0 0% 0)', 'inset(0 0 100% 0)'],
+              opacity: [1, 0, 0, 0],
+            }, {duration: 150, easing: 'ease-in-out', fill: 'forwards'});
+            // Zen waits for this promise before removing the tab. Cancellation
+            // (e.g. closing a window) must also let removal finish.
+            return animation.finished.catch(() => {});
+          }
+        } catch { /* Fall back to Zen if the animation API changes. */ }
+      }
+      return original.call(this, tab, ...args);
+    };
+    if (!Reflect.set(strip, name, wrapper)) return;
+    this.hooks.push({native:strip, name, original, wrapper, descriptor});
   }
   contains(item) { return [...this.roots].some(root => root === item || root.contains?.(item)); }
   measure(projection) {
@@ -3533,7 +3612,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.40", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.41", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -10987,7 +11066,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.40 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.41 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -13733,7 +13812,9 @@ export function createBrowserFolderEndDropAdapters(host, visibility = null, pref
       const existing = manager._dragIndicator;
       const indicator = manager.dragIndicator;
       const rect = hit.element.getBoundingClientRect();
-      const values = { top: `${Math.round(rect.bottom)}px`, left: "",
+      // Zen translates the line by --indicator-top. Clear that offset while
+      // positioning it from the row, or the last native offset is added to ours.
+      const values = { top: `${Math.round(rect.bottom)}px`, left: "", "--indicator-top": "0px",
         "--indicator-left": `${rect.left}px`, "--indicator-width": `${rect.width}px` };
       const restore = ownStyle(indicator, values);
       const orientation = indicator.getAttribute("orientation");

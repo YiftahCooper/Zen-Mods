@@ -1,8 +1,24 @@
 # Current status and remaining investigation
 
-Current release: **0.3.40** (11 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.41** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.41: scrolling folders and folder controls (12 Dec 2026)
+
+- Zen's address bar now loads directly through its parent controller. Match the
+  confirmed folder request using its history options, so the tab starts in its
+  folder. Reserve its height before Zen scrolls it into view. On 0.3.40 the tab
+  opened outside the folder and could end up entirely below the visible area.
+- A closing folder row now clips its paint to the remaining gap as it fades.
+  The Linux test samples both neighbours, including at the bottom scroll limit.
+- Reset the native vertical offset while showing the folder-end drop line.
+  When reopening a folder, keep Zen's accessibility update for visible Sticky tabs.
+- Tested with real clicks and keys in disposable Zen 1.26b, including the six
+  catalogue mods together with Even Better New Tab Button, SuperPins, Search
+  Engine Select and Zen Site Appearance Toggle. The folder + also passed on
+  1.25.1b. We could not reproduce a separate report of the regular + remaining
+  unresponsive until switching tabs.
 
 ## 0.3.40: a folder made with two windows open is no longer marked; Close and Unload work on a tab just moved into a folder (11 Dec 2026)
 

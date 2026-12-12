@@ -445,6 +445,23 @@ test('animating a separate branch does not finish or restart an unrelated accord
   assert.deepEqual(r,{independent:true,heights:[36,0,36,0]});
 }));
 
+test('opening a folder keeps the native aria-hidden removal on its Sticky tab',{skip},()=>fixture(async page=>{
+  const result=await page.evaluate(async()=>{
+    const child=q('child'),leaf=q('leaf');
+    manager.setSticky(leaf,true);
+    // Zen writes the new native state before dispatching each group event.
+    leaf.setAttribute('aria-hidden','true');
+    child.collapsed=true;await settle();
+    const collapsed=leaf.getAttribute('aria-hidden');
+    leaf.removeAttribute('aria-hidden');
+    child.collapsed=false;await settle();
+    const expanded=leaf.getAttribute('aria-hidden');
+    manager.destroy();
+    return {collapsed,expanded,unloaded:leaf.getAttribute('aria-hidden')};
+  });
+  assert.deepEqual(result,{collapsed:null,expanded:null,unloaded:null});
+}));
+
 test('native pre-event aria hiding still animates ordinary rows from their previous visible height',{skip},()=>fixture(async page=>{
   const r=await page.evaluate(async()=>{
     const child=q('child');

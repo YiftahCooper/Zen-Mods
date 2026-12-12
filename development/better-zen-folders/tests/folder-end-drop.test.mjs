@@ -195,6 +195,20 @@ test('a trailing ordinary native group is not ignored in favor of an earlier Zen
   assert.equal(f.rows().length, 0); f.manager.destroy();
 });
 
+test('footer preview does not add the last native drag offset to the target row', () => {
+  const f = makeFolderEndDropFixture(api); const rows = start(f);
+  const indicator = f.host.gZenPinnedTabManager.dragIndicator;
+  indicator.style.removeProperty('top');
+  indicator.style.setProperty('--indicator-top', '364px');
+  const undo = f.adapters.showPreview(f.manager.footer.rows[1]);
+  const offset = name => parseFloat(indicator.style.getPropertyValue(name)) || 0;
+  assert.equal(offset('top') + offset('--indicator-top'), Math.round(rows[1].getBoundingClientRect().bottom));
+  undo();
+  assert.equal(indicator.style.getPropertyValue('--indicator-top'), '364px');
+  assert.equal(offset('top'), 0);
+  f.manager.destroy();
+});
+
 test('an indicator created for the footer is retained if native subsequently changes its geometry', () => {
   const f = makeFolderEndDropFixture(api); const rows = start(f);
   const undo = f.adapters.showPreview(f.manager.footer.rows[2]);

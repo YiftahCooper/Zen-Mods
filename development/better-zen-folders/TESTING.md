@@ -17,6 +17,27 @@ cache. Both are optional machine-local configuration, not repository constants.
 `BZF_PYTHON` when the Python executable is not named `python` on Windows or `python3`
 elsewhere. `npm run test:prepare` assembles inputs without executing tests.
 
+## Linux input and motion checks
+
+Use the disposable Zen, Xvfb and xdotool setup in `../tools/zenprobe.py`,
+`../tools/zenshot.py` and `tools/xdo_helpers.py`. Set `ZENPROBE_ZEN` to the
+browser executable and `ZENSHOT_DISPLAY` to an unused private display. From
+this directory run each command separately.
+
+```sh
+heavy python3 -B tools/folder_plus_native.py
+heavy python3 -B tools/close_motion_native.py
+heavy python3 -B tests/native_controls_linux.py
+heavy python3 -B tests/native_drag_settings_linux.py
+```
+
+The first two accept `--package PATH` for a comparison build and a repeated
+`--with-mod PATH` for other mod folders. The first checks both + buttons,
+the folder menu, Ctrl+T, Escape, close and undo. The second measures the
+visible edge of a closing tab and the gap between its neighbours each frame.
+Also inspect an actual close in a long folder, in the middle and at the end.
+The last two cover folder controls, Sticky tabs, menu moves, drops and settings.
+
 ## Repository path length
 
 Sine installs and updates a Zen-Mods mod by unpacking the whole repository inside

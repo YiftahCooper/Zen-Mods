@@ -355,10 +355,10 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.40, tested on Zen 1.25.1b (December 2026) in fresh test profiles.
-  Version 0.3.32 was also tested with the other mods in this repository, including
-  [Zen Icons](../zen-icons/), which also paints folder icons; the two work alone or
-  together. Later versions were tested with this mod alone.
+- Version 0.3.41 was tested on Zen 1.26b in fresh Linux profiles, both on its own
+  and with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
+  Button and SuperPins. This version keeps new folder tabs in view in long folders
+  and stops closing tabs from fading over their neighbours.
 - Zen has no official mod interface, so a Zen update can break parts of this mod until
   it's updated.
 - The mod changes how folder tabs are restored and closed. As with any mod that changes
