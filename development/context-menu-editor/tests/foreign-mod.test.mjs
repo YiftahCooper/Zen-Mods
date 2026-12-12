@@ -1,29 +1,21 @@
-import nodeTest from 'node:test';
-import {existsSync} from 'node:fs';
-import {fileURLToPath,pathToFileURL} from 'node:url';
-import {dirname,join} from 'node:path';
+import test from 'node:test';
+import {pathToFileURL} from 'node:url';
+import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {makeDOM} from './dom.mjs';
 import {startContextMenuEditor} from '../src/entry.mjs';
 import {mergeInventory,moveItem,updateItem,addSubmenu} from '../src/model.mjs';
 // Execute the foreign mod's current source, rather than a copied implementation
-// or a fixture that only imitates its menu insertion and command handler. Define
-// Word's source is not in this repository: set CME_DEFINE_WORD_SOURCE to its src
-// folder, or keep the usual sibling checkout <workspace>/Zen-Mods/define-word.
-function defineWordSource(){
- const candidates=[];
- if(process.env.CME_DEFINE_WORD_SOURCE)candidates.push(join(process.env.CME_DEFINE_WORD_SOURCE,'controller.mjs'));
- for(let folder=dirname(fileURLToPath(import.meta.url));dirname(folder)!==folder;folder=dirname(folder)){
-  candidates.push(join(folder,'Zen-Mods','define-word','src','controller.mjs'));
- }
- return candidates.find(path=>existsSync(path))||null;
-}
-const defineWordPath=defineWordSource();
-const createDefineWord=defineWordPath?(await import(pathToFileURL(defineWordPath).href)).createController:null;
-const test=(name,fn)=>nodeTest(name,{skip:createDefineWord?false:'Define Word source not found; set CME_DEFINE_WORD_SOURCE'},fn);
+// or a fixture that only imitates its menu insertion and command handler.
+// The installable package contains the bundle. Import the sibling source.
+const controller=process.env.CME_DEFINE_WORD_SOURCE
+ ?pathToFileURL(join(process.env.CME_DEFINE_WORD_SOURCE,'controller.mjs'))
+ :new URL('../../define-word/src/controller.mjs',import.meta.url);
+const {createController:createDefineWord}=await import(controller.href);
 
 const ROOT='contentAreaContextMenu', KEY='define-word-menu';
 const OWNER_ICON='chrome://sine/content/define-word/assets/define-word.svg';
+const DEFAULT_ICON='chrome://sine/content/context-menu-editor/assets/packs/fluent/book-open.svg';
 const CHOSEN_ICON='chrome://sine/content/context-menu-editor/assets/packs/fluent/spell-check.svg';
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 
@@ -95,7 +87,7 @@ for(const order of ['define-first','editor-first']) {
   const descriptor=f.inventory().find(row=>row.key===KEY);
   assert.deepEqual({kind:descriptor.kind,locked:descriptor.locked,boundary:descriptor.boundary,parentKey:descriptor.parentKey},{kind:'command',locked:false,boundary:null,parentKey:null});
   assert.equal(descriptor.label,'Define “browser”');assert.equal(descriptor.iconURL,OWNER_ICON);
-  assert.equal(item.querySelector('[data-cme-icon] img').getAttribute('src'),OWNER_ICON);
+  assert.equal(item.querySelector('[data-cme-icon] img').getAttribute('src'),DEFAULT_ICON);
   let direct,delegated;
   item.addEventListener('command',event=>{direct={target:event.target,ctrl:event.ctrlKey};});
   f.root.addEventListener('command',event=>{delegated=event.target;});
@@ -189,12 +181,12 @@ test('opening a custom submenu with real Define Word preserves that active popup
  f.event('popupshowing',popup);await tick();
  assert.equal(item.parentElement,popup,'foreign owner showing writes must not disconnect an open submenu');
  assert.equal(popup.parentElement,menu);assert.equal(popup.isConnected,true);assert.equal(item.getAttribute('label'),'Dictionary');
- // A later bubbling opening invokes the actual DW showing handler with newer
- // owner text, after native hover/open attributes were already set.
+ // Since Define Word 0.3.6 a submenu opening must leave the root label alone.
+ // Its command still reads the current selection at invocation.
  f.context('after hover');f.event('popupshowing',popup);await tick();
  assert.equal(item.parentElement,popup);assert.equal(popup.parentElement,menu);assert.equal(menu.getAttribute('open'),'true');
  assert.equal(item.getAttribute('label'),'Dictionary');
- assert.equal(f.inventory().find(row=>row.key===KEY).label,'Define “after hover”');
+ assert.equal(f.inventory().find(row=>row.key===KEY).label,'Define “browser”');
  // DW has no popuphiding handler. Model a host settings callback during nested
  // hiding through its real public API, rather than adding a fake DW handler.
  f.root.addEventListener('popuphiding',event=>{
@@ -209,7 +201,7 @@ test('opening a custom submenu with real Define Word preserves that active popup
  let cleanup;
  f.root.addEventListener('popuphiding',event=>{if(event.target===f.root)cleanup={parent:item.parentElement,label:item.getAttribute('label'),image:item.getAttribute('image'),decoration:item.querySelector('[data-cme-icon]')};});
  f.event('popuphiding');
- assert.deepEqual(cleanup,{parent:f.root,label:'Define “after hover”',image:null,decoration:null});
+ assert.deepEqual(cleanup,{parent:f.root,label:'Define “browser”',image:null,decoration:null});
  assert.equal(popup.isConnected,false);assert.equal(menu.isConnected,false);
  assert.deepEqual([...f.root.children].map(node=>node.id),['context-copy','context-paste',KEY]);
 });

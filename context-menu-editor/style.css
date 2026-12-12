@@ -123,7 +123,9 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 .cme-slider-value { flex: 0 0 4.2em; text-align: end; font-variant-numeric: tabular-nums; }
 /* Icon Style: one choice per pack, each drawing five of that pack's real icons
    at the Icon Size being chosen, in the text colour as in the menus. */
-.cme-style-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* Each sample needs room for five 24px icons, four gaps and its border/padding.
+   Stack the choices when the panel can't fit both at the largest icon size. */
+.cme-style-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr)); gap: 6px; }
 .cme-style-choices .cme-style-choice { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; border-radius: var(--button-border-radius, 6px); border: 1px solid color-mix(in srgb, currentColor 18%, transparent); cursor: pointer; }
 .cme-style-choices .cme-style-choice:hover { background-color: color-mix(in srgb, currentColor 6%, transparent); }
 /* The radio stays focusable for the keyboard; the card shows its state. */
@@ -134,7 +136,7 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 }
 .cme-style-choices .cme-style-choice:has(.cme-style-radio:focus-visible) { box-shadow: 0 0 0 2px var(--focus-outline-color, var(--color-accent-primary, AccentColor)); }
 .cme-style-choice:has(.cme-style-radio:checked) .cme-style-name { font-weight: 600; }
-.cme-style-icons { display: flex; gap: 6px; align-items: center; min-height: 24px; }
+.cme-style-icons { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; min-height: 24px; }
 .cme-style-icons img { width: var(--cme-sample-size, 16px); height: var(--cme-sample-size, 16px); object-fit: contain;
   -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity; fill: currentColor; stroke: currentColor; fill-opacity: 1; stroke-opacity: 1; }
 .cme-style-name { font-size: 12px; }
@@ -198,6 +200,8 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
   .cme-footer { align-items: start; }
 }
 @media (max-width: 300px) {
+  .cme-icon-tabs { flex-wrap: wrap; }
+  .cme-icon-tabs button { flex: 1 0 auto; padding-inline: 2px; font-size: 12px; }
   .cme-toolbar [data-cme-toolbar="add"], .cme-toolbar [data-cme-toolbar="appearance"] { flex-basis: 100%; }
   .cme-row { padding-inline-start: min(calc(var(--cme-depth, 0) * 6px), 18px); }
   .cme-row-main { flex-wrap: wrap; column-gap: 2px; row-gap: 0; }

@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus (context menus) with the mouse, without writing
 any CSS. Reorder rows, hide the ones you never use, rename them, group them into
-your own submenus and give every row an icon. **Version 0.2.15.**
+your own submenus and give every row an icon. **Version 0.2.16.**
 
 ![The editor in Sine's settings showing the Tab Menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -232,8 +232,8 @@ Click **⋯** at the top of the editor.
   that mod keeps the row's ID or name. If you later change a setting in that mod
   which moves or renames the row, the mod's new choice wins for that part.
   Editing the row here again takes it back.
-- Tested on Zen 1.25.1b (December 2026); versions up to 0.2.13 were also
-  tried alongside the other mods in this collection. Zen has no official interface for mods, so a future Zen update can
+- Tested on Zen 1.26b on Linux (December 2026), including alongside other
+  mods in this collection. Zen has no official interface for mods, so a future Zen update can
   break parts of the editor until the mod is updated.
 
 ## Troubleshooting
@@ -290,6 +290,8 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.16** keeps the icon style previews and icon picker labels visible
+  when you zoom in or make the settings window narrow.
 - **0.2.15:** Hover Shading is gone from Appearance. It didn't add a shade: it
   swapped Zen's own highlight on the row under the mouse for a faint tint. That
   made the highlight weaker in dark mode, and on Linux in light mode it made the

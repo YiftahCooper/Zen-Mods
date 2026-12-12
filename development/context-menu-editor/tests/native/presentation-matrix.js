@@ -19,10 +19,21 @@ try{
   let good=within(dialog)&&settings.scrollWidth<=settings.clientWidth+1;
   for(const panel of ['add','appearance','options']){
    settings.querySelector(`[data-cme-toolbar="${panel}"]`).click();await pause(30);if(panel==='appearance'){pop().querySelector('details').open=true;await pause(30);}
-   const b=rect(pop());good&&=within(pop())&&pop().scrollWidth<=pop().clientWidth+1;record.panels.push({panel,bounds:b,overflow:pop().scrollWidth-pop().clientWidth});key(pop(),'Escape');
+   const b=rect(pop());good&&=within(pop())&&pop().scrollWidth<=pop().clientWidth+1;record.panels.push({panel,bounds:b,overflow:pop().scrollWidth-pop().clientWidth});
+   if(panel==='appearance'){
+    const slider=pop().querySelector('[data-option="iconSize"]'),previous=slider.value;
+    slider.value=slider.max;slider.dispatchEvent(new p.Event('input',{bubbles:true}));
+    const maxOverflow=pop().scrollWidth-pop().clientWidth;
+    record.panels.at(-1).maxIconOverflow=maxOverflow;good&&=maxOverflow<=1;
+    slider.value=previous;slider.dispatchEvent(new p.Event('input',{bubbles:true}));
+   }
+   key(pop(),'Escape');
   }
   const icon=settings.querySelector('[data-cme-key="context-copy"] [data-action="icon"]');icon.scrollIntoView({block:'center'});icon.click();
   for(const tab of ['built-in','image','symbol']){pop().querySelector(`[data-icon-tab="${tab}"]`).click();await pause(30);good&&=within(pop())&&pop().scrollWidth<=pop().clientWidth+1;record.panels.push({panel:`icon-${tab}`,bounds:rect(pop()),overflow:pop().scrollWidth-pop().clientWidth});}
+  // A label can escape its own button without making the whole panel wider.
+  record.tabOverflow=Math.max(...[...pop().querySelectorAll('[data-icon-tab]')].map(button=>button.scrollWidth-button.clientWidth));
+  good&&=record.tabOverflow<=1;
   key(pop(),'Escape');checks[`scale${scale}_${direction}${Math.round(zoom*100)}PercentFits`]=good;details.cases.push(record);
  }
  return{checks,details,inputEvidence:'Real Gecko ZoomManager fullZoom at 75/100/150/200 percent, profile-only device-pixel scale1/1.25/2, and document ltr/rtl direction. Actual Sine dialog, three toolbar panels, all icon method panels, viewport containment and horizontal overflow. This covers layout direction, not translated operating-system UI or a global display-setting change.'};

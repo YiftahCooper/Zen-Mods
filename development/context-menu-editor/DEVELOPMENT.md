@@ -100,10 +100,12 @@ profile identity before mutating it and only closes its own Zen.
 
 On Linux or WSL the probe uses the Zen and Sine that
 `development/tools/setup-linux-zen.sh` and `zenprobe.py` set up (override with
-`CME_ZEN` and `CME_SINE_SOURCE`). In December 2026 on Zen 1.25.1b, 13 of its
-stages passed there. Not available on Linux: the local-mods stages (they need
-the sibling mod checkouts at their Windows paths), process-restart and
-legacy-import (Windows-only process control) and the launcher checks. The
+`CME_ZEN` and `CME_SINE_SOURCE`). The local-mods stages use the collection's
+runtime folders, the archived Better Pins candidate under `development/`, and
+the sibling Search-Engine-Select, Zen-Site-Appearance-Toggle and
+zen-even-better-new-tab-button checkouts. Both editor load orders passed
+on Zen 1.26b on Linux. The process-restart, two-stage legacy-import and
+launcher checks still require Windows. The
 pointer-behavior stage fails on Linux both for 0.2.8 and later builds, because
 synthesized mouse input on a bare Xvfb screen does not start a Gecko drag
 session; drag-to-move is only proven on Windows.
@@ -500,9 +502,11 @@ original nodes and removes the editor's owned containers and styles.
   percent (0 hides them; no separate Show Separators control). On Linux,
   `tools/native-sine-probe.py --launch --script <file>` runs the single-process ones
   (settings-integrity, restart-setup, legacy-import-setup); the two `-verify` halves
-  need `native-restart-test.py`, which is still Windows-only. On Zen 1.25.1b Linux,
-  legacy-import-setup's `lateHiddenDefaultConsumedIntoOwnRecord` fails on `main`
-  too (not caused by round 4). The error-state Reset Saved Settings button is found
+  need `native-restart-test.py`, which is still Windows-only. Since 0.2.11 a global
+  appearance edit leaves the saved menus alone. The legacy import test now checks
+  that the pending choice stays intact until the Tab menu is edited, then checks
+  the newly discovered row's own record (42 checks passed on Zen 1.26b Linux).
+  The error-state Reset Saved Settings button is found
   by `data-cme-reset-invalid`, not its label: the Title Case rename had left it
   disabled, which settings-integrity caught. Menu Options is grouped into All Menus, This Menu and Menus Saved by
   Older Versions; `enabled` is labelled **Use My Changes**. Menu names in

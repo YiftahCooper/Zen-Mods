@@ -23,6 +23,23 @@ class Client:
     def command(self,*args):self.commands.append(args)
 
 class IdentityCleanupTests(unittest.TestCase):
+    def test_current_collection_sources_use_runtime_files(self):
+        collection=source.parents[3]
+        with patch.dict(probe.os.environ,{'CME_LOCAL_MODS_WORKSPACE':''}):
+            workspace=probe.local_mods_workspace()
+        self.assertEqual(workspace,collection.parent)
+        sources=dict(probe.local_mod_sources(workspace))
+        for directory in ('development/better-pins','better-zen-folders','zen-icons','glance-controls'):
+            folder=collection/directory
+            paths=sources[folder]
+            manifest=json.loads((folder/'theme.json').read_text(encoding='utf-8'))
+            for name in ('theme.json',manifest['preferences'],*manifest['scripts'],*manifest['style'].values()):
+                self.assertIn(name,paths)
+            for name in paths:
+                self.assertTrue((folder/name).exists(),name)
+        self.assertIn('modules',sources[collection/'zen-icons'])
+        self.assertIn('settings-preview.uc.js',sources[workspace/'zen-even-better-new-tab-button'])
+
     def test_fresh_profile_marks_installed_build_seen_without_disabling_animations(self):
         root=source.parents[1];scratch=root/'.backup-scratch/native-harness-tests';scratch.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as temporary:
@@ -62,7 +79,9 @@ class IdentityCleanupTests(unittest.TestCase):
                 def poll(self):return None
                 def wait(self,**args):self.returncode=0;return 0
             argv=['native-sine-probe.py','--launch','--source',str(base),'--script',str(base/'probe.js'),'--output',str(output),'--screenshot',str(base/'capture.png')]
-            with patch.object(probe.sys,'argv',argv),patch.object(probe,'ZEN',base/'fake-zen.exe'),patch.object(probe,'prepare_profile',return_value=[]),patch.object(probe.socket,'socket',return_value=FakeSocket()),patch.object(probe.socket,'create_connection',return_value=FakeSocket()),patch.object(probe,'Marionette',FakeClient),patch.object(probe.subprocess,'Popen',return_value=FakeProcess()),redirect_stdout(io.StringIO()):
+            # The fake browser Popen cannot also run git to identify a real Sine checkout.
+            with patch.object(probe,'sine_identity',return_value={'matchesPin':False}), \
+                    patch.object(probe.sys,'argv',argv),patch.object(probe,'ZEN',base/'fake-zen.exe'),patch.object(probe,'prepare_profile',return_value=[]),patch.object(probe.socket,'socket',return_value=FakeSocket()),patch.object(probe.socket,'create_connection',return_value=FakeSocket()),patch.object(probe,'Marionette',FakeClient),patch.object(probe.subprocess,'Popen',return_value=FakeProcess()),redirect_stdout(io.StringIO()):
                 status=probe.main()
             report=json.loads(output.read_text(encoding='utf-8'))
             self.assertIn('native screenshot transport failed',report['error'])
@@ -93,6 +112,9 @@ class IdentityCleanupTests(unittest.TestCase):
             foreign.mkdir();(foreign/'src').mkdir();(foreign/'assets').mkdir()
             (foreign/'theme.json').write_text(json.dumps({'id':'define-word','scripts':{'define-word.uc.js':{'include':['chrome://browser/content/browser.xhtml']}}}))
             (foreign/'define-word.uc.js').write_text('// original foreign runtime\n')
+            (foreign/'actors').mkdir()
+            actor='actors/DefineWordChild.sys.mjs'
+            (foreign/actor).write_text('// original selection actor\n')
             (foreign/'style.css').write_text('/* foreign style */')
             (foreign/'preferences.json').write_text('[]')
             for first in (False,True):
@@ -100,6 +122,7 @@ class IdentityCleanupTests(unittest.TestCase):
                 probe.prepare_profile(profile,probe.RUNTIME,sine,65500,define_word_source=foreign,define_word_first=first)
                 mods=profile/'chrome/sine-mods'
                 self.assertEqual((mods/'define-word/define-word.uc.js').read_bytes(),(foreign/'define-word.uc.js').read_bytes())
+                self.assertEqual((mods/'define-word'/actor).read_bytes(),(foreign/actor).read_bytes())
                 installed=json.loads((mods/'mods.json').read_text())
                 dw=installed['define-word']['scripts']['define-word.uc.js']['loadOrder']
                 editor=installed['context-menu-editor']['scripts']['context-menu-editor.uc.js']['loadOrder']

@@ -64,11 +64,13 @@ def pick_port():
 
 
 def local_mods_workspace(explicit=None):
-    """Folder that holds the sibling local mod checkouts (for example 'Better Pins')."""
+    """Folder holding the collection and its sibling fork checkouts."""
     if explicit:
         return Path(os.path.abspath(explicit))
     if os.environ.get('CME_LOCAL_MODS_WORKSPACE'):
         return Path(os.path.abspath(os.environ['CME_LOCAL_MODS_WORKSPACE']))
+    if (RUNTIME.parent/'better-zen-folders/theme.json').is_file():
+        return RUNTIME.parent.parent
     for folder in PACKAGE.parents:
         if (folder / 'Better Pins').is_dir() and (folder / 'Zen-Icons').is_dir():
             return folder
@@ -77,6 +79,19 @@ SINE_COMMIT = "fb0bd4ca6af888f10648e126947f7d1f82228433"
 
 def local_mod_sources(workspace):
     """Current local runtime candidates only; never copy profiles or caches."""
+    collection=RUNTIME.parent if workspace==RUNTIME.parent.parent else workspace/'Zen-Mods'
+    if (collection/'better-zen-folders/theme.json').is_file():
+        return [
+            (collection/'development/better-pins', ('scripts/better-pins.uc.mjs','chrome.css','preferences.json','theme.json')),
+            (collection/'better-zen-folders', ('scripts/better-zen-folders.uc.mjs','chrome.css','preferences.json','theme.json')),
+            (workspace/'Zen-Site-Appearance-Toggle', ('sine/JS','chrome/userChrome.css','preferences.json','theme.json')),
+            (workspace/'Search-Engine-Select', ('search-engine-select-runtime.uc.js','style.css','preferences.json','theme.json')),
+            (collection/'glance-controls', ('copy-url.uc.js','button-order.uc.js','settings.uc.js','chrome.css','content.css','preferences.json','theme.json')),
+            (workspace/'zen-even-better-new-tab-button', ('newtab-layout.uc.mjs','settings-preview.uc.js','userChrome.css','preferences.json','theme.json')),
+            (collection/'zen-icons', ('ZenIcons.uc.js','runtime.sys.mjs','ZenEmojisData.min.mjs','chrome.manifest',
+                'modules','lucide','display-lucide','ionicons','blank-tab.svg','chrome.css','preferences.json','theme.json')),
+        ]
+    # Older stand-alone workspaces have a separate Zen Icons package inventory.
     return [
         (workspace/'Better Pins', ('scripts','chrome.css','preferences.json','theme.json')),
         (workspace/'Better Zen Folders Sine Mod/.worktrees/better-zen-folders-implementation', ('scripts','chrome.css','preferences.json','theme.json')),
@@ -112,7 +127,7 @@ def copy_local_mods(mods, installed, workspace, editor_first=True):
                 digest=hashlib.sha256(file.read_bytes()).hexdigest()
                 if hashlib.sha256(destination.read_bytes()).hexdigest()!=digest:raise ValueError('Local mod copy mismatch')
                 copied[relative.as_posix()]=digest
-        for name in (*manifest.get('scripts',{}), manifest.get('preferences'), manifest.get('style',{}).get('chrome')):
+        for name in (*manifest.get('scripts',{}), manifest.get('preferences'), *manifest.get('style',{}).values()):
             if name and not (target/name).is_file():raise FileNotFoundError('Missing local runtime: '+mod_id+'/'+name)
         manifest.update(enabled=True,**{'no-updates':True})
         for script in manifest.get('scripts',{}).values():script['loadOrder']=20+index
@@ -282,7 +297,7 @@ def prepare_profile(profile, source, sine_source, port, vanilla=False, disable_m
         foreign=mods/'define-word';foreign.mkdir()
         for name in ('define-word.uc.js','theme.json','preferences.json','style.css'):
             shutil.copy2(define_word_source/name,foreign/name)
-        for name in ('src','assets'):
+        for name in ('src','assets','actors'):
             shutil.copytree(define_word_source/name,foreign/name)
         foreign_manifest.update(enabled=True,**{'no-updates':True})
         manifest['scripts']['context-menu-editor.uc.js']['loadOrder']=20 if define_word_first else 10
@@ -299,7 +314,8 @@ def prepare_profile(profile, source, sine_source, port, vanilla=False, disable_m
     (mods / 'mods.json').write_text(json.dumps(installed), encoding='utf-8')
     styles='\n'.join('@import url("chrome://sine/content/'+mod['id']+'/'+mod['style']['chrome']+'");' for mod in installed.values() if mod.get('style',{}).get('chrome'))
     (mods / 'chrome.css').write_text(styles, encoding='utf-8')
-    (mods / 'content.css').write_text('', encoding='utf-8')
+    content='\n'.join('@import url("chrome://sine/content/'+mod['id']+'/'+mod['style']['content']+'");' for mod in installed.values() if mod.get('style',{}).get('content'))
+    (mods / 'content.css').write_text(content, encoding='utf-8')
     return receipts
 
 

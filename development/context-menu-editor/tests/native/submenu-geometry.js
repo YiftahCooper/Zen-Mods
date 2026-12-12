@@ -107,11 +107,19 @@ try{
    await waitFor(()=>popup.state==='open',id);await pause(350);
    const rows=[...popup.children].filter(node=>['menu','menuitem'].includes(node.localName)&&node.getBoundingClientRect().height>0).map(node=>{
     const image=node.querySelector(':scope > .cme-decoration img'),box=image?.getBoundingClientRect();
-    return {id:node.id||node.getAttribute('data-l10n-id'),own:node.hasAttribute('image'),type:node.getAttribute('type'),src:image?.getAttribute('src')||null,loaded:Boolean(image?.complete&&image.naturalWidth>0),width:box?.width||0};
+    // Zen's Space chooser uses radio rows on Windows. On Linux it disables
+    // the current Space instead. Emoji are part of the label in both cases.
+    const space=id==='zenWorkspaceMoreActions'&&node.matches('.zen-workspace-context-menu-item[zen-workspace-id]');
+    return {id:node.id||node.getAttribute('data-l10n-id'),own:node.hasAttribute('image'),space,disabled:node.disabled,type:node.getAttribute('type'),src:image?.getAttribute('src')||null,loaded:Boolean(image?.complete&&image.naturalWidth>0),width:box?.width||0};
    });
    details.builtInMenus[id]={root:popup.getAttribute('data-cme-root'),rows};
    checks[id+'_isManagedRoot']=popup.getAttribute('data-cme-root')===id;
-   checks[id+'_rowsHaveIcons']=rows.length>0&&rows.every(row=>row.own||(row.src&&row.loaded&&row.width>0)||(id==='zenWorkspaceMoreActions'&&row.type==='radio'));
+   checks[id+'_rowsHaveIcons']=rows.length>0&&rows.every(row=>row.own||(row.src&&row.loaded&&row.width>0)||row.space);
+   if(id==='zenWorkspaceMoreActions'){
+    const spaces=rows.filter(row=>row.space);
+    checks.spaceChoicesRetainNativeState=spaces.length>=2&&(Services.appinfo.OS==='Linux'
+      ? spaces.filter(row=>row.disabled).length===1 : spaces.every(row=>row.type==='radio'));
+   }
   }finally{popup.hidePopup();await pause(80);}
  }
  return {checks,details,inputEvidence:'Real native SharingUtils, folder and space menus in a fresh profile; reordered Share; real popup population; screen-coordinate adjacency at two scales and vertical positions before and after actual Sine unload/reload. No Share command, clipboard or external sharing service is invoked.'};

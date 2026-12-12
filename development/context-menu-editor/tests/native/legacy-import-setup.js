@@ -123,9 +123,14 @@ try{
  checks.unseenLegacyCommandSurvivesOtherEdits=state().roots.tabContextMenu.legacyHiddenIds?.includes(original.late.id)===true;
  lateParent.insertBefore(original.late,lateNext?.parentNode===lateParent?lateNext:null);w.__contextMenuEditor.controller.refresh();await pause(150);
  checks.realUIDiscoversLateOriginalAsHidden=ui.row(original.late.id)?.querySelector('[data-action="enabled"]')?.checked===false;
- // A normal appearance edit persists the merged inventory, consuming only
- // this newly discovered command's pending default into its own record.
+ // A global appearance edit leaves the saved menus alone (since 0.2.11).
+ // A Tab menu edit then saves the newly found row with its imported choice.
+ const beforeSpacing=state().roots;
  ui.option('appearance','rowSpacing',3);
+ checks.appearanceLeavesLateHiddenDefaultPending=state().options.rowSpacing===3&&same(state().roots,beforeSpacing);
+ ui.option('options','hideUnavailable',true);
+ checks.tabMenuEditSaved=state().roots.tabContextMenu.hideUnavailable===true;
+ ui.option('options','hideUnavailable',false);
  checks.lateHiddenDefaultConsumedIntoOwnRecord=state().roots.tabContextMenu.records[original.late.id]?.hidden===true&&!state().roots.tabContextMenu.legacyHiddenIds?.includes(original.late.id);
  const saved=raw();checks.uiEditsStillLeaveLegacyPrefsUntouched=same(legacySnapshot(),seed);
  const changed={...seed,'uc.hidecontext.duplicatetab':false,'cmi-Switch-Icon-Package':1,'cmi-menuseparator-opacity':'0.2','cmi-zenui-text-leftmargin':'4px','cmi-Hide-Inactive-Items-TabContextMenu':false};setPrefs(changed);
