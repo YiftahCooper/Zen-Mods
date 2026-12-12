@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.15
+// Glance Bubbles 0.1.16
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -48,10 +48,9 @@
 
   const pages = new Map();          // page tab -> home tab
   const homeIds = new WeakMap();    // home tab -> id
-  const positions = new Map();      // page tab -> [x, y], 0..1 across the content area
+  const positions = new Map();      // page tab -> saved and currently displayed [x, y] fractions
   const closingPages = new WeakSet();
   let incoming = null;              // { page, home, bubble } while Minimise animates
-  let swapping = null;              // the page a swap is about to open; its spot is free
   let layer = null, menu = null, menuPage = null;
   let shownHome = null, frame = 0, closing = false, destroyed = false, started = false, minimising = false;
   const ownShows = new WeakSet();   // pages this mod is un-hiding itself
@@ -96,6 +95,10 @@
   }
   readPrefs();
   Services.prefs.addObserver('glance.bubbles.', prefObserver);
+  // The buttons can move while the Glance stays open, without a window resize.
+  const buttonPrefs = ['glance.position.', 'zen.tabs.vertical.right-side'];
+  const buttonObserver = { observe: scheduleLayout };
+  for (const key of buttonPrefs) Services.prefs.addObserver(key, buttonObserver);
 
   // ---------- links between pages and their home tab (survive restarts) ----------
   function homeId(home) {
@@ -149,11 +152,18 @@
   // A position is a pair of fractions across the content area, so bubbles keep their
   // place when the window or the sidebar changes size. The rect is relative to the
   // bubble layer; ox/oy is the layer's own place in the window.
+  function splitPane(home) {
+    return home?.hasAttribute('split-view') ? home.linkedBrowser : null;
+  }
   function area() {
-    const r = document.getElementById('tabbrowser-tabpanels')?.getBoundingClientRect();
+    const pane = splitPane(currentHome());
+    const r = (pane || panels)?.getBoundingClientRect();
     const o = layer?.isConnected ? layer.getBoundingClientRect() : { left: 0, top: 0 };
     const box = r && r.width ? r : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-    return { left: box.left - o.left, top: box.top - o.top, width: box.width, height: box.height, ox: o.left, oy: o.top };
+    // Zen scales the tab behind a Glance. Aim at the size it returns to.
+    const width = pane?.offsetWidth || box.width, height = pane?.offsetHeight || box.height;
+    return { left: box.left - o.left + (box.width - width) / 2, top: box.top - o.top + (box.height - height) / 2,
+             width, height, ox: o.left, oy: o.top };
   }
   function spans(rect) {
     return [Math.max(1, rect.width - 2 * MARGIN - prefs.size), Math.max(1, rect.height - 2 * MARGIN - prefs.size)];
@@ -164,7 +174,7 @@
   }
   const clamp = v => Math.min(1, Math.max(0, v));
   function savePosition(page, pos) {
-    positions.set(page, pos);
+    positions.set(page, { saved: pos, placed: pos });
     const value = pos.map(v => +v.toFixed(4)).join(',');
     if (SS.getCustomTabValue(page, KEY_POS) !== value) SS.setCustomTabValue(page, KEY_POS, value);
   }
@@ -176,51 +186,45 @@
   // or else the nearest height on that side that no other bubble covers: just below or just
   // above a bubble already there, or the top or bottom of the edge. `except` is a bubble
   // about to open as a Glance (a swap), whose spot counts as free.
-  function freeSpot(home, rect, fx = prefs.x, except = null) {
+  function freeSpot(home, rect, pos = [prefs.x, prefs.y], except = null) {
+    const placed = [...pages].filter(([p, h]) => h === home && p !== except && positions.has(p))
+      .map(([p]) => toPixels(rect, positions.get(p).placed));
+    return unoverlap(rect, pos, placed);
+  }
+  function unoverlap(rect, pos, placed, awayFromButtons = 0) {
+    const [sx, sy] = spans(rect);
+    const [x, y] = toPixels(rect, pos);
     const size = prefs.size;
-    const [, sy] = spans(rect);
-    const [x, y] = toPixels(rect, [fx, prefs.y]);
-    const top = rect.top + MARGIN;
-    const taken = [...pages].filter(([p, h]) => h === home && p !== except && positions.has(p))
-      .map(([p]) => toPixels(rect, positions.get(p)))
-      .filter(([tx]) => Math.abs(tx - x) < size);
-    const free = ty => !taken.some(([, ty2]) => Math.abs(ty2 - ty) < size);
-    if (free(y)) return [fx, prefs.y];
-    // Prefer the usual gap between bubbles; touching is better than covering one.
-    for (const gap of [GAP, 0]) {
-      const best = [top, top + sy, ...taken.flatMap(([, ty]) => [ty + size + gap, ty - size - gap])]
-        .filter(ty => ty >= top - 0.5 && ty <= top + sy + 0.5 && free(ty))
-        .sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0];
-      if (best !== undefined) return [fx, clamp((best - top) / sy)];
+    if (!placed.some(([px, py]) => Math.abs(px - x) < size && Math.abs(py - y) < size)) return pos;
+    // Keep the same edge if possible. When a short pane has no free
+    // height left, try beside the stack at the original height.
+    function nearest(start, span, target, occupied, direction = 0) {
+      for (const gap of [GAP, 0]) {
+        const best = [start, start + span, ...occupied.flatMap(t => [t + size + gap, t - size - gap])]
+          .filter(t => t >= start - 0.5 && t <= start + span + 0.5 && (t - target) * direction >= 0
+            && occupied.every(p => Math.abs(p - t) >= size))
+          .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
+        if (best !== undefined) return clamp((best - start) / span);
+      }
     }
-    return [fx, prefs.y];
+    const fy = nearest(rect.top + MARGIN, sy, y, placed.filter(([px]) => Math.abs(px - x) < size).map(p => p[1]));
+    if (fy !== undefined) return [pos[0], fy];
+    const fx = nearest(rect.left + MARGIN, sx, x,
+      placed.filter(([, py]) => Math.abs(py - y) < size).map(p => p[0]), awayFromButtons);
+    return fx === undefined ? pos : [fx, pos[1]];
   }
   // A new bubble must not cover the Glance's own buttons: when they are on the right of the
   // Glance (Zen's default with the sidebar on the left, or Glance Controls set so), a bubble
   // that would start on the right half starts on the left edge instead, at the same height.
   // A start on the left half stays where you last dropped a bubble. Bubbles already placed,
   // and bubbles you move, stay where they are.
-  function newBubbleSide() {
-    if (prefs.x <= 0.5) return prefs.x;
+  function newBubbleSide(x) {
+    if (x <= 0.5) return x;
     const wrapper = G.browserWrapper;
     const column = wrapper?.querySelector(`.${CONTAINER}`);
-    if (!column || ![...column.children].some(b => b.getBoundingClientRect().width > 0)) return prefs.x;
+    if (!column || ![...column.children].some(b => b.getBoundingClientRect().width > 0)) return x;
     const c = column.getBoundingClientRect(), w = wrapper.getBoundingClientRect();
-    return c.left + c.width / 2 > w.left + w.width / 2 ? 0 : prefs.x;
-  }
-  // After the size changed: if this bubble now overlaps one already placed, move it to the
-  // nearest free spot just above or below one of them (same side, so it stays in its column).
-  function unoverlap(rect, pos, placed) {
-    const size = prefs.size;
-    const [x, y] = toPixels(rect, pos);
-    const free = ty => !placed.some(([px, py]) => Math.abs(px - x) < size && Math.abs(py - ty) < size);
-    if (free(y)) return pos;
-    const [, sy] = spans(rect);
-    const top = rect.top + MARGIN;
-    const best = placed.flatMap(([, py]) => [py + size + GAP, py - size - GAP])
-      .filter(ty => ty >= top - 0.5 && ty <= top + sy + 0.5 && free(ty))
-      .sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0];
-    return best === undefined ? pos : [pos[0], clamp((best - top) / sy)];
+    return c.left + c.width / 2 > w.left + w.width / 2 ? 0 : x;
   }
 
   // Shrink the Glance into its bubble's spot while the page behind it comes back, the
@@ -306,7 +310,7 @@
     if (page.linkedBrowser?._sharingState?.webRTC?.sharing) return null;
     return { page, home };
   }
-  async function minimise() {
+  async function minimise(swapping = null) {
     const target = minimisable();
     if (!target) return false;
     const { page, home } = target;
@@ -323,7 +327,9 @@
       layer.style.setProperty('--glance-bubble-size', `${prefs.size}px`);
       layer.hidden = false;
       const rect = area();
-      const spot = freeSpot(home, rect, newBubbleSide(), swapping);
+      // A swap starts where you clicked, even if you last dragged a different bubble.
+      const [x, y] = positions.get(swapping)?.placed || [prefs.x, prefs.y];
+      const spot = freeSpot(home, rect, [newBubbleSide(x), y], swapping);
       bubble = makeBubble(page);
       incoming = { page, home, bubble };
       layer.append(bubble);
@@ -394,8 +400,7 @@
   }
 
   function contentPoint(el) {
-    const panels = document.getElementById('tabbrowser-tabpanels');
-    const a = panels?.getBoundingClientRect();
+    const a = (splitPane(currentHome()) || panels)?.getBoundingClientRect();
     const b = el?.getBoundingClientRect();
     if (!a || !b || !b.width) return { clientX: MARGIN, clientY: MARGIN, width: prefs.size, height: prefs.size };
     return { clientX: b.left - a.left, clientY: b.top - a.top, width: b.width, height: b.height };
@@ -408,14 +413,7 @@
     if (selected !== home) {
       // A Glance is open over the home tab: swap it with this bubble.
       if (!(selected.hasAttribute('zen-glance-tab') && G.getTabOrGlanceParent(selected) === home)) return null;
-      swapping = page;
-      let minimised;
-      try {
-        minimised = await minimise();
-      } finally {
-        swapping = null;
-      }
-      if (!minimised) return null;
+      if (!await minimise(page)) return null;
       if (!pages.has(page)) return null; // closed meanwhile
     }
     const data = contentPoint(from);
@@ -455,15 +453,16 @@
     if (!pages.has(page) || closingPages.has(page)) return;
     if (!page.hasAttribute('pending') && page.linkedBrowser?.hasBeforeUnload) {
       closingPages.add(page);
-      let permit = true;
+      let permit;
       try {
         ({ permitUnload: permit } = await page.linkedBrowser.asyncPermitUnload('dontUnload'));
       } catch (e) {
         console.error(LOG, e);
+        return; // Keep the page and its bubble if the check failed. A later click can retry.
       } finally {
         closingPages.delete(page);
       }
-      if (!pages.has(page) || page.closing) return;
+      if (destroyed || !pages.has(page) || page.closing) return;
       if (!permit) {
         if (await restore(page) === page) G.closeGlance({});
         return;
@@ -550,9 +549,15 @@
     return selected.hasAttribute('zen-glance-tab') ? G.getTabOrGlanceParent(selected) : selected;
   }
 
+  // Expand and Split convert the selected Glance in place, without a TabSelect.
+  const glanceChange = new MutationObserver(render);
+  const paneResize = new ResizeObserver(scheduleLayout);
+
   // Show the bubbles that belong to the tab you're on.
   function render() {
     if (destroyed) return;
+    glanceChange.disconnect();
+    paneResize.disconnect();
     const home = currentHome();
     const list = [...pages].filter(([, h]) => h === home).map(([p]) => p);
     const arriving = incoming?.home === home ? incoming.bubble : null;
@@ -571,6 +576,9 @@
       layer.append(makeBubble(page));
     }
     shownHome = home;
+    glanceChange.observe(gBrowser.selectedTab, { attributeFilter: ['zen-glance-tab', 'split-view'] });
+    const pane = splitPane(home);
+    if (pane) paneResize.observe(pane);
     layer.hidden = false;
     scheduleLayout();
   }
@@ -580,24 +588,48 @@
     const value = `${Math.round(x)}px ${Math.round(y)}px`;
     if (bubble.style.translate !== value) bubble.style.translate = value;
   }
-  // Bubble size each tab's bubbles were last spaced out for. When the size changes
-  // (the settings slider), bubbles that now overlap move apart, once.
+  // If the sidebar moved or the window narrowed, keep the Glance buttons clickable.
+  // Slide just the bubbles over the column inward for the life of this Glance.
+  function clearButtons(rect, pos, buttons) {
+    if (!buttons?.width) return pos;
+    const [left, top] = toPixels(rect, pos);
+    const x = left + rect.ox, y = top + rect.oy;
+    if (x + prefs.size <= buttons.left || x >= buttons.right ||
+        y + prefs.size <= buttons.top || y >= buttons.bottom) return pos;
+    const [span] = spans(rect);
+    const start = rect.left + rect.ox + MARGIN;
+    const target = buttons.left - start > start + span + prefs.size - buttons.right
+      ? buttons.left - prefs.size : buttons.right;
+    return [clamp((target - start) / span), pos[1]];
+  }
+  // Space bubbles out when their size or the window changes. A narrow window
+  // must not overwrite their saved places, so they return when there's room.
   const spacedFor = new WeakMap();
   function layout() {
     if (!layer || layer.hidden) return;
     const size = `${prefs.size}px`;
     if (layer.style.getPropertyValue('--glance-bubble-size') !== size) layer.style.setProperty('--glance-bubble-size', size);
     const rect = area();
-    const respace = shownHome && spacedFor.get(shownHome) !== prefs.size;
-    if (shownHome) spacedFor.set(shownHome, prefs.size);
+    const buttons = gBrowser.selectedTab?.hasAttribute('zen-glance-tab')
+      ? G.browserWrapper?.querySelector(`.${CONTAINER}`)?.getBoundingClientRect() : null;
+    const space = [size, rect.width, rect.height, buttons?.left, buttons?.top, buttons?.width, buttons?.height].join();
+    const respace = shownHome && spacedFor.get(shownHome) !== space;
+    if (shownHome) spacedFor.set(shownHome, space);
     const placed = [];
     for (const bubble of layer.children) {
       if (bubble === drag?.bubble || bubble === incoming?.bubble) continue;
       const page = bubble._page;
       if (!positions.has(page)) savePosition(page, freeSpot(pages.get(page), rect));
-      else if (respace) savePosition(page, unoverlap(rect, positions.get(page), placed));
-      placed.push(toPixels(rect, positions.get(page)));
-      placeBubble(bubble, rect, positions.get(page));
+      const pos = positions.get(page);
+      if (respace) {
+        // Spacing two bubbles vertically can put one over Close. Check the
+        // new height. A second column must keep moving away from the buttons.
+        const spaced = unoverlap(rect, pos.saved, placed);
+        const safe = clearButtons(rect, spaced, buttons);
+        pos.placed = safe === spaced ? spaced : unoverlap(rect, safe, placed, safe[0] - spaced[0]);
+      }
+      placed.push(toPixels(rect, pos.placed));
+      placeBubble(bubble, rect, pos.placed);
     }
   }
   function scheduleLayout() {
@@ -614,7 +646,7 @@
     if (event.target.closest('.glance-bubble-close')) return; // handled on click
     const rect = area();
     drag = { bubble, id: event.pointerId, x: event.clientX, y: event.clientY, rect,
-             start: positions.get(bubble._page) || [prefs.x, prefs.y], moved: false };
+             start: positions.get(bubble._page)?.placed || [prefs.x, prefs.y], moved: false };
     try { bubble.setPointerCapture(event.pointerId); } catch {}
     bubble.addEventListener('pointermove', onPointerMove);
     bubble.addEventListener('pointerup', onPointerUp);
@@ -684,7 +716,10 @@
       item.dataset.action = action;
       menu.append(item);
     }
-    menu.addEventListener('popuphidden', () => { setTimeout(() => { menuPage = null; }); });
+    menu.addEventListener('popuphidden', event => {
+      // A submenu can close while the bubble's own menu is still in use.
+      if (event.target === menu) setTimeout(() => { menuPage = null; });
+    });
     menu.addEventListener('command', event => {
       const page = menuPage;
       menuPage = null;
@@ -717,7 +752,8 @@
     container.append(button);
   }
   function onCommand(event) {
-    if (event.target.closest?.(`.${BUTTON}`)) minimise();
+    const button = event.target.closest?.(`.${BUTTON}`);
+    if (button && G.browserWrapper?.contains(button)) minimise();
   }
 
   // ---------- tab events (each handles only its own tab) ----------
@@ -814,19 +850,21 @@
       if (!page.hidden) gBrowser.hideTab(page);
       link(page, home);
       const pos = savedPosition(page);
-      if (pos) positions.set(page, pos);
+      if (pos) positions.set(page, { saved: pos, placed: pos });
     }
     render();
   }
   function scanSession() {
     const homes = new Map();
     const found = [];
-    for (const tab of gBrowser.tabs) {
+    // gBrowser.tabs only includes the active Space in Zen 1.26.
+    const tabs = window.gZenWorkspaces?.allStoredTabs || gBrowser.tabs;
+    for (const tab of tabs) {
       const id = SS.getCustomTabValue(tab, KEY_HOME);
       if (id) homes.set(id, tab);
     }
     if (!homes.size) return;
-    for (const tab of gBrowser.tabs) {
+    for (const tab of tabs) {
       const id = SS.getCustomTabValue(tab, KEY_PAGE);
       if (!id) continue;
       const home = homes.get(id);
@@ -843,6 +881,7 @@
   document.addEventListener('command', holdGlanceClose, true);
   const tabs = gBrowser.tabContainer;
   tabs.addEventListener('TabSelect', onTabSelect);
+  tabs.addEventListener('GlanceOpen', scheduleLayout);
   tabs.addEventListener('TabAttrModified', onTabAttrModified);
   tabs.addEventListener('TabClose', onTabClose);
   tabs.addEventListener('TabShow', onTabShow);
@@ -867,14 +906,18 @@
     if (destroyed) return null;
     destroyed = true;
     Services.prefs.removeObserver('glance.bubbles.', prefObserver);
+    for (const key of buttonPrefs) Services.prefs.removeObserver(key, buttonObserver);
     document.removeEventListener('command', onCommand);
     document.removeEventListener('command', holdGlanceClose, true);
     tabs.removeEventListener('TabSelect', onTabSelect);
+    tabs.removeEventListener('GlanceOpen', scheduleLayout);
     tabs.removeEventListener('TabAttrModified', onTabAttrModified);
     tabs.removeEventListener('TabClose', onTabClose);
     tabs.removeEventListener('TabShow', onTabShow);
     tabs.removeEventListener('SSTabRestoring', onTabRestoring);
     resizeObserver.disconnect();
+    glanceChange.disconnect();
+    paneResize.disconnect();
     panels?.removeEventListener('click', onOverlayClick, true);
     window.removeEventListener('resize', scheduleLayout);
     window.removeEventListener('beforeunload', onBeforeUnload, true);
@@ -909,7 +952,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.15', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.16', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

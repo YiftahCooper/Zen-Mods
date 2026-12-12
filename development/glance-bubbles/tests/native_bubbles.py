@@ -126,6 +126,16 @@ def run_checks(z):
     check('a Glance still has Close/Expand/Split, plus Minimise, and closes normally',
           r['hasButtons'] and r['hasMin'] and r['closed'] and r['bubbles'] == 0, r)
 
+    # Zen 1.26's Library clones the Glance toolbar for an editor without a page tab.
+    if js("return typeof G.openDetachedGlance === 'function'"):
+        r = js('''const pop = await G.openDetachedGlance({url: arguments[0], clientX: 200, clientY: 200,
+                    triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()});
+            const width = cls => document.querySelector('#zen-glance-detached ' + cls)?.getBoundingClientRect().width || 0;
+            const out = {opened: !!pop, close: width('.zen-glance-sidebar-close'), min: width('.glance-bubbles-minimise')};
+            await G.closeDetachedGlance(); return out;''', BASE + '/detached')
+        check('a detached Glance keeps Close and has no unusable Minimise button',
+              r['opened'] and r['close'] > 0 and r['min'] == 0, r)
+
     # Minimise a loading page: bubble with loading ring, page hidden from the sidebar.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1], false);
         window.__h = h; window.__p = p;
@@ -234,6 +244,19 @@ def run_checks(z):
     check('a new Glance opens on the same tab and minimises into a second bubble beside the first',
           r['count'] == 2 and r['hidden'] and r['firstStill'] and not r['overlap'], r)
 
+    # Tile a window, then maximise it again. Temporary spacing must not replace saved positions.
+    r = js('''const [w, h] = [outerWidth, outerHeight];
+        const saved = () => T.bubbles().map(b => SessionStore.getCustomTabValue(b._page, 'glance-bubbles-position'));
+        const tops = () => T.bubbles().map(b => b.getBoundingClientRect().top);
+        const before = tops(), original = saved();
+        window.resizeTo(w, 480); await sleep(600);
+        const [a, b] = tops(), short = innerHeight, same = JSON.stringify(original) === JSON.stringify(saved());
+        window.resizeTo(w, h); await sleep(600);
+        return {short, tall: innerHeight, gap: Math.abs(a - b) - 44, same,
+                back: tops().every((y, i) => Math.abs(y - before[i]) <= 1)};''')
+    check('a shorter window separates bubbles and restoring it brings back their saved positions',
+          r['short'] < r['tall'] and r['gap'] >= 0 and r['same'] and r['back'], r)
+
     # The size slider writes glance.bubbles.bubble-size; open bubbles follow at once, and
     # bubbles that the bigger size makes overlap move apart.
     r = js('''const P = Services.prefs; P.setIntPref('glance.bubbles.bubble-size', 80); await sleep(150);
@@ -274,17 +297,21 @@ def run_checks(z):
           r['glance'] and r['selected'] and r['parent'] and r['buttons'] and r['min'] and r['count'] == 1, r)
 
     # Clicking another bubble while a Glance is open swaps them.
-    r = js('''const b = T.bubbles()[0]; await T.click(b);
+    r = js('''const b = T.bubbles()[0], [x, y] = T.center(b); await T.click(b);
         await until(() => window.__p2.hasAttribute('zen-glance-tab') && !G._animating && !G.animatingOpen);
+        const [u, v] = T.center(T.bubbles()[0]);
         return {p2glance: window.__p2.hasAttribute('zen-glance-tab'), p1hidden: window.__p.hidden,
-                count: T.bubbles().length, p1bubble: T.bubbles()[0]?._page === window.__p};''')
+                offset: Math.hypot(u - x, v - y), count: T.bubbles().length, p1bubble: T.bubbles()[0]?._page === window.__p};''')
     check('clicking a bubble while a Glance is open swaps them',
           r['p2glance'] and r['p1hidden'] and r['count'] == 1 and r['p1bubble'], r)
+    check('the replacement lands where you clicked after dragging another bubble', r['offset'] <= 2, r)
 
     # Expand still works on a restored Glance.
     r = js('''await G.fullyOpenGlance(); await until(() => !G.animatingFullOpen); await sleep(300); const p = window.__p2;
-        return {normal: !p.hasAttribute('zen-glance-tab') && !p.hidden && gBrowser.selectedTab === p, inSidebar: T.inSidebar(p)};''')
+        return {normal: !p.hasAttribute('zen-glance-tab') && !p.hidden && gBrowser.selectedTab === p, inSidebar: T.inSidebar(p),
+                siblingHidden: window.__p.hidden && !T.visible() && !T.bubbles().length};''')
     check('Expand on a restored Glance makes a normal visible tab', r['normal'] and r['inSidebar'], r)
+    check('Expand leaves the other bubbles on the original tab', r['siblingHidden'], r)
 
     # Close button removes the page.
     r = js('''gBrowser.selectedTab = window.__h; await sleep(200); const b = T.bubbles()[0]; const p = b._page;
@@ -311,9 +338,32 @@ def run_checks(z):
         const shown = new Promise(res => document.addEventListener('popupshown', e => res(e.target.id), {once: true}));
         T.mouse('contextmenu', x, y, null, 2);
         const id = await Promise.race([shown, sleep(2000).then(() => null)]);
-        document.getElementById('glance-bubbles-menu')?.hidePopup();
-        return {id, items: [...(document.getElementById('glance-bubbles-menu')?.children || [])].map(i => i.label)};''', BASE + '/menu')
+        const menu = document.getElementById('glance-bubbles-menu');
+        const items = [...menu.children].map(i => i.label);
+        // Context Menu Editor can put one row inside a submenu. Moving back
+        // to the main menu must leave the other actions on this bubble usable.
+        const row = document.createXULElement('menu'), child = document.createXULElement('menupopup');
+        row.setAttribute('label', 'More');
+        row.append(child);
+        menu.append(row);
+        const tab = menu.querySelector('[data-action="tab"]');
+        child.append(tab);
+        row.openMenu(true);
+        const opened = await until(() => child.state === 'open');
+        row.openMenu(false);
+        const shut = await until(() => child.state === 'closed');
+        await sleep(100);
+        const stayedOpen = menu.state === 'open';
+        menu.querySelector('[data-action="close"]').doCommand();
+        menu.hidePopup();
+        menu.insertBefore(tab, menu.querySelector('[data-action="close"]'));
+        row.remove();
+        await until(() => !p.isConnected, 2500);
+        return {id, items, opened, shut, stayedOpen, closed: !p.isConnected};''', BASE + '/menu')
     check('right-clicking a bubble opens its menu', r['id'] == 'glance-bubbles-menu' and len(r['items']) == 3, r)
+
+    check('leaving a submenu keeps Close page working on that bubble',
+          r['opened'] and r['shut'] and r['stayedOpen'] and r['closed'], r)
 
     # A page that listens for "leave page?" but would not ask (you never interacted with
     # it) closes straight from its bubble, without opening as a Glance first.
@@ -326,7 +376,7 @@ def run_checks(z):
     check('a page that would not ask "leave page?" closes straight from its bubble',
           r['has'] and r['gone'] and not r['shown'] and not r['glance'], r)
 
-    # A page that would ask: it is shown as a Glance, Firefox asks, and "Leave" closes it.
+    # A page that would ask. First fail the permission query, then cancel, then choose Leave.
     nav = js('''const p = await T.glance(arguments[0]); window.__ask = p;
         const {NavigableManager} = ChromeUtils.importESModule('chrome://remote/content/shared/NavigableManager.sys.mjs');
         return NavigableManager.getIdForBrowser(p.linkedBrowser);''', BASE + '/ask?unload=1')
@@ -340,17 +390,41 @@ def run_checks(z):
     active = z.m.command('WebDriver:ExecuteScript', {'script': 'return navigator.userActivation.hasBeenActive', 'args': []})['value']
     z.m.command('WebDriver:SwitchToWindow', {'handle': original, 'focus': False})
     r = js('''const p = window.__ask; await T.clickMinimise(); await sleep(150);
-        let dialog = null;
+        const browser = p.linkedBrowser, original = Object.getOwnPropertyDescriptor(browser, 'asyncPermitUnload');
+        let calls = 0;
+        try {
+          Object.defineProperty(browser, 'asyncPermitUnload', {configurable: true, value: async () => {
+            calls++; throw new Error('Simulated permission query failure');
+          }});
+          await T.api().closePage(p);
+        } finally {
+          if (original) Object.defineProperty(browser, 'asyncPermitUnload', original);
+          else delete browser.asyncPermitUnload;
+        }
+        const kept = p.isConnected && p.hidden && T.bubbles().some(b => b._page === p);
+        const dialogs = [];
         const observer = subject => {
-          dialog = {asGlance: gBrowser.selectedTab === p && p.hasAttribute('zen-glance-tab')};
-          subject.setTimeout(() => subject.document.querySelector('dialog').getButton('accept').click(), 200);
+          const action = dialogs.length ? 'accept' : 'cancel';
+          dialogs.push(gBrowser.selectedTab === p && p.hasAttribute('zen-glance-tab'));
+          subject.setTimeout(() => subject.document.querySelector('dialog').getButton(action).click(), 200);
         };
+        const click = () => T.bubbles().find(b => b._page === p)?.querySelector('.glance-bubble-close').click();
         Services.obs.addObserver(observer, 'common-dialog-loaded');
-        T.bubbles().find(b => b._page === p).querySelector('.glance-bubble-close').click();
-        await until(() => !p.isConnected, 8000); Services.obs.removeObserver(observer, 'common-dialog-loaded');
-        return {dialog, gone: !p.isConnected};''')
+        let cancelled = false;
+        try {
+          if (kept) {
+            click(); await until(() => dialogs.length); await sleep(400);
+            cancelled = p.isConnected && !p.hidden && p.hasAttribute('zen-glance-tab') && gBrowser.selectedTab === p;
+            if (cancelled) {
+              await T.clickMinimise(); await sleep(150); click(); await until(() => !p.isConnected);
+            }
+          }
+        } finally { Services.obs.removeObserver(observer, 'common-dialog-loaded'); }
+        return {calls, kept, cancelled, dialogs, gone: !p.isConnected};''')
+    check('a failed permission check keeps the bubble and a retry lets you cancel',
+          active and r['calls'] == 1 and r['kept'] and r['cancelled'], r)
     check('a page that would ask "leave page?" is shown as a Glance, asks, and closes on "Leave"',
-          active and r['dialog'] and r['dialog']['asGlance'] and r['gone'], {'active': active, **r})
+          active and r['dialogs'] == [True, True] and r['gone'], {'active': active, **r})
 
     # Closing the home tab closes its bubbles.
     r = js('''const h = await T.home(arguments[0]); const p = await T.glance(arguments[1]); await T.clickMinimise(); await sleep(150);
@@ -567,11 +641,14 @@ def run_checks(z):
         const ok = h => h.width > 100 && h.visible && h.active && h.hit;
         const state = () => ({selected: gBrowser.selectedTab === a, split: gZenViewSplitter.currentView >= 0,
           pageShown: panel(p).classList.contains('deck-selected'), halves: [a, b].map(half)});
-        const out = {hidden: p.hidden, bubble: T.bubbles().length, afterMinimise: state()};
+        const inside = () => { const r = a.linkedBrowser.getBoundingClientRect();
+          const b = T.bubbles()[0]?.getBoundingClientRect();
+          return !!b && b.left >= r.left && b.top >= r.top && b.right <= r.right && b.bottom <= r.bottom; };
+        const out = {hidden: p.hidden, bubble: T.bubbles().length, afterMinimise: state(), inside: inside()};
         gBrowser.selectedTab = b; await sleep(500);
-        out.otherHalf = {...state(), selected: gBrowser.selectedTab === b};
+        out.otherHalf = {...state(), selected: gBrowser.selectedTab === b, hidden: !T.visible()};
         gBrowser.selectedTab = a; await sleep(500);
-        out.back = {...state(), bubble: T.bubbles().length, bubbleHit: !!T.bubbles()[0] && T.hit(T.bubbles()[0])};
+        out.back = {...state(), bubble: T.bubbles().length, bubbleHit: !!T.bubbles()[0] && T.hit(T.bubbles()[0]), inside: inside()};
         out.ok = [out.afterMinimise, out.otherHalf, out.back].every(s => s.selected && s.split && !s.pageShown && s.halves.every(ok));
         await T.click(T.bubbles()[0]); await until(() => p.hasAttribute('zen-glance-tab') && !G.animatingOpen); await sleep(300);
         out.restored = p.hasAttribute('zen-glance-tab');
@@ -581,6 +658,8 @@ def run_checks(z):
         BASE + '/split-a', BASE + '/split-b', BASE + '/split-glance')
     check('from a tab in split view, Minimise leaves both halves showing and clickable, also after switching halves',
           r['hidden'] and r['bubble'] == 1 and r['ok'] and r['back']['bubble'] == 1 and r['back']['bubbleHit'], r)
+    check('a bubble in split view stays inside its own pane and hides on the other one',
+          r['inside'] and r['otherHalf']['hidden'] and r['back']['inside'], r)
     check('in split view, the bubble restores the Glance and the split stays whole after closing it',
           r['restored'] and r['splitAfter'], r)
 
@@ -604,8 +683,9 @@ def run_checks(z):
     # New bubbles never start on the Glance's buttons: with Zen's buttons on the right of the
     # Glance (tab sidebar on the left), a bubble that would start at the right edge starts at
     # the left edge; with the buttons on the left (sidebar on the right), it starts at the
-    # right edge as before. Bubbles already placed stay put.
+    # right edge as before. Keep saved places, and make room for the buttons in a narrow window.
     r = js('''const P = Services.prefs; P.setStringPref('glance.bubbles.position', '1,0.2');
+        const original = [outerWidth, outerHeight]; window.resizeTo(785, 548); await sleep(600);
         const where = p => SessionStore.getCustomTabValue(p, 'glance-bubbles-position');
         const side = () => { const c = G.browserWrapper.querySelector('.zen-glance-sidebar-container').getBoundingClientRect();
           const w = G.browserWrapper.getBoundingClientRect(); return c.left > w.left + w.width / 2 ? 'right' : 'left'; };
@@ -620,9 +700,12 @@ def run_checks(z):
         P.setBoolPref('zen.tabs.vertical.right-side', true); await sleep(800);
         const p2 = await T.glance(arguments[2]); out.buttons2 = side(); await T.clickMinimise(); await sleep(200);
         out.second = where(p2); out.firstStayed = where(p1) === out.first;
-        P.setBoolPref('zen.tabs.vertical.right-side', false); await sleep(800);
-        // Swap: a bubble clicked while a Glance is open; the open one becomes a bubble, on the left.
-        const p3 = await T.glance(arguments[3]); out.buttons3 = side();
+        // Move the sidebar back while the Glance is already open, then swap.
+        const p3 = await T.glance(arguments[3]);
+        P.setBoolPref('zen.tabs.vertical.right-side', false); await sleep(800); out.buttons3 = side();
+        const buttons = G.browserWrapper.querySelector('.zen-glance-sidebar-container').children;
+        out.clear = [...buttons].every(button => T.hit(button)) && T.hit(T.bubbles().find(b => b._page === p2));
+        out.kept = where(p2) === out.second;
         await T.click(T.bubbles().find(b => b._page === p2));
         await until(() => p2.hasAttribute('zen-glance-tab') && !G._animating && !G.animatingOpen); await sleep(300);
         out.swap = {open: p2.hasAttribute('zen-glance-tab') && gBrowser.selectedTab === p2, p3hidden: p3.hidden, p3: where(p3),
@@ -630,12 +713,14 @@ def run_checks(z):
                     bubbles: T.bubbles().map(b => b._page === p1 ? 'p1' : b._page === p3 ? 'p3' : '?').sort().join(',')};
         G.closeGlance({}); await sleep(500);
         for (const p of [p1, p3]) await gGlanceBubbles.closePage(p);
-        P.clearUserPref('glance.bubbles.position'); await T.closeAll(); return out;''',
+        window.resizeTo(...original); P.clearUserPref('glance.bubbles.position'); await T.closeAll(); return out;''',
         BASE + '/side-home', BASE + '/side-1', BASE + '/side-2', BASE + '/side-3')
     check("a new bubble starts on the left edge when the Glance's buttons are on the right",
           r['buttons1'] == 'right' and (r['first'] or '').startswith('0,') and r['firstOnLeft'], r)
     check('with the buttons on the left, a new bubble starts on the right edge; placed bubbles stay',
           r['buttons2'] == 'left' and (r['second'] or '').startswith('1,') and r['firstStayed'], r)
+    check('moving the sidebar keeps the buttons clickable without overwriting the saved spot',
+          r['clear'] and r['kept'], r)
     check('clicking a bubble with a Glance open swaps them: one Glance, the other a bubble, placed away from the buttons',
           r['buttons3'] == 'right' and r['swap']['open'] and r['swap']['p3hidden'] and (r['swap']['p3'] or '').startswith('0,')
           and r['swap']['glances'] == 1 and r['swap']['bubbles'] == 'p1,p3', r)
@@ -778,6 +863,13 @@ def restart_check(how):
             await T.drag(b, panel.left + 60 - T.center(b)[0], 0);
             await sleep(3000); return true;''', BASE + '/restart-home', BASE + '/restart-page')
         if how == 'window':
+            # Closing on a different Space must not detach the bubble from
+            # its owner when the first Space is next selected.
+            original = z.m.chrome(WRAP % """const id = gZenWorkspaces.activeWorkspace;
+                await gZenWorkspaces.createAndSaveWorkspace('Notes', '🌿', false);
+                await sleep(800);
+                await T.home(arguments[0]); await sleep(2200);
+                return id;""", BASE + '/other-space')
             z.m.chrome('setTimeout(() => window.close(), 100); return 1;')
             z.p.wait(timeout=30)
         z.close(graceful=True)
@@ -785,6 +877,12 @@ def restart_check(how):
         z2.ready()
         time.sleep(3)
         z2.m.chrome(LIB)
+        if how == 'window':
+            changed = z2.m.chrome(WRAP % """const id = arguments[0];
+                if (id === gZenWorkspaces.activeWorkspace) return false;
+                await gZenWorkspaces.changeWorkspace(gZenWorkspaces.getWorkspaceFromId(id));
+                await sleep(800); return gZenWorkspaces.activeWorkspace === id;""", original)
+            check('switched back to the Space with the bubble after a restart', changed)
         r = z2.m.chrome(WRAP % '''await sleep(500);
             const h = [...gBrowser.tabs].find(t => t.linkedBrowser.currentURI.spec.endsWith('/restart-home'));
             const p = [...gBrowser.tabs].find(t => t.linkedBrowser.currentURI.spec.endsWith('/restart-page'));
@@ -833,6 +931,36 @@ def side_by_side_check():
                   a['copy'] and a['order'][-1] == 'glance-bubbles-minimise' and a['same'] and a['hit'] and a['minimised'], r)
             check(f'next to Glance Controls ({first} loads first): Minimise moved to the top still works',
                   b['order'][0] == 'glance-bubbles-minimise' and b['same'] and b['hit'] and b['minimised'], r)
+            if mods[0] == MOD:
+                continue
+            # A tall window can hold five large bubbles in a single column.
+            # Tile it and put the buttons on the same side as those bubbles.
+            r = z.m.chrome(WRAP % '''const P = Services.prefs;
+                P.setStringPref('glance.position.side', 'left');
+                P.setStringPref('glance.position.percent', '65');
+                P.setIntPref('glance.bubbles.bubble-size', 80);
+                window.resizeTo(1100, 852); await sleep(600);
+                for (let i = 0; i < 5; i++) {
+                  await T.glance(arguments[0] + i); await T.clickMinimise(); await sleep(200);
+                }
+                const centers = () => T.bubbles().map(T.center);
+                const before = centers();
+                const separate = () => centers().every(([x,y], i, all) =>
+                  all.slice(i+1).every(([a,b]) => Math.hypot(x-a,y-b) >= 79.5));
+                window.resizeTo(785, 480); await sleep(700);
+                const small = separate();
+                P.setStringPref('glance.position.side', 'right'); await sleep(250);
+                await T.glance(arguments[1]); await sleep(500);
+                const buttons = [...T.button().parentElement.children].filter(b => b.getBoundingClientRect().width);
+                const reachable = () => buttons.length === 5 && buttons.every(T.hit) && separate() && T.bubbles().every(T.hit);
+                const clear = reachable();
+                P.setStringPref('glance.position.scale', '3'); await sleep(600);
+                const large = reachable();
+                await G.closeGlance({}); window.resizeTo(1100, 852); await sleep(800);
+                return {small, clear, large, before, after: centers()};''', BASE + '/stack-', BASE + '/stack-glance')
+            check('shrinking the window keeps five large bubbles apart and the Glance buttons reachable',
+                  len(r['before']) == 5 and r['small'] and r['clear'] and r['large'], r)
+            check('the bubbles return to their places when the window grows again', r['before'] == r['after'], r)
 
 
 def main():

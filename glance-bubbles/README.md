@@ -3,7 +3,7 @@
 Put a Glance (Zen's pop-up preview of a link) aside without closing it. Click **Minimise**
 and the Glance shrinks into a small round bubble at the edge of your tab, where the page
 keeps loading. Click the bubble and the page is back as a Glance, just as you left it.
-**Version 0.1.15.**
+**Version 0.1.16.**
 
 ![A tab with two bubbles at the left edge of the page, next to the tab sidebar: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
 
@@ -48,8 +48,9 @@ preview hides; the slider still works. Open bubbles change size as you drag the 
 ### Bring the page back
 
 Click the bubble and the page opens again as a Glance over the same tab. A tab shows one
-Glance at a time: if another Glance is open there, the two swap places, and the open one
-becomes a bubble where the one you clicked was.
+Glance at a time. If another Glance is open there, the two swap places. The new bubble
+normally takes the spot you clicked. If the buttons are on the right and you click a
+bubble on that side, the new bubble goes to the left.
 
 ### Move bubbles
 
@@ -69,8 +70,9 @@ you can answer.
 
 ![A bubble under the pointer, with a small × on its top-right corner](screenshots/bubble-close.png)
 
-Right-click a bubble for **Open as Glance**, **Open as tab** (the page becomes a normal tab
-next to yours) and **Close page**.
+Right-click a bubble for **Open as Glance**, **Open as tab** or **Close page**.
+**Open as tab** puts the page next to yours. From a folder, pinned tab or Essential,
+it goes to the top of the regular tabs and stays unpinned.
 
 ![A bubble's right-click menu: Open as Glance, Open as tab, Close page](screenshots/right-click-menu.png)
 
@@ -105,20 +107,22 @@ Every change applies at once.
 
 - Bubbles float over pages and over an open Glance, but under Zen's sidebar and address
   bar. They hide while a page is full screen (a video, say).
-- A bubble you drag next to the Glance's buttons can cover them while a Glance is open.
-  Drag it away.
-- In split view, a bubble belongs to the side you opened it from.
+- Bubbles can move aside temporarily if you shrink the window or move the Glance
+  buttons. If you drag a bubble onto a button yourself, drag it away to use the button.
+  In a very small split pane, several large bubbles can still overlap. Drag one
+  aside or reduce **Bubble Size**.
+- In split view, bubbles show on the side they belong to while that side is selected.
 - You can't minimise a page that is using your camera, microphone or screen.
 - Made for one window. If you move a tab to another window, its bubbles stay behind as
   normal tabs.
 - A minimised page is a hidden tab: it uses as much memory as an open one.
 - If a Zen update changes Glance in a way the mod doesn't expect, the mod switches itself
   off (no button, no bubbles) rather than break Glance. Check for a newer version.
-- Turning the mod off turns every bubble into a normal tab next to its tab, about 3
-  seconds later. No page is lost.
+- Turning the mod off turns every bubble into a regular tab about 3 seconds later.
+  No page is lost.
 - The icons use your Space's colour, adjusted to stand out against the circles.
   Tested on Zen 1.26b in light and dark themes and with settings at 200% zoom.
-- Tested on Zen 1.25.1b (December 2026): sidebar on either side, compact mode, Spaces,
+- Tested on Zen 1.26b (December 2026) with the sidebar on either side, Spaces,
   split view, light and dark themes, restarts, and with
   [Glance Controls](../glance-controls/).
 
@@ -136,6 +140,6 @@ In Sine, install from this folder URL:
 https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles
 ```
 
-The mod needs Sine's **Enable installing JS from unofficial sources**. See
-[Installation](../README.md#installation) for the rest, including where to find the
-settings in Zen 1.25.
+Turn on Sine's **Enable installing JS from unofficial sources**. To change how
+bubbles work, open **More settings → Sine Mods** and choose Glance Bubbles.
+See [Installation](../README.md#installation) for help.

@@ -17,6 +17,10 @@
   .glance-bubbles-minimise {
     list-style-image: url('chrome://browser/skin/zen-icons/arrows-collapse.svg');
   }
+  /* Zen's Library reuses the Glance toolbar without a page tab to minimise. */
+  #zen-glance-detached .glance-bubbles-minimise {
+    display: none !important;
+  }
 
   /* A minimised page is a hidden tab. Also hide it during the instant between
      minimising and Firefox hiding it, so the sidebar never animates it in. */
