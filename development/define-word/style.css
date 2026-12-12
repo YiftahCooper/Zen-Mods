@@ -90,3 +90,25 @@
 [mod-id="define-word"] .dw-key-field > input::-moz-reveal { display: none !important; }
 [mod-id="define-word"] .dw-settings .dw-key-reveal { position: absolute; inset-inline-end: 3px; top: 50%; transform: translateY(-50%); width: 30px; height: 28px; padding: 4px; border: 0; background: transparent; cursor: pointer; }
 [mod-id="define-word"] .dw-key-reveal svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+
+/* Keep the two Merriam-Webster choices distinguishable even at high zoom. */
+[mod-id="define-word"] .sineItemPreferenceDialogContent menulist {
+  height: auto; min-height: 35px;
+}
+[mod-id="define-word"] .sineItemPreferenceDialogContent menulist::part(label) {
+  white-space: normal; overflow-wrap: anywhere;
+}
+
+/* Zoom can leave too little room for Sine's two-column dictionary rows. */
+@media (max-width: 540px) {
+  [mod-id="define-word"] .sineItemPreferenceDialogTopBar { flex-wrap: wrap; gap: 4px; }
+  [mod-id="define-word"] .sineItemPreferenceDialogContent > hbox:has(menulist) {
+    flex-direction: column; align-items: stretch; gap: 4px;
+  }
+  [mod-id="define-word"] .sineItemPreferenceDialogContent > hbox > menulist {
+    min-width: 0; width: 100%; margin-inline: 0; padding-inline: 5px; box-sizing: border-box;
+  }
+  [mod-id="define-word"] .sineItemPreferenceDialogContent { overflow-wrap: anywhere; }
+  [mod-id="define-word"] .dw-size-slider { flex-wrap: wrap; }
+  [mod-id="define-word"] .dw-settings #dw-text-size { flex-basis: 120px; }
+}

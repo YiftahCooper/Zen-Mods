@@ -115,6 +115,8 @@ test('long Filter category names stay on the same row as their icon and tick box
   await p.addStyleTag({content:css});
   for(const width of ['400px','300px']){
     await p.evaluate(w=>document.querySelector('#zen-icons-sine-filter-panel').style.width=w,width);
+    const columns=await p.evaluate(()=>getComputedStyle(document.querySelector(".zen-icons-filter-section")).gridTemplateColumns.split(" ").length);
+    assert.equal(columns,width==="400px"?2:1,width);
     const result=await p.evaluate(()=>[...document.querySelectorAll('.zen-icons-category-option')].map(row=>{
       const box=row.querySelector('input').getBoundingClientRect(),button=row.querySelector('button').getBoundingClientRect();
       const icon=row.querySelector('.zen-icons-category-icon').getBoundingClientRect(),name=row.querySelector('.zen-icons-category-name').getBoundingClientRect();

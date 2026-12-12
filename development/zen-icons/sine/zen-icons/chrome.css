@@ -468,7 +468,8 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
 
 #zen-icons-sine-filter-panel .zen-icons-filter-section {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Zen can squeeze the popup beside the picker. Keep whole category words together. */
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   align-items: center;
   gap: 7px;
   margin-block: 3px 12px;

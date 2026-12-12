@@ -17,6 +17,10 @@ release notes, dictionary-adapter details and test records.
   private Xvfb screen (Linux/WSL; see its docstring). It looks words up live, so it needs
   internet access.
 
+## New in 0.4.2
+
+At high zoom or in a narrow settings tab, each dictionary selector moves below its label. The Close button and text size slider also wrap when needed.
+
 ## New in 0.4.1
 
 A failed request for both definitions and suggestions now shows its error

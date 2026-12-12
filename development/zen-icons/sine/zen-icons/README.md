@@ -212,6 +212,8 @@ Filter.
 
 ## Limits
 
+- In a narrow window, the filter list uses one column to keep category names
+  readable. Tested on Zen 1.26b with the sidebar on the left and in a right-to-left layout.
 - Tested on Zen 1.25.1b (December 2026), on its own and with Better Zen Folders. Zen has
   no official interface for mods, so a Zen update can break the picker. If Zen Icons can't
   find Zen's picker, Zen keeps its own.
@@ -246,7 +248,7 @@ Filter.
 
 ## Credits and licence
 
-Version 0.4.5. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
+Version 0.4.6. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
 like the Zen code it builds on. Lucide and its Feather-derived artwork keep their complete
 [ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants. The 8 added
 icons in the Zen Icons set come from [Ionicons](https://github.com/ionic-team/ionicons)

@@ -271,6 +271,32 @@ def main(out):
             return [input.step, ...saved, d.querySelector('#dw-text-size-value').textContent];''')
         check('a half size can be chosen again after the slider moves', again == ['0.5', '16', '16', '15.5', '15.5', '15.5 px'], again)
 
+        # A narrow tab at 200% zoom used to put the dictionary selectors
+        # outside the dialog. Check the actual Sine controls, including Close.
+        js('ZoomManager.setZoomForBrowser(gBrowser.selectedBrowser, 2); await sleep(400); return true;')
+        for width in (320, 223):
+            layout = js('''window.resizeBy(2 * (arguments[0] - pw().innerWidth), 0);
+                await sleep(450);
+                const d = dialog(), box = d.getBoundingClientRect();
+                const controls = [...d.querySelectorAll('menulist, .sineItemPreferenceDialogTopBar > button, #dw-text-size')];
+                return [pw().innerWidth, d.scrollWidth - d.clientWidth, controls.length, controls.every(el => {
+                    const r = el.getBoundingClientRect();
+                    return r.width > 0 && r.left >= box.left && r.right <= box.right;
+                })];''', width)
+            check(f'controls fit the settings dialog at {width}px',
+                  abs(layout[0] - width) <= 1 and layout[1] <= 1 and layout[2:] == [4, True], layout)
+
+            names = js("""const menu = dialog().querySelector('menulist'), results = [];
+                for (const value of ['mw-collegiate', 'mw-learners']) {
+                    menu.value = value;
+                    await sleep(100);
+                    const label = menu.shadowRoot.getElementById('label');
+                    results.push(menu.value === value && label.clientWidth > 0 &&
+                        label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1);
+                }
+                return results;""")
+            check(f'both Merriam-Webster names are readable at {width}px', names == [True, True], names)
+
     srv.shutdown()
     failed = [n for n, ok in results if not ok]
     print(f'{len(results) - len(failed)}/{len(results)} passed')
