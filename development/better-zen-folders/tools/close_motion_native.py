@@ -6,6 +6,11 @@ from folder_plus_native import main, rs, x
 TRACE = r"""
   const t = T.target, prev = t.previousElementSibling, next = t.nextElementSibling;
   T.frames = [];
+  T.pinWrites = 0;
+  T.pinChanged = event => {
+    if (event.target !== t && T.folder.contains(event.target)) T.pinWrites++;
+  };
+  window.addEventListener('BetterZenFoldersUrlPinChanged', T.pinChanged, true);
   function sample() {
     const gap = next.getBoundingClientRect().top - prev.getBoundingClientRect().bottom;
     const r = t.getBoundingClientRect(), style = getComputedStyle(t);
@@ -71,7 +76,12 @@ def run(screen, zen, base):
         else:
             x.xdo('key', 'ctrl+w')
         frames = js("""await until(() => !T.target.isConnected, 2000);
-            await sleep(100); return !T.target.isConnected && T.frames""")
+            await sleep(100);
+            window.removeEventListener('BetterZenFoldersUrlPinChanged', T.pinChanged, true);
+            return !T.target.isConnected && T.frames""")
+        changes = js("return T.pinWrites")
+        if changes:
+            raise AssertionError(f'{action} triggered {changes} unrelated URL pin changes')
         if not frames or len(frames) < 2 or frames[0]['gap'] < 10 or abs(frames[-1]['gap']) > 1:
             raise AssertionError(f'{action} did not remove exactly one row: {frames}')
         moving = [f for f in frames if 1 < f['gap'] < frames[0]['gap'] - 1]
@@ -123,6 +133,52 @@ def run(screen, zen, base):
             if not shown or hi - lo < 50 or (len(motion) < 2 if not reduced else motion):
                 raise AssertionError(f'Return to distant tab, {down=} {reduced=} {shown=} {offsets=}')
             print(f'PASS distant return, {down=} {reduced=}, {len(motion)} intermediate positions')
+
+    # In a folded branch, an opacity animation can be running inside a
+    # container that has already disappeared. Measure the whole folder.
+    for nested, selected in ((False, False), (False, True), (True, False)):
+        pos = js("""
+            Services.prefs.setIntPref('ui.prefersReducedMotion', 0);
+            if (!await until(() => !gReduceMotion)) return null;
+            gBrowser.selectedTab = T.home;
+            T.folder.collapsed = false; await sleep(450);
+            const [t, other] = T.folder.tabs.filter(tab => !tab.hasAttribute('zen-empty-tab'));
+            if (arguments[0]) {
+              const sub = gZenFolders.createFolder([t,other], {label:'Sub', renameFolder:false,
+                insertAfter:T.folder.groupContainer.lastElementChild});
+              await sleep(480); sub.collapsed = true; await sleep(400);
+            }
+            T.target = t;
+            const sticky = window.__betterZenFoldersController.adapters.managers
+              .find(manager => manager.constructor.name === 'StickyFolderVisibilityManager');
+            sticky.setSticky(t,true); T.folder.collapsed = true; await sleep(550);
+            if (arguments[1]) { gBrowser.selectedTab = t; await sleep(400); }
+            t.scrollIntoView({block:'center',behavior:'instant'}); await sleep(220);
+            const sample = () => [T.folder.getBoundingClientRect().height,
+              t.getBoundingClientRect().height, other.getBoundingClientRect().height];
+            T.samples = [sample()];
+            t.addEventListener('TabClose', () => {
+              const start = performance.now();
+              function frame() {
+                T.samples.push(sample());
+                if (performance.now() - start < 420) requestAnimationFrame(frame);
+              }
+              requestAnimationFrame(frame);
+            }, {once:true});
+            return T.center(t);
+        """, nested, selected)
+        if not pos:
+            raise AssertionError('Could not enable motion for the collapsed folder')
+        x.xdo('mousemove', *map(str, map(round, pos)), pause=.2)
+        x.xdo('click', '2', pause=.8)
+        samples = js("return !T.target.isConnected && T.samples")
+        if not samples or any(hidden > 0 for _, _, hidden in samples):
+            raise AssertionError(f'Wrong tab closed or hidden sibling exposed: {samples}')
+        moving = [height for height, row, _ in samples
+                  if samples[-1][0]+1 < height < samples[0][0]-1 and row > 0]
+        if len(set(map(round, moving))) < 2:
+            raise AssertionError(f'Last Sticky row jumped, {nested=} {selected=}: {samples}')
+        print(f'PASS last Sticky row, {nested=} {selected=}, {len(moving)} intermediate frames')
 
 
 if __name__ == '__main__':

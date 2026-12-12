@@ -1,8 +1,32 @@
 # Current status and remaining investigation
 
-Current release: **0.3.43** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.44** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.44 (12 Dec 2026)
+
+- Closing a tab no longer refreshes unrelated URL pins when Zen checks
+  Space membership. Keep the marker on the fading row and animate the last
+  visible Sticky tab and its path in a collapsed folder. The native close
+  test checks the space between neighbours, opacity, hidden siblings, the
+  folded branch's height, distant scroll targets and reduced motion.
+- A filtered preview now steps through matching tabs with the arrow keys.
+  Unrelated title changes no longer rebuild it. Move to Folder destinations
+  keep one icon when Context Menu Editor is running.
+- A stale middle-click delete confirmation cannot authorise deleting a
+  changed set of tabs. Warn about disabled undo and split views. A split
+  in a flat folder reopened as separate pages outside the folder. With a
+  nested split the shortcut restored nothing.
+- Check the affected pins before a direct close. A failed or interrupted
+  address change now rolls back the synced copies it still owns. A new
+  tab that redirects during its first save gets one more read. Manual
+  captures cancel on navigation.
+- Checked in disposable Linux Zen 1.26b. Exercises included two synced
+  windows, a private window, deleting and reopening nested folders, drags,
+  both sidebar sides, both + buttons across a reload, and 280 tabs in one
+  folder with the other active mods installed. The reported persistent
+  ordinary + failure did not recur in those sequences.
 
 ## 0.3.43 (12 Dec 2026)
 

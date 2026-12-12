@@ -32,7 +32,7 @@ async function run(testFunction) {
       for(const f of folders){f.isZenFolder=true;f.groupContainer=f.querySelector(':scope > .tab-group-container');f.labelElement=f.querySelector(':scope > .tab-group-label-container > .tab-group-label');
         Object.defineProperties(f,{group:{get:()=>f.parentElement.closest('zen-folder')},allItems:{get:()=>[...f.groupContainer.children].filter(n=>n.matches('tab,zen-folder,tab-split-view-wrapper'))},collapsed:{get:()=>f.hasAttribute('collapsed'),set:v=>{f.toggleAttribute('collapsed',v);f.dispatchEvent(new Event(v?'TabGroupCollapse':'TabGroupExpand',{bubbles:true}));}}});}
       for(const f of folders)f.activeTabs=[];
-      for(const t of tabs)Object.defineProperties(t,{group:{get:()=>t.parentElement.closest('zen-folder')},
+      for(const t of tabs)Object.defineProperties(t,{group:{get:()=>t.parentElement?.closest('zen-folder')??null},
         splitview:{get:()=>t.parentElement?.localName==='tab-split-view-wrapper'?t.parentElement:null},visible:{get:()=>{
         if(t.selected)return true;
         for(let f=t.group;f;f=f.group)if(f.collapsed&&!f.activeTabs.includes(t))return false;
@@ -60,6 +60,25 @@ async function run(testFunction) {
     return result;
   }finally{await browser.close();}
 }
+
+test('a closing row keeps its Sticky marker through the fade, then releases it',{skip},()=>run(async page=>{
+  const result=await page.evaluate(()=>{
+    const manager=new api.StickyFolderVisibilityManager(window,prefs);manager.start();manager.setSticky(two,true);
+    manager.motion.roots.add(root);child.collapsed=true;manager.refresh();
+    const marker=two.querySelector('.better-zen-folders-sticky-toggle');
+    two.style.opacity='0.35';
+    const projected=getComputedStyle(two).opacity;
+    two.closing=true;two.setAttribute('aria-hidden','true');manager.refresh();
+    const fading=marker?.isConnected&&two.getBoundingClientRect().height>0&&getComputedStyle(two).opacity;
+    const hidden=one.getBoundingClientRect().height===0;
+    gBrowser.tabs=gBrowser.tabs.filter(t=>t!==two);
+    two.remove();manager.refresh();
+    const retained=manager.decorations.has(marker)||manager.records.has(two);
+    manager.destroy();
+    return {projected,fading,retained,hidden};
+  });
+  assert.deepEqual(result,{projected:'1',fading:'0.35',retained:false,hidden:true});
+}));
 
 test('Sticky removal waits half a second, can be cancelled, and commits once without selecting the tab',{skip},()=>run(async page=>{
   await page.clock.install();

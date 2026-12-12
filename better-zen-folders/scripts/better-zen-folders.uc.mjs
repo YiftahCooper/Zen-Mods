@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.43
+// Better Zen Folders 0.3.44
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -395,7 +395,11 @@ export class FolderPreviewHierarchyManager {
       }
     };
     this.onAbort = () => this.destroy();
-    this.onStatus = () => { if (this.session) this.render(); };
+    this.statusEvents = ['BetterZenFolderStickyChanged','BetterZenFoldersUrlPinChanged','SSTabRestored'];
+    this.onStatus = event => {
+      const entry = this.session?.byItem.get(event.target);
+      if (entry) this.decorateStatus(entry);
+    };
   }
   start(signal) {
     if (this.panel || signal?.aborted) return;
@@ -421,7 +425,7 @@ export class FolderPreviewHierarchyManager {
     panel.addEventListener('click', this.onClick, true);
     panel.addEventListener('mouseenter', this.onHover, true);
     this.host.document.addEventListener('keydown', this.onKey, true);
-    for (const type of ['BetterZenFolderStickyChanged','TabAttrModified','SSTabRestored']) {
+    for (const type of this.statusEvents) {
       this.host.addEventListener?.(type,this.onStatus);
     }
     this.unsubscribe = this.preferences?.subscribe?.('previewSubfolders', () => {
@@ -479,7 +483,8 @@ export class FolderPreviewHierarchyManager {
     // altered row eligibility. Never guess the tab belonging to an action.
     if (!tabs.length || rows.length !== tabs.length
       || rows.some(row => !row.classList.contains('folders-tabs-list-item'))) return;
-    const session = this.session = {root, header, list, search, rows, entries:[], collapsed:new Set(), restore:[]};
+    const session = this.session = {root, header, list, search, rows, entries:[], byItem:new Map(), collapsed:new Set(), restore:[]};
+    const rootColour = stickyMenuColor(root, this.host);
     const headings = new Map();
     for (let i = 0; i < tabs.length; i++) {
       const tab = tabs[i], path = [];
@@ -507,13 +512,12 @@ export class FolderPreviewHierarchyManager {
         chevron.className = 'better-zen-folders-preview-chevron'; chevron.setAttribute('aria-hidden','true');
         button.append(chevron, icon, label);
         list.appendChild(button);
-        const colour = this.host.getComputedStyle(folder).getPropertyValue('--better-zen-folders-folder-color').trim();
-        if (colour) button.style.setProperty('--bzf-preview-colour', colour);
+        const colour = stickyMenuColor(folder, this.host);
         if (!snapshotLiveFolderMenuIcon(this.host, button, folder, '100')) {
           const image = this.host.document.createElementNS('http://www.w3.org/1999/xhtml','img');
           image.src = resolveFolderMenuIconSource(folder); image.alt = ''; icon.appendChild(image);
         }
-        const entry = {row:button, folder, path:path.slice(0,depth), depth};
+        const entry = {row:button, folder, path:path.slice(0,depth), depth, colour};
         headings.set(folder,entry); session.entries.push(entry);
         if (this.startsCollapsed(depth)) session.collapsed.add(folder);
         button.addEventListener('click', () => {
@@ -529,10 +533,17 @@ export class FolderPreviewHierarchyManager {
       const row = rows[i];
       session.restore.push({row, hidden:row.hidden, tabindex:row.getAttribute('tabindex'), role:row.getAttribute('role'), padding:row.style.getPropertyValue('--bzf-preview-depth'), colour:row.style.getPropertyValue('--bzf-preview-colour')});
       row.setAttribute('tabindex','0'); row.setAttribute('role','button');
-      session.entries.push({row, tab, path, depth:path.length});
+      session.entries.push({row, tab, path, depth:path.length, colour:path.length ? headings.get(path.at(-1)).colour : rootColour});
+    }
+    for (const entry of session.entries) {
+      session.byItem.set(entry.tab ?? entry.folder, entry);
+      entry.row.style.setProperty('--bzf-preview-depth', String(entry.depth));
+      if (entry.colour) entry.row.style.setProperty('--bzf-preview-colour',entry.colour);
+      this.decorateStatus(entry);
     }
     list.replaceChildren(...session.entries.map(entry => entry.row));
     list.setAttribute('data-bzf-grouped-preview','true');
+    list.scrollTop = 0;
     this.render();
   }
   decorateStatus(entry) {
@@ -542,9 +553,6 @@ export class FolderPreviewHierarchyManager {
     if (!content) return;
     const sticky = this.state.isSticky?.(item) === true;
     const pinned = !!entry.tab && this.state.isUrlPinned?.(entry.tab) === true;
-    const colour = this.host.getComputedStyle(entry.folder ?? entry.tab.closest?.('zen-folder') ?? entry.tab)
-      .getPropertyValue('--better-zen-folders-folder-color').trim();
-    if (colour) row.style.setProperty('--bzf-preview-colour',colour);
     for (const [kind,show,label] of [['sticky',sticky,'Sticky'],['pin',pinned,'URL pinned']]) {
       let mark = row.querySelector('.better-zen-folders-preview-'+kind);
       if (!show) { mark?.remove(); continue; }
@@ -566,16 +574,14 @@ export class FolderPreviewHierarchyManager {
       && (!query || entry.row.getAttribute('data-label').includes(query)));
     const matched = new Set(matches), ancestors = new Set(matches.flatMap(entry => entry.path));
     for (const entry of s.entries) {
-      this.decorateStatus(entry);
       const excluded = hide && (entry.folder || entry.path.length);
       const visible = !excluded && (query
         ? entry.folder ? ancestors.has(entry.folder) : matched.has(entry)
         : !entry.path.some(folder => s.collapsed.has(folder)));
-      entry.row.hidden = !visible;
+      if (entry.row.hidden === visible) entry.row.hidden = !visible;
       if (!visible && entry.row.contains(focused)) restoreFocus = true;
-      entry.row.style.setProperty('--bzf-preview-depth', String(entry.depth));
       if (!visible) entry.row.removeAttribute('selected');
-      if (entry.folder) entry.row.setAttribute('aria-expanded', String(query
+      if (entry.folder) setAttributeIfChanged(entry.row,'aria-expanded', String(query
         ? ancestors.has(entry.folder) : !s.collapsed.has(entry.folder)));
     }
     const noResults = this.panel.querySelector('#zen-folder-tabs-search-no-results');
@@ -589,7 +595,9 @@ export class FolderPreviewHierarchyManager {
   key(event) {
     const s = this.session;
     if (!s || !this.panel.contains(event.target) || event.ctrlKey || event.altKey || event.metaKey) return;
-    const rows = s.entries.filter(entry => !entry.row.hidden).map(entry => entry.row);
+    // While filtering, headings show the path to each hit. Navigate the hits.
+    const filtering = !!s.search.value.trim();
+    const rows = s.entries.filter(entry => !entry.row.hidden && (!filtering || entry.tab)).map(entry => entry.row);
     const current = rows.find(row => row.contains(event.target)) ?? rows.find(row => row.hasAttribute('selected'));
     const inSearch = event.target === s.search;
     let target = null, handled = true;
@@ -645,7 +653,7 @@ export class FolderPreviewHierarchyManager {
     this.panel?.removeEventListener('click',this.onClick,true);
     this.panel?.removeEventListener('mouseenter',this.onHover,true);
     if (this.panel) this.host.document.removeEventListener('keydown',this.onKey,true);
-    for (const type of ['BetterZenFolderStickyChanged','TabAttrModified','SSTabRestored']) {
+    for (const type of this.statusEvents) {
       this.host.removeEventListener?.(type,this.onStatus);
     }
     const hook = this.nativeOpen;
@@ -734,7 +742,7 @@ export class FolderPinIntentStore {
     const previous = a.getTabValue(tab, FOLDER_PIN_INTENT_KEY) ?? "";
     const raw = JSON.stringify({schema: 1, tabId, explicit});
     try {
-      a.setTabValue(tab, FOLDER_PIN_INTENT_KEY, raw);
+      if (previous !== raw) a.setTabValue(tab, FOLDER_PIN_INTENT_KEY, raw);
       const saved = this.read(tab);
       if (saved.status !== "known" || saved.tabId !== tabId || saved.explicit !== explicit) {
         throw new Error("Unable to verify saved URL pin intent");
@@ -758,7 +766,9 @@ export class FolderPinIntentStore {
     // shows as a disagreement, which one Pin URL or Unpin URL click settles.
     for (const other of peers ? a.getIntentTargets?.(tab) ?? [] : []) {
       if (other === tab || a.getId(other) !== tabId) continue;
-      try { a.setTabValue(other, FOLDER_PIN_INTENT_KEY, raw); } catch (error) { a.reportError?.(error); }
+      try {
+        if (a.getTabValue(other, FOLDER_PIN_INTENT_KEY) !== raw) a.setTabValue(other, FOLDER_PIN_INTENT_KEY, raw);
+      } catch (error) { a.reportError?.(error); }
     }
     try { a.notifyIntentChanged?.(tab); }
     catch (error) { a.reportError?.(error); }
@@ -903,7 +913,7 @@ export class FolderPinLifecycle {
         a.clearDuplicateState(tab);
       } else if (pinNewTab) {
         this.store.write(tab, false);
-        token.promise = this.policy.pin(tab);
+        token.promise = this.policy.pin(tab, {newTab:true});
         token.result = await token.promise;
         return token.result;
       } else {
@@ -1146,9 +1156,19 @@ export class FolderPinOriginHooks {
     for (const name of ['moveTabForward','moveTabBackward','moveTabToStart','moveTabToEnd']) {
       this.wrap(browser,name,(args,native)=>this.transaction([browser.selectedTab?.splitview ?? browser.selectedTab],'move',native));
     }
-    this.wrap(this.host.gZenWorkspaces, 'moveTabsToWorkspace', ([tabs], native) =>
-      this.transaction(this.members(tabs).flatMap(tab => tab.group?.hasAttribute?.('split-view-group')
-        ? Array.from(tab.group.tabs) : [tab]), 'move', native));
+    this.wrap(this.host.gZenWorkspaces, 'moveTabsToWorkspace', ([tabs, id], native) => {
+      // When choosing the next tab after a close, Zen calls this for every
+      // tab without a Space id. It skips tabs already inside their container.
+      // Starting a move for those would re-save every pin in a large folder.
+      const space = this.host.gZenWorkspaces.workspaceElement?.(id);
+      const moving = this.members(tabs).filter(tab => {
+        const destination = tab.pinned ? space?.pinnedTabsContainer : space?.tabsContainer;
+        return !destination?.contains?.(tab);
+      });
+      if (!moving.length) return native();
+      return this.transaction(moving.flatMap(tab => tab.group?.hasAttribute?.('split-view-group')
+        ? Array.from(tab.group.tabs) : [tab]), 'move', native);
+    });
     const drag = browser?.tabContainer?.tabDragAndDrop;
     this.wrap(drag, "handle_drop", ([event], native) => {
       let source;
@@ -1348,11 +1368,11 @@ export class FolderPinPolicy {
     this.coordinator.uncertain.add(this.adapters.getId(tab));
   }
 
-  pin(tab) { return this.changeBaseline(tab, "pin"); }
+  pin(tab, options) { return this.changeBaseline(tab, "pin", options); }
   update(tab) { return this.changeBaseline(tab, "update"); }
   edit(tab) { return this.changeBaseline(tab, "edit"); }
 
-  changeBaseline(tab, mode) {
+  changeBaseline(tab, mode, {newTab = false} = {}) {
     const resolving = mode === "pin";
     return this.run([tab], async () => {
       const explicit = this.store.read(tab).explicit;
@@ -1387,7 +1407,8 @@ export class FolderPinPolicy {
       };
       try {
         next = mode === "edit" ? await this.adapters.setUrlAsBaseline(tab, url)
-          : await this.adapters.setCurrentAsBaseline(tab, {resolving});
+          : await this.adapters.setCurrentAsBaseline(tab, {resolving, stillCurrent, newTab});
+        if (next === null) return {ok: false, reason: "cancelled"};
         if (!stillCurrent() || this.adapters.ownsBaseline(tab, next) !== true) {
           if (!rollback()) return {ok: false, reason: "rollback-failed"};
           return {ok: false, reason: "cancelled"};
@@ -1482,8 +1503,7 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
   };
   // A tab's copies: this tab, then the element with its id in each other synced window's
   // document, found as Zen's setPinnedInitialState finds them (getItemFromWindow). Used to
-  // read the copies' choices and to write them best effort; the saved address and its
-  // rollback stay this window's own, as Zen writes the other windows itself.
+  // read the copies' choices and to write them best effort. Zen broadcasts addresses.
   const mirrors = tab => {
     const found = [tab];
     try {
@@ -1502,6 +1522,14 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
     if (previous.length !== 1 || previous[0].tab !== tab || !ownsBaseline(tab, expected)) return false;
     if (previous[0].value === undefined) delete tab._zenPinnedInitialState;
     else tab._zenPinnedInitialState = clone(previous[0].value);
+    // Undo only this native broadcast. A later reset target, even with the
+    // same URL, or a replacement tab with the same id belongs to someone else.
+    for (const copy of expected[0].copies ?? []) {
+      if (!copy.tab.isConnected || copy.tab.id !== expected[0].id
+          || copy.tab._zenPinnedInitialState !== copy.written) continue;
+      if (copy.before === undefined) delete copy.tab._zenPinnedInitialState;
+      else copy.tab._zenPinnedInitialState = copy.before;
+    }
     return true;
   };
   const getState = tab => JSON.parse(host.SessionStore.getTabState(tab));
@@ -1545,16 +1573,25 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
     } catch { return undefined; }
   };
   const commitBaseline = (tab, entry, image, previous = snapshot(tab)) => {
+    const copies = mirrors(tab).slice(1).map(tab => ({tab, before:tab._zenPinnedInitialState}));
+    const afterWrite = () => {
+      const next = snapshot(tab);
+      next[0].copies = copies.filter(copy => {
+        copy.written = copy.tab._zenPinnedInitialState;
+        return copy.written !== copy.before && copy.written?.entry === entry;
+      });
+      return next;
+    };
     try {
       host.gZenWindowSync.setPinnedInitialState(tab, entry, image);
-      const next = snapshot(tab);
+      const next = afterWrite();
       if (next.length !== previous.length || next.some((item, index) =>
         item.tab !== previous[index].tab || item.owner?.entry !== entry)) {
         throw new Error("Unable to verify URL pin baseline");
       }
       return next;
     } catch (cause) {
-      const partial = snapshot(tab);
+      const partial = afterWrite();
       if (partial.length !== previous.length || partial.some((item, index) =>
         item.tab !== previous[index].tab || (item.owner !== previous[index].owner
           && item.owner?.entry !== entry)) || !restoreBaseline(tab, previous, partial)) {
@@ -1673,7 +1710,7 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
         return adapters.writeBaseline(tab, uri.spec);
       } catch (error) { return Promise.reject(error); }
     },
-    async writeBaseline(tab, editedUrl, {resolving = false} = {}) {
+    async writeBaseline(tab, editedUrl, {resolving = false, stillCurrent, newTab = false} = {}) {
       const conflict = () => {
         const reason = adapters.getCommandBlockReason(tab);
         return Boolean(reason) && !(resolving && reason === "conflicting-intent" && adapters.canResolveConflict(tab));
@@ -1685,9 +1722,16 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
       // Native setPinnedTabState mutates in finally(), even after a failed
       // flush. Flush ourselves and commit only after a successful read.
       if (editedUrl === undefined && !tab.hasAttribute("pending")) {
-        if (flushTab) await flushTab(tab);
-        else {
-          await host.gBrowser.TabStateFlusher.flush(tab.linkedBrowser);
+        // A new tab can redirect while its first history entry is being
+        // saved. Read once more in that case. A manual pin or update is
+        // specific to the page the user picked and must never follow it.
+        for (let attempt = 0; ; attempt++) {
+          const page = tab.linkedBrowser?.currentURI?.spec;
+          if (flushTab) await flushTab(tab);
+          else await host.gBrowser.TabStateFlusher.flush(tab.linkedBrowser);
+          if (stillCurrent && !stillCurrent()) return null;
+          if (tab.linkedBrowser?.currentURI?.spec === page) break;
+          if (!newTab || attempt > 0) return null;
         }
       }
       const current = snapshot(tab);
@@ -1744,15 +1788,51 @@ export class FolderPinNativeHooks {
     this.generation = 0;
     this.owned = [];
     this.onAbort = () => this.destroy();
+    // The X and the tab context menu bypass cmd_close. Leave both native
+    // unless a tab Zen is about to remove has an unresolved URL pin.
+    this.onCloseClick = event => {
+      if (event.button !== 0 || !event.target?.classList?.contains("tab-close-button")
+          || event.getModifierState?.("Accel")) return;
+      this.checkDirectClose(event, event.target.closest?.("tab"));
+    };
     this.onCommand = event => {
-      if (!this.active || event.target !== this.host.document.getElementById("cmd_close")) return;
+      if (!this.active) return;
+      if (event.target?.id === "context_closeTab") {
+        this.checkDirectClose(event, this.host.TabContextMenu?.contextTab);
+        return;
+      }
+      if (event.target !== this.host.document.getElementById("cmd_close")) return;
       const tab = this.host.gBrowser.selectedTab;
+      if (this.host.gBrowser.multiSelectedTabsCount) {
+        // Zen's bound handler can close the active pin even when the keyboard
+        // command excludes pins from bulk removal. Keep safe mixed selections native.
+        const active = tab.group?.hasAttribute?.("split-view-group") ? tab.group.tabs : [tab];
+        const targets = event.ctrlKey || event.metaKey || event.altKey ? active : this.host.gBrowser.selectedTabs;
+        if (!this.canClose(targets)) this.consume(event);
+        return;
+      }
       if (!this.isFolder(tab)) return;
       this.consume(event);
       void this.complete(() => this.policy.close([tab], event));
     };
   }
   isFolder(tab) { return this.adapters.classify(tab) === "regular-folder"; }
+  checkDirectClose(event, tab) {
+    if (!tab || event.defaultPrevented) return;
+    if (!this.canClose(tab.multiselected ? this.host.gBrowser.selectedTabs : [tab])) this.consume(event);
+  }
+  canClose(tabs) {
+    if (!this.active) return true;
+    for (const tab of tabs) {
+      if (!this.isFolder(tab)) continue;
+      const reason = this.policy.coordinator.locks.has(this.adapters.getId(tab))
+        ? 'busy' : this.policy.blocked(tab, {closing:true});
+      if (!reason) continue;
+      void this.complete(() => ({ok:false, reason}));
+      return false;
+    }
+    return true;
+  }
   consume(event) {
     event?.preventDefault?.();
     if (event?.stopImmediatePropagation) event.stopImmediatePropagation();
@@ -1844,6 +1924,7 @@ export class FolderPinNativeHooks {
       // Zen bound its original handler before Sine loaded. A method wrapper
       // alone cannot protect keyboard Close, so capture that command earlier.
       this.host.document.addEventListener("command", this.onCommand, true);
+      this.host.gBrowser.tabContainer?.addEventListener?.("click", this.onCloseClick, true);
       this.signal = signal;
       signal?.addEventListener("abort", this.onAbort, {once: true});
     } catch (error) {
@@ -1857,6 +1938,7 @@ export class FolderPinNativeHooks {
     this.signal?.removeEventListener("abort", this.onAbort);
     this.signal = null;
     this.host.document.removeEventListener("command", this.onCommand, true);
+    this.host.gBrowser.tabContainer?.removeEventListener?.("click", this.onCloseClick, true);
     for (const {owner, name, descriptor, wrapper} of this.owned.reverse()) {
       if (owner[name] !== wrapper) continue;
       if (descriptor) Object.defineProperty(owner, name, descriptor);
@@ -2194,7 +2276,14 @@ export class FolderPinPresentation {
       if (event.type === 'click' && event.button === 0) void this.unpin(tab);
     };
     this.onEvent = event => {
-      if (['TabMove','TabClose','TabUngrouped','TabGrouped','TabPinned','TabUnpinned'].includes(event.type)) this.grace.cancel(event.target);
+      const tab = event.type === 'TabUngrouped' ? event.detail : event.target;
+      if (['TabMove','TabClose','TabUngrouped','TabGrouped','TabPinned','TabUnpinned'].includes(event.type)) this.grace.cancel(tab);
+      if (tab?.closing) {
+        // Leave the badge on the fading row so its title doesn't jump left.
+        // This tab is leaving the DOM. Other tabs' pin state hasn't changed.
+        this.buttons.delete(tab);
+        return;
+      }
       this.schedule();
     };
     this.onMenu = event => { if (event.target === this.menu) this.showMenu(); };
@@ -2206,10 +2295,19 @@ export class FolderPinPresentation {
     try { result = await action(); }
     catch (error) { this.adapters.reportError(error);result = {ok:false,reason:'failed'}; }
     if (this.active) {
+      const cancelled = !result?.ok && result?.reason === 'cancelled';
+      const recovery = 'Check Pinned URL in the tab menu. If its commands are disabled, save any addresses you need, then temporarily choose Every Tab under Pinned URLs in Folders to close the tab.';
+      const errors = {
+        'unknown-intent': 'Zen could not verify the pinned address. ' + recovery,
+        'uncertain-state': 'Zen could not verify the last change to the pinned address. ' + recovery,
+        'conflicting-intent': 'Zen windows disagree about this pin. Choose Pin URL or Unpin URL again to update both.',
+        busy: 'Zen is still saving a change to this tab. Try again in a moment.',
+        cancelled: 'Pinned address change cancelled.',
+      };
       this.status.textContent = result?.ok ? (result.reason === 'pending' ? 'URL unpinning pending. Activate the pin again to cancel.'
         : result.reason === 'cancelled' ? 'URL unpinning cancelled.' : 'URL pin action completed.')
-        : `URL pin action was not completed (${result?.reason ?? 'failed'}). Your saved choice was not reported as changed.`;
-      if (!result?.ok) {
+        : errors[result?.reason] ?? 'Zen could not complete the action. Check the tab’s pinned address before trying again.';
+      if (!result?.ok && !cancelled) {
         this.status.setAttribute('data-bzf-error','true');
         const dismiss = this.host.document.createElementNS('http://www.w3.org/1999/xhtml','button');
         dismiss.type = 'button';dismiss.textContent = 'Dismiss';dismiss.setAttribute('aria-label','Dismiss URL pin message');
@@ -2235,7 +2333,16 @@ export class FolderPinPresentation {
     for (const name of this.events) this.host.addEventListener(name,this.onEvent,true);
     this.menu = this.host.document.getElementById('tabContextMenu');
     this.menu?.addEventListener('popupshowing',this.onMenu);this.menu?.addEventListener('popuphidden',this.onMenuHidden);
-    this.observer = new this.host.MutationObserver(records => { if (isRelevantTabStripMutation(records)) this.schedule(); });
+    this.observer = new this.host.MutationObserver(records => {
+      // Closing removes the tab's decorations, then the row itself. Don't
+      // re-read every remaining pin for either removal. Mixed batches still run.
+      if (records.some(record => {
+        if (record.type === 'childList' && !record.addedNodes.length
+            && (record.target.closest?.('tab')?.closing ||
+              Array.from(record.removedNodes).every(node => node.localName === 'tab' && node.closing))) return false;
+        return isRelevantTabStripMutation([record]);
+      })) this.schedule();
+    });
     this.observer.observe(this.host.gBrowser.tabContainer,{subtree:true,childList:true,attributes:true,attributeFilter:['id','pinned','zen-essential']});
     this.unsubscribe = this.preferences.subscribe?.('commandIconMode',()=>this.showMenu());
     this.signal = signal;signal?.addEventListener('abort',this.onAbort,{once:true});this.refresh();
@@ -2742,6 +2849,17 @@ export class StickyFolderVisibilityManager {
       }
       // Leaving a folder and its workspace pins makes Sticky inactive, not erased.
       for (const node of [...this.records.keys()]) {
+        // Keep the marker attached through the fade. Release the rules that
+        // force opacity to 1, without exposing a previously hidden row.
+        if (node.closing && node.isConnected) {
+          if (node.getAttribute("data-bzf-visibility") === "visible") {
+            this.write(node, "data-bzf-closing", "true");
+          }
+          for (const name of ['data-bzf-stable-row', 'data-bzf-visibility']) {
+            if (node.getAttribute(name) === 'visible') this.restoreAttribute(node, name);
+          }
+          continue;
+        }
         const item = node.isZenFolder || this.host.gBrowser.isTab?.(node)
           || this.host.gBrowser.isSplitViewWrapper?.(node) ? node : node.closest?.('zen-folder');
         const split = item && browserSplitWrapper(this.host, item);
@@ -3173,6 +3291,10 @@ export class StickyFolderVisibilityManager {
     // routes keys typed into web content through this chrome window, so it must
     // never schedule a full projection pass per keystroke.
     if (['pointerdown','mousedown','mouseup','auxclick','dblclick','keyup','keypress'].includes(event.type)) return;
+    // The last Sticky tab can take a nested heading with it, even when
+    // closing a background tab. Fold that path like a change of selection.
+    if (event.type === 'TabClose' && this.projection.get(event.target)?.projected
+        && this.projection.get(event.target).visible) this.selectionChanged = true;
     if (event.type === 'TabSelect') {
       this.selectionChanged = true;
       // Native animateSelect auto-expands a folder when all children are active.
@@ -3628,7 +3750,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.43", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.44", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -7691,13 +7813,18 @@ export class RestoreMetadataSynchronizer {
   }
 }
 
+function isFolderSplit(item) {
+  return item?.localName === "tab-split-view-wrapper" || Boolean(item?.splitview)
+    || item?.hasAttribute?.("split-view-group") === true;
+}
+
 // `isSaveable(tab)` says whether Firefox keeps the tab when its group closes.
 // SessionStore drops tabs that only ever showed a blank or new-tab page, and a
 // closed group with no kept tabs cannot be reopened.
 // `nestedUndo(folder)` says whether undo will bring the subfolders back
 // (see nestedUndoWouldRestore).
 export function folderDeletionQuestion(folder, {
-  mac = false, isSaveable = null, nestedUndo = null, otherWindows = 0,
+  mac = false, isSaveable = null, nestedUndo = null, otherWindows = 0, undoEnabled = true,
 } = {}) {
   const items = Array.isArray(folder?.allItemsRecursive) ? folder.allItemsRecursive : [];
   const subfolderList = items.filter(item => item?.isZenFolder === true);
@@ -7717,10 +7844,15 @@ export function folderDeletionQuestion(folder, {
   const what = tabs === 1 ? "its tab" : tabs > 1 ? `its ${tabs} tabs` : "";
   const reopen = `Reopen Closed Tab (${mac ? "Cmd+Shift+T" : "Ctrl+Shift+T"})`;
   let text = `Delete \u201c${name}\u201d${what ? ` and ${what}` : ""}? `;
-  if (tabs === 0) {
+  if (!undoEnabled) {
+    text += "Closed-tab history is turned off. You can’t undo this deletion.";
+  } else if (tabs === 0) {
     text += `It\u2019s empty, so ${reopen} can\u2019t bring it back.`;
   } else if (saveable === 0) {
     text += `${tabs === 1 ? "Its tab has" : "Its tabs have"} no page to keep, so ${reopen} can\u2019t bring it back.`;
+  } else if (items.some(isFolderSplit) || realTabs.some(tab => isFolderSplit(tab) || isFolderSplit(tab.group))) {
+    text += `This folder contains a split view. ${reopen} may open tabs outside the folder or restore nothing. `
+      + "Separate the split before deleting if you want to reopen this folder.";
   } else if (subfolders > 0 && realTabs.filter(keeps).every(tab => subfolderList.includes(tab?.group))) {
     // Firefox files each tab under its direct folder. With none kept directly
     // in this one it has no folder to reopen and lists the tabs one by one.
@@ -7889,25 +8021,38 @@ export function browserOtherSynchronizedWindowCount(host) {
   }
 }
 
-export async function confirmFolderDeletion(host, folder, { signal = null } = {}) {
-  const prompt = host.Services?.prompt;
-  if (typeof prompt?.asyncConfirmEx !== "function" || signal?.aborted) return false;
-  const question = folderDeletionQuestion(folder, {
+function folderDeletionContents(folder) {
+  const items = new Set();
+  for (const tab of folder.tabs ?? []) {
+    if (!tab.hasAttribute?.("zen-empty-tab")) items.add(tab);
+  }
+  for (const item of folder.allItemsRecursive ?? []) {
+    if (item.isZenFolder || (item.localName === "tab" && !item.hasAttribute?.("zen-empty-tab"))) items.add(item);
+  }
+  return items;
+}
+
+function browserFolderDeletionQuestion(host, folder) {
+  let undoEnabled = true;
+  try { undoEnabled = (host.Services?.prefs?.getIntPref?.("browser.sessionstore.max_tabs_undo", 25) ?? 25) > 0; }
+  catch {}
+  return folderDeletionQuestion(folder, {
     mac: host.AppConstants?.platform === "macosx",
+    undoEnabled,
     isSaveable: tab => sessionStoreKeepsTab(host, tab),
     nestedUndo: target => nestedUndoWouldRestore(target, {
       isSplitViewWrapper: item => host.gBrowser?.isSplitViewWrapper?.(item) === true,
       isSavedGroup: id => Boolean(host.SessionStore?.getSavedTabGroup?.(id)),
-      undoEnabled: () => {
-        try {
-          return host.Services?.prefs?.getIntPref?.("browser.sessionstore.max_tabs_undo", 25) > 0;
-        } catch {
-          return true;
-        }
-      },
+      undoEnabled: () => undoEnabled,
     }),
     otherWindows: browserOtherSynchronizedWindowCount(host),
   });
+}
+
+export async function confirmFolderDeletion(host, folder, { signal = null } = {}) {
+  const prompt = host.Services?.prompt;
+  if (typeof prompt?.asyncConfirmEx !== "function" || signal?.aborted) return false;
+  const question = browserFolderDeletionQuestion(host, folder);
   // Cancel is the default button, so Enter keeps the folder.
   const flags = prompt.BUTTON_POS_0 * prompt.BUTTON_TITLE_IS_STRING
     + prompt.BUTTON_POS_1 * prompt.BUTTON_TITLE_CANCEL
@@ -7935,8 +8080,10 @@ export async function confirmFolderDeletion(host, folder, { signal = null } = {}
   } finally {
     signal?.removeEventListener?.("abort", dismiss);
   }
-  if (signal?.aborted) return false;
-  return result?.getProperty?.("buttonNumClicked") === 0;
+  if (signal?.aborted || result?.getProperty?.("buttonNumClicked") !== 0) return false;
+  // A move within the folder can change which undo route works without
+  // adding or removing anything. Require the advice the user actually saw.
+  return question.text === browserFolderDeletionQuestion(host, folder).text;
 }
 
 // Nested-folder undo (0.3.36). Firefox records a deleted folder's whole subtree
@@ -7972,8 +8119,7 @@ export function nestedUndoEligibility(folder, env = {}) {
     if (subfolders.length === 0) return nestedUndoNo("no subfolders");
     if (subfolders.some(item => item.isLiveFolder)) return nestedUndoNo("live subfolder");
     // Firefox's split wrapper, or Zen 1.25's split: a tab group inside the folder.
-    const isSplit = item => env.isSplitViewWrapper?.(item) === true || Boolean(item?.splitview)
-      || item?.hasAttribute?.("split-view-group") === true;
+    const isSplit = item => env.isSplitViewWrapper?.(item) === true || isFolderSplit(item);
     if (items.some(isSplit)) return nestedUndoNo("split view");
     const tabs = Array.from(folder.tabs ?? []).filter(tab => tab?.hasAttribute?.("zen-empty-tab") !== true);
     if (tabs.length === 0) return nestedUndoNo("no tabs");
@@ -8634,12 +8780,18 @@ export class FolderRestoreManager {
       const stillWanted = () => !this.destroyed && generation === this.generation
         && folder.isConnected !== false
         && this.adapters.preferences?.get?.("middleClickDelete") !== false;
+      let original;
       const confirmation = this.pendingFolderDeleteConfirm = Promise.resolve()
-        .then(() => stillWanted()
-          ? this.adapters.confirmFolderDelete(folder, { signal: abort?.signal ?? null })
-          : false)
+        .then(() => {
+          if (!stillWanted()) return false;
+          original = folderDeletionContents(folder);
+          return this.adapters.confirmFolderDelete(folder, { signal: abort?.signal ?? null });
+        })
         .then(accepted => {
           if (accepted !== true || !stillWanted()) return false;
+          // Sync can replace a tab without changing the count while the dialog is open.
+          const current = folderDeletionContents(folder);
+          if (current.size !== original.size || [...current].some(item => !original.has(item))) return false;
           return Promise.resolve(this.adapters.deleteFolderFromHeader(folder)).then(() => true);
         })
         .catch(error => {
@@ -11090,7 +11242,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.43 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.44 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -12476,6 +12628,9 @@ export class FolderMoveMenuManager {
     for (const folder of this.moves.listDestinations(this.source)) {
       const item = this.host.document.createXULElement("menuitem");
       item.setAttribute("class", "context-zen-move-to-folder-item");
+      // These destinations change with the current folder. Let Context Menu
+      // Editor leave their labels, order and live folder artwork alone.
+      item.setAttribute("data-cme-transient", "true");
       // Full paths distinguish identical folder names without relying on colour.
       item.setAttribute("label", this.moves.destinationLabel(folder));
       this.popup.appendChild(item);
@@ -12850,6 +13005,9 @@ export function createBrowserRestoreAdapters(
   visibility = null,
 ) {
   const liveManager = browserLiveManager(host);
+  // Window capture runs before the document's URL pin hooks. Protect the
+  // same tabs here, preserving each gesture's native removal and undo path.
+  const canClose = tabs => host.__betterZenFoldersFolderPins?.hooks?.canClose(tabs) !== false;
   // Lazy: ordinary installations without URL-intent records do not acquire
   // policy hooks or require the new pin capability to restore old records.
   let urlPinRecovery;
@@ -13190,7 +13348,7 @@ export function createBrowserRestoreAdapters(
     },
     isPinned: tab => tab?.pinned === true,
     pinTab: tab => host.gBrowser.pinTab(tab),
-    closeFolderTab: (tab, event) => host.gBrowser.removeTab(tab, {
+    closeFolderTab: (tab, event) => canClose([tab]) && host.gBrowser.removeTab(tab, {
       animate: true,
       triggeringEvent: event,
     }),
@@ -13201,7 +13359,7 @@ export function createBrowserRestoreAdapters(
     getCloseCommandTabs: () => host.gBrowser.multiSelectedTabsCount
       ? Array.from(host.gBrowser.selectedTabs)
       : [host.gBrowser.selectedTab],
-    closeFolderTabs: (tabs, event) => host.gBrowser.removeTabs(tabs, {
+    closeFolderTabs: (tabs, event) => canClose(tabs) && host.gBrowser.removeTabs(tabs, {
       animate: true,
       triggeringEvent: event,
     }),

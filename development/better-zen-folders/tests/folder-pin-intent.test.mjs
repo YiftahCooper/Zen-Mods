@@ -31,6 +31,18 @@ test('intent-change notification follows verified persistence and cannot undo it
  f.adapters.setTabValue=()=>{throw Error('refused');};assert.throws(()=>f.store.write(tab,false));assert.deepEqual(notices,[true]);
 });
 
+test('saving the same choice refreshes presentation without rewriting either session record',()=>{
+  const f=fixture(),tab={id:'one'},peer={id:'one'},notices=[];
+  f.adapters.getIntentTargets=()=>[tab,peer];
+  f.store.write(tab,true,{peers:true});
+  let writes=0;
+  f.adapters.setTabValue=()=>{writes++;};
+  f.adapters.notifyIntentChanged=t=>notices.push(t);
+  f.store.write(tab,true,{peers:true});
+  assert.equal(writes,0);
+  assert.deepEqual(notices,[tab]);
+});
+
 test('same-URL tabs retain distinct choices; undo identity works but copied duplicate metadata does not', () => {
   const f=fixture(), first={id:'one',url:'same'}, second={id:'two',url:'same'};
   f.store.write(first,true); f.store.write(second,false);

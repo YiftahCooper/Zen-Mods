@@ -63,6 +63,27 @@ for(const direction of ['ltr','rtl'])test(`URL pin badge and commands isolate po
   assert.equal(await failure.evaluate(n=>getComputedStyle(n).clipPath),'none');
   await failure.getByRole('button',{name:'Dismiss URL pin message'}).click();
   assert.equal(await failure.getAttribute('data-bzf-error'),null);
+  const closes=await page.evaluate(async()=>{
+   const folder=t.closest('zen-folder'),other=t.cloneNode(true);
+   other.id='other';other.querySelector('.better-zen-folders-url-pin')?.remove();
+   other.explicit=true;folder.appendChild(other);gBrowser.tabs.push(other);
+   manager.adapters.classify=n=>n.isConnected&&!n.closing?'regular-folder':'unsupported';
+   const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+   await settle();
+   const updates=[];manager.adapters.refreshNativePresentation=n=>updates.push(n.id);
+   t.closing=true;
+   t.dispatchEvent(new Event('TabClose',{bubbles:true}));
+   t.querySelector('.better-zen-folders-sticky-underline').remove();
+   await settle();
+   const fading=!!t.querySelector('.better-zen-folders-url-pin');
+   t.remove();gBrowser.tabs.shift();
+   folder.dispatchEvent(new CustomEvent('TabUngrouped',{bubbles:true,detail:t}));
+   await settle();
+   const duringClose=updates.splice(0);
+   other.dispatchEvent(new Event('SSTabRestored',{bubbles:true}));await settle();
+   return {fading,duringClose,tracked:manager.buttons.has(t),restored:updates};
+  });
+  assert.deepEqual(closes,{fading:true,duringClose:[],tracked:false,restored:['other']});
   await page.evaluate(()=>{manager.destroy();});assert.equal(await button.count(),0);
   assert.equal(await page.evaluate(()=>document.getElementById('context_unpinTab').hidden),false);
   assert.deepEqual(errors,[]);

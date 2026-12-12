@@ -155,6 +155,45 @@ test('search reveals matching paths and restores preview-only collapsed choices'
   }finally{await page.close();}
 });
 
+test('search arrows move between matches, not the headings that explain their paths',{skip},async()=>{
+  const page=await fixture('collapsed');try{
+    const search=page.locator('#zen-folder-tabs-list-search');
+    await search.fill('Needle');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(()=>document.activeElement.querySelector('.folders-tabs-list-item-label')?.textContent),'Needle');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>gBrowser.selectedTab?.id),'c');
+    await search.fill('u');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.evaluate(()=>document.activeElement.querySelector('.folders-tabs-list-item-label')?.textContent),'GitHub');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.evaluate(()=>document.activeElement.querySelector('.folders-tabs-list-item-label')?.textContent),'YouTube');
+    await search.fill('');
+    assert.deepEqual(await page.evaluate(()=>visibleRows()),['Wikipedia','Child','Reddit']);
+  }finally{await page.close();}
+});
+
+test('status changes touch one preview row and unrelated tab activity never redecorates the list',{skip},async()=>{
+  const page=await fixture();try{
+    const result=await page.evaluate(()=>{
+      const seen=[];
+      const pin=document.getElementById('b'),child=document.getElementById('child');
+      previewManager.state={isSticky:item=>{seen.push(item.id);return item===child;},isUrlPinned:item=>item===pin};
+      const send=(item,type)=>item.dispatchEvent(new CustomEvent(type,{bubbles:true,detail:{changed:['label']}}));
+      send(document.getElementById('already-visible'),'TabAttrModified');
+      send(pin,'TabAttrModified');
+      send(child,'BetterZenFolderStickyChanged');send(pin,'BetterZenFoldersUrlPinChanged');
+      const search=previewManager.session.search;
+      search.value='needle';search.dispatchEvent(new Event('input',{bubbles:true}));
+      const counts=['pin','sticky'].map(name=>document.querySelectorAll('.better-zen-folders-preview-'+name).length);
+      previewManager.destroy();
+      send(pin,'SSTabRestored');
+      return {seen,counts};
+    });
+    assert.deepEqual(result,{seen:['child','b'],counts:[1,1]});
+  }finally{await page.close();}
+});
+
 test('deferred popupshowing retains grouping when former active tabs are hidden',{skip},async()=>{
   const page=await fixture();try{
     await page.evaluate(async()=>{

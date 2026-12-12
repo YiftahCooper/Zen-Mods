@@ -77,8 +77,9 @@ Use the Space Colour** to make those folders grey.
 Point at a closed folder's name and Zen opens the folder preview: a list of the tabs
 hidden inside it, with a search box. The mod groups that list by subfolder, in the
 same order as the sidebar, and leaves out Sticky tabs, which are already in view.
-Click a subfolder's heading to open or close it in the list; the sidebar doesn't
-change.
+Click a subfolder's heading to open or close it in the list. The sidebar stays
+as it was. When searching, use ↑ and ↓ to move between matching tabs and press
+Enter to switch to the one you picked.
 
 **Subfolders in the Folder Preview** picks how subfolders start out each time the
 preview opens. Here is the same closed folder, **Weekend**, with each choice. It holds
@@ -178,6 +179,10 @@ Middle-click a folder's name to delete the folder and its tabs. Zen asks first
 Folder Name** can make it delete at once (**Deletes at Once**) or do nothing (**Does
 Nothing**). Zen's own **Delete Folder** command never asks.
 
+If the folder's name or contents change while the question is open, the mod
+keeps the folder. Check it before trying again. If you've turned off closed-tab
+history, you can't undo a deletion.
+
 With one Zen window open, Reopen Closed Tab (Ctrl+Shift+T) brings a deleted folder
 back in one step, right after you delete it: in the same place, with its colour,
 icon, tabs, subfolders and Sticky choices. It can't bring back an empty folder, an
@@ -204,8 +209,9 @@ with subfolders while only one Zen window is open.
 
 Some folders can't come back as they were, as in earlier versions of this mod. With a
 live folder inside, the folder comes back without its subfolders, and their tabs come
-back outside it. With a split view inside, Ctrl+Shift+T brings back nothing; the tabs
-stay under Recently Closed Tabs. The question warns you about both.
+back outside it. If the folder contains a split view, Ctrl+Shift+T can reopen
+tabs outside the folder or restore nothing. Separate the split before deleting
+the folder if you want to reopen it. The question warns you about both.
 
 Ctrl+W or a middle-click on a folder tab closes it like an ordinary tab, and Reopen
 Closed Tab puts it back in its folder. A folder is deleted when its last tab closes or
@@ -231,6 +237,13 @@ every window Zen keeps in sync.
 A tab that has just gone into a folder may also show **Keep URL Unpinned**. It records that
 the tab stays an ordinary tab, without saving an address. If the other Pinned URL items
 refuse such a tab, choose it once to fix that.
+
+If the mod can't tell whether a tab has a pinned address, it can stop a close
+to protect it. Check **Pinned URL** in the tab's menu before trying again.
+If all its commands are greyed out, save any addresses you need. To close the
+tab anyway, temporarily set **Pinned URLs in Folders** to **Every Tab (Zen's
+Own Behaviour)**. Close the tab, then switch the setting back. This affects
+all folder tabs while it's on.
 
 ![The right-click menu of the Weekly plan tab, with Sticky Tab ticked and the Pinned URL submenu open: Unpin URL, Reset to Pinned URL, Edit Pinned URL… and Use Current Page as Pinned URL. In the sidebar, a small pin sits before the name Weekly plan.](screenshots/pinned-url.png)
 
@@ -355,7 +368,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.43 was tested on Zen 1.26b in fresh Linux profiles
+- Version 0.3.44 was tested on Zen 1.26b in fresh Linux profiles
   with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
   Button and SuperPins. New folder tabs stay in view in long folders, even
   when Zen reuses an empty tab. Closing tabs no longer fade over their neighbours.

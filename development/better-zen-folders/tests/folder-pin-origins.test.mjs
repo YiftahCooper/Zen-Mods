@@ -116,6 +116,34 @@ test('structural pinning cannot enqueue a late native baseline capture; root pin
  f.hooks.destroy();const after=f.tab();f.host.gZenFolders.createFolder([after]);assert.equal(queued.length,1,'teardown restores native capture');queued.shift()();
 });
 
+test('Zen checking tabs already inside the Space must not resave their pinned addresses',async()=>{
+ const f=fixture();f.hooks.destroy();
+ const here=f.tab(),moved=f.tab(),calls=[],writes=[];
+ here.pinned=true;here.baseline={entry:{url:'keep'}};
+ const workspace={pinnedTabsContainer:{contains:t=>t===here}};
+ f.host.gZenWorkspaces={
+  workspaceElement:id=>id==='work'?workspace:null,
+  moveTabsToWorkspace(tabs,id){
+   calls.push([tabs.slice(),id]);
+   for(const t of tabs)if(!workspace.pinnedTabsContainer.contains(t))t.folder=null;
+   return true;
+  }
+ };
+ f.hooks.start();f.host.gZenFolders.createFolder([here,moved]);await f.hooks.flush();
+ f.lifecycle.adapters.notifyIntentChanged=t=>writes.push(t);
+ const original=here.baseline;
+ for (const list of [[here],[here,moved]]) {
+  assert.equal(f.host.gZenWorkspaces.moveTabsToWorkspace(list,'work'),true);
+  await f.hooks.flush();
+ }
+ assert.equal(calls.length,2);
+ assert.deepEqual(calls[1],[[here,moved],'work']);
+ assert.equal(here.baseline,original);
+ assert.deepEqual(new Set(writes),new Set([moved]));
+ assert.equal(moved.pinned,false);
+ assert.deepEqual(f.errors,[]);
+});
+
 test('Space moves export ordinary folder members without making them native URL pins',async()=>{
  const f=fixture();f.hooks.destroy();
  f.host.gZenWorkspaces={moveTabsToWorkspace(tabs,id){for(const t of tabs){t.folder=null;t.space=id;}return true;}};

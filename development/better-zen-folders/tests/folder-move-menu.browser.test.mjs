@@ -42,6 +42,7 @@ test('folder Move to Folder menu is scoped, native-command operable, preference-
       show(root,moving);
       const submenu=document.getElementById('better-zen-folders-move-folder'),popup=submenu.firstElementChild;
       const command=()=>popup.querySelector('menuitem');show(popup);
+      const transient=command().hasAttribute('data-cme-transient');
       const initial={label:submenu.getAttribute('label'),hidden:submenu.hidden,icon:!!submenu.getAttribute('image'),destinations:[...popup.children].map(x=>x.getAttribute('label')),decorated:command().classList.contains('better-zen-folders-decorated-folder-item')};
       set('decorateMoveToFolderMenu',false);show(popup);const plain=command().classList.contains('better-zen-folders-plain-folder-item');
       set('commandIconMode','off');const off=submenu.getAttribute('image');
@@ -54,9 +55,10 @@ test('folder Move to Folder menu is scoped, native-command operable, preference-
       show(root,null);const hidden=submenu.hidden;
       root.dispatchEvent(new Event('popuphidden'));manager.destroy();manager.destroy();
       prefs.destroy();
-      return {initial,plain,off,moved,top,bottom,hidden,receiverCalls,nativeStillHere:!!document.getElementById('context_zenChangeFolderSpace'),ownedRemaining:!!document.getElementById('better-zen-folders-move-folder'),listeners:listeners.size};
+      return {initial,transient,plain,off,moved,top,bottom,hidden,receiverCalls,nativeStillHere:!!document.getElementById('context_zenChangeFolderSpace'),ownedRemaining:!!document.getElementById('better-zen-folders-move-folder'),listeners:listeners.size};
     },source);
     assert.equal(result.missing,undefined,'Move Folder manager is installed');
+    assert.equal(result.transient,true,'dynamic destinations keep their own artwork in Context Menu Editor');
     assert.deepEqual(result.initial,{label:'Move to Folder',hidden:false,icon:true,destinations:['Target'],decorated:true});
     assert.equal(result.plain,true);assert.equal(result.off,null);assert.equal(result.moved,true);assert.equal(result.hidden,true);
     assert.equal(result.top,true);assert.equal(result.bottom,true);

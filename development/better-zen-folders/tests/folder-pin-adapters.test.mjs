@@ -343,3 +343,146 @@ test('reactivation validates synchronized root mirrors against their own documen
   assert.equal(store.read(g.tab).status,'missing');
  }
 });
+
+async function mirrored() {
+  const f = await fixture(), { host: h, tab: t } = f;
+  const peer = { ...t }, other = {
+    closed:false, sessionWindowId:'two', gZenWindowSync:h.gZenWindowSync,
+    gZenWorkspaces:{ allStoredTabs:[peer], privateWindowOrDisabled:false },
+    document:{ getElementById:id => id===peer.id ? peer : null },
+  };
+  peer.ownerDocument=other.document;
+  h.BrowserWindowTracker.orderedWindows=[h,other];
+  h.gZenWindowSync.setPinnedInitialState=(t,entry,image)=>{
+    t._zenPinnedInitialState=peer._zenPinnedInitialState={entry,image};
+  };
+  return {h,t,peer};
+}
+
+for (const action of ['cancel while flushing','navigate while flushing','pin write fails','later owner','normal']) {
+  test('URL pin capture across two windows — '+action,async()=>{
+    const {h,t,peer} = await mirrored();
+    t.linkedBrowser.currentURI = {spec:'https://example.test/B'};
+    let release;
+    const a = api.createBrowserFolderPinAdapters(h,{flushTab:()=>new Promise(r=>release=r)});
+    await a.ready;
+    const store = new api.FolderPinIntentStore(a);
+    store.write(t,!['pin write fails','later owner'].includes(action),{peers:true});
+    const policy = new api.FolderPinPolicy(a,store);
+    policy.start();
+    const pending = store.read(t).explicit ? policy.update(t) : policy.pin(t);
+    assert.equal(typeof release,'function','capture is waiting for the native flush');
+    if (action.startsWith('cancel')) policy.destroy();
+    if (action.startsWith('navigate')) {
+      t.linkedBrowser.currentURI = {spec:'https://example.test/C'};
+      t.state.entries.push({url:t.linkedBrowser.currentURI.spec});
+      t.state.index = 3;
+    }
+    if (action==='pin write fails' || action==='later owner') h.SessionStore.setCustomTabValue=()=>{
+      if (action==='later owner') peer._zenPinnedInitialState={entry:{url:'https://example.test/External'}};
+      throw Error('simulated write failure');
+    };
+    release();
+    const result = await pending;
+    const urls = [t,peer].map(tab=>tab._zenPinnedInitialState?.entry?.url);
+    const expected = result.ok ? 'https://example.test/B' : 'https://example.test/A';
+    assert.deepEqual(urls,[expected,action==='later owner'?'https://example.test/External':expected],JSON.stringify({action,result,urls}));
+    assert.equal(result.ok,action==='normal');
+    if(action.includes('flushing'))assert.equal(result.reason,'cancelled');
+  });
+}
+
+test('new tab auto-pin follows one initial redirect, without chasing later navigation',async()=>{
+  for(const redirects of [1,2]){
+    const {h,t,peer}=await mirrored();
+    let count=0;
+    t.linkedBrowser.currentURI={spec:'https://example.test/B'};
+    const a=api.createBrowserFolderPinAdapters(h,{flushTab:async()=>{
+      if(++count>redirects)return;
+      const url='https://example.test/page'+count;
+      t.linkedBrowser.currentURI={spec:url};
+      t.state.entries.push({url});t.state.index=t.state.entries.length;
+    }});
+    await a.ready;
+    const store=new api.FolderPinIntentStore(a), policy=new api.FolderPinPolicy(a,store);
+    store.write(t,false,{peers:true});policy.start();
+    const result=await policy.pin(t,{newTab:true});
+    assert.equal(count,2);
+    assert.equal(result.ok,redirects===1);
+    for(const tab of [t,peer]){
+      assert.equal(store.read(tab).explicit,redirects===1);
+      assert.equal(tab._zenPinnedInitialState.entry.url,redirects===1?'https://example.test/page1':'https://example.test/A');
+    }
+    policy.destroy();
+  }
+});
+
+for (const gesture of ['Ctrl+W','middle','cmd_close','X','tab menu']) for (const kind of ['missing with pinned peer','malformed','ordinary','mixed','mixed malformed','mixed busy','both in folders']){
+  if(gesture==='middle'&&(kind.startsWith('mixed')||kind==='both in folders'))continue;
+  if(gesture==='cmd_close'&&kind!=='mixed malformed')continue;
+  test(gesture+' — '+kind,async()=>{
+    const {h,t,peer}=await mirrored();
+    const cmd={id:'cmd_close'}, orig=h.document.getElementById;
+    const listeners=new Map();
+    h.document.getElementById=id=>id==='cmd_close'?cmd:orig(id);
+    h.document.addEventListener=(type,fn)=>listeners.set(type,fn);
+    h.document.removeEventListener=type=>listeners.delete(type);
+    h.gBrowser.tabContainer={addEventListener:h.document.addEventListener,removeEventListener:h.document.removeEventListener};
+    t.group=t.folder;peer.group=peer.folder;
+    h.gBrowser.selectedTab=t;h.gBrowser.isTab=tab=>tab?.localName==='tab';
+    h.gBrowser.removeTab=tab=>tab.isConnected=false;
+    Object.assign(h.gZenPinnedTabManager,{onCloseTabShortcut(){},editPinnedUrl(){},replacePinnedUrlWithCurrent(){},_onTabResetPinButton(){}});
+    const a=api.createBrowserFolderPinAdapters(h,{flushTab:async()=>{}});
+    await a.ready;
+    const store=new api.FolderPinIntentStore(a), policy=new api.FolderPinPolicy(a,store);
+    policy.start();
+    if(kind==='missing with pinned peer')h.SessionStore.setCustomTabValue(peer,api.FOLDER_PIN_INTENT_KEY,JSON.stringify({schema:1,tabId:t.id,explicit:true}));
+    else if(kind.endsWith('malformed'))h.SessionStore.setCustomTabValue(t,api.FOLDER_PIN_INTENT_KEY,'bad');
+    else store.write(t,true,{peers:true});
+    if(kind==='mixed busy')policy.coordinator.locks.set(t.id,{});
+    let second;
+    if(kind.startsWith('mixed')||kind==='both in folders'){
+      second={...t,id:'second',multiselected:true};
+      if(kind.startsWith('mixed'))second.folder=second.group=null;
+      else store.write(second,false);
+      t.multiselected=true;
+      h.gBrowser.multiSelectedTabsCount=2;
+      h.gBrowser.selectedTabs=[t,second];
+      if (gesture==='cmd_close') h.gBrowser.selectedTab=second;
+    }
+    const hooks=new api.FolderPinNativeHooks(h,policy,a);
+    hooks.start();
+    h.__betterZenFoldersFolderPins={policy,hooks,store,adapters:a};
+    const rm=new api.FolderRestoreManager(api.createBrowserRestoreAdapters(h));
+    const event={target:gesture==='middle'?{closest:()=>t}:cmd,ctrlKey:gesture==='Ctrl+W',button:1,
+      preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;}};
+    const blocked = policy.blocked(t,{closing:true});
+    if(kind==='missing with pinned peer'||kind==='malformed')assert.equal(blocked,'unknown-intent');
+    if(gesture==='X'||gesture==='tab menu'){
+      const target=second??t;
+      h.gBrowser.selectedTab=second?t:{localName:'tab'};
+      h.TabContextMenu={contextTab:target};
+      event.button=0;
+      event.target=gesture==='X'
+        ? {classList:{contains:name=>name==='tab-close-button'},closest:()=>target}
+        : {id:'context_closeTab'};
+      listeners.get(gesture==='X'?'click':'command')(event);
+      // These gestures are Zen's own. Never remove tabs on its behalf.
+      assert.equal(!!event.stopped,!['ordinary','mixed','both in folders'].includes(kind));
+      assert.equal(t.isConnected,true);
+      hooks.destroy();policy.destroy();
+      assert.equal(listeners.size,0);
+      return;
+    }
+    // Window capture runs before document capture in Zen.
+    const claimed=gesture==='middle'?rm.captureMiddleClick(event):rm.captureCloseCommand(event);
+    if(gesture!=='middle'&&!event.stopped)listeners.get('command')?.(event);
+    await new Promise(r=>setImmediate(r));
+    const observed={kind,gesture,blocked,claimed,stopped:!!event.stopped,closed:!t.isConnected};
+    assert.equal(!!event.stopped,kind!=='mixed',JSON.stringify(observed));
+    assert.equal(!t.isConnected,kind==='ordinary'||kind==='both in folders',JSON.stringify(observed));
+    if(kind==='both in folders')assert.equal(second.isConnected,false);
+    hooks.destroy();
+    policy.destroy();
+  });
+}

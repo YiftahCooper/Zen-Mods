@@ -164,9 +164,9 @@ zen-folder[data-bzf-stable-row] > .tab-group-container > .zen-tab-group-start {
 }
 [data-bzf-visibility="hidden"][data-bzf-motion] { pointer-events: none !important; }
 /* The last Sticky child still needs its container until its exit completes. */
-:root zen-folder:has(> .tab-group-container > [data-bzf-motion]) > .tab-group-container,
+:root zen-folder:has(> .tab-group-container > :is([data-bzf-motion], [data-bzf-closing])) > .tab-group-container,
 :root zen-workspace[active="true"][collapsedpinnedtabs]
-  .zen-workspace-pinned-tabs-section[data-bzf-workspace-projection="hidden"]:has(> [data-bzf-motion]) {
+  .zen-workspace-pinned-tabs-section[data-bzf-workspace-projection="hidden"]:has(> :is([data-bzf-motion], [data-bzf-closing])) {
   display: flex !important;
 }
 .better-zen-folders-sticky-toggle:focus-visible {
@@ -416,7 +416,7 @@ zen-folder:dir(rtl) > .tab-group-label-container > .tab-group-label {
 
 zen-folder[collapsed]
   > .tab-group-container
-  > :is(tab[aria-hidden="true"], tab-split-view-wrapper[aria-hidden="true"]):not([data-bzf-visibility="visible"]):not([data-bzf-motion]) {
+  > :is(tab[aria-hidden="true"], tab-split-view-wrapper[aria-hidden="true"]):not([data-bzf-visibility="visible"], [data-bzf-motion], [data-bzf-closing]) {
   display: none !important;
 }
 

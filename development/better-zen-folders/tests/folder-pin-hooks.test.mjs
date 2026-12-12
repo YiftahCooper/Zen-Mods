@@ -60,6 +60,23 @@ test('private reset-button entry does not bypass per-tab policy or duplicate thr
   assert.ok(modified.prevented&&modified.stopped);
 });
 
+test('Ctrl+W on a mixed selection checks every pane Zen can close with the active split',async()=>{
+  const f=fixture(), sibling={scope:'regular-folder',id:'other'};
+  f.tab.group={hasAttribute:name=>name==='split-view-group',tabs:[f.tab,sibling]};
+  Object.assign(f.host.gBrowser,{selectedTabs:[f.tab,f.root],multiSelectedTabsCount:2});
+  f.adapters.getId=t=>t.id;
+  f.policy.coordinator={locks:new Map([['other',{}]])};
+  f.policy.blocked=()=>null;
+  const key=()=>({...f.event(),ctrlKey:true});
+  const blocked=key();f.listeners.get('command').f(blocked);
+  assert.equal(blocked.stopped,1);
+  f.policy.coordinator.locks.clear();
+  const healthy=key();f.listeners.get('command').f(healthy);
+  assert.equal(healthy.stopped,0);
+  assert.deepEqual(f.calls,[]);
+  f.hooks.destroy();
+});
+
 test('mixed close partitions folder targets from native roots without native expansion over folder tabs',async()=>{
   const f=fixture();const r=await f.manager.onCloseTabShortcut(f.event(),[f.tab,f.root]);
   assert.deepEqual(r,{ok:true,reason:'native-targets-dispatched'});

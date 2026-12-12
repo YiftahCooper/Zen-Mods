@@ -10,6 +10,18 @@ Firefox Profiler trace of an everyday session exists.
 "F" the number of folders, "P" the projected rows (pins and folder contents of
 the active Space).
 
+## Follow-up in 0.3.44
+
+In a disposable Zen 1.26b window, a close in a folder of 280 lazy tabs
+with every fourth address pinned triggered 1,396 calls to
+`refreshNativePresentation`. The browser checked Space placement for
+tabs already inside that Space. Skipping those no-op pin transactions
+removed the extra calls. The native operation still runs. The close test
+in `tools/close_motion_native.py` rejects pin-change events on other rows.
+The preview also stopped listening to every tab title change. In an open
+preview, ten changes to an unrelated title went from ten renders to zero.
+The inventory below describes the original 0.3.27 measurements.
+
 ## Why the tab strip is the hot path
 
 Gecko replaces the text node inside `.tab-label` whenever a title changes, and

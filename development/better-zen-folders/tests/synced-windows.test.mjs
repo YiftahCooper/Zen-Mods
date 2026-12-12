@@ -239,12 +239,12 @@ test('when the window list can\'t be read, Pin URL and Unpin URL act on this win
   assert.deepEqual(fresh.both(), [false, true], 'the delayed Unpin URL reached this window\'s copy only');
 });
 
-test('a failed Pin URL record write rolls back this window\'s saved address only; the other copy is Zen\'s, as on 0.3.38', async () => {
+test('a failed Pin URL record write rolls back the address Zen broadcast to both copies', async () => {
   const c = await commandWorld();
   c.w.fail = (tab, name) => tab.name === 'here' && name === api.FOLDER_PIN_INTENT_KEY;
   assert.equal((await c.policy.pin(c.w.here.tab)).ok, false);
   assert.deepEqual(c.both(), [false, false]);
-  assert.deepEqual(c.urls(), [undefined, 'https://example.test/current']);
+  assert.deepEqual(c.urls(), [undefined, undefined]);
 });
 
 function hooked(c) {

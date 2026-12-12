@@ -88,8 +88,10 @@ test('movement serializes with command owners and rolls back its own baseline if
  f.tab.scope='root';f.tab.folder=null;f.tab.baseline=null;f.tab.pinned=false;
  f.adapters.coordinator.locks.set(f.tab.id,{});
  assert.deepEqual(await f.lifecycle.settle(token),{ok:false,reason:'busy'});assert.equal(f.tab.baseline,null);
- f.adapters.coordinator.locks.clear();const write=f.adapters.setTabValue;
- f.adapters.setTabValue=()=>{throw Error('write refused');};
+ // The existing choice is already true, so saving it need not call setTabValue.
+ // Fail the persistence step itself, after the move restored the saved address.
+ f.adapters.coordinator.locks.clear();
+ f.store.write=()=>{throw Error('write refused');};
  assert.deepEqual(await f.lifecycle.settle(token),{ok:false,reason:'failed'});assert.equal(f.tab.baseline,null);assert.equal(f.tab.pinned,false);
- assert.equal(f.adapters.coordinator.locks.size,0);f.adapters.setTabValue=write;
+ assert.equal(f.adapters.coordinator.locks.size,0);
 });

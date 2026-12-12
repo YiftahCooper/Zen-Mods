@@ -154,6 +154,16 @@ test("0.3.32: protected header controls never ask", async () => {
 
 const fakeTab = (empty = false) => ({ localName: "tab", hasAttribute: name => empty && name === "zen-empty-tab" });
 
+test("a split can reopen outside a flat folder or prevent nested undo", () => {
+  const group = {hasAttribute: name => name === "split-view-group"};
+  for (const contents of [[group], [{isZenFolder:true}, group], [{localName:"tab-split-view-wrapper"}]]) {
+    const folder = {label:"Notes", tabs:[fakeTab(),fakeTab()], allItemsRecursive:contents};
+    const question = folderDeletionQuestion(folder);
+    assert.match(question.text, /split view/);
+    assert.doesNotMatch(question.text, /brings it back/);
+  }
+});
+
 test("0.3.32: the question names the folder, counts real tabs and is honest about subfolders", () => {
   const flat = { label: "Work", tabs: [fakeTab(true), fakeTab(), fakeTab()], allItemsRecursive: [] };
   let q = folderDeletionQuestion(flat);
@@ -218,6 +228,61 @@ function fakePromptHost({ buttonNumClicked = 0, gDialogBox = undefined } = {}) {
 }
 
 const propBag = values => ({ getProperty: name => values[name] });
+
+test("with closed-tab history disabled neither a flat nor a nested folder promises recovery", async () => {
+  for (const nested of [false, true]) {
+    const fake = fakePromptHost();
+    fake.host.Services.prefs = { getIntPref: () => 0 };
+    fake.host.SessionStore = { shouldSaveTabsToGroup: () => true };
+    const child = { isZenFolder: true };
+    const folder = { label: "Work", tabs: [fakeTab()], allItemsRecursive: nested ? [child] : [] };
+    if (nested) folder.tabs[0].group = child;
+    const answer = confirmFolderDeletion(fake.host, folder);
+    assert.match(fake.calls[0][3], /turned off/);
+    assert.doesNotMatch(fake.calls[0][3], /Reopen Closed Tab|Recently Closed/);
+    fake.answer(1);
+    assert.equal(await answer, false);
+  }
+});
+
+test("an answer no longer applies if the tabs moved inside a child or undo was disabled", async () => {
+  for (const change of ["nested", "disabled", "rename"]) {
+    const fake = fakePromptHost();
+    let limit = 25;
+    fake.host.Services.prefs = { getIntPref: () => limit };
+    fake.host.SessionStore = { shouldSaveTabsToGroup: () => true };
+    const child = { isZenFolder: true };
+    const folder = { label: "Work", tabs: [fakeTab()], allItemsRecursive: [child] };
+    folder.tabs[0].group = folder;
+    const answer = confirmFolderDeletion(fake.host, folder);
+    if (change === "nested") folder.tabs[0].group = child;
+    if (change === "disabled") limit = 0;
+    if (change === "rename") folder.label = "Notes";
+    fake.answer(0);
+    assert.equal(await answer, false, change);
+  }
+});
+
+for (const change of ["add tab", "swap tab", "add subfolder", "replace subfolder", "reorder"]) {
+  test(`folder confirmation covers only the original contents — ${change}`, async () => {
+    const q = deferredAnswers();
+    const fixture = makeFolderHeaderMiddleClickFixture({ confirmFolderDelete: q.confirm.bind(q) });
+    const folder = fixture.leafFolder;
+    folder.tabs = [fakeTab(), fakeTab()];
+    folder.allItemsRecursive = [{ isZenFolder: true }];
+    fixture.middleClick();
+    await settle();
+    if (change === "add tab") folder.tabs.push(fakeTab());
+    if (change === "swap tab") folder.tabs[0] = fakeTab();
+    if (change === "add subfolder") folder.allItemsRecursive.push({ isZenFolder: true });
+    if (change === "replace subfolder") folder.allItemsRecursive[0] = { isZenFolder: true };
+    if (change === "reorder") folder.tabs.reverse();
+    q.answer(true);
+    await fixture.manager.pendingFolderDeleteConfirm;
+    assert.deepEqual(fixture.deletedFolderIds(), change === "reorder" ? ["leaf"] : []);
+    assert.deepEqual(fixture.errors, []);
+  });
+}
 
 test("0.3.32: Enter defaults to Cancel, and the question opens in Zen's own dialog box", async () => {
   const fake = fakePromptHost({ gDialogBox: { _queued: [] } });
