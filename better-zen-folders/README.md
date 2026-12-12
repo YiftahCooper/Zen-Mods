@@ -368,7 +368,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.44 was tested on Zen 1.26b in fresh Linux profiles
+- Version 0.3.45 was tested on Zen 1.26b in fresh Linux profiles
   with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
   Button and SuperPins. New folder tabs stay in view in long folders, even
   when Zen reuses an empty tab. Closing tabs no longer fade over their neighbours.

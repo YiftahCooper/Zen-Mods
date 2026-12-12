@@ -1,8 +1,18 @@
 # Current status and remaining investigation
 
-Current release: **0.3.44** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.45** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.45 (12 Dec 2026)
+
+- Zen 1.26b puts the folder drawing and title padding on the physical left
+  even in right-to-left windows. In the expanded sidebar this put the
+  drawing directly over the folder +. Mirror both the drawing and the
+  title padding, including during rename. Mirror the closed arrow just
+  once so it points left. The open arrow points down in both the sidebar
+  and the grouped preview. Run `tools/folder_plus_native.py` with `--rtl`
+  for the mirrored case.
 
 ## 0.3.44 (12 Dec 2026)
 

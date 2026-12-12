@@ -112,6 +112,13 @@ def run(screen, zen, base):
               and result['shown'], result)
 
     check('tall nested folder', js(SETUP, base))
+    check("folder icon leaves the plus clear", js("""
+      const head = T.label(T.folder);
+      const icon = head.querySelector('.tab-group-folder-icon').getBoundingClientRect();
+      const plus = head.querySelector('.better-zen-folders-new-tab-button').getBoundingClientRect();
+      return icon.width > 0 && plus.width > 0 &&
+        (head.matches(':dir(rtl)') ? icon.left >= plus.right : icon.right <= plus.left);
+    """))
     enter('folder', 'recipes', 'bottom')
     cancel('regular')
     cancel('shortcut')
@@ -175,10 +182,13 @@ def main(checks=run, description=__doc__):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--package', type=Path, default=rs.MOD)
     parser.add_argument('--with-mod', type=Path, action='append', default=[])
+    parser.add_argument('--rtl', action='store_true', help='Exercise the mirrored interface')
     args = parser.parse_args()
     prefs = {**rs.PREFS, 'zen.tabs.show-newtab-vertical': True, 'zen.view.show-newtab-button-top': True,
              'btrnewtab.sticky': True, 'uc.pins.stay-at-top': True, 'uc.pins.auto-grow': False,
              'zen.urlbar.replace-newtab': True, 'ui.prefersReducedMotion': 0}
+    if args.rtl:
+        prefs['intl.l10n.pseudo'] = 'bidi'
     with socketserver.ThreadingTCPServer(('127.0.0.1', 0), rs.Handler) as server:
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -187,6 +197,11 @@ def main(checks=run, description=__doc__):
             with rs.Screen(display=x.DISPLAY) as screen, screen.zen(
                     'bzf-folder-plus', mods=[args.package, *args.with_mod], prefs=prefs) as zen:
                 profile = zen.profile
+                if args.rtl:
+                    zen.ready()
+                    if not zen.m.chrome("return document.documentElement.matches(':dir(rtl)')"):
+                        raise AssertionError('Zen did not switch to a right-to-left interface')
+                    print('PASS right-to-left interface', flush=True)
                 checks(screen, zen, f'http://127.0.0.1:{server.server_address[1]}')
         finally:
             server.shutdown()

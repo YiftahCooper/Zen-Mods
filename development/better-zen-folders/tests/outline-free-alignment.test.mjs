@@ -56,7 +56,9 @@ test(`outline-free glyph centres in its native slot (${direction}, ${state}) wit
     assert.ok(Math.abs(after[0].dx)<0.05&&Math.abs(after[0].dy)<0.05,JSON.stringify({before,after}));
     assert.deepEqual(after.map(x=>x.row),before.map(x=>x.row));
     assert.deepEqual(after.map(x=>x.title),before.map(x=>x.title));
-    assert.deepEqual(after.map(x=>x.slot),before.map(x=>x.slot),'icon slots and hitbox geometry do not move');
+    const expectedSlots=before.map(({slot:[x,y,w,h],row:[left,,width]})=>
+      [direction==='rtl' ? left+width-(x-left)-w : x,y,w,h]);
+    assert.deepEqual(after.map(x=>x.slot),expectedSlots,'mirror only the slot position in RTL');
     assert.equal(after[1].transform,before[1].transform,'native outline state transform stays intact');
     assert.ok(Math.abs(after[1].imageWidth/before[1].imageWidth-(state==='open'?1:6/7))<0.01,'closed artwork is modestly reduced; already-shorter open artwork retains native size');
     assert.ok(Math.abs(after[0].imageWidth-before[0].imageWidth)<0.0001,'outline-free glyph keeps its established size within float geometry precision');

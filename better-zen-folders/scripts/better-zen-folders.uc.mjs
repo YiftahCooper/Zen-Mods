@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.44
+// Better Zen Folders 0.3.45
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -508,6 +508,7 @@ export class FolderPreviewHierarchyManager {
         icon.className = 'menu-iconic-left'; icon.setAttribute('aria-hidden','true');
         const label = this.host.document.createElementNS('http://www.w3.org/1999/xhtml', 'span');
         label.className = 'better-zen-folders-preview-name'; label.textContent = folder.name || folder.label || 'Folder';
+        label.setAttribute('dir', 'auto');
         const chevron = this.host.document.createElementNS('http://www.w3.org/1999/xhtml','span');
         chevron.className = 'better-zen-folders-preview-chevron'; chevron.setAttribute('aria-hidden','true');
         button.append(chevron, icon, label);
@@ -3750,7 +3751,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.44", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.45", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -11242,7 +11243,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.44 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.45 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

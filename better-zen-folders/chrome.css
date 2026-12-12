@@ -303,9 +303,14 @@ zen-folder[data-bzf-stable-row] > .tab-group-container > .zen-tab-group-start {
   background: var(--bzf-preview-colour,currentColor);
 }
 .better-zen-folders-preview-folder .better-zen-folders-preview-sticky { inset-inline-start: 3px; }
+/* Rotate the same corner in both directions. Only a closed arrow mirrors. */
+.better-zen-folders-preview-chevron,
+.better-zen-folders-state-chevron {
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+}
 .better-zen-folders-preview-chevron {
   width: 6px; height: 6px; flex: 0 0 6px;
-  border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor;
   transform: rotate(-45deg);
 }
 .better-zen-folders-preview-folder[aria-expanded="true"] .better-zen-folders-preview-chevron { transform: rotate(45deg); }
@@ -382,8 +387,6 @@ zen-folder > .tab-group-label-container,
   width: 0.5em;
   height: 0.5em;
   margin-inline: 0.4em;
-  border-inline-end: 1.5px solid currentColor;
-  border-block-end: 1.5px solid currentColor;
   transform: rotate(45deg);
   pointer-events: none;
   align-self: center;
@@ -412,6 +415,14 @@ zen-folder > .tab-group-label-container > .tab-group-label {
 }
 zen-folder:dir(rtl) > .tab-group-label-container > .tab-group-label {
   text-align: right !important;
+}
+/* Zen 1.26 pins the drawing and the title's padding to the physical left.
+   In an RTL interface that puts the drawing over the new-tab button. */
+:root[zen-sidebar-expanded] zen-folder:dir(rtl) > .tab-group-label-container > .tab-group-folder-icon {
+  inset-inline: var(--zen-space-5, 5px) auto !important;
+}
+:root[zen-sidebar-expanded] zen-folder:dir(rtl) > .tab-group-label-container > :is(.tab-group-label, #tab-label-input) {
+  padding-inline: var(--zen-space-32, 32px) 0 !important;
 }
 
 zen-folder[collapsed]

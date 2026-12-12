@@ -103,7 +103,7 @@ function assertOpenNative(before,after) {
   near(after.viewport.width,28,.01,'open native viewport width');
   near(after.viewport.height,28,.01,'open native viewport height');
   assert.deepEqual(after.margins,['0px','0px','0px','0px'],'open art receives no added margins');
-  assert.deepEqual(after,before,'open native geometry and transforms exactly match frozen release');
+  assert.deepEqual(after,before,'preserve the open artwork inside the expected slot');
 }
 function assertStable(before,after) {
   for(const id of Object.keys(before))for(const key of ['slot','row','title','textLeft','textRight','transform','imageTransform'])
@@ -142,6 +142,15 @@ test(`outlined viewport centred before native translation: ${direction}/${state}
   const page=await fixture({direction,state,companion,rows:row('outlined')});
   try{
     await applyCss(page,inputs.baseline);const before=await measure(page);
+    // The frozen release puts the 28px slot on the left in both directions.
+    // In RTL expect its exact mirror, with the same optical translation and
+    // 32px padding moved from the left of the title to the right.
+    if(direction==='rtl'){
+      const {row,slot,viewport,textLeft,textRight}=before.outlined;
+      const shift=row.width-2*(slot.x-row.x)-slot.width;
+      before.outlined={...before.outlined,slot:{...slot,x:slot.x+shift},
+        viewport:{...viewport,x:viewport.x+shift},textLeft:textLeft-32,textRight:textRight-32};
+    }
     await applyCss(page,inputs.current);const after=await measure(page);
     if(state==='open')assertOpenNative(before.outlined,after.outlined);
     else assertCentered(after.outlined);
@@ -152,8 +161,7 @@ test(`outlined viewport centred before native translation: ${direction}/${state}
   }finally{await page.close();}
 });
 
-// Gap comparison is LTR: the captured native CSS uses physical left:5px and
-// padding-left:32px. Inventing RTL mirroring here would conceal that limitation.
+// Gap comparison is LTR. The captured native CSS has no mirrored reference.
 // Reference favicon is centred on the SAME slot and shares the title text edge.
 // This bounds the CSS change, not all themes, favicon artwork, or native tab UI.
 for(const state of ['closed','open'])test(`painted folder size and optical title gap vs frozen release: ${state}`,{skip},async t=>{
