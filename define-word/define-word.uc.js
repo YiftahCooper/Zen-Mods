@@ -1635,7 +1635,7 @@
         return;
       }
       popup.render({ ...state, outcome, textSize: deps.settings().textSize });
-      if (shared) popup.renderSuggestions?.({ outcome: outcome.suggestions || { status: ["ok", "no-result"].includes(outcome.status) ? "unavailable" : outcome.status }, label: provider.suggestionsLabel || "Matching words" });
+      if (shared && outcome.suggestions) popup.renderSuggestions?.({ outcome: outcome.suggestions, label: provider.suggestionsLabel || "Matching words" });
       if (outcome.status === "ok" && outcome.definition?.matches?.length) popup.renderSuggestions?.({ outcome: { status: "ok", suggestions: outcome.definition.matches }, label: "Matching dictionary entries" });
     }
     async function define(contextMenu) {

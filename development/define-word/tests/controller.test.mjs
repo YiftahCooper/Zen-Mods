@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';
 import {createController} from '../src/controller.mjs';
 const tick=()=>new Promise(r=>setImmediate(r));
-function fixture(){
+function fixture(renderSuggestions){
   const dom=new JSDOM('<div id="contentAreaContextMenu"></div>');const w=dom.window;w.document.createXULElement=t=>w.document.createElement(t);
   const listeners=new Set();w.gBrowser={selectedBrowser:{},tabContainer:new w.EventTarget(),addTabsProgressListener:l=>listeners.add(l),removeTabsProgressListener:l=>listeners.delete(l)};let selection='first',visible=false,destroyed=0,states=[],current=true,callbacks;const pending=[];
-  const deps={selection:{capture:async()=>({rawText:selection}),isCurrent:()=>current,release(){ }},settings:()=>({englishProvider:'wiktionary-en',hebrewProvider:'wiktionary-he'}),providers:new Map([['wiktionary-en',{id:'wiktionary-en',language:'en',label:'Wiktionary'}]]),lookup:{lookup:args=>new Promise(resolve=>pending.push({args,resolve}))},createPopup:(_w,c)=>{callbacks=c;return {show(){visible=true;},render(s){states.push(s);},close(){visible=false;closes++;},destroy(){destroyed++;}};}};let closes=0;
+  const deps={selection:{capture:async()=>({rawText:selection}),isCurrent:()=>current,release(){ }},settings:()=>({englishProvider:'wiktionary-en',hebrewProvider:'wiktionary-he'}),providers:new Map([['wiktionary-en',{id:'wiktionary-en',language:'en',label:'Wiktionary'}]]),lookup:{lookup:args=>new Promise(resolve=>pending.push({args,resolve}))},createPopup:(_w,c)=>{callbacks=c;return {renderSuggestions,show(){visible=true;},render(s){states.push(s);},close(){visible=false;closes++;},destroy(){destroyed++;}};}};let closes=0;
   const c=createController(w,deps);return {w,c,deps,pending,states,listeners,get callbacks(){return callbacks;},invalidate(){current=false;},setSelection:s=>selection=s,get visible(){return visible;},get destroyed(){return destroyed;},get closes(){return closes;},close(){c.destroy();dom.window.close();}};
 }
 
@@ -94,4 +94,18 @@ test('typing never requests suggestions from keyed providers; a search still doe
   k.deps.lookup.suggest=async args=>{free.push(args.providerId);return {status:'ok',suggestions:[]};};k.w.setTimeout=callback=>{pending.push(callback);return pending.length;};
   k.c.define();await tick();free.length=0;k.callbacks.onQueryInput('brows');for(const callback of pending.splice(0))callback();await tick();
   assert.deepEqual(free,['wiktionary-en'],'keyless providers keep typing suggestions');
+});
+
+test('a combined request shows one error and still offers spelling suggestions on a miss',async t=>{
+  const shown=[],h=fixture(s=>shown.push(s.outcome));
+  t.after(()=>h.close());
+  h.deps.providers.get('wiktionary-en').lookupWithSuggestions=()=>{};
+  h.deps.lookup.lookup=async()=>({status:'missing-key'});
+  await h.c.define();
+  assert.equal(h.states.at(-1).outcome.status,'missing-key');
+  assert.deepEqual(shown,[]);
+  const suggestions={status:'ok',suggestions:[{word:'first',language:'en'}]};
+  h.deps.lookup.lookup=async()=>({status:'no-result',suggestions});
+  await h.c.define();
+  assert.deepEqual(shown,[suggestions]);
 });
