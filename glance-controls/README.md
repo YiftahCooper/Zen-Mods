@@ -2,7 +2,7 @@
 
 Choose where the Glance's buttons sit (Glance is Zen's pop-up preview of a link), how big
 they are, their order, and which ones show. The mod also adds a **Copy URL** button.
-**Version 0.6.1.**
+**Version 0.6.2.**
 
 ![A Glance with four round buttons on its left, centred halfway down: Close, Expand, Split and Copy URL](screenshots/left-centred.png)
 
@@ -45,8 +45,9 @@ too short for the whole column, the buttons get just small enough to fit.
 ### Order and hiding
 
 Under **Buttons (Top to Bottom)**, untick a button to hide it, and use ↑ and ↓ to move it
-up or down the column. Hidden buttons leave no gap. Here the buttons are on the right,
-lower down and smaller, with Copy URL first and Split hidden:
+up or down the column. Hidden buttons leave no gap. The order also applies to the
+buttons available in Zen's Library. Here the buttons are on the right, lower down and
+smaller, with Copy URL first and Split hidden.
 
 ![A Glance with three smaller buttons low on its right: Copy URL, Close, Expand](screenshots/right-compact.png)
 
@@ -110,7 +111,7 @@ typed.
   If a button stops moving or hiding after an update, check for a newer version.
 - The icons use your Space's colour, adjusted to stand out against the circles.
   Tested on Zen 1.26b in light and dark themes and with settings at 200% zoom.
-- Tested on Zen 1.25.1b (December 2026): tab sidebar on the left and right, compact
+- Also tested on Zen 1.26b with the tab sidebar on the left and right, compact
   mode, a right-to-left layout (as in Hebrew or Arabic), split view, narrow and short
   windows, and with [Glance Bubbles](../glance-bubbles/).
 
@@ -129,6 +130,6 @@ In Sine, install from this folder URL:
 https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls
 ```
 
-The mod needs Sine's **Enable installing JS from unofficial sources**. See
-[Installation](../README.md#installation) for the rest, including where to find the
-settings in Zen 1.25.
+Turn on Sine's **Enable installing JS from unofficial sources**. To change the buttons,
+open **More settings → Sine Mods** and choose Glance Controls.
+See [Installation](../README.md#installation) for help.

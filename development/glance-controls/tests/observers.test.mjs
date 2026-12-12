@@ -1,5 +1,5 @@
 // Browser-free unit tests for button-order.uc.js and copy-url.uc.js: the two
-// #tabbrowser-tabpanels MutationObservers, loading twice, the settings list, the 0.4.7
+// Glance button MutationObservers, loading twice, the settings list, the 0.4.7
 // Follow the Sidebar carry-over, Glance Bubbles' Minimise button and the large-button fit
 // arithmetic. Both scripts run unchanged inside a jsdom window with small stubs for
 // Services.prefs, ResizeObserver and the Sine unload hook. See ../README.md, "Run unit tests".
@@ -211,6 +211,57 @@ test('a container inside a newly added panel subtree is arranged exactly once', 
   assert.deepEqual(orderOf(clone), SAVED);
   assert.deepEqual(env.wideQueries, []);
   assert.ok(env.measured.has(clone));
+});
+
+test('the Library Glance outside the tab panels keeps its order and measurements across a reload', async () => {
+  const env = setup();
+  const app = env.document.createElement('div');
+  app.id = 'zen-main-app-wrapper';
+  env.document.body.append(app);
+  app.append(env.tabpanels);
+  env.load();
+  await flush();
+  env.reset();
+
+  // An unrelated direct child may carry a large subtree. Leave it untouched.
+  const unrelated = env.document.createElement('div');
+  const other = env.cloneGlance();
+  unrelated.append(other);
+  app.append(unrelated);
+  await flush();
+  assert.equal(other.arrangeCount, 0);
+  assert.equal(env.measured.size, 0);
+  unrelated.remove();
+
+  // Zen attaches the host first, then adds the column without Expand or Split.
+  const host = env.document.createElement('div');
+  host.id = 'zen-glance-detached';
+  host.innerHTML = '<div class="browserContainer"><browser></browser></div>';
+  app.append(host);
+  const group = env.cloneGlance();
+  host.firstElementChild.append(group);
+  group.querySelectorAll('[command="cmd_zenGlanceExpand"], [command="cmd_zenGlanceSplit"]').forEach(b => b.remove());
+  await flush();
+  assert.deepEqual([orderOf(group), env.measured.has(group)], [['copy', 'close'], true]);
+  assert.equal(group.arrangeCount, 1);
+  assert.deepEqual(env.wideQueries, []);
+  env.resize(group, 100);
+  assert.equal(group.style.getPropertyValue('--glance-half-height'), '50px');
+
+  env.load(); // Copy URL is removed and re-added while the Library stays open.
+  await flush();
+  assert.deepEqual(orderOf(group), ['copy', 'close']);
+  assert.ok(env.measured.has(group));
+  host.remove();
+  await flush();
+  assert.equal(env.measured.size, 0, 'both the detached column and its panel were released');
+  env.unload();
+  const late = env.cloneGlance();
+  host.firstElementChild.replaceChildren(late);
+  app.append(host);
+  await flush();
+  assert.equal(late.arrangeCount, 0);
+  assert.equal(env.measured.size, 0);
 });
 
 test('a container inserted before its buttons is ordered once the buttons arrive', async () => {

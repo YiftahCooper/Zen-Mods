@@ -1,4 +1,4 @@
-// Glance Controls 0.6.1: applies the button order, and adds the up/down arrows to its settings.
+// Glance Controls 0.6.2: applies the button order, and adds the up/down arrows to its settings.
 (() => {
   // Sine can load a script twice in one window and keeps only the last unload callback
   // (Sine #790). Remove an older copy first, so exactly one copy runs per window.
@@ -57,6 +57,9 @@
     const containerClass = 'zen-glance-sidebar-container';
     function arrange(container, order) {
       if (!container) return;
+      // Sine can replace Copy URL while a Library Glance is already open.
+      if (!destroyed && container.closest('#zen-glance-detached'))
+        domObserver.observe(container, { childList: true });
       const buttons = order.map(key => container.querySelector(selectors[key])).filter(Boolean);
       buttons.forEach((button, i) => {
         if (container.children[i] !== button) container.insertBefore(button, container.children[i] || null);
@@ -80,6 +83,7 @@
       for (const { target, addedNodes } of records) {
         for (const node of addedNodes) {
           if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          if (target === app && node.id !== 'zen-glance-detached') continue;
           if (target.classList?.contains(containerClass)) {
             pending.add(target);
             break;
@@ -98,6 +102,9 @@
     const preferenceObserver = { observe: () => update() };
     const domObserver = new MutationObserver(onMutations);
     domObserver.observe(document.getElementById('tabbrowser-tabpanels'), { childList: true, subtree: true });
+    // The Library opens its Glance directly under the app wrapper, outside the tab panels.
+    const app = document.getElementById('zen-main-app-wrapper');
+    if (app) domObserver.observe(app, { childList: true });
     Services.prefs.addObserver(preference, preferenceObserver);
     update();
     own(() => {

@@ -1,4 +1,4 @@
-// Glance Controls 0.6.1: Copy URL button; measured centring of the Glance buttons, and keeping
+// Glance Controls 0.6.2: Copy URL button; measured centring of the Glance buttons, and keeping
 // large buttons inside the window.
 (() => {
   // Sine can load a script twice in one window and keeps only the last unload callback
@@ -100,10 +100,11 @@
   // Look only at nodes added in this batch, never the whole document.
   function watchGroups(records) {
     let removed = false;
-    for (const { addedNodes, removedNodes } of records) {
+    for (const { target, addedNodes, removedNodes } of records) {
       if (removedNodes.length) removed = true;
       for (const node of addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (target === app && node.id !== 'zen-glance-detached') continue;
         if (node.classList.contains(containerClass)) track(node);
         else if (node.firstElementChild) {
           for (const group of node.getElementsByClassName(containerClass)) track(group);
@@ -168,6 +169,9 @@
   mutationObserver.observe(document.getElementById('tabbrowser-tabpanels'), {
     childList: true, subtree: true
   });
+  // The Library opens its Glance directly under the app wrapper, outside the tab panels.
+  const app = document.getElementById('zen-main-app-wrapper');
+  if (app) mutationObserver.observe(app, { childList: true });
 
   let destroyed = false;
   function destroy() {

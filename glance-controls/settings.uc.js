@@ -1,4 +1,4 @@
-// Glance Controls 0.6.1: settings page. Turns the Height and Size boxes into sliders and
+// Glance Controls 0.6.2: settings page. Turns the Height and Size boxes into sliders and
 // adds a live drawing of where the buttons will sit, plus the buttons at their actual
 // size. Without this script (or if Sine changes its settings page) Sine's own boxes
 // still work. The layout below follows chrome.css and copy-url.uc.js; keep them in step.
