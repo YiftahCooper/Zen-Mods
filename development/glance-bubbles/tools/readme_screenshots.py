@@ -99,7 +99,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.flush()
         for i in range(10):
             time.sleep(ms / 10000)
-            self.wfile.write(TEXT.encode() if i == 0 else b' ')
+            body = ('<p>Rinse the lentils and dice a carrot and an onion. Warm a spoonful of olive oil in a pot.</p>'
+                    '<p>Soften the vegetables over low heat. Add the lentils and cover with stock.</p>'
+                    if url.path == '/recipe' else TEXT)
+            self.wfile.write(body.encode() if i == 0 else b' ')
             self.wfile.flush()
         self.wfile.write(b'</body>')
 
@@ -165,6 +168,10 @@ def main():
                 z.m.command('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'mouse',
                     'parameters': {'pointerType': 'mouse'}, 'actions': [{'type': 'pointerMove', 'x': int(x), 'y': int(y)}]}]})
 
+            # Zen 1.26 adds a developer toolbar to loopback pages by default. Turn
+            # it off for this test origin so the screenshots match ordinary sites.
+            js("""Services.perms.addFromPrincipal(Services.scriptSecurityManager.createContentPrincipal(
+                Services.io.newURI(arguments[0]), {}), 'zen-developer-mode', Services.perms.DENY_ACTION); return true;""", base)
             # A few tabs in the sidebar, then the home tab with an open Glance.
             g = js('''const first = gBrowser.tabs[0];
                 await T.home(arguments[0] + '/plan'); await T.home(arguments[0] + '/weather'); gBrowser.removeTab(first);

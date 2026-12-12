@@ -257,6 +257,14 @@ Each layout finding was reproduced in a disposable Zen 1.25.1b first, and has a 
   show (the Sine stylesheet bug above). Unit tests 42 of 42 (the new one fails on 4c239af);
   `preview_check.py` all 26 checks pass.
 
+### 0.6.1 (2026-12-12)
+
+Zen 1.26b uses dark button backgrounds on light toolbars and the reverse on dark
+toolbars. Both Glance mods adjust the same icon colour, so either can run alone.
+The preview reads that colour from the browser. Run `tests/preview_check.py` for
+pixel comparisons and contrast, and `tests/narrow_settings.py` for the first
+draw of the preview and the sliders in both settings dialogs at 200% zoom.
+
 ## Installation and migration tests
 
 `tests/run-migration.ps1` exercises Sine's actual archive extraction and mod registry. By default only the network transport is replaced with local archives. It stages just the catalogue and Glance runtime files, not a whole development checkout.

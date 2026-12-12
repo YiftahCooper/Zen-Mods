@@ -1,4 +1,4 @@
-// Glance Controls 0.6.0: applies the button order, and adds the up/down arrows to its settings.
+// Glance Controls 0.6.1: applies the button order, and adds the up/down arrows to its settings.
 (() => {
   // Sine can load a script twice in one window and keeps only the last unload callback
   // (Sine #790). Remove an older copy first, so exactly one copy runs per window.

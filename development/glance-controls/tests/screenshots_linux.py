@@ -28,7 +28,7 @@ FONT = "'Segoe UI', system-ui, sans-serif"
 # or right), so no line is cut off by the crop.
 READING = (f'<!doctype html><meta charset="utf-8"><title>Reading in Glance</title><link rel="icon" href="/icon/book.svg">'
            f'<style>html{{background:#f6f5f1;color:#24312d;font:17px/1.6 {FONT}}}body{{width:330px;margin:56px 44px}}'
-           '.right body{margin-left:auto;margin-top:84px}.inset body{margin-left:150px}'
+           '.right body{margin-left:auto;margin-top:84px}.inset body{margin-left:150px;margin-top:84px}'
            f'h1{{font:600 34px/1.2 {FONT};margin:12px 0 22px}}small{{font-size:12px;letter-spacing:.12em;color:#66736d}}'
            'hr{border:0;border-top:1px solid #d8ddd7;margin:26px 0}</style>'
            '<small>FIELD NOTES</small><h1>Reading in Glance</h1><p>Open a link, take a quick look, and return to the page you were reading.</p>'
@@ -68,7 +68,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             key = self.path.strip('/')
             title, icon, _ = TABS[int(key) % len(TABS) if key.isdigit() else 0]
             body = (f'<!doctype html><meta charset="utf-8"><title>{title}</title><link rel="icon" href="/icon/{icon}.svg">'
-                    f'<body style="font:17px/1.6 {FONT};margin:48px 56px;color:#222"><h1 style="font-size:34px">{title}</h1>'
+                    f'<body style="font:17px/1.6 {FONT};margin:48px 140px;color:#222"><h1 style="font-size:34px">{title}</h1>'
                     '<p>Notes for the week, kept short.</p>').encode()
             kind = 'text/html; charset=utf-8'
         self.send_response(200)
@@ -107,6 +107,10 @@ def main(out):
         time.sleep(2)
         js = lambda body, *a: z.m.chrome(WRAP % body, *a)
         js(f'window.moveTo(0, 0); window.resizeTo({W}, {H}); await sleep(800); return 1;')
+        # Zen 1.26 adds a developer toolbar to loopback pages by default. Turn
+        # it off for this test origin so the screenshots match ordinary sites.
+        js("""Services.perms.addFromPrincipal(Services.scriptSecurityManager.createContentPrincipal(
+            Services.io.newURI(arguments[0]), {}), 'zen-developer-mode', Services.perms.DENY_ACTION); return true;""", BASE)
         js('''const SP = Services.scriptSecurityManager.getSystemPrincipal();
               const first = gBrowser.tabs[0];
               for (let i = 0; i < 4; i++) gBrowser.addTab(arguments[0] + "/" + i, {triggeringPrincipal: SP});

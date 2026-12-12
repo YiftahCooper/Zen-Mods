@@ -1,6 +1,11 @@
 # Glance Bubbles: design notes
 
-Status on 2026-12-10: version 0.1.14 ([`glance-bubbles/`](../../glance-bubbles/)) is on
+Version 0.1.15 (2026-12-12) adjusts the icons in the Glance button column while
+Minimise is present and lets the size slider wrap at high zoom. Keep the icon
+colour in step with Glance Controls. Its `tests/narrow_settings.py` checks both
+settings panels.
+
+On 2026-12-10, version 0.1.14 ([`glance-bubbles/`](../../glance-bubbles/)) was on
 `main`, including 0.1.13's loading arc that shows on any page (see "Round 3"). Trying 0.1.0-0.1.2 turned up three problems, all
 fixed (see "Owner feedback"); 0.1.4 was released after a final review. 0.1.5 adds
 the next three requests (see "Owner requests on 0.1.4"), 0.1.6 and 0.1.7 the three after that

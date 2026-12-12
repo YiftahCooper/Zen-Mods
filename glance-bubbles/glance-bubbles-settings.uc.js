@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.14: settings page
+// Glance Bubbles 0.1.15: settings page
 // Turns the "Bubble Size" number box in Sine's settings for this mod into a slider with
 // a live preview. Without this script (or if Sine changes its settings page) the number
 // box still works on its own.
@@ -47,6 +47,13 @@
     .glance-bubbles-size { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
     .glance-bubbles-size input[type="range"] { width: 180px; margin: 0; accent-color: var(--zen-primary-color, AccentColor); }
     .glance-bubbles-size output { min-width: 4.5em; text-align: end; font-variant-numeric: tabular-nums; }
+    /* At high zoom the whole settings page can be narrower than one slider and its value. */
+    @media (max-width: 500px) {
+      [mod-id="glance-bubbles"] .sineItemPreferenceDialogTopBar { flex-wrap: wrap; gap: 6px; }
+      #glance-bubbles-bubble-size { flex-direction: column; align-items: stretch; gap: 4px; }
+      .glance-bubbles-size { flex-wrap: wrap; gap: 4px; }
+      .glance-bubbles-size input[type="range"] { min-width: 0; max-width: 100%; flex: 1 1 120px; }
+    }
     /* Sine gives every row of the dialog width: 100% plus side padding; border-box and no
        padding keep the preview inside the dialog, in line with the rows above. */
     .sineItemPreferenceDialogContent > .glance-bubbles-preview, .glance-bubbles-preview {

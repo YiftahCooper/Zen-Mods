@@ -2,7 +2,7 @@
 
 Choose where the Glance's buttons sit (Glance is Zen's pop-up preview of a link), how big
 they are, their order, and which ones show. The mod also adds a **Copy URL** button.
-**Version 0.6.0.**
+**Version 0.6.1.**
 
 ![A Glance with four round buttons on its left, centred halfway down: Close, Expand, Split and Copy URL](screenshots/left-centred.png)
 
@@ -108,6 +108,8 @@ typed.
   and wins over Side until you untick it.
 - Zen has no official interface for mods, so a Zen update can change the Glance buttons.
   If a button stops moving or hiding after an update, check for a newer version.
+- The icons use your Space's colour, adjusted to stand out against the circles.
+  Tested on Zen 1.26b in light and dark themes and with settings at 200% zoom.
 - Tested on Zen 1.25.1b (December 2026): tab sidebar on the left and right, compact
   mode, a right-to-left layout (as in Hebrew or Arabic), split view, narrow and short
   windows, and with [Glance Bubbles](../glance-bubbles/).

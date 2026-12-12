@@ -1,4 +1,18 @@
 @-moz-document url-prefix("chrome://browser/content/browser.xhtml") {
+  /* Zen uses dark circles on light toolbars and pale circles on dark ones.
+     Keep the Space's hue, but separate the icon from the circle even on hover.
+     Leave Zen's red confirmation button and system high contrast colours alone. */
+  @media (forced-colors: none) {
+    :root {
+      --zen-mods-glance-icon: light-dark(
+        oklch(from var(--zen-primary-color, AccentColor) max(l, 0.82) min(c, 0.11) h / 1),
+        oklch(from var(--zen-primary-color, AccentColor) min(l, 0.40) min(c, 0.12) h / 1));
+    }
+    .zen-glance-sidebar-container:has(> .glance-bubbles-minimise) > toolbarbutton:not([waitconfirmation]) > .toolbarbutton-icon {
+      fill: var(--zen-mods-glance-icon) !important;
+    }
+  }
+
   /* The Minimise button in Glance's button column. */
   .glance-bubbles-minimise {
     list-style-image: url('chrome://browser/skin/zen-icons/arrows-collapse.svg');

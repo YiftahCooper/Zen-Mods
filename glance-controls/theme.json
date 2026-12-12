@@ -5,9 +5,9 @@
   "ai": "yes",
   "description": "Customise Glance’s buttons: side (or follow the sidebar), position, size, order and visibility, plus a Copy URL button. Can also place Glance Bubbles’ Minimise button.",
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "createdAt": "2026-09-21",
-  "updatedAt": "2026-12-08T11:35:15Z",
+  "updatedAt": "2026-12-12T17:36:37Z",
   "style": {
     "chrome": "chrome.css",
     "content": "content.css"

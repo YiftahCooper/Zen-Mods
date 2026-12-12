@@ -3,7 +3,7 @@
 Put a Glance (Zen's pop-up preview of a link) aside without closing it. Click **Minimise**
 and the Glance shrinks into a small round bubble at the edge of your tab, where the page
 keeps loading. Click the bubble and the page is back as a Glance, just as you left it.
-**Version 0.1.14.**
+**Version 0.1.15.**
 
 ![A tab with two bubbles at the left edge of the page, next to the tab sidebar: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
 
@@ -116,6 +116,8 @@ Every change applies at once.
   off (no button, no bubbles) rather than break Glance. Check for a newer version.
 - Turning the mod off turns every bubble into a normal tab next to its tab, about 3
   seconds later. No page is lost.
+- The icons use your Space's colour, adjusted to stand out against the circles.
+  Tested on Zen 1.26b in light and dark themes and with settings at 200% zoom.
 - Tested on Zen 1.25.1b (December 2026): sidebar on either side, compact mode, Spaces,
   split view, light and dark themes, restarts, and with
   [Glance Controls](../glance-controls/).

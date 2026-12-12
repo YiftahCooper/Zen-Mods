@@ -1,4 +1,4 @@
-// Glance Controls 0.6.0: settings page. Turns the Height and Size boxes into sliders and
+// Glance Controls 0.6.1: settings page. Turns the Height and Size boxes into sliders and
 // adds a live drawing of where the buttons will sit, plus the buttons at their actual
 // size. Without this script (or if Sine changes its settings page) Sine's own boxes
 // still work. The layout below follows chrome.css and copy-url.uc.js; keep them in step.
@@ -24,7 +24,7 @@
   // takes the toolbar's colour scheme (zen-glance.css), which a Space's theme can set
   // apart from the settings page's; it decides Zen's light-dark() button colour.
   const VARS = ['--zen-glance-button-background-base', '--zen-glance-button-shadow', '--zen-primary-color', '--size-item-large',
-    '--toolbar-color-scheme'];
+    '--toolbar-color-scheme', '--zen-mods-glance-icon'];
   // Changes in the browser window that move or recolour the buttons: a Space's theme (Zen
   // sets the toolbar colours on the root's style), the sidebar's side and compact mode.
   const ROOT_ATTRIBUTES = ['style', 'zen-should-be-dark-mode', 'zen-default-theme', 'lwtheme', 'zen-right-side', 'zen-compact-mode'];
@@ -82,6 +82,16 @@
     .glance-controls-slider { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
     .glance-controls-slider input[type="range"] { width: 180px; margin: 0; accent-color: var(--zen-primary-color, AccentColor); }
     .glance-controls-slider output { min-width: 8.5em; text-align: end; font-variant-numeric: tabular-nums; }
+    /* At high zoom the whole settings page can be narrower than one slider and its value. */
+    @media (max-width: 500px) {
+      [mod-id="glance-button-position"] .sineItemPreferenceDialogTopBar { flex-wrap: wrap; gap: 6px; }
+      #glance-position-side, #glance-position-percent, #glance-position-scale { flex-direction: column; align-items: stretch; gap: 4px; }
+      .glance-controls-slider { flex-wrap: wrap; gap: 4px; }
+      .glance-controls-slider input[type="range"] { min-width: 0; max-width: 100%; flex: 1 1 120px; }
+      #glance-position-side menulist { box-sizing: border-box; min-width: 0; max-width: 100%; margin-inline: 0; padding-inline: 4px; }
+      #glance-button-order-list [data-button] { flex-wrap: wrap; }
+      #glance-button-order-list [data-button] > div { flex-basis: 120px !important; overflow-wrap: anywhere; }
+    }
     /* Sine gives every row width: 100% plus side padding; border-box keeps this in line. */
     .sineItemPreferenceDialogContent > #${PREVIEW_ID}, #${PREVIEW_ID} {
       box-sizing: border-box; width: 100%; padding: 0; margin: 6px 0 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -101,7 +111,7 @@
       box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center;
       background: color-mix(in srgb, var(--zen-glance-button-background-base) 96%, var(--zen-primary-color));
       box-shadow: var(--zen-glance-button-shadow); }
-    #${PREVIEW_ID} img { -moz-context-properties: fill; fill: color-mix(in srgb, var(--zen-primary-color) 70%, transparent); }
+    #${PREVIEW_ID} img { -moz-context-properties: fill; fill: var(--zen-mods-glance-icon, currentColor); }
     #${PREVIEW_ID} .gcp-button > img { width: 50%; height: 50%; }
     #${PREVIEW_ID} .gcp-caption { font-size: 0.85em; opacity: 0.8; text-align: center; }
     #${PREVIEW_ID} .gcp-actual { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
@@ -311,9 +321,12 @@
     const vars = VARS.map(name => style.getPropertyValue(name).trim());
     const L = layout(win);
     const zoom = win.devicePixelRatio && window.devicePixelRatio ? win.devicePixelRatio / window.devicePixelRatio : 1;
+    // Measure on the first draw too. A hidden preview reports zero width,
+    // which otherwise gives a narrow dialog the full-size drawing until resize.
+    if (preview.hidden) { preview.hidden = false; force = true; }
     const width = preview.clientWidth || 440;
     const key = JSON.stringify([vars, L, zoom, width]);
-    if (!force && last && key === last.key && !preview.hidden) return;
+    if (!force && last && key === last.key) return;
     const listChanged = !last || last.list !== L.shown.join();
     last = { key, list: L.shown.join() };
 
@@ -357,7 +370,6 @@
       Object.assign(node.style, { zoom: String(+zoom.toFixed(4)), width: `${item * L.scale}px`, height: `${item * L.scale}px`, padding: `${8 * L.scale}px` });
       Object.assign(node.firstChild.style, { width: `${16 * L.scale}px`, height: `${16 * L.scale}px` });
     }
-    preview.hidden = false;
     session.frame(() => snap(actual));
   }
 

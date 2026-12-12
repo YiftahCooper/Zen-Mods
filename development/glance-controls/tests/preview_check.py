@@ -30,7 +30,8 @@ blends with whatever is behind the button (the dimmed page behind a Glance, the 
 behind the preview), so it differs by up to 65 although the buttons are the same. One more
 pixel case applies a Space's dark toolbar (`--toolbar-color-scheme: dark` on the browser
 window's root style, as Zen does) in light Zen, changing nothing else: the real buttons
-turn light grey and the preview must follow.
+turn light grey and the preview must follow. Matching alone missed unreadable blue icons,
+so also require 4.5:1 contrast inside each sampled circle.
 
 On 2026-12-08 (Zen 1.25.1b) the worst position error was 1.13 px (in a 1280 x 420 window,
 where one drawn pixel is 2.9 window pixels) and the buttons were identical (worst pixel 0),
@@ -44,6 +45,7 @@ Run (WSL; numpy needed, so no -I):
 --keep saves the crops and 8x side-by-sides (real | preview | difference) in
 .backup-scratch/gc-preview-check/. ZENSHOT_DISPLAY picks the screen (default 127.0.0.1:93).
 """
+import numpy as np
 import importlib.util, math, os, socketserver, sys, threading, time
 from pathlib import Path
 
@@ -227,6 +229,16 @@ LAST_CONFIGS = [
 ]
 
 
+def icon_contrast(image, diameter):
+    # Include the glyph and its background, never the shadow or the page outside.
+    y, x = image.shape[0] // 2, image.shape[1] // 2
+    r = round(diameter * 0.30)
+    rgb = image[y-r:y+r, x-r:x+r, :3].astype(float) / 255
+    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    luminance = linear @ np.array([0.2126, 0.7152, 0.0722])
+    return (luminance.max() + 0.05) / (luminance.min() + 0.05)
+
+
 def main():
     keep = '--keep' in sys.argv
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Pages)
@@ -254,11 +266,12 @@ def main():
                 s.grab(OUT / f'real-{name}.png', crop=crop(r['real']))
                 js(SHOW_PREFS)
                 s.grab(OUT / f'preview-{name}.png', crop=crop(r['prev']))
-                worst, mean = compare(load_png(OUT / f'real-{name}.png'), load_png(OUT / f'preview-{name}.png'),
-                                      r['real'][2] - 8, OUT / f'compare-{name}.png' if keep else None)
-                ok = worst <= LIMIT_PIXEL and abs(r['real'][2] - r['prev'][2]) < 0.1
+                real, preview = (load_png(OUT / f'{which}-{name}.png') for which in ('real', 'preview'))
+                contrast = min(icon_contrast(image, r['real'][2]) for image in (real, preview))
+                worst, mean = compare(real, preview, r['real'][2] - 8, OUT / f'compare-{name}.png' if keep else None)
+                ok = contrast >= 4.5 and worst <= LIMIT_PIXEL and abs(r['real'][2] - r['prev'][2]) < 0.1
                 print(f'{"ok  " if ok else "FAIL"} {label}: real {r["real"][2]:.2f} px, '
-                      f'preview {r["prev"][2]:.2f} px, worst pixel {worst}/765, mean {mean}', flush=True)
+                      f'preview {r["prev"][2]:.2f} px, worst pixel {worst}/765, mean {mean}, contrast {contrast:.2f}:1', flush=True)
                 return ok
 
             def config(c):

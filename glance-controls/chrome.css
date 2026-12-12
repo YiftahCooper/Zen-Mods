@@ -1,4 +1,4 @@
-/* Glance Controls 0.6.0 */
+/* Glance Controls 0.6.1 */
 
 /* Invalid or empty input falls back to the top; decimals are supported. */
 @property --glance-position-percent {
@@ -27,6 +27,20 @@
 }
 
 @-moz-document url-prefix("chrome://browser/content/browser.xhtml") {
+  /* Zen uses dark circles on light toolbars and pale circles on dark ones.
+     Keep the Space's hue, but separate the icon from the circle even on hover.
+     Leave Zen's red confirmation button and system high contrast colours alone. */
+  @media (forced-colors: none) {
+    :root {
+      --zen-mods-glance-icon: light-dark(
+        oklch(from var(--zen-primary-color, AccentColor) max(l, 0.82) min(c, 0.11) h / 1),
+        oklch(from var(--zen-primary-color, AccentColor) min(l, 0.40) min(c, 0.12) h / 1));
+    }
+    .zen-glance-sidebar-container > toolbarbutton:not([waitconfirmation]) > .toolbarbutton-icon {
+      fill: var(--zen-mods-glance-icon) !important;
+    }
+  }
+
   .zen-glance-sidebar-container {
     --glance-position-fraction: calc(clamp(0, var(--glance-position-percent), 100) / 100);
     --glance-wanted-scale: clamp(0.25, var(--glance-position-scale), 3);
