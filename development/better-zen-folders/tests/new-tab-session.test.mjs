@@ -174,13 +174,16 @@ test("native focused confirmation wins over deferred attribute-removal cleanup",
   f.assertReleased();
 });
 
-test("native confirmation can still reuse the original empty tab without TabOpen",async t => {
+test("native confirmation reveals the original empty tab after moving it without TabOpen",async t => {
   const f=fixture(t,{empty:true}), pending=f.tx.activate(f.folder);
+  const reveals = [];
+  f.initial.scrollIntoView = options => reveals.push({options, placed:f.folder.allItems.includes(f.initial)});
   f.initial.linkedBrowser.currentURI.spec="https://chosen.test/";
   f.host.gURLBar._zenHandleUrlbarClose(true,true);
   await f.flush();
   assert.equal(await pending,true);
   assert.deepEqual(f.folder.allItems,[f.initial]);
+  assert.deepEqual(reveals,[{options:{block:"nearest",inline:"nearest",behavior:"instant"}, placed:true}]);
   f.assertReleased();
 });
 

@@ -169,3 +169,18 @@ test('a genuine native insertion failure still propagates unchanged',async t=>{
  assert.throws(()=>f.choose(),error=>error===sentinel);
  f.tx.destroy();await f.flush();assert.equal(await pending,false);assert.deepEqual(f.errors,[]);
 });
+
+test('folder + moves a reused member to the bottom even when addTabs keeps its old position',async t=>{
+ const f=fixture(t);
+ f.a.isEmpty=true;
+ f.a.linkedBrowser.currentURI.spec='about:newtab';
+ f.host.gBrowser.selectedTab=f.a;
+ f.folder.addTabs=()=>{};
+ const pending=f.tx.activate(f.folder);
+ f.a.isEmpty=false;
+ f.a.linkedBrowser.currentURI.spec='https://chosen.test/';
+ f.host.gURLBar._zenHandleUrlbarClose(true,true);
+ await f.flush();
+ assert.equal(await pending,true);
+ assert.deepEqual(f.folder.allItems,[f.b,f.a]);
+});

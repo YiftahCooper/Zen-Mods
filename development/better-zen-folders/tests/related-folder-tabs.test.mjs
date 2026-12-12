@@ -191,3 +191,17 @@ test('a link inside Glance inherits its folder without replacing its real browse
   assert.equal(linked.group,a.group);
   assert.equal(linked.linkedBrowser.crossGroupOpener,preview.linkedBrowser.browsingContext);
 });
+
+test('a link from the last folder row reserves space before Zen reveals the new tab',t=>{
+  const f=fixture(t), animations=[];
+  f.host.gZenVerticalTabsManager={
+    _canAnimateItemOpen:()=>true,
+    _startItemOpenAnimation:(tab,margin)=>animations.push([tab,margin]),
+  };
+  f.browser.selectedTab=f.tab(f.folders[0]);
+  const linked=f.browser.addTab('linked',{relatedToCurrent:true});
+  assert.equal(linked.nativeCreationOptions.skipAnimation,true);
+  assert.deepEqual(animations,[[linked,['0px','0px']]]);
+  f.browser.addTab('instant',{relatedToCurrent:true,skipAnimation:true});
+  assert.equal(animations.length,1);
+});

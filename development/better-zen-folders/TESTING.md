@@ -33,7 +33,9 @@ heavy python3 -B tests/native_drag_settings_linux.py
 
 The first two accept `--package PATH` for a comparison build and a repeated
 `--with-mod PATH` for other mod folders. The first checks both + buttons,
-the folder menu, Ctrl+T, Escape, close and undo. The second measures the
+the folder menu, Ctrl+T, Escape, close and undo. It also checks that reusing
+an empty tab reveals its new position in a long folder and keeps the
+browser's tab order in sync with the visible rows. The second measures the
 visible edge of a closing tab and the gap between its neighbours each frame.
 Also inspect an actual close in a long folder, in the middle and at the end.
 The last two cover folder controls, Sticky tabs, menu moves, drops and settings.

@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.41
+// Better Zen Folders 0.3.42
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -260,12 +260,12 @@ export class RelatedFolderTabsManager {
       // grows, so the entire new tab can end up below the viewport. Keep the
       // native fade and scale but reserve the row's full height from the start.
       const strip = this.host.gZenVerticalTabsManager;
-      const animate = explicit && !options.skipAnimation
+      const animate = !options.skipAnimation
         && typeof strip?._canAnimateItemOpen === 'function'
         && typeof strip?._startItemOpenAnimation === 'function';
       const tab = native([url,{...options,pinned:true,tabGroup:folder,...(animate && {skipAnimation:true})}]);
-      if (explicit && tab?.group === folder) {
-        scope.created = tab;
+      if (tab?.group === folder) {
+        if (explicit) scope.created = tab;
         if (animate) {
           try {
             if (strip._canAnimateItemOpen(tab)) strip._startItemOpenAnimation(tab,['0px','0px']);
@@ -3612,7 +3612,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.41", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.42", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -9370,16 +9370,24 @@ export class NewTabInFolderTransaction {
       if (this.handoff.preparationError) throw this.handoff.preparationError;
       if (!this.canActivate(folder)) throw new Error("folder context changed before tab grouping");
 
-      if (!this.handoff.isPreplaced?.(tab)) {
+      const preplaced = this.handoff.isPreplaced?.(tab);
+      if (!preplaced) {
+        const alreadyInFolder = tab.group === folder;
         const place = () => { this.adapters.pinTab(tab); folder.addTabs([tab]); };
         if (this.adapters.placeCreatedTab) this.adapters.placeCreatedTab(tab, this.handoff.origin ?? "move", place);
         else place();
         if (newTabPosition === "top") {
           const directItems = (this.adapters.getDirectItems?.(folder, tab) ?? []).filter(item => item !== tab);
           this.adapters.insertDirectItem(folder, tab, visibleDirectItems(directItems, this.adapters)[0] ?? null);
+        } else if (alreadyInFolder) {
+          // Zen's addTabs leaves an existing member in its old slot.
+          this.adapters.insertDirectItem?.(folder, tab, null);
         }
       }
       this.adapters.selectTab(tab);
+      // A reused empty tab is already selected. Zen emits no TabSelect to
+      // reveal its new position after the move into a long folder.
+      if (!preplaced) this.adapters.revealTab?.(tab);
       return true;
     } catch (error) {
       if (!tab) return false;
@@ -11066,7 +11074,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.41 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.42 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -13375,8 +13383,19 @@ export function createBrowserNewTabTransactionAdapters(
       return hooks?.active ? hooks.placeCreatedTab(tab, origin, operation) : operation();
     },
     pinTab: tab => host.gBrowser.pinTab(tab),
-    insertDirectItem: (folder, item, target) => folder.groupContainer.insertBefore(item, target),
+    insertDirectItem: (folder, item, target) => {
+      const parent = folder.groupContainer;
+      if (item.parentNode === parent && (item === target || item.nextSibling === target)) return;
+      const move = () => parent.insertBefore(item, target);
+      // Reusing a blank tab doesn't fire TabOpen. Update Zen's cached order
+      // and session indexes as well as the visible order.
+      if (typeof host.gBrowser.zenHandleTabMove === "function") host.gBrowser.zenHandleTabMove(item, move);
+      else move();
+    },
     selectTab: tab => { host.gBrowser.selectedTab = tab; },
+    revealTab: tab => {
+      try { tab.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "instant" }); } catch {}
+    },
     isBlankNewTab: tab => {
       const spec = tab.linkedBrowser?.currentURI?.spec ?? tab.url ?? null;
       return spec === "about:newtab" || spec === "about:blank" || spec === "about:home";

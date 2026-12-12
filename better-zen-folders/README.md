@@ -355,10 +355,10 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.41 was tested on Zen 1.26b in fresh Linux profiles, both on its own
-  and with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
-  Button and SuperPins. This version keeps new folder tabs in view in long folders
-  and stops closing tabs from fading over their neighbours.
+- Version 0.3.42 was tested on Zen 1.26b in fresh Linux profiles
+  with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
+  Button and SuperPins. New folder tabs stay in view in long folders, even
+  when Zen reuses an empty tab. Closing tabs no longer fade over their neighbours.
 - Zen has no official mod interface, so a Zen update can break parts of this mod until
   it's updated.
 - The mod changes how folder tabs are restored and closed. As with any mod that changes

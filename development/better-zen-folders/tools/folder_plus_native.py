@@ -98,15 +98,16 @@ def run(screen, zen, base):
         check(kind + ' Escape preserves the selected tab',
               js("return !gURLBar.hasAttribute('zen-newtab') && !T.opens.length && T.before === gBrowser.selectedTab"))
 
-    def enter(kind, slug, position=None, collapsed=False):
+    def enter(kind, slug, position=None, collapsed=False, reused=False):
         activate(kind)
         url = base + '/' + slug
         x.xdo('type', '--delay', '12', url, pause=.25)
         x.xdo('key', 'Return')
         result = js(RESULT, url)
         folder = position is not None
+        opens = [] if reused else [{'inFolder': folder, 'pinned': folder}]
         check(kind + ' ' + slug, result['loaded'] and result['inFolder'] == folder
-              and result['opens'] == [{'inFolder': folder, 'pinned': folder}]
+              and result['opens'] == opens and js('return T.before === gBrowser.selectedTab') == reused
               and result['position'] == position and result['collapsed'] == collapsed
               and result['shown'], result)
 
@@ -119,6 +120,22 @@ def run(screen, zen, base):
     check('reopened in folder', js("""return await until(() => gBrowser.selectedTab.group === T.folder &&
         gBrowser.selectedBrowser.currentURI.spec === T.base + '/recipes')"""))
     cancel('folder')
+    js("gBrowser.selectedTab = gBrowser.addTrustedTab('about:newtab', {inBackground:true}); await sleep(600)")
+    enter('folder', 'notes', 'bottom', reused=True)
+    # A blank already in the folder is reused too. Check both the strip and
+    # the tab order Zen uses for keyboard navigation after moving it.
+    js("""Services.prefs.setBoolPref('zen.tabs.open-pinned-in-new-tab', false);
+       const blank = gBrowser.addTrustedTab('about:newtab', {inBackground:true});
+       gBrowser.pinTab(blank); T.folder.addTabs([blank]);
+       const second = T.folder.tabs.filter(t => !t.hasAttribute('zen-empty-tab'))[1];
+       gBrowser.zenHandleTabMove(blank, () => T.folder.groupContainer.insertBefore(blank, second));
+       gBrowser.selectedTab = blank; await sleep(600); return gBrowser.tabs.indexOf(blank);""")
+    enter('folder', 'journal', 'bottom', reused=True)
+    order = js("""const tab = gBrowser.selectedTab, tabs = gBrowser.tabs;
+       return [tab.index, tabs.indexOf(tab), tabs.filter(t => t.group === T.folder).at(-1) === tab];""")
+    check('moved blank has matching browser order', order[0] == order[1] and order[2], order)
+    js("Services.prefs.clearUserPref('zen.tabs.open-pinned-in-new-tab')")
+    enter('regular', 'mail')
     js("Services.prefs.setStringPref('better-zen-folders.new-tab-position','top')")
     enter('menu', 'reading', 'top')
     js('T.folder.collapsed = true; await sleep(600)')

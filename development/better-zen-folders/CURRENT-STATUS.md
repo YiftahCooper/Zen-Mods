@@ -1,8 +1,23 @@
 # Current status and remaining investigation
 
-Current release: **0.3.41** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.42** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.42: reusing an empty tab in a long folder (12 Dec 2026)
+
+- Zen can load a folder + result into the selected empty tab. Moving that tab
+  into a long folder produces no new selection event, so its row could stay
+  below the visible sidebar. Reveal the moved tab after placement. If it was
+  already in that folder, move it to the requested end through Zen's tab move
+  handler so its saved position agrees with the row on screen.
+- Opening a link in a foreground tab from the last tab in a long folder could
+  put the result just below the visible area. Reserve the row during the native
+  opening animation as for the folder +. Checked with Ctrl+Shift+click.
+- In disposable Zen 1.26b with the same ten mods as below, tested both placement
+  options with an empty tab in the destination folder, in another folder and
+  outside folders. All six results and the following ordinary + tabs were visible.
+  This does not establish the cause of the reported regular + lockup.
 
 ## 0.3.41: scrolling folders and folder controls (12 Dec 2026)
 
