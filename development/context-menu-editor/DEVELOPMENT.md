@@ -105,10 +105,12 @@ runtime folders, the archived Better Pins candidate under `development/`, and
 the sibling Search-Engine-Select, Zen-Site-Appearance-Toggle and
 zen-even-better-new-tab-button checkouts. Both editor load orders passed
 on Zen 1.26b on Linux. The process-restart, two-stage legacy-import and
-launcher checks still require Windows. The
-pointer-behavior stage fails on Linux both for 0.2.8 and later builds, because
-synthesized mouse input on a bare Xvfb screen does not start a Gecko drag
-session; drag-to-move is only proven on Windows.
+launcher checks still require Windows. The pointer-behavior stage's
+synthetic input did not start a Gecko drag on Linux. On Zen 1.26b, separate
+XTest pointer checks on a private Xvfb display did start trusted drags. They
+verified drops before and after a row and inside a submenu, scrolling at
+the tree edge, stopping in the middle, and cancelling with Escape. This
+passed with the editor alone and alongside the other mods, including RTL.
 
 `tools/readme-screenshots.py` remakes the README screenshots on Linux/WSL at
 double resolution (see its docstring), including `menu-options.png` (0.2.13). `tools/native-colour-tidy.py` (0.2.12)
@@ -223,7 +225,10 @@ original nodes and removes the editor's owned containers and styles.
   `widget.`, `network.`, `privacy.`, `toolkit.`, `devtools.` and the others in
   `src/owner-settings.mjs`) are never a mod's. No preference families are
   inferred. Field hints come only from explicit words (icon, name/label, order,
-  hidden/visible).
+  hidden/visible). Since 0.2.18, size settings for names and labels do not
+  change row names. Visibility hints require a menu or row term, except for
+  enabled switches. Otherwise opening an ordinary tab's menu after changing
+  Folder Lines can save Sticky Tab as hidden on all tabs.
 - **Provenance (B2).** A created row names a mod only when that mod's file is the
   innermost frame outside this editor and Sine's helpers. One creation hook per
   document survives Sine reloads and is reused, never stacked.

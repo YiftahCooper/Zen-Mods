@@ -2,7 +2,7 @@
 
 Change Zen's right-click menus (context menus) with the mouse, without writing
 any CSS. Reorder rows, hide the ones you never use, rename them, group them into
-your own submenus and give every row an icon. **Version 0.2.17.**
+your own submenus and give every row an icon. **Version 0.2.18.**
 
 ![The editor in Sine's settings showing the Tab Menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
 
@@ -241,6 +241,9 @@ Click **⋯** at the top of the editor.
 - **A menu is missing from the editor's list:** right-click that menu once in
   Zen, then come back. The same applies to rows another mod adds only when its
   menu opens.
+- **Sticky Tab disappeared after changing a folder setting.** In older versions
+  the editor could hide this command by mistake. Right-click a tab inside a
+  folder, then tick **Sticky Tab** in the editor's **Tab Menu**.
 - **Rows show rough names such as "reload Tab" instead of "Reload Tab":** Zen
   names some rows only when their menu first opens. Right-click that menu once
   and reopen the editor.
@@ -290,6 +293,10 @@ Developer notes and test records are in
 <details>
 <summary>Version history</summary>
 
+- **0.2.18** keeps your place after removing or moving a row. Pressing Enter
+  without changing a name lets labels such as Mute and Unmute keep updating.
+  The icon picker follows right-to-left layouts. Changing how folders look
+  no longer hides commands or clears custom names.
 - **0.2.17** keeps your latest icon choice if an earlier paste takes a while.
   Closing an edit also clears the instructions for that edit.
 - **0.2.16** keeps the icon style previews and icon picker labels visible

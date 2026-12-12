@@ -289,11 +289,6 @@ export function createSettingsUI(window, {store, registry, icons}) {
     if(parent!==null){expanded.add(parent);for(const ancestor of ancestorKeys(parent))expanded.add(ancestor);}
     return commit(state => moveItem(state, currentRoot, key, parent, index, descriptors()), `${labelFor(key)} moved.`, key);
   }
-  function keyboardMove(key, offset) {
-    const parent = parentOf(key), peers = childrenOf(parent), index = peers.indexOf(key);
-    if (index + offset < 0 || index + offset >= peers.length) return;
-    move(key, parent, index + offset);
-  }
   function ancestorKeys(key) {
     const result = [], seen = new Set();
     for (let parent = parentOf(key); parent !== null && !seen.has(parent); parent = parentOf(parent)) {
@@ -434,19 +429,30 @@ export function createSettingsUI(window, {store, registry, icons}) {
       input.value=input.dataset.savedName;if(input.isConnected){input.replaceWith(label);if(focus)label.focus();}flushDeferredInventory();
     }
     input.addEventListener('keydown',event=>{
-      if(event.key==='Enter'){event.preventDefault();const value=input.value.trim()||(records()[key]?.kind==='submenu'?'New submenu':null);itemChange(key,{name:value},'Name saved.');}
+      if(event.key==='Enter'){
+        event.preventDefault();
+        const name=input.value.trim();
+        // Saving an unchanged native label would freeze commands like Mute/Unmute.
+        if(name===value.trim()){finish(true);return;}
+        itemChange(key,{name:name||(records()[key]?.kind==='submenu'?'New submenu':null)},'Name saved.');
+      }
       if(event.key==='Escape'){event.preventDefault();finish(true);}
     });input.addEventListener('blur',()=>finish());label.replaceWith(input);input.focus();input.select();announce(renameHint);
   }
   function openActions(key,trigger=rowFor(key)?.querySelector('[data-action="more"]')) {
     const record=records()[key],label=labelFor(key),descriptor=descriptors().find(item=>item.key===key);
     if(!record||!trigger)return;selected=key;
-    const panel=openPopover('actions',trigger,label,{key}),peers=childrenOf(parentOf(key));
+    const panel=openPopover('actions',trigger,label,{key});
+    const parent=parentOf(key),peers=childrenOf(parent),index=peers.indexOf(key);
+    // Removed rows stay in the saved order for Restore. Move to the next
+    // displayed sibling, using its position in that full order.
+    const previous=peers.findLastIndex((peer,i)=>i<index&&!records()[peer].removed);
+    const next=peers.findIndex((peer,i)=>i>index&&!records()[peer].removed);
     const action=(text,id,callback,disabled=false)=>{const control=button(text,callback,{'data-action':id});control.disabled=disabled;panel.append(control);};
     action('Rename','rename',()=>beginRename(key));
     if(record.kind!=='separator')action('Change Icon…','change-icon',()=>openIconEditor(key));
-    action('Move Up','up',()=>keyboardMove(key,-1),descriptor?.locked||peers.indexOf(key)===0);
-    action('Move Down','down',()=>keyboardMove(key,1),descriptor?.locked||peers.indexOf(key)===peers.length-1);
+    action('Move Up','up',()=>move(key,parent,previous),descriptor?.locked||previous<0);
+    action('Move Down','down',()=>move(key,parent,next),descriptor?.locked||next<0);
     action('Move To…','move',()=>openMove(key,trigger),descriptor?.locked);
     action('Reset Name','reset-name',()=>itemChange(key,{name:record.kind==='submenu'?'New submenu':null},'Name reset.'));
     action('Row Details…','details',()=>{
@@ -457,7 +463,18 @@ export function createSettingsUI(window, {store, registry, icons}) {
       if(descriptor?.restriction||descriptor?.locked)details.append(node('p',descriptor.restriction||'This item stays in its original group.',{class:'cme-help'}));
       focusPopover();
     });
-    action('Remove','remove',()=>{const fallback=[...element.querySelectorAll('[data-cme-key]')].find(other=>other.dataset.cmeKey!==key&&!other.hidden)?.dataset.cmeKey;commit(state=>removeItem(state,currentRoot,key),`${label} removed.`,fallback);});
+    action('Remove','remove',()=>{
+      // Keep the same place even when removing a submenu changes several rows.
+      const visibleRows=()=>tree.querySelectorAll('[data-cme-key]:not([hidden])');
+      const position=[...visibleRows()].indexOf(rowFor(key));
+      if(!commit(state=>removeItem(state,currentRoot,key),`${label} removed.`))return;
+      const rows=visibleRows();
+      if(rows.length)restoreFocus(null,rows[Math.min(position,rows.length-1)]?.dataset.cmeKey);
+      else {
+        selected=null; // Add at the top level when no row remains.
+        restoreFocus({id:'toolbar:options'}); // Restore Removed Rows is here.
+      }
+    });
     if(descriptor?.restriction||descriptor?.locked)panel.append(node('p',descriptor.restriction||'This item stays in its original group.',{class:'cme-help'}));
     focusPopover();
   }
@@ -564,7 +581,15 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const selectTab=id=>{for(const [name,panel] of Object.entries(panels)){panel.hidden=name!==id;const tab=tabs.querySelector(`[data-icon-tab="${name}"]`);tab.setAttribute('aria-selected',String(name===id));tab.tabIndex=name===id?0:-1;}positionPopover();};
     for(const [id,title] of [['built-in','Built-in'],['image','Image'],['symbol','Symbol']]){
       const tab=button(title,()=>selectTab(id),{role:'tab','data-icon-tab':id,id:`cme-${ownerToken}-tab-${id}`,'aria-controls':`cme-${ownerToken}-panel-${id}`});
-      tab.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const choices=[...tabs.children],index=choices.indexOf(tab),next=choices[event.key==='Home'?0:event.key==='End'?2:(index+(event.key==='ArrowLeft'?-1:1)+3)%3];next.click();next.focus();});tabs.append(tab);
+      tab.addEventListener('keydown',event=>{
+        if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+        event.preventDefault();
+        const choices=[...tabs.children],index=choices.indexOf(tab),count=choices.length;
+        let step=event.key==='ArrowLeft'?-1:1;
+        if(tabs.matches(':dir(rtl)'))step=-step;
+        const next=choices[event.key==='Home'?0:event.key==='End'?count-1:(index+step+count)%count];
+        next.click();next.focus();
+      });tabs.append(tab);
       panels[id]=node('div',null,{role:'tabpanel','data-icon-panel':id,id:`cme-${ownerToken}-panel-${id}`,'aria-labelledby':tab.id});
     }editor.append(tabs,...Object.values(panels));
     const gallery=node('div',null,{class:'cme-gallery'});

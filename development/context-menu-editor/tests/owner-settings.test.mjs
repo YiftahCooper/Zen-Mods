@@ -121,6 +121,15 @@ test('setting hints are explicit; generic state, settings, config and menu names
  for(const [name,fields]of [['m.menu-icons',['icon']],['m.itemLabels',['name']],['m.menu-order',['placement']],['m.show-items',['visibility']],['m.enabled',['visibility']],
   ['m.state',[]],['m.settings',[]],['m.config',[]],['m.context-menu',[]],['m.menu',[]]])assert.deepEqual(settingFields(name),fields,name);
 });
+test('showing sidebar decorations does not grant control over context-sensitive rows',()=>{
+ for(const name of ['better-zen-folders.show-hierarchy-guides','better-zen-folders.show-folder-unload-button',
+  'better-zen-folders.show-root-pin-badge','better-zen-folders.new-tab-button-visibility',
+  'better-zen-folders.folder-name-size','m.hideToolbarButton'])assert.deepEqual(settingFields(name),[],name);
+ assert.deepEqual(settingFields('m.show-menu-command'),['visibility']);
+ assert.deepEqual(settingFields('m.hideMenuItem'),['visibility']);
+ assert.deepEqual(settingFields('m.menu-visibility'),['visibility']);
+ assert.deepEqual(settingFields('extension.define-word.show-icon'),['icon']);
+});
 test('a preference explicitly shared by two mods notifies both proven owners',async()=>{
  const dom=makeDOM(),prefs=preferenceService(),changes=[];
  dom.window.fetch=declaring('shared.menu.name');

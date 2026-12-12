@@ -19,9 +19,15 @@ export const isBrowserPreference = name => BROWSER_NAMESPACES.some(prefix => nam
 export function settingFields(property) {
  const words = property.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[._-]/g, ' ').toLowerCase();
  if (/\b(icon|icons|iconset|image|images|artwork)\b/.test(words)) return ['icon'];
+ // Changing text size does not rename a command (for example Pin URL).
+ if (/\b(names?|labels?|titles?) size\b/.test(words)) return [];
  if (/\b(name|names|label|labels|title|titles|scope)\b/.test(words)) return ['name'];
  if (/\b(order|position|positions|arrangement|layout)\b/.test(words)) return ['placement'];
- if (/\b(hidden|hide|visible|visibility|show|enabled)\b/.test(words)) return ['visibility'];
+ // "Show folder lines" is not a menu setting. Otherwise the next normal
+ // tab's lack of a Sticky Tab command becomes a permanent editor choice.
+ const menuSetting = /\b(menus?|menuitems?|items?|rows?|commands?|actions?|entries|entry)\b/.test(words);
+ if (/\benabled\b/.test(words) ||
+     (menuSetting && /\b(hidden|hide|visible|visibility|show)\b/.test(words))) return ['visibility'];
  return [];
 }
 

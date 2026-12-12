@@ -329,6 +329,75 @@ test('remove leaves a tombstone, focuses a remaining row, and restore returns th
   assert.equal(f.state.roots.content.records.copy.removed,true);assert.ok(f.el.contains(f.dom.window.document.activeElement));
   menuOption(f,'Restore Removed Rows…').click();f.el.querySelector('[data-restore="copy"]').click();assert.ok(row(f,'copy'));assert.equal(f.state.roots.content.records.copy.removed,false);f.ui.destroy();
 });
+test('Enter on an unchanged name leaves a dynamic command free to update',()=>{
+  const f=fixture();
+  const mute=label=>f.notifyInventory([{id:'content',label:'Tabs',items:[{...items[0],key:'mute',label}]}]);
+  mute('Mute Tab');key(f,action(f,'mute','name'),'Enter');
+  assert.equal(f.saves,0);
+  assert.equal(f.dom.window.document.activeElement,action(f,'mute','label'));
+  mute('Unmute Tab');
+  assert.equal(action(f,'mute','label').textContent,'Unmute Tab');
+  f.ui.destroy();
+});
+test('Remove keeps focus on the next visible row, or the previous one at the end',()=>{
+  const f=fixture();
+  const commands=Array.from({length:30},(_,i)=>({...items[0],key:'item'+i,label:'Item '+i}));
+  f.notifyInventory([{id:'content',label:'Page menu',items:commands}]);
+  action(f,'item28','remove').click();
+  assert.equal(f.dom.window.document.activeElement,action(f,'item29','label'));
+  action(f,'item29','remove').click();
+  assert.equal(f.dom.window.document.activeElement,action(f,'item27','label'));
+  f.ui.destroy();
+});
+test('removing the final row focuses Menu Options so it can be restored',()=>{
+  const f=fixture();
+  for(const id of ['copy','owner','paste'])action(f,id,'remove').click();
+  const options=f.dom.window.document.activeElement;
+  assert.equal(options.dataset.cmeToolbar,'options');
+  options.click();
+  f.el.querySelector('[data-cme-restore-removed]').click();
+  f.el.querySelector('[data-restore="paste"]').click();
+  assert.ok(row(f,'paste'));
+  f.ui.destroy();
+});
+test('removing a submenu last lets Add create a new top-level item',()=>{
+  const f=fixture();
+  for(const id of ['copy','paste','owner'])action(f,id,'remove').click();
+  addButton(f,'submenu').click();
+  const created=Object.keys(f.state.roots.content.records).find(key=>key.startsWith('custom-submenu-'));
+  assert.ok(created && !row(f,created).hidden);
+  f.ui.destroy();
+});
+test('Move Up and Down skip removed rows and stop at the visible edges',()=>{
+  for(const [moving,direction] of [['copy','down'],['owner','up']]){
+    const f=fixture();
+    action(f,'paste','remove').click();
+    action(f,moving,direction).click();
+    const root=f.state.roots.content;
+    assert.deepEqual(root.children.filter(k=>!root.records[k].removed),['owner','copy']);
+    assert.ok(root.children.includes('paste')&&root.records.paste.removed);
+    f.ui.destroy();
+  }
+  const f=fixture();
+  action(f,'copy','remove').click();action(f,'owner','remove').click();
+  assert.equal(action(f,'paste','up').disabled,true);
+  assert.equal(action(f,'paste','down').disabled,true);
+  f.ui.destroy();
+});
+test('icon tabs follow the arrow direction in both LTR and RTL',()=>{
+  const f=fixture();action(f,'copy','icon').click();
+  const tabs=f.el.querySelector('.cme-icon-tabs'),[builtin,image,symbol]=tabs.children;
+  for(const direction of ['ltr','rtl']){
+    f.el.dir=direction;
+    const forward=direction==='rtl'?'ArrowLeft':'ArrowRight';
+    const back=direction==='rtl'?'ArrowRight':'ArrowLeft';
+    key(f,builtin,forward);assert.equal(f.dom.window.document.activeElement,image);
+    key(f,image,back);assert.equal(f.dom.window.document.activeElement,builtin);
+    key(f,builtin,back);assert.equal(f.dom.window.document.activeElement,symbol);
+    key(f,symbol,'Home');assert.equal(f.dom.window.document.activeElement,builtin);
+  }
+  f.ui.destroy();
+});
 test('nested keyboard move preserves the subtree and parent action ungroups one command',()=>{
   let s=mergeInventory(createState(),'content',items);s=addSubmenu(s,'content','Tools',null,1,'custom-tools');
   const f=fixture({initial:s});const select=action(f,'copy','move-to');select.value='custom-tools';fire(f,select);

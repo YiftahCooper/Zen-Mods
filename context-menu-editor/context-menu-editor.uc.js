@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.17 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.18 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -1414,9 +1414,11 @@
   function settingFields(property) {
     const words = property.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]/g, " ").toLowerCase();
     if (/\b(icon|icons|iconset|image|images|artwork)\b/.test(words)) return ["icon"];
+    if (/\b(names?|labels?|titles?) size\b/.test(words)) return [];
     if (/\b(name|names|label|labels|title|titles|scope)\b/.test(words)) return ["name"];
     if (/\b(order|position|positions|arrangement|layout)\b/.test(words)) return ["placement"];
-    if (/\b(hidden|hide|visible|visibility|show|enabled)\b/.test(words)) return ["visibility"];
+    const menuSetting = /\b(menus?|menuitems?|items?|rows?|commands?|actions?|entries|entry)\b/.test(words);
+    if (/\benabled\b/.test(words) || menuSetting && /\b(hidden|hide|visible|visibility|show)\b/.test(words)) return ["visibility"];
     return [];
   }
   function changedOwnerPlacement(before, after) {
@@ -2871,11 +2873,6 @@
       }
       return commit((state) => moveItem(state, currentRoot, key, parent, index, descriptors()), `${labelFor(key)} moved.`, key);
     }
-    function keyboardMove(key, offset) {
-      const parent = parentOf(key), peers = childrenOf(parent), index = peers.indexOf(key);
-      if (index + offset < 0 || index + offset >= peers.length) return;
-      move(key, parent, index + offset);
-    }
     function ancestorKeys(key) {
       const result = [], seen = /* @__PURE__ */ new Set();
       for (let parent = parentOf(key); parent !== null && !seen.has(parent); parent = parentOf(parent)) {
@@ -3091,8 +3088,12 @@
       input.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          const value2 = input.value.trim() || (records()[key]?.kind === "submenu" ? "New submenu" : null);
-          itemChange(key, { name: value2 }, "Name saved.");
+          const name = input.value.trim();
+          if (name === value.trim()) {
+            finish(true);
+            return;
+          }
+          itemChange(key, { name: name || (records()[key]?.kind === "submenu" ? "New submenu" : null) }, "Name saved.");
         }
         if (event.key === "Escape") {
           event.preventDefault();
@@ -3109,7 +3110,10 @@
       const record = records()[key], label = labelFor(key), descriptor = descriptors().find((item) => item.key === key);
       if (!record || !trigger) return;
       selected = key;
-      const panel = openPopover("actions", trigger, label, { key }), peers = childrenOf(parentOf(key));
+      const panel = openPopover("actions", trigger, label, { key });
+      const parent = parentOf(key), peers = childrenOf(parent), index = peers.indexOf(key);
+      const previous = peers.findLastIndex((peer, i) => i < index && !records()[peer].removed);
+      const next = peers.findIndex((peer, i) => i > index && !records()[peer].removed);
       const action = (text, id2, callback, disabled = false) => {
         const control = button(text, callback, { "data-action": id2 });
         control.disabled = disabled;
@@ -3117,8 +3121,8 @@
       };
       action("Rename", "rename", () => beginRename(key));
       if (record.kind !== "separator") action("Change Icon…", "change-icon", () => openIconEditor(key));
-      action("Move Up", "up", () => keyboardMove(key, -1), descriptor?.locked || peers.indexOf(key) === 0);
-      action("Move Down", "down", () => keyboardMove(key, 1), descriptor?.locked || peers.indexOf(key) === peers.length - 1);
+      action("Move Up", "up", () => move(key, parent, previous), descriptor?.locked || previous < 0);
+      action("Move Down", "down", () => move(key, parent, next), descriptor?.locked || next < 0);
       action("Move To…", "move", () => openMove(key, trigger), descriptor?.locked);
       action("Reset Name", "reset-name", () => itemChange(key, { name: record.kind === "submenu" ? "New submenu" : null }, "Name reset."));
       action("Row Details…", "details", () => {
@@ -3130,8 +3134,15 @@
         focusPopover();
       });
       action("Remove", "remove", () => {
-        const fallback = [...element.querySelectorAll("[data-cme-key]")].find((other) => other.dataset.cmeKey !== key && !other.hidden)?.dataset.cmeKey;
-        commit((state) => removeItem(state, currentRoot, key), `${label} removed.`, fallback);
+        const visibleRows = () => tree.querySelectorAll("[data-cme-key]:not([hidden])");
+        const position = [...visibleRows()].indexOf(rowFor(key));
+        if (!commit((state) => removeItem(state, currentRoot, key), `${label} removed.`)) return;
+        const rows = visibleRows();
+        if (rows.length) restoreFocus(null, rows[Math.min(position, rows.length - 1)]?.dataset.cmeKey);
+        else {
+          selected = null;
+          restoreFocus({ id: "toolbar:options" });
+        }
       });
       if (descriptor?.restriction || descriptor?.locked) panel.append(node("p", descriptor.restriction || "This item stays in its original group.", { class: "cme-help" }));
       focusPopover();
@@ -3289,7 +3300,10 @@
         tab.addEventListener("keydown", (event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
           event.preventDefault();
-          const choices = [...tabs.children], index = choices.indexOf(tab), next = choices[event.key === "Home" ? 0 : event.key === "End" ? 2 : (index + (event.key === "ArrowLeft" ? -1 : 1) + 3) % 3];
+          const choices = [...tabs.children], index = choices.indexOf(tab), count = choices.length;
+          let step = event.key === "ArrowLeft" ? -1 : 1;
+          if (tabs.matches(":dir(rtl)")) step = -step;
+          const next = choices[event.key === "Home" ? 0 : event.key === "End" ? count - 1 : (index + step + count) % count];
           next.click();
           next.focus();
         });
@@ -4184,7 +4198,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.17" : "dev";
+  var VERSION = true ? "0.2.18" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {
