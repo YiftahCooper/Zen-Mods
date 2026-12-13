@@ -26,10 +26,16 @@ test("one metadata pass shares folder snapshots but the next pass sees edits", (
   const siblings = Array.from({ length: 40 }, (_, index) => ({ ...fixture.tab, id: `sibling-${index}` }));
   fixture.tabs.push(...siblings);
   fixture.leaf.allItems.push(...siblings);
-  let folderReads = 0;
+  let folderReads = 0, orderReads = 0;
+  const getItems = fixture.adapters.getDirectItems;
+  fixture.adapters.getDirectItems = (folder, item) => {
+    if (folder === fixture.leaf) orderReads++;
+    return getItems(folder, item);
+  };
   const getData = fixture.adapters.getFolderData;
   fixture.adapters.getFolderData = folder => { folderReads++; return getData(folder); };
   fixture.manager.metadataSynchronizer.synchronize();
+  assert.equal(orderReads, 1, "the folder order is read once for all its tabs");
   assert.ok(folderReads < 10, `shared folder metadata read ${folderReads} times`);
   for (const tab of fixture.tabs) {
     const record = JSON.parse(fixture.values.get(tab));
@@ -37,9 +43,33 @@ test("one metadata pass shares folder snapshots but the next pass sees edits", (
     assert.equal(record.placement.slot, fixture.leaf.allItems.indexOf(tab));
   }
   fixture.leaf.name = "Renamed between passes";
+  const order = fixture.leaf.allItems.reverse();
   fixture.manager.metadataSynchronizer.synchronize();
+  assert.equal(orderReads, 2);
   for (const tab of fixture.tabs) {
-    assert.equal(JSON.parse(fixture.values.get(tab)).folders.at(-1).name, "Renamed between passes");
+    const { folders, placement } = JSON.parse(fixture.values.get(tab));
+    assert.equal(folders.at(-1).name, "Renamed between passes");
+    const slot = order.indexOf(tab);
+    assert.equal(placement.slot, slot);
+    assert.equal(placement.previousId, order[slot - 1]?.id ?? null);
+    assert.equal(placement.nextId, order[slot + 1]?.id ?? null);
+  }
+});
+
+test("a split shares one visible position but keeps each tab's place in the split", () => {
+  const f = makeMetadataSyncFixture();
+  const other = { ...f.tab, id: "other" };
+  const split = { id: "pair" };
+  f.tabs.push(other);
+  f.leaf.allItems = [f.before, { zenEmptyTab: true }, split, f.after];
+  f.adapters.isSupportedSplitWrapper = item => item === split;
+  f.adapters.getDirectItem = item => f.tabs.includes(item) ? split : item;
+  f.adapters.getSplit = tab => ({ id: split.id, itemSlot: f.tabs.indexOf(tab) });
+  f.manager.metadataSynchronizer.synchronizeTabs(new Set(f.tabs));
+  for (const [index, tab] of f.tabs.entries()) {
+    const { placement, split: pane } = JSON.parse(f.values.get(tab));
+    assert.deepEqual(placement, { folderId: "leaf", slot: 1, previousId: "before", nextId: "after" });
+    assert.deepEqual(pane, { id: "pair", itemSlot: index });
   }
 });
 

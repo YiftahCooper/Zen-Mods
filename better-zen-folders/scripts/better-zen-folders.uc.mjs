@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.47
+// Better Zen Folders 0.3.48
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3773,7 +3773,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.47", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.48", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -7054,13 +7054,19 @@ function visibleDirectItems(items, adapters) {
   return items.filter(item => !(adapters.isEmptyTab?.(item) ?? isEmptyDirectItem(item)));
 }
 
-function directPlacement(item, container, adapters) {
+function directPlacement(item, container, adapters, folderOrders = null) {
   const directItem = adapters.getDirectItem?.(item) ?? item;
-  const visible = visibleDirectItems(
-    adapters.getDirectItems(container, directItem) ?? [],
-    adapters,
-  );
-  const slot = visible.indexOf(directItem);
+  let order = folderOrders?.get(container);
+  if (!order) {
+    const visible = visibleDirectItems(adapters.getDirectItems(container, directItem) ?? [], adapters);
+    order = { visible };
+    if (folderOrders) {
+      order.slots = new Map(visible.map((child, slot) => [child, slot]));
+      folderOrders.set(container, order);
+    }
+  }
+  const { visible, slots } = order;
+  const slot = slots ? slots.get(directItem) ?? -1 : visible.indexOf(directItem);
   if (slot < 0) throw new TypeError("restore item is not a direct visible item");
   return {
     slot,
@@ -7140,6 +7146,7 @@ function buildFolderSnapshot(folder, parent, adapters) {
 export function buildRestoreRecord(tab, adapters, {
   deferProviderValidation = false,
   folderSnapshots = null,
+  folderOrders = null,
 } = {}) {
   const leaf = adapters.getTabFolder?.(tab);
   if (!leaf) throw new TypeError("tab has no folder for restoration");
@@ -7154,7 +7161,7 @@ export function buildRestoreRecord(tab, adapters, {
   });
   const placement = {
     folderId: snapshots.at(-1).id,
-    ...directPlacement(tab, leaf, adapters),
+    ...directPlacement(tab, leaf, adapters, folderOrders),
   };
   const record = { version: RECORD_VERSION, placement, folders: snapshots };
   const sticky = adapters.getTabSticky?.(tab);
@@ -7786,10 +7793,10 @@ export class RestoreMetadataSynchronizer {
       this.reportError(error);
       return;
     }
-    // Only this synchronous pass shares snapshots; later edits and close events
-    // always recapture them. Tab-specific ordering/presentation remains separate.
-    const folderSnapshots = new Map();
-    for (const tab of tabs) this.synchronizeTab(tab, folderSnapshots);
+    // Read each folder's tab order once per synchronous pass. The next
+    // edit or close must see the new order, including split wrappers.
+    const pass = { folderSnapshots: new Map(), folderOrders: new Map() };
+    for (const tab of tabs) this.synchronizeTab(tab, pass);
   }
 
   synchronizeTabs(changed) {
@@ -7801,11 +7808,11 @@ export class RestoreMetadataSynchronizer {
       return;
     }
     // Same membership rule as the full pass: closed/foreign tabs are skipped.
-    const folderSnapshots = new Map();
-    for (const tab of changed) if (tabs.has(tab)) this.synchronizeTab(tab, folderSnapshots);
+    const pass = { folderSnapshots: new Map(), folderOrders: new Map() };
+    for (const tab of changed) if (tabs.has(tab)) this.synchronizeTab(tab, pass);
   }
 
-  synchronizeTab(tab, folderSnapshots = null) {
+  synchronizeTab(tab, pass) {
     let current;
     try {
       current = this.adapters.sessionStore.getCustomTabValue(tab, RESTORE_KEY);
@@ -7816,7 +7823,7 @@ export class RestoreMetadataSynchronizer {
         if (current !== "" && current !== undefined && current !== null) this.adapters.clearRestoreValue(tab);
         return;
       }
-      const serialized = JSON.stringify(buildRestoreRecord(tab, this.adapters, { folderSnapshots }));
+      const serialized = JSON.stringify(buildRestoreRecord(tab, this.adapters, pass));
       if (serialized !== current) {
         this.adapters.sessionStore.setCustomTabValue(tab, RESTORE_KEY, serialized);
       }
@@ -10685,6 +10692,8 @@ function browserDirectItems(host, folder, directItem) {
     item?.isZenFolder
     || host.gBrowser?.isTab?.(item)
     || host.gBrowser?.isSplitViewWrapper?.(item)
+    // Zen draws an intact split as one group row inside its folder.
+    || (folder && host.gBrowser?.isTabGroup?.(item) && item.hasAttribute?.("split-view-group"))
   );
 }
 
@@ -11268,7 +11277,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.47 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.48 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -13592,7 +13601,8 @@ export function createBrowserNewTabTransactionAdapters(
         if (opened && sources && bar?.inputField?.value === "") {
           const mode = bar.searchMode;
           if (mode?.source != null && !mode.engineName
-              && [sources.TABS, sources.HISTORY, sources.BOOKMARKS].includes(mode.source)) {
+              && [sources.TABS, sources.HISTORY, sources.BOOKMARKS, sources.WORKSPACES, sources.ACTIONS]
+                .includes(mode.source)) {
             bar.searchMode = null;
             bar.startQuery?.({ allowAutofill: false });
           }

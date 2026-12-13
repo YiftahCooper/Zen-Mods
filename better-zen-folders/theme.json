@@ -1,11 +1,11 @@
 {
   "id": "5b0aa51f-cea7-4de5-8344-3e86e77fb88d",
   "name": "Better Zen Folders",
-  "version": "0.3.47",
+  "version": "0.3.48",
   "description": "Compact, restorable Zen folders with Sticky tabs, nested visibility, colours and configurable folder controls.",
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/better-zen-folders",
   "createdAt": "2026-10-15",
-  "updatedAt": "2026-12-13T00:30:13Z",
+  "updatedAt": "2026-12-13T01:19:03Z",
   "author": "YiftahCooper",
   "ai": "yes",
   "fork": [

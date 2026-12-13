@@ -100,11 +100,13 @@ function fixture(t, { empty = false } = {}) {
 }
 
 test("a new folder prompt drops an inherited local filter only when empty", async t => {
-  const sources = { BOOKMARKS: 1, HISTORY: 2, TABS: 4 };
+  const sources = { BOOKMARKS: 1, HISTORY: 2, TABS: 4, ACTIONS: 8, WORKSPACES: 10 };
   for (const [mode, value, clear] of [
     [{source:sources.TABS}, "", true],
     [{source:sources.HISTORY}, "", true],
     [{source:sources.BOOKMARKS}, "", true],
+    [{source:sources.WORKSPACES}, "", true],
+    [{source:sources.ACTIONS}, "", true],
     [{source:sources.TABS}, "Chapter", false],
     [{source:3, engineName:"Example Search"}, "", false],
   ]) {

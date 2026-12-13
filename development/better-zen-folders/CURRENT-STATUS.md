@@ -1,8 +1,22 @@
 # Current status and remaining investigation
 
-Current release: **0.3.47** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.48** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.48 (13 Dec 2026)
+
+- When updating Undo records, read the tab order once per folder during that
+  update. Previously, closing one tab in a large folder made the next close
+  stutter while the mod read the same list for every remaining tab. Each
+  update still captures the current order, including split views.
+- Count an existing Zen split group as one row inside a folder. An ordinary
+  tab just before a split now reopens before it, and the folder + at the
+  top places the new tab above a leading split. This does not recreate a
+  deleted split or change the order of folders in the Space.
+- An empty folder + prompt now also clears a previous Spaces or Actions
+  filter. The two-toolbar check in `tools/folder_plus_native.py` starts
+  with a Spaces search and then repeats the sequence with Tabs.
 
 ## 0.3.47 (13 Dec 2026)
 

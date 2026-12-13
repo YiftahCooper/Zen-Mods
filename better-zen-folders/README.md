@@ -106,8 +106,9 @@ and choose **New Tab in Folder**. Type an address as usual and the tab opens ins
 that folder. To switch folders before choosing an address, click the other
 folder’s **+**. If Zen’s search box covers it, press Escape first.
 
-An empty folder prompt starts without a Tabs, History or Bookmarks filter from
-the previous search. You can still choose a filter in the new prompt.
+An empty folder prompt clears filters left over from a previous search, including
+Tabs, History, Bookmarks, Spaces and Actions. You can still choose a filter in the
+new prompt.
 
 ![The Home folder's row with a + button at its right end, above its tabs Recipes and Trip to Lisbon.](screenshots/new-tab-button.png)
 
@@ -218,8 +219,12 @@ tabs outside the folder or restore nothing. Separate the split before deleting
 the folder if you want to reopen it. The question warns you about both.
 
 Ctrl+W or a middle-click on a folder tab closes it like an ordinary tab, and Reopen
-Closed Tab puts it back in its folder. A folder is deleted when its last tab closes or
-moves out; turn off **Delete Folders When They Become Empty** to keep empty folders.
+Closed Tab puts it back in its folder. A split view counts as one row. If you
+closed a tab beside a split before updating to 0.3.48, it may reopen on the
+other side of the split.
+
+A folder is deleted when its last tab closes or moves out. Turn off
+**Delete Folders When They Become Empty** to keep empty folders.
 Live folders are never deleted this way.
 
 ### Pinned URLs in folders
@@ -372,7 +377,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.47 was tested on Zen 1.26b in fresh Linux profiles
+- Version 0.3.48 was tested on Zen 1.26b in fresh Linux profiles
   with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
   Button and SuperPins. We checked switching back to a tab in a closed
   folder, closing the last tab and closing tabs while a folder opens.

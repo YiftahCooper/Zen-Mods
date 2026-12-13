@@ -119,9 +119,14 @@ def run(screen, zen, base):
       return icon.width > 0 && plus.width > 0 &&
         (head.matches(':dir(rtl)') ? icon.left >= plus.right : icon.right <= plus.left);
     """))
-    # In two-toolbar mode the folder + remains clickable during a Tabs search.
+    # In two-toolbar mode the folder + remains clickable during a local search.
     # Zen used to carry the filter into the empty prompt, so Enter did nothing.
     if js("return !Services.prefs.getBoolPref('zen.view.use-single-toolbar', true)"):
+        x.click(m, 'js:return gURLBar.inputField', wait=.45)
+        x.xdo('type', '--delay', '20', '` Def', pause=.4)
+        check('Spaces search active on a folder tab',
+              js('return gURLBar.searchMode?.source === window.UrlbarShared.RESULT_SOURCE.WORKSPACES'))
+        enter('folder', 'report', 'bottom')
         x.click(m, 'js:return gURLBar.inputField', wait=.45)
         x.xdo('type', '--delay', '20', '% Note', pause=.4)
         check('Tabs search active on a folder tab',

@@ -2557,6 +2557,7 @@ test("browser restore adapters match installed Zen split, preference, path, and 
     gBrowser: {
       isTab: item => item?.localName === "tab",
       isSplitViewWrapper: item => item?.tagName === "tab-split-view-wrapper",
+      isTabGroup: item => item?.localName === "tab-group",
       tabContainer: { _invalidateCachedTabs: () => cacheCalls.push("tabs") },
       removeTab: (removedTab, options) => removeCalls.push({ removedTab, options }),
     },
@@ -2568,6 +2569,15 @@ test("browser restore adapters match installed Zen split, preference, path, and 
   assert.deepEqual(prefCalls, [["zen.folders.max-subfolders", 5]]);
   assert.equal(adapters.getTabFolder(tab), leaf);
   assert.equal(adapters.getDirectItem(tab), wrapper);
+  // A Zen split occupies one row even though it isn't a Firefox split wrapper.
+  const zenSplit = { localName: "tab-group", hasAttribute: key => key === "split-view-group" };
+  const plainGroup = { localName: "tab-group", hasAttribute: () => false };
+  const empty = { localName: "tab", zenEmptyTab: true };
+  const items = adapters.getDirectItems({ allItems: [empty, zenSplit, plainGroup, wrapper, directTab] }, tab);
+  assert.deepEqual(items, [empty, zenSplit, wrapper, directTab]);
+  assert.equal(resolveDirectInsertion(items, { slot: 0 }), zenSplit);
+  assert.equal(resolveDirectInsertion(items, { slot: 1 }), wrapper);
+  assert.equal(adapters.isSupportedSplitWrapper(zenSplit), false);
   assert.deepEqual(adapters.getSplit(tab), { id: "7", itemSlot: 1 });
   assert.deepEqual(adapters.getGroupTabsForClose(leaf), [directTab, tab, nestedTab]);
   const clickEvent = { button: 1 };
