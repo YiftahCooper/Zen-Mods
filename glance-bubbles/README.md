@@ -3,7 +3,7 @@
 Put a Glance (Zen's pop-up preview of a link) aside without closing it. Click **Minimise**
 and the Glance shrinks into a small round bubble at the edge of your tab, where the page
 keeps loading. Click the bubble and the page is back as a Glance, just as you left it.
-**Version 0.1.16.**
+**Version 0.1.17.**
 
 ![A tab with two bubbles at the left edge of the page, next to the tab sidebar: a soup icon above, and a sun icon with a loading arc below](screenshots/bubbles.png)
 
@@ -109,8 +109,8 @@ Every change applies at once.
   bar. They hide while a page is full screen (a video, say).
 - Bubbles can move aside temporarily if you shrink the window or move the Glance
   buttons. If you drag a bubble onto a button yourself, drag it away to use the button.
-  In a very small split pane, several large bubbles can still overlap. Drag one
-  aside or reduce **Bubble Size**.
+  In a crowded split pane, bubbles can move to a free spot along the top or bottom.
+  If large bubbles still overlap, drag one aside or reduce **Bubble Size**.
 - In split view, bubbles show on the side they belong to while that side is selected.
 - You can't minimise a page that is using your camera, microphone or screen.
 - Made for one window. If you move a tab to another window, its bubbles stay behind as

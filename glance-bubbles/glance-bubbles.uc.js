@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.16
+// Glance Bubbles 0.1.17
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -211,7 +211,19 @@
     if (fy !== undefined) return [pos[0], fy];
     const fx = nearest(rect.left + MARGIN, sx, x,
       placed.filter(([, py]) => Math.abs(py - y) < size).map(p => p[0]), awayFromButtons);
-    return fx === undefined ? pos : [fx, pos[1]];
+    if (fx !== undefined) return [fx, pos[1]];
+    // In a crowded split both axes can be full. Try the edges and centre
+    // of three rows, keeping a loading arc clear of the next bubble.
+    let best = pos, clearance = size + GAP / 2;
+    for (const row of [pos[1], 0, 1]) {
+      for (const column of [0, 0.5, 1]) {
+        if ((column - pos[0]) * awayFromButtons < 0) continue;
+        const [left, top] = toPixels(rect, [column, row]);
+        const room = Math.min(...placed.map(([px, py]) => Math.hypot(px - left, py - top)));
+        if (room > clearance) { best = [column, row]; clearance = room; }
+      }
+    }
+    return best;
   }
   // A new bubble must not cover the Glance's own buttons: when they are on the right of the
   // Glance (Zen's default with the sidebar on the left, or Glance Controls set so), a bubble
@@ -952,7 +964,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.16', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.17', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

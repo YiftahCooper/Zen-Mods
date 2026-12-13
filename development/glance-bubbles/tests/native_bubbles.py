@@ -936,7 +936,7 @@ def side_by_side_check():
             # A tall window can hold five large bubbles in a single column.
             # Tile it and put the buttons on the same side as those bubbles.
             r = z.m.chrome(WRAP % '''const P = Services.prefs;
-                P.setStringPref('glance.position.side', 'left');
+                P.setStringPref('glance.position.side', 'right');
                 P.setStringPref('glance.position.percent', '65');
                 P.setIntPref('glance.bubbles.bubble-size', 80);
                 window.resizeTo(1100, 852); await sleep(600);
@@ -949,18 +949,41 @@ def side_by_side_check():
                   all.slice(i+1).every(([a,b]) => Math.hypot(x-a,y-b) >= 79.5));
                 window.resizeTo(785, 480); await sleep(700);
                 const small = separate();
-                P.setStringPref('glance.position.side', 'right'); await sleep(250);
+                P.setStringPref('glance.position.side', 'left'); await sleep(250);
                 await T.glance(arguments[1]); await sleep(500);
-                const buttons = [...T.button().parentElement.children].filter(b => b.getBoundingClientRect().width);
-                const reachable = () => buttons.length === 5 && buttons.every(T.hit) && separate() && T.bubbles().every(T.hit);
+                const reachable = () => {
+                  const buttons = [...T.button().parentElement.children].filter(b => b.getBoundingClientRect().width);
+                  return buttons.length === 5 && buttons.every(T.hit) &&
+                    T.bubbles().length === 5 && separate() && T.bubbles().every(T.hit);
+                };
                 const clear = reachable();
                 P.setStringPref('glance.position.scale', '3'); await sleep(600);
                 const large = reachable();
                 await G.closeGlance({}); window.resizeTo(1100, 852); await sleep(800);
-                return {small, clear, large, before, after: centers()};''', BASE + '/stack-', BASE + '/stack-glance')
+                const after = centers();
+                // In a small grid pane the fifth bubble used to cover the second,
+                // even with free space in the next column. Size the pane, allowing
+                // for the width of Zen's sidebar and the height of its toolbars.
+                const owner = gBrowser.selectedTab, tabs = [owner];
+                for (let i = 0; i < 3; i++) tabs.push(await T.home(arguments[0] + 'tile-' + i));
+                gZenViewSplitter.splitTabs(tabs, 'grid'); await sleep(1200);
+                gBrowser.selectedTab = owner; await sleep(400);
+                const pane = owner.linkedBrowser;
+                window.resizeBy(2 * (315 - pane.offsetWidth), 2 * (298 - pane.offsetHeight)); await sleep(700);
+                const grid = owner.hasAttribute('split-view') && Math.abs(pane.offsetWidth - 315) <= 2 &&
+                  Math.abs(pane.offsetHeight - 298) <= 2 && T.bubbles().length === 5 &&
+                  separate() && T.bubbles().every(T.hit);
+                const tiled = centers();
+                P.setStringPref('glance.position.scale', '1');
+                P.setStringPref('glance.position.percent', '50');
+                await T.glance(arguments[1]); await sleep(500);
+                return {small, clear, large, before, after, grid, pane: [pane.offsetWidth, pane.offsetHeight],
+                        tiled, withGlance: reachable(), nextToButtons: centers()};''', BASE + '/stack-', BASE + '/stack-glance')
             check('shrinking the window keeps five large bubbles apart and the Glance buttons reachable',
                   len(r['before']) == 5 and r['small'] and r['clear'] and r['large'], r)
             check('the bubbles return to their places when the window grows again', r['before'] == r['after'], r)
+            check('all five large bubbles stay separate and clickable in a small grid pane', r['grid'], r)
+            check('the five bubbles and Glance buttons stay clickable together in the grid pane', r['withGlance'], r)
 
 
 def main():
