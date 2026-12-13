@@ -148,20 +148,27 @@ for (const reduced of [false,true]) test(`ordinary folders without Sticky childr
   const r=await page.evaluate(async()=>{
     const folder=q('unrelated'),row=q('unrelatedTab');
     const before=height('unrelatedTab');
+    const stackOpacity=()=>getComputedStyle(row.querySelector('.tab-stack')).opacity;
     folder.collapsed=true;
+    const labelHeight=getComputedStyle(row.querySelector('.tab-content')).getPropertyValue('--bzf-motion-height');
     const collapsing={height:height('unrelatedTab'),moving:row.hasAttribute('data-bzf-motion')};
     await settle();
     const closed=height('unrelatedTab');
     folder.collapsed=false;
     const expanding={height:height('unrelatedTab'),moving:row.hasAttribute('data-bzf-motion')};
+    const initialOpacity=stackOpacity();
     await settle();
-    return {before,collapsing,closed,expanding,opened:height('unrelatedTab'),selected:gBrowser.selectedTab.id};
+    return {before,collapsing,closed,expanding,opened:height('unrelatedTab'),selected:gBrowser.selectedTab.id,
+      labelHeight,initialOpacity,finalOpacity:stackOpacity()};
   });
   assert.equal(r.before,36);
   assert.deepEqual(r.collapsing,{height:reduced?0:36,moving:!reduced},'ordinary rows must fold instead of disappearing before the animator can see them');
   assert.equal(r.closed,0);
   assert.deepEqual(r.expanding,{height:reduced?36:0,moving:!reduced},'ordinary rows must unfold instead of appearing at full height immediately');
   assert.equal(r.opened,36);assert.equal(r.selected,'normal');
+  if(!reduced) assert.equal(r.labelHeight,'0px','motion height must not cascade to labels and icons');
+  assert.equal(r.initialOpacity,reduced?'1':'0','avoid slivers of the icon while the row unfolds');
+  assert.equal(r.finalOpacity,'1');
 },{reduced}));
 
 for (const reduced of [false,true]) test(`leaving a selected tab in a collapsed folder folds its remaining row (reduced=${reduced})`,{skip},()=>fixture(async page=>{

@@ -103,7 +103,8 @@ colours, so Media and Music there have the colours of presets 7 and 8.
 
 Point at a folder and click the **+** at the end of its row, or right-click the folder
 and choose **New Tab in Folder**. Type an address as usual and the tab opens inside
-that folder.
+that folder. To switch folders before choosing an address, click the other
+folder’s **+**. If Zen’s search box covers it, press Escape first.
 
 ![The Home folder's row with a + button at its right end, above its tabs Recipes and Trip to Lisbon.](screenshots/new-tab-button.png)
 
@@ -368,10 +369,10 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.45 was tested on Zen 1.26b in fresh Linux profiles
+- Version 0.3.46 was tested on Zen 1.26b in fresh Linux profiles
   with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
-  Button and SuperPins. New folder tabs stay in view in long folders, even
-  when Zen reuses an empty tab. Closing tabs no longer fade over their neighbours.
+  Button and SuperPins. We checked switching back to a tab in a closed
+  folder, closing the last tab and closing tabs while a folder opens.
 - Zen has no official mod interface, so a Zen update can break parts of this mod until
   it's updated.
 - The mod changes how folder tabs are restored and closed. As with any mod that changes

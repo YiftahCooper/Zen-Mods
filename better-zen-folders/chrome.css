@@ -153,6 +153,13 @@ zen-folder[data-bzf-stable-row] > .tab-group-container > .zen-tab-group-start {
   display: none !important;
   margin-block: 0 !important;
 }
+/* Keep height updates local to the folding row and its tab stack. Letting
+   them cascade into every icon and label slows down large folders. */
+@property --bzf-motion-height {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 /* Animated rows alone temporarily occupy an interpolated height. Hidden rows
    are noninteractive while folding away; no selected or Sticky row resets. */
 :root :is(zen-folder, tab, tab-split-view-wrapper)[data-bzf-motion] {
@@ -161,6 +168,12 @@ zen-folder[data-bzf-stable-row] > .tab-group-container > .zen-tab-group-start {
   min-height: 0 !important;
   max-height: var(--bzf-motion-height) !important;
   overflow: clip !important;
+}
+/* When a tab unfolds, its first few pixels would show slivers of its
+   icon and title. Fade them in over the last half of the row's height. */
+:root tab[data-bzf-motion] > .tab-stack {
+  --bzf-motion-height: inherit;
+  opacity: clamp(0, 2 * var(--bzf-motion-height) / var(--tab-min-height, 36px) - 1, 1);
 }
 [data-bzf-visibility="hidden"][data-bzf-motion] { pointer-events: none !important; }
 /* The last Sticky child still needs its container until its exit completes. */

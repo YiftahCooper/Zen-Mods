@@ -1,8 +1,23 @@
 # Current status and remaining investigation
 
-Current release: **0.3.45** (12 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.46** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.46 (13 Dec 2026)
+
+- A quick tap on another folder's + can arrive while the first address
+  prompt is closing. Wait for dismissal before opening the new prompt,
+  leaving a confirmed choice or a newer prompt alone.
+- Ctrl+Tab can select a hidden row while it is still zero pixels tall.
+  Reveal it when the folder finishes opening if it is still selected.
+- Keep the last row of a reopened folder in the list until it finishes
+  closing. Clip the empty header to its remaining space when Zen removes
+  it. A tab closed during expansion uses its measured full height.
+  `tools/close_motion_native.py` checks the last row and its header.
+- Keep the animated height on the row and its tab stack. This avoids
+  updating each label and icon with every frame in a long folder. Fade
+  the contents in as the row opens, leaving retained Sticky rows alone.
 
 ## 0.3.45 (12 Dec 2026)
 

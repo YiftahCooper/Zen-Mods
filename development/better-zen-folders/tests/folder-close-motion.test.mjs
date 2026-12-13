@@ -26,6 +26,41 @@ test('a cancelled folder animation still lets Zen finish removing the tab', asyn
   assert.equal(strip.animateItemClose, original);
 });
 
+test('close an opening tab by its full height, leaving unmeasured and folding rows to Zen', async () => {
+  const {motion, tab, strip, host} = fixture();
+  motion.start();
+  tab.hasAttribute = name => name === 'data-bzf-motion';
+  motion.manager.projection = new Map([[tab, {visible:true}]]);
+  host.windowUtils.getBoundsWithoutFlushing = () => ({height:22});
+  tab.animate = frames => {
+    assert.deepEqual(frames.marginBottom, ['0px', '-40px']);
+    return {finished:Promise.resolve('opening')};
+  };
+  assert.equal(strip.animateItemClose(tab), 'native');
+  motion.measurements.set(tab, 40);
+  assert.equal(await strip.animateItemClose(tab), 'opening');
+  motion.manager.projection.get(tab).visible = false;
+  assert.equal(strip.animateItemClose(tab), 'native');
+  motion.destroy();
+});
+
+test('only an empty regular folder uses the clipped header exit', async () => {
+  const {motion, strip, tab, host} = fixture();
+  motion.start();
+  const folder = {...tab.group, tabs:[], animate(frames, timing) {
+    assert.equal(timing.duration, 100);
+    assert.deepEqual(frames.marginBottom, ['0px', '-40px']);
+    assert.deepEqual(frames.clipPath, ['inset(0 0 0% 0)', 'inset(0 0 100% 0)']);
+    return {finished:Promise.resolve('header')};
+  }};
+  assert.equal(await strip.animateItemClose(folder), 'header');
+  assert.equal(strip.animateItemClose({...folder, tabs:[tab]}), 'native');
+  assert.equal(strip.animateItemClose({...folder, isLiveFolder:true}), 'native');
+  host.gReduceMotion = true;
+  assert.equal(strip.animateItemClose(folder), 'native');
+  motion.destroy();
+});
+
 test('native close for unrelated tabs, other animations, hidden windows and reduced motion', () => {
   const {host, motion, strip, tab} = fixture();
   motion.start();

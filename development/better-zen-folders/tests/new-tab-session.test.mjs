@@ -131,6 +131,73 @@ test("native unfocused dismissal retires without a close event and permits a lat
   f.assertReleased();
 });
 
+test("a tap on a second folder during blur waits for the old prompt to retire", async t => {
+  const f=fixture(t), first=f.tx.activate(f.folder);
+  const other=makeRegularFolder({ownerGlobal:f.host,
+    getAttribute:name => name === "zen-workspace-id" ? "space" : null});
+  f.host.gURLBar._zenHandleUrlbarClose(false,false);
+  f.host.gURLBar.focused=false;
+  const second=f.tx.activate(other);
+  await f.flush();
+  assert.equal(await first,false);
+  assert.equal(f.host.gURLBar.focused,true);
+  const chosen=f.chooseNewTab();
+  await f.flush();
+  assert.equal(await second,true);
+  assert.deepEqual(f.folder.allItems,[]);
+  assert.deepEqual(other.allItems,[chosen]);
+  f.assertReleased();
+});
+
+test("a tap after a silent blur can arrive between native cleanup and retirement", async t => {
+  const f=fixture(t), first=f.tx.activate(f.folder);
+  f.host.gURLBar.focused=false;
+  f.host.gURLBar._zenHandleUrlbarClose(false,false);
+  const [id,timer]=[...f.timers].find(([,timer])=>timer.delay===0);
+  f.timers.delete(id);timer.callback();
+  await Promise.resolve(); // Deliver the attribute observer before its retirement timer.
+  assert.equal(f.host.gZenUIManager._urlbarOwner,null);
+  assert.equal(f.tx.activating,true);
+  const second=f.tx.activate(f.folder);
+  await f.flush();
+  assert.equal(await first,false);
+  assert.equal(f.host.gURLBar.focused,true);
+  const chosen=f.chooseNewTab();
+  await f.flush();
+  assert.equal(await second,true);
+  assert.deepEqual(f.folder.allItems,[chosen]);
+  f.assertReleased();
+});
+
+test("a tap during blur never replaces a newer ordinary prompt", async t => {
+  const f=fixture(t), first=f.tx.activate(f.folder);
+  f.host.gURLBar.focused=false;
+  f.host.gURLBar._zenHandleUrlbarClose(false,false);
+  const second=f.tx.activate(f.folder);
+  f.openOrdinaryDialogue();
+  const owner=f.host.gZenUIManager._urlbarOwner;
+  await f.flush();
+  assert.equal(await first,false);
+  assert.equal(await second,false);
+  assert.equal(f.host.gZenUIManager._urlbarOwner,owner);
+  const ordinary=f.chooseNewTab();
+  await f.flush();
+  assert.equal(f.host.gBrowser.selectedTab,ordinary);
+  assert.deepEqual(f.pinned,[]);
+  f.assertReleased();
+});
+
+test("a second tap cannot redirect a tab that was already chosen", async t => {
+  const f=fixture(t), first=f.tx.activate(f.folder), chosen=f.chooseNewTab();
+  f.host.gURLBar.focused=false;
+  const second=f.tx.activate(f.folder);
+  await f.flush();
+  assert.equal(await first,true);
+  assert.equal(await second,false);
+  assert.deepEqual(f.folder.allItems,[chosen]);
+  f.assertReleased();
+});
+
 test("a later ordinary new-tab session is never pulled into a silently dismissed folder session",async t => {
   const f=fixture(t), pending=f.tx.activate(f.folder);
   f.host.gURLBar.focused=false;

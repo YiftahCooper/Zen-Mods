@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.45
+// Better Zen Folders 0.3.46
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -2794,6 +2794,10 @@ export class StickyFolderVisibilityManager {
             && !this.rowSticky(item) && !this.exposure.has(item)};
         },
       }, this.preferences?.get("subfolderCollapsePolicy") ?? "hide");
+      const selected = this.selectionChanged ? this.host.gBrowser.selectedTab : null;
+      const selectedRow = selected && (browserSplitWrapper(this.host, selected) ?? selected);
+      const newlyVisible = selectedRow && this.projection.get(selectedRow)?.visible === false
+        && projection.get(selectedRow)?.visible;
       const selectionMotion = this.selectionChanged ? this.motion.prepareSelection(projection) : [];
       this.selectionChanged = false;
       this.projection = projection;
@@ -2853,11 +2857,12 @@ export class StickyFolderVisibilityManager {
         // Keep the marker attached through the fade. Release the rules that
         // force opacity to 1, without exposing a previously hidden row.
         if (node.closing && node.isConnected) {
-          if (node.getAttribute("data-bzf-visibility") === "visible") {
-            this.write(node, "data-bzf-closing", "true");
-          }
           for (const name of ['data-bzf-stable-row', 'data-bzf-visibility']) {
-            if (node.getAttribute(name) === 'visible') this.restoreAttribute(node, name);
+            if (node.getAttribute(name) !== 'visible') continue;
+            // A reopened folder uses the stable marker alone. Its last row
+            // still needs a container until Zen finishes removing the tab.
+            this.write(node, "data-bzf-closing", "true");
+            this.restoreAttribute(node, name);
           }
           continue;
         }
@@ -2898,7 +2903,16 @@ export class StickyFolderVisibilityManager {
       this.projectNativeFocusableItems();
       this.motion.measure(projection);
       this.applyIconCentres(centres);
-      for (const group of selectionMotion) void this.motion.animate(group).catch(error=>this.report(error));
+      if (selectionMotion.length || newlyVisible) {
+        // Ctrl+Tab can select a hidden row before it has any height to reveal.
+        void Promise.all(selectionMotion.map(group => this.motion.animate(group))).then(() => {
+          if (newlyVisible && this.started && selected === this.host.gBrowser.selectedTab
+              && selectedRow.isConnected && this.projection.get(selectedRow)?.visible) {
+            selectedRow.scrollIntoView?.({block:'nearest', inline:'nearest',
+              behavior:this.host.gReduceMotion ? 'instant' : 'smooth'});
+          }
+        }).catch(error => this.report(error));
+      }
     } catch (error) { this.report(error); }
     finally { this.iconCentreQueue = outerIconCentreQueue ?? null; }
   }
@@ -3413,23 +3427,31 @@ export class StickyProjectionMotion {
     const descriptor = Object.getOwnPropertyDescriptor(strip, name);
     if (descriptor ? !descriptor.writable : !Object.isExtensible(strip)) return;
     const wrapper = function(tab, ...args) {
-      if (this === strip && motion.manager.started && tab?.localName === 'tab'
-          && tab.closing && tab.group?.localName === 'zen-folder' && isRegularFolder(tab.group)
-          && !tab.hasAttribute('zen-empty-tab') && !tab.hasAttribute('zen-glance-tab')
-          && !tab.hasAttribute('zen-essential') && !tab.hasAttribute('data-bzf-motion')
-          && !tab.group.hasAttribute('split-view-group') && motion.host.gZenUIManager?.motion
+      const folderTab = tab?.localName === 'tab' && tab.closing
+        && tab.group?.localName === 'zen-folder' && isRegularFolder(tab.group)
+        && !tab.hasAttribute('zen-empty-tab') && !tab.hasAttribute('zen-glance-tab');
+      // Zen calls the same hook for the header after the final tab is gone.
+      const emptyFolder = tab?.localName === 'zen-folder' && isRegularFolder(tab) && tab.tabs?.length === 0;
+      if (this === strip && motion.manager.started && (folderTab || emptyFolder)
+          && !tab.hasAttribute('zen-essential')
+          && !tab.group?.hasAttribute('split-view-group') && motion.host.gZenUIManager?.motion
           && !motion.host.gReduceMotion && !motion.host.document.hidden) {
         try {
           // Zen fades a full-height row over the next tab as its margin shrinks.
           // Clip to the space left on each frame, including at the scroll limit
           // where the preceding rows move down instead of the next row moving up.
-          const height = motion.host.windowUtils.getBoundsWithoutFlushing(tab).height;
+          // An opening tab will finish growing during the fade. Use its full
+          // measured height, and leave rows already folding away to Zen.
+          const height = tab.hasAttribute('data-bzf-motion')
+            ? folderTab && motion.manager.projection?.get(tab)?.visible && motion.measurements.get(tab)
+            : motion.host.windowUtils.getBoundsWithoutFlushing(tab).height;
           if (height > 0) {
             const animation = tab.animate({
               marginBottom: ['0px', `-${height}px`],
               clipPath: ['inset(0 0 0% 0)', 'inset(0 0 100% 0)'],
-              opacity: [1, 0, 0, 0],
-            }, {duration: 150, easing: 'ease-in-out', fill: 'forwards'});
+              // A reopened folder forces opacity to 1 while still in the tree.
+              ...(emptyFolder ? {filter: ['opacity(1)', 'opacity(0)', 'opacity(0)']} : {opacity: [1, 0, 0, 0]}),
+            }, {duration: emptyFolder ? 100 : 150, easing: 'ease-in-out', fill: 'forwards'});
             // Zen waits for this promise before removing the tab. Cancellation
             // (e.g. closing a window) must also let removal finish.
             return animation.finished.catch(() => {});
@@ -3751,7 +3773,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.45", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.46", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -9513,6 +9535,9 @@ export class NewTabInFolderTransaction {
   }
 
   async activate(folder) {
+    // A quick tap can arrive after blur but before Zen's queued close.
+    // Only retry a dismissed prompt. Never replace a choice or a newer prompt.
+    if (this.activating && !(await this.handoff?.waitForDismissal?.())) return false;
     if (this.destroyed || this.activating || !this.canActivate(folder)) return false;
 
     const newTabPosition = this.adapters.preferences?.get?.("newTabPosition") ?? "bottom";
@@ -11243,7 +11268,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.45 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.46 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -13528,6 +13553,11 @@ export function createBrowserNewTabTransactionAdapters(
         finish(reusedInitialTab ? initialTab : null);
       };
       const handoff = { promise, closeToken, afterOpen: checkSession, cancel: () => finish(null),
+        async waitForDismissal() {
+          if ((retirementTimer === null && !isCurrentSession()) || host.gURLBar.focused || host.gURLBar._zenHandleUrlbarClose !== null) return false;
+          return !(await promise) && !host.closed && host.gBrowser.selectedTab === initialTab
+            && !host.gURLBar.focused && !host.gURLBar.hasAttribute("zen-newtab");
+        },
         isPreplaced: tab => preplacedTabs.has(tab) && tab.group === folder };
       activeHandoff = handoff;
       const validFolder = () => isRegularFolder(folder) && folder.isConnected

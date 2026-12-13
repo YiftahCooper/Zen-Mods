@@ -48,7 +48,8 @@ def run(screen, zen, base):
         T.folder = gZenFolders.createFolder(tabs, {label:'Reading', renameFolder:false});
         await sleep(600);
         const pane = T.folder.closest('.zen-workspace-pinned-tabs-section');
-        return pane.scrollHeight > pane.clientHeight && !gReduceMotion;
+        const outer = gZenWorkspaces.activeWorkspaceElement?.scrollbox?.scrollbox;
+        return [pane, outer].some(el => el && el.scrollHeight > el.clientHeight) && !gReduceMotion;
     """, base):
         raise AssertionError('Expected a scrolling folder with animations enabled')
 
@@ -179,6 +180,50 @@ def run(screen, zen, base):
         if len(set(map(round, moving))) < 2:
             raise AssertionError(f'Last Sticky row jumped, {nested=} {selected=}: {samples}')
         print(f'PASS last Sticky row, {nested=} {selected=}, {len(moving)} intermediate frames')
+
+    # A reopened folder has two exits. The header can slide smoothly even
+    # when the last ordinary tab above the next folder vanished in one frame.
+    pos = js(r"""
+        Services.prefs.setBoolPref('better-zen-folders.delete-empty-regular-folders', true);
+        gBrowser.selectedTab = T.home;
+        const t = T.target = await T.tab('plan?t=Article');
+        const folder = T.single = gZenFolders.createFolder([t],
+          {label:'Articles', renameFolder:false, insertBefore:T.folder});
+        await sleep(450);
+        folder.collapsed = true; await sleep(450);
+        if (t.getBoundingClientRect().height) return null;
+        folder.collapsed = false; await sleep(450);
+        const next = T.label(T.folder), row = t.getBoundingClientRect();
+        const top = next.getBoundingClientRect().top;
+        if (!t.contains(document.elementFromPoint(...T.center(t))) || Math.abs(top-row.bottom)>1) return null;
+        T.slide = []; T.overlaps = [];
+        t.addEventListener('TabClose', () => {
+          const start = performance.now();
+          function frame() {
+            if (!folder.isConnected) return;
+            const y = next.getBoundingClientRect().top;
+            if (t.isConnected) {
+              if (1 < top-y && top-y < row.height-1) T.slide.push(Math.round(top-y));
+            } else {
+              const r = folder.getBoundingClientRect(), style = getComputedStyle(folder);
+              const clip = Number(style.clipPath.match(/([\d.]+)%\)$/)?.[1] ?? 0);
+              T.overlaps.push(Math.round(r.bottom - r.height * clip / 100 - y));
+            }
+            if (performance.now()-start < 600) requestAnimationFrame(frame);
+          }
+          requestAnimationFrame(frame);
+        }, {once:true});
+        return T.center(t);
+    """)
+    if not pos:
+        raise AssertionError('Expected a reopened one-tab folder above the next folder')
+    x.xdo('mousemove', *map(str, map(round, pos)), pause=.2)
+    x.xdo('click', '2', pause=.8)
+    gone, slide, overlaps = js("""return [!T.target.isConnected && !T.single.isConnected
+        && T.folder.isConnected, T.slide, T.overlaps]""")
+    if not gone or len(set(slide)) < 2 or not overlaps or max(overlaps) > 1:
+        raise AssertionError(f'Last ordinary tab or empty header exit: {gone=} {slide=} {overlaps=}')
+    print(f'PASS reopened folder, {len(set(slide))} intermediate positions and no header overlap')
 
 
 if __name__ == '__main__':

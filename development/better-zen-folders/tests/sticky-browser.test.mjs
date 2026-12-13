@@ -80,6 +80,44 @@ test('a closing row keeps its Sticky marker through the fade, then releases it',
   assert.deepEqual(result,{projected:'1',fading:'0.35',retained:false,hidden:true});
 }));
 
+test('a newly visible selected row is revealed after expansion, unless selection changed',{skip},()=>run(async page=>{
+  const result=await page.evaluate(async()=>{
+    const manager=new api.StickyFolderVisibilityManager(window,prefs);manager.start();
+    child.collapsed=true;manager.refresh();
+    const calls=[];
+    two.scrollIntoView=options=>calls.push([options.block,options.behavior]);
+    window.gReduceMotion=true;
+    gBrowser.selectedTab=two;manager.selectionChanged=true;manager.refresh();
+    await Promise.resolve();
+    manager.refresh();
+    await Promise.resolve();
+    gBrowser.selectedTab=null;manager.selectionChanged=true;manager.refresh();
+    gBrowser.selectedTab=two;manager.selectionChanged=true;manager.refresh();
+    gBrowser.selectedTab=one;
+    await Promise.resolve();
+    manager.destroy();
+    return calls;
+  });
+  assert.deepEqual(result,[['nearest','instant']]);
+}));
+
+test('a reopened folder keeps its last row visible until removal',{skip},()=>run(async page=>{
+  const result=await page.evaluate(()=>{
+    one.remove();gBrowser.tabs=[two];
+    const manager=new api.StickyFolderVisibilityManager(window,prefs);manager.start();
+    manager.motion.roots.add(root);manager.refresh();
+    const visible=two.getAttribute('data-bzf-stable-row');
+    const projected=two.hasAttribute('data-bzf-visibility');
+    two.closing=true;two.style.opacity='0.4';manager.refresh();
+    const fading=two.getBoundingClientRect().height>0&&getComputedStyle(two).opacity;
+    two.remove();gBrowser.tabs=[];manager.refresh();
+    const collapsed=child.groupContainer.getBoundingClientRect().height===0;
+    manager.destroy();
+    return {visible,projected,fading,collapsed};
+  });
+  assert.deepEqual(result,{visible:'visible',projected:false,fading:'0.4',collapsed:true});
+}));
+
 test('Sticky removal waits half a second, can be cancelled, and commits once without selecting the tab',{skip},()=>run(async page=>{
   await page.clock.install();
   await page.clock.pauseAt(new Date());
