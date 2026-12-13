@@ -22,6 +22,7 @@ test("builds a self-contained Sine mod with Sine-local Lucide sources", async ()
     "package-inventory.json",
     "ZenIcons.uc.js",
     "chrome.css",
+    "content.css",
     "runtime.sys.mjs",
     "ZenEmojisData.min.mjs",
     "modules/src/zen/common/emojis/ZenLucideIcons.mjs",
@@ -68,6 +69,7 @@ test("builds a self-contained Sine mod with Sine-local Lucide sources", async ()
   );
   assert.match(folderPresentation, /BetterZenFolderColorChanged/);
   const theme = JSON.parse(await readFile(path.join(outputDirectory, "theme.json"), "utf8"));
+  assert.equal(theme.style.content, "content.css");
   const preferences = JSON.parse(await readFile(path.join(outputDirectory, theme.preferences), "utf8"));
   // 0.4.5: picker defaults are chosen only in the picker's Filter panel.
   assert.deepEqual(preferences.filter(p => p.property).map(p => p.property), ["zen-icons.double-click-icons", "zen-icons.tab.use-space-colour"]);

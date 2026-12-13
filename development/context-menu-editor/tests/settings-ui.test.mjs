@@ -136,7 +136,8 @@ test('appearance edits remain open for further changes and every global option i
   assert.match(f.el.querySelector('.cme-appearance-more').textContent,/For the menus you can edit\. Menus that only get icons/,'Rows and Lines says where it applies');
   f.el.querySelector('.cme-appearance-more').open=true;control=f.el.querySelector('[data-option="rowSpacing"]');control.value='4';fire(f,control);assert.equal(f.el.querySelector('.cme-appearance-more').open,true);
   f.el.querySelector('[data-cme-toolbar="options"]').click();
-  for(const option of ['enabled','hideUnavailable','shiftBypass'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
+  assert.equal(f.el.querySelector('[data-cme-toolbar="options"]').textContent,'Menu Options');
+  for(const option of ['enabled','hideUnavailable','shiftBypass','preferCleanLinks'])assert.ok(f.el.querySelector(`[data-option="${option}"]`),option);
   assert.ok(f.el.querySelector('[data-cme-undo]'));f.ui.destroy();
 });
 test('Icon Style draws each pack\'s real icons at the chosen size and saves the pack (round 4)',()=>{

@@ -1,5 +1,22 @@
 # Glance Bubbles: design notes
 
+## Open New Glances (0.1.18, Zen 1.26b)
+
+**Expanded** keeps Zen’s usual behaviour. **Stack Bubbles** and **Replace Last
+Bubble** intercept fresh HTTP and HTTPS links before Zen selects a preview.
+They preserve the triggering principal and container, hide the new tab and use
+the existing bubble controls. Opening an existing tab as a preview, including
+clicking a bubble, still goes through Zen. Better Zen Folders recognises the
+`glanceBubble` option when a new page is later expanded into a folder.
+
+The session value `glance-bubbles-order` records the order in which pages became
+bubbles. On first upgrade, older bubbles without that value use tab order.
+Replacement keeps pages that need a leave confirmation. Run
+[`native_bubbles.py`](tests/native_bubbles.py) to check focus, fast replacements,
+stacking, leave prompts and restoration after a restart.
+
+## Earlier versions
+
 Version 0.1.15 (2026-12-12) adjusts the icons in the Glance button column while
 Minimise is present and lets the size slider wrap at high zoom. Keep the icon
 colour in step with Glance Controls. Its `tests/narrow_settings.py` checks both
@@ -18,7 +35,7 @@ while to load. Glance Bubbles adds a **Minimise** action: the Glance shrinks to 
 round bubble (like Android chat bubbles), the page keeps loading, and clicking the bubble
 brings it back as a normal Glance. The bubble can be dragged around.
 
-Glance itself is unchanged: same triggers, same overlay, same buttons, same rules.
+In Expanded mode, Zen still handles opening the preview and drawing the overlay.
 
 **Gap it fills.** A Glance already survives switching to another tab. What it blocks is
 the page you opened it from: you can't keep reading that page while the link loads.

@@ -289,6 +289,27 @@ def case_window(s):
             js(z, SET_MENU, id_, value)
         fits = js(z, FITS)
         check('window: every label and choice fits', not fits['problems'] and not fits['overflow'], json.dumps(fits))
+        jumps = js(z, r"""const w = window.__settings.w, d = w.document;
+          const picker = d.querySelector('.bzf-jump');
+          const dialog = picker.closest('dialog');
+          const bar = dialog.querySelector('.sineItemPreferenceDialogTopBar');
+          const headings = dialog.querySelectorAll('.separator-label');
+          const failures = [];
+          for (const [index, heading] of headings.entries()) {
+            picker.focus();
+            picker.selectedIndex = index + 1;
+            picker.dispatchEvent(new w.Event('change'));
+            const name = picker.value;
+            picker.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Tab', cancelable:true}));
+            const first = heading.parentElement.nextElementSibling;
+            const bounds = d.activeElement.getBoundingClientRect();
+            if (name !== heading.textContent || !first.contains(d.activeElement) ||
+                bounds.top < bar.getBoundingClientRect().bottom || bounds.bottom > dialog.getBoundingClientRect().bottom)
+              failures.push(heading.textContent);
+          }
+          return {count:headings.length, failures, pickers:d.querySelectorAll('.bzf-jump').length};""")
+        check('window: each jump and Tab reaches its first visible control',
+              jumps == {'count': 10, 'failures': [], 'pickers': 1}, json.dumps(jumps))
         light = shoot_dialog(s, z, 'settings-light')
         js(z, "Services.prefs.setIntPref('ui.systemUsesDarkTheme', 1); Services.prefs.setIntPref('browser.theme.toolbar-theme', 0);"
               "Services.prefs.setIntPref('browser.theme.content-theme', 0); await sleep(1200); return 1")
@@ -597,7 +618,7 @@ def case_unload(s):
         r = js(z, r"""const w = window.__settings.w, d = w.document, row = id => d.getElementById('better-zen-folders-' + id);
           const state = () => ({marker: row('sticky-marker').style.display, undo: row('sticky-removal-delay-seconds').style.display,
             custom: [...d.querySelectorAll('menuitem')].filter(i => i.getAttribute('label')?.endsWith('(Custom)')).length,
-            preset: !!d.getElementById('better-zen-folders-preset-colours')});
+            jump: !!d.querySelector('.bzf-jump'), preset: !!d.getElementById('better-zen-folders-preset-colours')});
           const before = state();
           // Another script shows a row; a refresh hides it again; unload must give it back.
           row('sticky-removal-delay-seconds').style.display = 'block';
@@ -605,8 +626,9 @@ def case_unload(s):
           w.__betterZenFoldersSettingsCleanup(); await sleep(300);
           return {before, after: state(), shown: w.getComputedStyle(row('sticky-marker')).display !== 'none'};""")
         check('unload: hidden rows show again, another script\'s change is kept, added choices and colour row removed',
-              r['before'] == {'marker': 'none', 'undo': 'none', 'custom': 1, 'preset': True}
-              and r['after'] == {'marker': '', 'undo': 'block', 'custom': 0, 'preset': False} and r['shown'], json.dumps(r))
+              r['before'] == {'marker': 'none', 'undo': 'none', 'custom': 1, 'preset': True, 'jump': True}
+              and r['after'] == {'marker': '', 'undo': 'block', 'custom': 0, 'preset': False, 'jump': False}
+              and r['shown'], json.dumps(r))
     finally:
         z.close()
 

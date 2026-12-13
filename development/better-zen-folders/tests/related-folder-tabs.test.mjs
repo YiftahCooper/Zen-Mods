@@ -136,17 +136,19 @@ for(const unsupported of ['isLiveFolder','disconnected','foreign','essential']) 
     assert.equal(f.browser.addTab('linked',{relatedToCurrent:true,inBackground:true}).group,null);
   });
 }
-for(const existing of [false,true]) {
-  test(`Glance expands into its actual parent folder (${existing?'existing':'new'} tab)`,async t=>{
+for(const kind of ['existing','new','bubble']) {
+  test(`Glance expands into its actual parent folder (${kind} tab)`,async t=>{
     const f=fixture(t),folder=f.folders[1],a=f.tab(folder),b=f.tab(folder),outside=f.tab(f.folders[2]);
     f.browser.selectedTab=outside;
     const origins=[];
     f.host.__betterZenFoldersFolderPins={origins:{active:true,placeCreatedTab(tab,origin,operation){origins.push(origin);return operation();}}};
-    const preview=await f.host.gZenGlanceManager.openGlance({url:'preview'},existing?f.tab():null,a);
+    const existing=kind==='bubble' ? f.browser.addTab('preview',{glanceBubble:true,inBackground:true})
+      : kind==='existing' ? f.tab() : null;
+    const preview=await f.host.gZenGlanceManager.openGlance({url:'preview'},existing,a);
     assert.equal(preview.group,null,'the transient preview must not be grouped early');
     await f.host.gZenGlanceManager.fullyOpenGlance();
     assert.deepEqual(folder.allItems,[a,preview,b]);assert.equal(f.browser.selectedTab,preview);
-    assert.deepEqual(origins,[existing?'move':'new'],'new defaults must not erase existing URL-pin intent');
+    assert.deepEqual(origins,[kind==='existing'?'move':'new'],'new defaults must not erase existing URL-pin intent');
   });
 }
 for (const interruption of ['none','switch','move','abort','split']) {

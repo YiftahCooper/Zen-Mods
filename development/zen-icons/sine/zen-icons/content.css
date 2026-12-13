@@ -1,0 +1,17 @@
+/* Keep this mod's settings readable even when Sine has a wide window. */
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings") {
+  [mod-id="zen-icons-local"] .sineItemPreferenceDialog {
+    min-width: 0 !important;
+    width: min(580px, 96vw) !important;
+    padding: 16px !important;
+  }
+  [mod-id="zen-icons-local"] .sineItemPreferenceDialogContent {
+    width: 100% !important;
+    overflow-wrap: anywhere !important;
+  }
+  [mod-id="zen-icons-local"] .sineItemPreferenceDialogContent > * { box-sizing: border-box; }
+  [mod-id="zen-icons-local"] .sineItemPreferenceLabel { unicode-bidi: plaintext; }
+  [mod-id="zen-icons-local"] .sineItemPreferenceLabel:has(br)::first-line { font-weight: 600; }
+  [mod-id="zen-icons-local"] .separator-label { color: inherit !important; font-weight: 600; }
+  [mod-id="zen-icons-local"] .sineItemPreferenceDialogTopBar { flex-wrap: wrap; gap: 6px; }
+}

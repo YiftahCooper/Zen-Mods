@@ -1,8 +1,9 @@
 [
+  { "type": "separator", "id": "glance-button-layout", "label": "Position and Size" },
   {
     "type": "dropdown",
     "property": "glance.position.side",
-    "label": "Side\nFollow the Sidebar: the same side as your tabs.",
+    "label": "Side\nFollow the Sidebar keeps the buttons beside your tabs.",
     "defaultValue": "follow",
     "placeholder": false,
     "options": [
@@ -40,31 +41,31 @@
   {
     "type": "checkbox",
     "property": "glance.position.show.close",
-    "label": "Close",
+    "label": "Close\nDismiss the preview.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.position.show.expand",
-    "label": "Expand",
+    "label": "Expand\nOpen the preview as a tab.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.position.show.split",
-    "label": "Split",
+    "label": "Split\nShow both pages side by side.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.position.show.copy",
-    "label": "Copy URL\nCopies the address of the page in the Glance.",
+    "label": "Copy URL\nCopy the current address in the preview.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.position.show.minimise",
-    "label": "Minimise (Glance Bubbles)",
+    "label": "Minimise (Glance Bubbles)\nKeep the preview in a bubble on this tab.",
     "defaultValue": true
   }
 ]

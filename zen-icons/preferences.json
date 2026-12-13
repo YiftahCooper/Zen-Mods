@@ -8,13 +8,13 @@
   {
     "type": "checkbox",
     "property": "zen-icons.double-click-icons",
-    "label": "Double-Click an Icon to Change It\nDouble-click a tab's, folder's or Space's icon to open the picker.",
+    "label": "Double-Click an Icon to Change It\nWorks on tabs, folders and Spaces. You can still right-click to change an icon.",
     "defaultValue": false
   },
   {
     "type": "checkbox",
     "property": "zen-icons.tab.use-space-colour",
-    "label": "Tint Blank Tab Icons in the Space's Colour\nTabs without a website icon show Zen's faint square in the Space's colour. Off: a clearer grey square.",
+    "label": "Tint Blank Tab Icons in the Space's Colour\nTurn off to see a clearer grey square on tabs without a website icon.",
     "defaultValue": true
   },
   {
@@ -26,7 +26,7 @@
   {
     "type": "text",
     "id": "zen-icons-defaults-note",
-    "label": "Which icon sets and categories each picker shows when it opens: choose them in its Filter (the button beside the search box), then Save as Defaults.",
+    "label": "Open Filter beside the icon search box. Choose icon sets and categories, then Save as Defaults. Tabs, folders and Spaces each remember their own choices.",
     "size": "13px"
   }
 ]

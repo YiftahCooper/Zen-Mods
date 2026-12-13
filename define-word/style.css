@@ -62,13 +62,19 @@
 #define-word-menu.menuitem-iconic { -moz-context-properties: fill, fill-opacity; fill: currentColor; }
 #define-word-menu.menuitem-iconic > .menu-iconic-left { display: flex !important; visibility: visible !important; }
 /* Sine owns the title divider. Keep these layout resets local to Define Word. */
-[mod-id="define-word"] .sineItemPreferenceDialog { box-sizing: border-box !important; width: min(800px,calc(100vw - 32px)) !important; max-width: 800px !important; min-width: 0 !important; padding: 16px !important; }
+[mod-id="define-word"] .sineItemPreferenceDialog { box-sizing: border-box !important; width: min(660px,calc(100vw - 32px)) !important; max-width: 660px !important; min-width: 0 !important; padding: 16px !important; }
 [mod-id="define-word"] .sineItemPreferenceDialogContent { display: flex !important; flex-direction: column; gap: 8px; width: 100% !important; min-width: 0 !important; }
 [mod-id="define-word"] .sineItemPreferenceDialogContent > * { box-sizing: border-box; margin: 0 !important; min-height: 0; padding-block: 0; }
+[mod-id="define-word"] .sineItemPreferenceDialogContent vbox > hr { display: none; }
+[mod-id="define-word"] .separator-label {
+  position: static; transform: none; color: inherit; background: none;
+  margin: 0; padding: 0; font: menu; line-height: 1.5; unicode-bidi: plaintext;
+}
+[mod-id="define-word"] .separator-label::first-line { font-size: 1.15em; font-weight: 600; }
 [mod-id="define-word"] .dw-settings { display: grid !important; grid-template-columns: minmax(0,1fr); gap: 8px !important; width: 100%; min-width: 0; margin: 6px 0 0 !important; padding: 0 !important; border: 0 !important; font: menu; color: inherit; background: transparent; }
 [mod-id="define-word"] .dw-settings * { box-sizing: border-box; min-width: 0; min-height: 0; }
 [mod-id="define-word"] .dw-settings > * { margin: 0 !important; padding: 0; flex: none; }
-[mod-id="define-word"] .dw-settings h3 { font-size: 1.05em; margin-top: 8px !important; }
+[mod-id="define-word"] .dw-settings h3 { font-size: 1.15em; margin-top: 8px !important; }
 /* Keep English sentences and measurements readable in a right-to-left window. */
 [mod-id="define-word"] .sineItemPreferenceLabel,
 [mod-id="define-word"] .dw-settings p,

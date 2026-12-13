@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.48
+// Better Zen Folders 0.3.49
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -252,7 +252,7 @@ export class RelatedFolderTabsManager {
   }
   openTab([url,options = {}],native,scope = null) {
       const browser = this.host.gBrowser, glance = this.host.gZenGlanceManager;
-      if (this.openingGlance) {
+      if (this.openingGlance || options?.glanceBubble === true) {
         const tab = native();if (tab) this.freshGlances.add(tab);return tab;
       }
       if (options.fromExternal || (options.skipLoad && !hasLiveWindowOpener(options))
@@ -3773,7 +3773,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.48", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.49", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -4842,10 +4842,47 @@ export function installNumericSettingsUi(host, preferences) {
     dialog.sineItemPreferenceDialog:has(.sineItemPreferenceDialogContent [id^="better-zen-folders-"]) {
       width: min(54rem, calc(100vw - 32px)) !important;
       min-width: 0; max-width: calc(100vw - 32px);
-      margin-inline: auto;
+      margin-inline: auto; scroll-padding-block-start: 5rem;
     }
     .sineItemPreferenceDialogContent:has([id^="better-zen-folders-"]) {
       width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box;
+    }
+    .sineItemPreferenceDialogTopBar:has(.bzf-jump) {
+      position: sticky; top: -20px; z-index: 2; background: Canvas;
+      flex-wrap: wrap; gap: 6px 8px; padding-block: 4px;
+    }
+    .sineItemPreferenceDialogTopBar .bzf-jump {
+      min-width: 0; max-width: 100%; margin-inline-start: auto; font-size: 14px;
+      padding-block: 4px;
+    }
+    .sineItemPreferenceDialogTopBar .bzf-jump + button { margin-inline: 0 !important; }
+    @media (max-width: 610px) {
+      dialog.sineItemPreferenceDialog:has(.bzf-jump) { scroll-padding-block-start: 8rem; }
+      .sineItemPreferenceDialogTopBar .bzf-jump { order: 1; width: 100%; }
+      .sineItemPreferenceDialogTopBar .bzf-jump + button { margin-inline-start: auto !important; }
+    }
+    @media (max-width: 300px) {
+      dialog.sineItemPreferenceDialog:has(.sineItemPreferenceDialogTopBar .bzf-jump) {
+        width: 96vw !important; max-width: 96vw; padding: 8px !important;
+        scroll-padding-block-start: 8px;
+      }
+      /* A three-line sticky header would cover half of a zoomed window. */
+      .sineItemPreferenceDialogTopBar:has(.bzf-jump) { position: static; }
+      .sineItemPreferenceDialogContent:has([id^="better-zen-folders-"]) {
+        .separator-label { position: static; transform: none; margin: 0; }
+        vbox:has(> .separator-label) hr { display: none; }
+        menulist { min-width: 0; margin-inline: 0; padding-inline: 6px; height: auto; min-height: 35px; }
+        menulist::part(label) { white-space: normal; overflow-wrap: anywhere; }
+      }
+    }
+    .sineItemPreferenceDialogContent:has([id^="better-zen-folders-"]) .separator-label {
+      color: inherit; font-weight: 700;
+    }
+    .sineItemPreferenceDialogContent:has([id^="better-zen-folders-"]) vbox:has(> .separator-label) {
+      margin-block: 10px 4px;
+    }
+    .sineItemPreferenceDialogContent [id^="better-zen-folders-"] > .sineItemPreferenceLabel::first-line {
+      font-weight: 600;
     }
     .sineItemPreferenceDialogContent hbox[id^="better-zen-folders-"] {
       display: flex; flex-wrap: wrap; gap: .5em 1em;
@@ -5057,6 +5094,52 @@ export function installSettingsRowsUi(host, preferences) {
   const prefs = host.Services?.prefs;
   const rowFor = name => document.getElementById?.(PREFERENCE_DEFINITIONS[name].property.replaceAll(".", "-")) ?? null;
   const owned = new Set();
+  // Use the headings Sine drew, including when it rebuilds a dialog. Jumping
+  // scrolls just this dialog and never changes a setting or hides a row.
+  let jump, lastRow;
+  const syncSections = () => {
+    const row = rowFor("menuIconSizePercent");
+    if (row === lastRow && jump?.isConnected) return;
+    jump?.remove();
+    const dialog = row?.closest?.("dialog.sineItemPreferenceDialog");
+    const bar = dialog?.querySelector(".sineItemPreferenceDialogTopBar");
+    const sections = dialog?.querySelectorAll(".sineItemPreferenceDialogContent .separator-label");
+    if (!bar || !sections?.length) return;
+    lastRow = row;
+    const html = name => document.createElementNS("http://www.w3.org/1999/xhtml", name);
+    jump = html("select");
+    jump.className = "bzf-jump";
+    jump.setAttribute("aria-label", "Jump to section");
+    for (const title of ["Jump to section…", ...Array.from(sections, label => label.textContent)]) {
+      const option = html("option");
+      option.textContent = title;
+      jump.append(option);
+    }
+    jump.addEventListener("change", () => {
+      const heading = sections[jump.selectedIndex - 1]?.parentElement;
+      if (!heading) return;
+      const top = heading.getBoundingClientRect().top - dialog.getBoundingClientRect().top;
+      const sticky = host.getComputedStyle(bar).position === "sticky";
+      dialog.scrollTop += top - (sticky ? bar.getBoundingClientRect().height : 0) - 8;
+    });
+    // Preserve the select's arrow keys. Tab after a jump should enter the
+    // chosen section, not send the user back to the first setting.
+    jump.addEventListener("keydown", event => {
+      if (event.key !== "Tab" || event.shiftKey) return;
+      const first = sections[jump.selectedIndex - 1]?.parentElement?.nextElementSibling;
+      const control = first?.querySelector('.bzf-drawn-choice[tabindex="0"]')
+        ?? first?.querySelector('menulist, checkbox, input');
+      if (!control) return;
+      control.focus({preventScroll: true});
+      if (document.activeElement === control) {
+        event.preventDefault();
+        if (control.getBoundingClientRect().bottom > dialog.getBoundingClientRect().bottom)
+          control.scrollIntoView({block: "nearest", behavior: "instant"});
+      }
+    });
+    jump.addEventListener("blur", () => { jump.selectedIndex = 0; });
+    bar.insertBefore(jump, bar.querySelector("button"));
+  };
   // Rows whose inline display this changed: row -> [display it had, display we set].
   const shaded = new Map();
   const remembered = () => {
@@ -5139,6 +5222,7 @@ export function installSettingsRowsUi(host, preferences) {
   const refresh = () => {
     // Sine rebuilt the list: let go of choices left in the old, detached rows.
     for (const item of owned) if (!item.isConnected) owned.delete(item);
+    syncSections();
     syncConditions();
     for (const name of DROPDOWN_SETTING_NAMES) syncDropdown(name);
   };
@@ -5160,6 +5244,7 @@ export function installSettingsRowsUi(host, preferences) {
     for (const unsubscribe of unsubscribes) unsubscribe();
     for (const item of owned) item.remove();
     owned.clear();
+    jump?.remove();
     // Undo only our own inline display, and only where it is still exactly ours.
     for (const [row, [before, ours]] of shaded) {
       if (row.style.display === ours) row.style.display = before;
@@ -5262,7 +5347,7 @@ export function installPresetColoursUi(host, preferences) {
     row.id = PRESET_COLOURS_ROW_ID;
     const label = html("div", "sineItemPreferenceLabel");
     label.append("Preset Colours", html("br"),
-      "The eight colours offered by Folder Colour… in a folder’s menu. Click one to change it; folders using it change too.");
+      "Click a colour to change it for every folder that uses it.");
     const list = html("div", "bzf-preset-swatches");
     list.setAttribute("role", "group");
     list.setAttribute("aria-label", "Preset colours");
@@ -5451,6 +5536,10 @@ export function installDrawnChoicesUi(host, preferences) {
     .${C}-st-ear { position: absolute; inset-inline-start: 19px; inset-block-start: 1px; inline-size: 11px; block-size: 11px;
       background: var(--bzf-colour); mask: ${STICKY_EAR_MASK} center / 100% 100% no-repeat; }
     .${C}-st-ear:dir(rtl) { transform: scaleX(-1); }
+    @media (max-width: 300px) {
+      .${C}-st { zoom: .75; }
+      .${C}-name { white-space: normal; overflow-wrap: anywhere; }
+    }
     /* High contrast (forced colours) repaints every background in the page colour,
        which would hide the markers: paint them in the system text colour instead. The
        chosen one's outline takes the system highlight colour, as the tint is gone. */
@@ -11277,7 +11366,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.48 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.49 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

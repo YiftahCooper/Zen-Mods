@@ -1,5 +1,17 @@
 [
   {
+    "type": "dropdown",
+    "property": "glance.bubbles.open-mode",
+    "label": "Open New Glances\nShow the preview now or load links in bubbles while you keep reading.",
+    "defaultValue": "expanded",
+    "placeholder": false,
+    "options": [
+      { "label": "Expanded", "value": "expanded" },
+      { "label": "Replace Last Bubble", "value": "replace" },
+      { "label": "Stack Bubbles", "value": "stack" }
+    ]
+  },
+  {
     "type": "string",
     "property": "glance.bubbles.bubble-size",
     "label": "Bubble Size\nIn pixels, from 28 to 80. The default is 44.",
@@ -8,27 +20,37 @@
     "placeholder": "44"
   },
   {
+    "type": "separator",
+    "id": "glance-bubbles-actions",
+    "label": "Clicking and Dragging"
+  },
+  {
     "type": "checkbox",
     "property": "glance.bubbles.click-outside",
-    "label": "Click Beside a Glance to Minimise It\nOff: a click beside the Glance closes it, as it does in Zen.",
+    "label": "Click Beside a Glance to Minimise It\nTurn off to close the preview when you click outside it.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.snap",
-    "label": "Snap Bubbles to the Side\nA bubble you drop moves to the nearer side. Off: it stays where you drop it.",
+    "label": "Snap Bubbles to the Side\nTurn off to leave a bubble where you drop it.",
     "defaultValue": true
+  },
+  {
+    "type": "separator",
+    "id": "glance-bubbles-motion",
+    "label": "Motion"
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.animations",
-    "label": "Animations\nOff: a Glance turns into its bubble at once, and the loading arc stands still.",
+    "label": "Animations\nTurn off to minimise instantly and keep the loading ring still.",
     "defaultValue": true
   },
   {
     "type": "checkbox",
     "property": "glance.bubbles.pulse",
-    "label": "Pulse When a Page Has Loaded\nThe bubble pulses twice when its page finishes loading.",
+    "label": "Pulse When a Page Has Loaded\nThe bubble pulses twice to tell you the page is ready.",
     "defaultValue": true,
     "conditions": [{ "if": { "property": "glance.bubbles.animations", "value": true } }]
   }

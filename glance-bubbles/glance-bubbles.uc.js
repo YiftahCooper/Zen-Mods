@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.17
+// Glance Bubbles 0.1.18
 // Minimise a Glance into a small bubble on its tab. The page keeps loading as a hidden
 // ordinary tab; clicking the bubble reopens it as a normal Glance.
 // Design notes and tests: development/glance-bubbles/ in the Zen-Mods repository.
@@ -34,6 +34,8 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const KEY_HOME = 'glance-bubbles-home-id';   // on a tab that has bubbles
   const KEY_PAGE = 'glance-bubbles-page-of';   // on a minimised page: its home's id
+  const KEY_ORDER = 'glance-bubbles-order';  // tab order can differ from the order of minimising
+  let lastOrder = 0;
   const KEY_POS = 'glance-bubbles-position';   // on a minimised page: its bubble's "x,y"
   const ATTR = 'glance-bubble';                // on a minimised page tab
   const BUTTON = 'glance-bubbles-minimise';
@@ -79,6 +81,7 @@
   function readPrefs() {
     const P = Services.prefs;
     prefs.size = readSize();
+    prefs.openMode = P.getStringPref('glance.bubbles.open-mode', 'expanded');
     prefs.snap = P.getBoolPref('glance.bubbles.snap', true);
     prefs.pulse = P.getBoolPref('glance.bubbles.pulse', true);
     prefs.animate = P.getBoolPref('glance.bubbles.animations', true);
@@ -113,14 +116,21 @@
   function link(page, home) {
     const id = homeId(home);
     if (SS.getCustomTabValue(page, KEY_PAGE) !== id) SS.setCustomTabValue(page, KEY_PAGE, id);
+    const order = Number(SS.getCustomTabValue(page, KEY_ORDER));
+    if (Number.isSafeInteger(order) && order > 0) lastOrder = Math.max(lastOrder, order);
+    else SS.setCustomTabValue(page, KEY_ORDER, String(++lastOrder));
     pages.set(page, home);
+  }
+  function clearPageData(page) {
+    for (const key of [KEY_PAGE, KEY_POS, KEY_ORDER]) {
+      if (SS.getCustomTabValue(page, key)) SS.deleteCustomTabValue(page, key);
+    }
   }
   function unlink(page) {
     const home = pages.get(page);
     pages.delete(page);
     positions.delete(page);
-    if (SS.getCustomTabValue(page, KEY_PAGE)) SS.deleteCustomTabValue(page, KEY_PAGE);
-    if (SS.getCustomTabValue(page, KEY_POS)) SS.deleteCustomTabValue(page, KEY_POS);
+    clearPageData(page);
     if (home && ![...pages.values()].includes(home) && SS.getCustomTabValue(home, KEY_HOME)) {
       SS.deleteCustomTabValue(home, KEY_HOME);
       homeIds.delete(home);
@@ -147,6 +157,72 @@
     return minimising || G._animating || G.animatingOpen || G.animatingFullOpen || G.closingGlance;
   }
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---------- open links in the background ----------
+  // Zen selects the preview before it sends GlanceOpen. For new web links,
+  // create the same background tab directly so the page never loses focus.
+  // Restoring a bubble or adopting an existing tab always goes through Zen.
+  const originalOpen = G.openGlance;
+  const originalDescriptor = Object.getOwnPropertyDescriptor(G, 'openGlance');
+  function openGlance(...args) {
+    const [data, existing, owner] = args;
+    const home = gBrowser.selectedTab;
+    const mode = prefs.openMode;
+    if (destroyed || (mode !== 'replace' && mode !== 'stack') || this !== G ||
+        existing || (owner && owner !== home) || !home || home.closing || glanceBusy() ||
+        home.hasAttribute('zen-glance-tab') || home.hasAttribute('glance-id') ||
+        window.gZenVerticalTabsManager?.hidesTabsToolbar || !data?.triggeringPrincipal ||
+        typeof data.url !== 'string' || !/^https?:\/\//i.test(data.url)) {
+      return originalOpen.apply(this, args);
+    }
+    let url;
+    try {
+      // Keep Zen's load check and the caller's principal and container.
+      url = Services.io.newURI(data.url).spec;
+      Services.scriptSecurityManager.checkLoadURIStrWithPrincipal(data.triggeringPrincipal, url);
+    } catch {
+      return originalOpen.apply(this, args);
+    }
+    const previous = mode === 'replace' && [...pages].reverse().find(([, h]) => h === home)?.[0];
+    const page = gBrowser.addTab(url, {
+      triggeringPrincipal: data.triggeringPrincipal, userContextId: home.userContextId,
+      // Better Zen Folders needs to recognise a new Glance even if its
+      // openGlance wrapper was installed before ours.
+      glanceBubble: true, inBackground: true, skipBackgroundNotify: true, skipAnimation: true, skipRoute: true
+    });
+    if (!page) return Promise.resolve(null);
+    if (home.hasAttribute('zenDefaultUserContextId')) page.setAttribute('zenDefaultUserContextId', true);
+    page.setAttribute(ATTR, 'true');
+    gBrowser.hideTab(page);
+    if (!page.hidden) {
+      page.removeAttribute(ATTR);
+      return Promise.resolve(page);
+    }
+    const spot = positions.get(previous)?.placed;
+    link(page, home);
+    if (previous) retireBubble(previous);
+    // If a leave check is still pending, its bubble still occupies the spot.
+    savePosition(page, freeSpot(home, area(), spot));
+    render();
+    return Promise.resolve(page);
+  }
+
+  async function retireBubble(page) {
+    // Never discard unsaved work or let a late answer close a restored page.
+    const position = positions.get(page);
+    if (!page.hasAttribute('pending') && page.linkedBrowser?.hasBeforeUnload) {
+      try {
+        const browser = page.linkedBrowser;
+        const current = browser.browsingContext?.currentWindowGlobal;
+        if (!(await browser.asyncPermitUnload('dontUnload')).permitUnload ||
+            browser !== page.linkedBrowser || current !== browser.browsingContext?.currentWindowGlobal) return;
+      } catch { return; }
+    }
+    if (destroyed || !pages.has(page) || positions.get(page) !== position || page.closing || !page.hidden) return;
+    unlink(page);
+    gBrowser.removeTab(page, { animate: false, skipPermitUnload: true });
+    render();
+  }
 
   // ---------- where bubbles sit ----------
   // A position is a pair of fractions across the content area, so bubbles keep their
@@ -793,8 +869,7 @@
         if (home !== tab) continue;
         pages.delete(page);
         positions.delete(page);
-        SS.deleteCustomTabValue(page, KEY_PAGE);
-        if (SS.getCustomTabValue(page, KEY_POS)) SS.deleteCustomTabValue(page, KEY_POS);
+        clearPageData(page);
         unhide(page);
       }
       render();
@@ -807,8 +882,7 @@
       pages.delete(page);
       positions.delete(page);
       // Reopened later, it's a normal tab.
-      SS.deleteCustomTabValue(page, KEY_PAGE);
-      if (SS.getCustomTabValue(page, KEY_POS)) SS.deleteCustomTabValue(page, KEY_POS);
+      clearPageData(page);
       if (!page.hasAttribute('pending') && page.linkedBrowser?.hasBeforeUnload) {
         // Ask quietly; a page that would ask "Leave this page?" stays, as a normal tab.
         gBrowser.moveTabAfter(page, tab);
@@ -838,7 +912,7 @@
     // mod is tracking keep theirs.
     const tab = event.target;
     if (!started || pages.has(tab)) return;
-    if (SS.getCustomTabValue(tab, KEY_PAGE)) SS.deleteCustomTabValue(tab, KEY_PAGE);
+    if (SS.getCustomTabValue(tab, KEY_PAGE)) clearPageData(tab);
     if (!homeIds.has(tab) && SS.getCustomTabValue(tab, KEY_HOME)) SS.deleteCustomTabValue(tab, KEY_HOME);
   }
   function onBeforeUnload(event) {
@@ -854,8 +928,7 @@
         // Its tab is gone, or you're looking at it: it stays a normal tab.
         page.removeAttribute(ATTR);
         unhide(page);
-        SS.deleteCustomTabValue(page, KEY_PAGE);
-        if (SS.getCustomTabValue(page, KEY_POS)) SS.deleteCustomTabValue(page, KEY_POS);
+        clearPageData(page);
         continue;
       }
       page.setAttribute(ATTR, 'true');
@@ -880,13 +953,16 @@
       const id = SS.getCustomTabValue(tab, KEY_PAGE);
       if (!id) continue;
       const home = homes.get(id);
-      if (home) found.push([tab, home]);
-      else SS.deleteCustomTabValue(tab, KEY_PAGE); // its tab is gone: stays a normal tab
+      if (home) found.push([tab, home, Number(SS.getCustomTabValue(tab, KEY_ORDER)) || 0]);
+      else clearPageData(tab); // its tab is gone: stays a normal tab
     }
-    adopt(found);
+    // Replace Last Bubble must choose the most recently minimised page
+    // after a restart too. Older sessions fall back to tab order.
+    adopt(found.sort((a, b) => a[2] - b[2]));
   }
 
   // ---------- start ----------
+  G.openGlance = openGlance;
   addButton(template?.content.querySelector(`.${CONTAINER}`));
   for (const group of document.querySelectorAll(`.${CONTAINER}`)) addButton(group);
   document.addEventListener('command', onCommand);
@@ -917,6 +993,10 @@
   function destroy({ reload = false } = {}) {
     if (destroyed) return null;
     destroyed = true;
+    if (G.openGlance === openGlance) {
+      if (originalDescriptor) Object.defineProperty(G, 'openGlance', originalDescriptor);
+      else delete G.openGlance;
+    }
     Services.prefs.removeObserver('glance.bubbles.', prefObserver);
     for (const key of buttonPrefs) Services.prefs.removeObserver(key, buttonObserver);
     document.removeEventListener('command', onCommand);
@@ -964,7 +1044,7 @@
     return pairs;
   }
 
-  const api = { version: '0.1.17', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
+  const api = { version: '0.1.18', minimise, get busy() { return minimising; }, restore, openAsTab, closePage, destroy,
                 get pages() { return [...pages]; } };
   window.gGlanceBubbles = api;
   window.addUnloadListener?.(() => destroy());

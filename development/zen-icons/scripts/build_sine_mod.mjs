@@ -52,7 +52,7 @@ export async function buildSineMod({
   await rm(outputDirectory, { recursive: true, force: true });
   await mkdir(outputDirectory, { recursive: true });
 
-  for (const filename of ["theme.json", "ZenIcons.uc.js", "chrome.css", "blank-tab.svg", "chrome.manifest"]) {
+  for (const filename of ["theme.json", "ZenIcons.uc.js", "chrome.css", "content.css", "blank-tab.svg", "chrome.manifest"]) {
     await cp(
       path.join(projectRoot, "sine", "zen-icons", filename),
       path.join(outputDirectory, filename),

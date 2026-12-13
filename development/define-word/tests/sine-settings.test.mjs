@@ -158,7 +158,7 @@ test('late native preferences precede the controls and layout resets remain scop
 test('the actual Sine Configure class stays capped despite Sine viewport and intrinsic-width rules',t=>{
   const h=fixture();t.after(()=>h.dom.window.close());h.addCard();
   const style=h.window.document.createElement('style');style.textContent='dialog { width:max-content !important; min-width:60vw; max-width:96vw; padding:20px !important; } .sineItemPreferenceDialogContent { width:max-content; min-width:100%; max-width:calc(96vw - 40px); }'+readFileSync(new URL('../style.css',import.meta.url),'utf8');h.window.document.head.append(style);
-  const dialog=h.window.document.querySelector('.sineItemPreferenceDialog'),computed=h.window.getComputedStyle(dialog);assert.equal(computed.maxWidth,'800px');assert.equal(computed.minWidth,'0');assert.equal(computed.boxSizing,'border-box');
+  const dialog=h.window.document.querySelector('.sineItemPreferenceDialog'),computed=h.window.getComputedStyle(dialog);assert.equal(computed.maxWidth,'660px');assert.equal(computed.minWidth,'0');assert.equal(computed.boxSizing,'border-box');
   const unrelated=h.window.document.createElement('dialog');unrelated.className='sineItemPreferenceDialog';h.window.document.body.append(unrelated);assert.equal(h.window.getComputedStyle(unrelated).minWidth,'60vw');
 });
 

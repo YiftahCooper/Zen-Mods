@@ -3,11 +3,11 @@
   "name": "Glance Bubbles",
   "author": "YiftahCooper",
   "ai": "yes",
-  "description": "Minimise a Glance into a bubble on its tab while the page keeps loading. Click the bubble to bring the Glance back; drag it anywhere.",
+  "description": "Minimise a Glance or load new links directly in bubbles on the current tab. Drag a bubble anywhere and click it to open the preview.",
   "homepage": "https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "createdAt": "2026-12-03",
-  "updatedAt": "2026-12-13T00:52:05Z",
+  "updatedAt": "2026-12-13T08:21:48Z",
   "style": {
     "chrome": "chrome.css"
   },

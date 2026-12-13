@@ -38,13 +38,13 @@
 .cme-settings :is(.cme-row-main, .cme-gallery-items, .cme-popover) button:not(.cme-popover-footer button, .cme-icon-tabs button) { font-weight: normal !important; }
 /* Icon-only buttons: Zen's own artwork instead of text glyphs. The text stays for
    tests and is hidden; screen readers use each button's aria-label. */
-.cme-settings :is([data-cme-toolbar="find"], [data-cme-toolbar="options"], [data-action="more"], [data-action="expand"], .cme-close, [aria-label="Previous match"], [aria-label="Next match"]) {
+.cme-settings :is([data-cme-toolbar="find"], [data-action="more"], [data-action="expand"], .cme-close, [aria-label="Previous match"], [aria-label="Next match"]) {
   font-size: 0 !important; min-width: 30px; padding: 0;
   background-image: var(--cme-glyph); background-repeat: no-repeat; background-position: center; background-size: 16px;
   -moz-context-properties: fill, fill-opacity; fill: currentColor; fill-opacity: .85;
 }
 .cme-settings [data-cme-toolbar="find"] { --cme-glyph: url("chrome://global/skin/icons/search-glass.svg"); }
-.cme-settings :is([data-cme-toolbar="options"], [data-action="more"]) { --cme-glyph: url("chrome://global/skin/icons/more.svg"); }
+.cme-settings [data-action="more"] { --cme-glyph: url("chrome://global/skin/icons/more.svg"); }
 .cme-settings [data-action="expand"] { --cme-glyph: url("chrome://global/skin/icons/arrow-right-12.svg"); background-size: 12px; }
 .cme-settings [data-action="expand"]:dir(rtl) { transform: scaleX(-1); }
 .cme-settings [data-action="expand"][aria-expanded="true"] { --cme-glyph: url("chrome://global/skin/icons/arrow-down-12.svg"); transform: none; }
@@ -53,7 +53,7 @@
 .cme-settings [aria-label="Next match"] { --cme-glyph: url("chrome://global/skin/icons/arrow-down.svg"); }
 .cme-toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; }
 .cme-toolbar [data-cme-menu] { flex: 1 1 140px; }
-.cme-toolbar [data-cme-toolbar="find"], .cme-toolbar [data-cme-toolbar="options"] { flex: 0 0 32px; width: 32px; }
+.cme-toolbar [data-cme-toolbar="find"] { flex: 0 0 32px; width: 32px; }
 .cme-toolbar button[aria-expanded="true"] { background-color: var(--button-background-color-active, color-mix(in srgb, currentColor 20%, transparent)); }
 .cme-help { margin: 4px 0 8px; color: color-mix(in srgb, currentColor 70%, transparent); font-size: 12px; }
 .cme-find { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; }
@@ -190,22 +190,28 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
   fill: currentColor; stroke: currentColor; fill-opacity: 1; stroke-opacity: 1;
 }
 .cme-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 460px) {
+@media (max-width: 520px) {
   .cme-toolbar { gap: 3px; flex-wrap: wrap; }
-  .cme-toolbar [data-cme-menu] { flex-basis: calc(100% - 80px); }
-  .cme-toolbar [data-cme-toolbar="add"], .cme-toolbar [data-cme-toolbar="appearance"] { order: 1; flex: 1; }
+  .cme-toolbar [data-cme-menu] { flex-basis: calc(100% - 42px); }
+  .cme-toolbar [data-cme-toolbar="add"], .cme-toolbar [data-cme-toolbar="appearance"], .cme-toolbar [data-cme-toolbar="options"] { order: 1; flex: 1 1 auto; }
   .cme-row { padding-inline-start: min(calc(var(--cme-depth, 0) * 8px), 32px); }
   .cme-badges { max-width: 22%; }.cme-row-main { gap: 1px; }
   .cme-row [data-action="drag"] { width: 20px; flex-basis: 20px; }
   .cme-footer { align-items: start; }
 }
 @media (max-width: 300px) {
+  [mod-id="context-menu-editor"] .sineItemPreferenceDialog {
+    width: 96vw !important; max-width: 96vw !important; padding: 8px !important;
+  }
+  [mod-id="context-menu-editor"] .sineItemPreferenceDialogTopBar { flex-wrap: wrap; }
+  .cme-footer button { flex: none; }
   .cme-icon-tabs { flex-wrap: wrap; }
   .cme-icon-tabs button { flex: 1 0 auto; padding-inline: 2px; font-size: 12px; }
   .cme-toolbar [data-cme-toolbar="add"], .cme-toolbar [data-cme-toolbar="appearance"] { flex-basis: 100%; }
   .cme-row { padding-inline-start: min(calc(var(--cme-depth, 0) * 6px), 18px); }
   .cme-row-main { flex-wrap: wrap; column-gap: 2px; row-gap: 0; }
   .cme-row-main .cme-name { order: -2; flex: 0 0 100%; width: 100%; }
+  .cme-row-main button.cme-name { white-space: normal; overflow-wrap: anywhere; }
   .cme-badges { order: -1; flex-basis: 100%; max-width: 100%; }
   .cme-row [data-action="drag"] { width: 16px; flex-basis: 16px; }
   .cme-icon-button, .cme-separator-preview { width: 24px; flex-basis: 24px; }

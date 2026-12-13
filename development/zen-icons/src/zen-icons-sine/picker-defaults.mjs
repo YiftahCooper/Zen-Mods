@@ -37,12 +37,12 @@ export function writePickerDefaults(prefs,kind,state) {
 // zen-icons.<kind>.hidden-categories) have no rows here: the picker's Filter
 // panel is their only control (one control per feature). The prefs stay, and
 // readPickerDefaults/writePickerDefaults above still read and write them.
-export const PICKER_DEFAULTS_NOTE = 'Which icon sets and categories each picker shows when it opens: choose them in its Filter (the button beside the search box), then Save as Defaults.';
+export const PICKER_DEFAULTS_NOTE = 'Open Filter beside the icon search box. Choose icon sets and categories, then Save as Defaults. Tabs, folders and Spaces each remember their own choices.';
 export function createSinePreferences() {
   return [
     {type:'separator',id:'zen-icons-behaviour-heading',label:'General',size:'18px'},
-    {type:'checkbox',property:'zen-icons.double-click-icons',label:'Double-Click an Icon to Change It\nDouble-click a tab\'s, folder\'s or Space\'s icon to open the picker.',defaultValue:false},
-    {type:'checkbox',property:'zen-icons.tab.use-space-colour',label:'Tint Blank Tab Icons in the Space\'s Colour\nTabs without a website icon show Zen\'s faint square in the Space\'s colour. Off: a clearer grey square.',defaultValue:true},
+    {type:'checkbox',property:'zen-icons.double-click-icons',label:'Double-Click an Icon to Change It\nWorks on tabs, folders and Spaces. You can still right-click to change an icon.',defaultValue:false},
+    {type:'checkbox',property:'zen-icons.tab.use-space-colour',label:'Tint Blank Tab Icons in the Space\'s Colour\nTurn off to see a clearer grey square on tabs without a website icon.',defaultValue:true},
     {type:'separator',id:'zen-icons-defaults-heading',label:'Picker Defaults',size:'18px'},
     {type:'text',id:'zen-icons-defaults-note',label:PICKER_DEFAULTS_NOTE,size:'13px'},
   ];

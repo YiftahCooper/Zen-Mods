@@ -1,16 +1,25 @@
 # Better Pins development archive — 0.1.0-candidate.4
 
-This folder preserves an experimental candidate for future development. It is outside the installable mod catalogue. Start with [Continuing development](docs/DEVELOPMENT.md) and [Design choices during testing](docs/OPEN-DESIGN-QUESTIONS.md). The original product bytes and historical results are retained; the native harness uses checkout-relative paths and retained companion fixtures.
+Better Pins lets you move a tab between two parts of the sidebar without changing the address it returns to when you reset it. This frozen prealpha is for disposable tests only. It is outside the installable catalogue.
 
-An experimental optional Zen/Sine mod that separates **where a tab lives** from **whether it has a saved reset URL**.
+**Known problems on Zen 1.26b.** In disposable Linux profiles, automatically saving a new lower tab’s address could save a blank page. Reset then returned to that blank page. The optional Unload button was missing from folder rows, and Ctrl-clicking New Tab could open a blank tab instead of pasting. Repeated pinning and unpinning also left extra event listeners behind.
+
+For the original candidate and its test history, see [Continuing development](docs/DEVELOPMENT.md) and [Design choices during testing](docs/OPEN-DESIGN-QUESTIONS.md).
+
+## Default settings
+
+- **Saved URLs** starts off for all four kinds of new tab (upper or lower, inside or outside folders). Changing a switch affects future tabs.
+- **New Tab buttons** starts with a second button above the divider. Both buttons add tabs at the bottom of their section. The upper button uses your Even Better New Tab Button appearance when available.
+- **Layout and controls** lets you click the Space banner to collapse the upper section. The optional folder Unload button starts off.
+- **Right-click menus** show icons beside Better Pins actions.
 
 ## Try the candidate
 
 Double-click **Launch Better Pins Candidate.cmd** in this folder. It verifies the frozen candidate and Sine loader, creates a new disposable profile, and opens a visible Zen window with a local test guide. It never reuses, reads or modifies your everyday profile or `.test-profile-v2`. Each launch creates a new profile under `.backup-scratch/manual/profile-*`; close its window when finished. Internet browsing is enabled in this separate manual-review profile. It opens local synthetic pages to begin with. Automated fixtures remain offline. Its consent/startup settings are preconfigured because it contains no existing user session to migrate.
 
-This launcher demonstrates standalone Better Pins with native Zen folders. The current Folders, Icons and Even Better New Tab Button were also tested together through normal Sine in a separate automated disposable profile. They are not silently installed by the standalone launcher. See [the development guide](docs/DEVELOPMENT.md) for the retained fixture packages and portable test setup.
+This launcher demonstrates standalone Better Pins with native Zen folders. The archived versions of Better Zen Folders, Zen Icons and Even Better New Tab Button were tested together through normal Sine in a separate automated disposable profile. They are not silently installed by the standalone launcher. See [the development guide](docs/DEVELOPMENT.md) for the retained fixture packages and portable test setup.
 
-Candidate 4 adds drag payload, cancellation and multiselection repairs to the earlier lifecycle fixes. The current verification record distinguishes model tests, actual Zen checks, test-fixture boundaries and user acceptance. User acceptance and everyday-profile adoption remain separate.
+Candidate 4 adds drag payload, cancellation and multiselection repairs to the earlier lifecycle fixes. The original verification record distinguishes model tests, actual Zen checks, test-fixture boundaries and user acceptance. User acceptance and everyday-profile adoption remain separate.
 
 ## What is implemented
 
@@ -23,11 +32,11 @@ Candidate 4 adds drag payload, cancellation and multiselection repairs to the ea
 - Creating a native folder around a tab retains its zone and list position. Mixed-zone selections follow the initiating tab when available.
 - An optional upper New Tab button sits below the Space banner or above the divider. The usual button creates lower tabs. Each zone independently inserts new tabs at its beginning or end. Button position and insertion order are separate. The second button reuses saved Even Better New Tab Button plus-animation and roundness preferences when enabled; this is not a complete copy of that mod.
 - The Space-banner collapse action is configurable. The Zones submenu offers only the opposite destination, plus new-tab actions. All added menu commands have optional icons.
-- Better Pins coordinates automatically with the compatible current BZF runtime. It owns URL-pin operations while active; BZF retains Sticky, previews, colours, folder recovery and other features. Settings are retained. No fourth mod is required.
+- Better Pins coordinates automatically with the compatible Better Zen Folders (BZF) runtime. It owns URL-pin operations while active; BZF retains Sticky, previews, colours, folder recovery and other features. Settings are retained. No fourth mod is required.
 
 ## Candidate limits
 
-This is ready for disposable-profile review, not everyday-profile installation.
+The following limits were recorded for the original candidate.
 
 - **Clear is hidden and its native action remains guarded** until its cleanup policy is agreed. No bulk-delete default has been invented.
 - Clean disable returns affected lower folder trees to the native upper section. Startup reset remains off and metadata is retained. This is not a no-loss guarantee for missing code, downgrade, native actions while disabled, or every re-enable history.

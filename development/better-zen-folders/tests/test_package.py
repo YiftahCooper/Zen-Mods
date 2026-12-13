@@ -26,16 +26,16 @@ class PackageContractTests(unittest.TestCase):
             # Preset Colours is drawn by the mod after this row (it is not a Sine row).
             ("Folder Colours", ["use-space-colour"]),
             ("Folder Preview", ["preview-subfolders"]),
-            ("Folder Buttons and Clicks", ["new-tab-button-visibility", "rename-on-double-click",
-                                           "rename-escape-action", "middle-click-folder",
-                                           "delete-empty-regular-folders", "show-folder-unload-button"]),
-            ("Adding and Moving", ["new-tab-position", "moved-tab-position",
+            ("Folder Buttons", ["new-tab-button-visibility", "show-folder-unload-button"]),
+            ("Renaming and Deleting", ["rename-on-double-click", "rename-escape-action",
+                                       "middle-click-folder", "delete-empty-regular-folders"]),
+            ("Tab and Folder Placement", ["new-tab-position", "moved-tab-position",
                                    "subfolder-position", "moved-folder-position"]),
             ("Dragging Tabs", ["drag-timing", "colour-code-drag-destinations"]),
             ("Pinned URLs", ["folder-url-pins", "url-unpin-grace-seconds", "show-root-pin-badge"]),
-            ("Looks", ["show-hierarchy-guides", "folder-state-chevron", "folder-name-size",
+            ("Folder Appearance", ["show-hierarchy-guides", "folder-state-chevron", "folder-name-size",
                        "show-empty-folder-active-indicator"]),
-            ("Menus", ["command-icon-mode", "decorate-move-to-folder-menu", "menu-icon-size-percent"]),
+            ("Right-Click Menus", ["command-icon-mode", "decorate-move-to-folder-menu", "menu-icon-size-percent"]),
         ])
         rows = {item["property"]: item for item in preferences if "property" in item}
         self.assertEqual(len(rows), 28)

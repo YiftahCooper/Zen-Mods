@@ -1,4 +1,4 @@
-// Glance Bubbles 0.1.17: settings page
+// Glance Bubbles 0.1.18: settings page
 // Turns the "Bubble Size" number box in Sine's settings for this mod into a slider with
 // a live preview. Without this script (or if Sine changes its settings page) the number
 // box still works on its own.
@@ -42,6 +42,24 @@
 
   // The bubble in the preview copies the real one (chrome.css: .glance-bubble).
   const CSS = `
+    [mod-id="glance-bubbles"] .sineItemPreferenceDialog {
+      min-width: 0 !important;
+      width: min(580px, 96vw) !important;
+      padding: 16px !important;
+    }
+    [mod-id="glance-bubbles"] .sineItemPreferenceDialogContent {
+      width: 100%;
+      overflow-wrap: anywhere;
+    }
+    [mod-id="glance-bubbles"] .sineItemPreferenceDialogContent > * { box-sizing: border-box; }
+    [mod-id="glance-bubbles"] .sineItemPreferenceLabel { unicode-bidi: plaintext; }
+    [mod-id="glance-bubbles"] .sineItemPreferenceLabel:has(br)::first-line { font-weight: 600; }
+    [mod-id="glance-bubbles"] .separator-label { color: inherit; font-weight: 600; }
+    #glance-bubbles-open-mode { margin-bottom: 8px; }
+    #glance-bubbles-open-mode menulist {
+      margin-inline: 6px 0; min-width: 190px; height: auto; min-height: 35px;
+    }
+    #glance-bubbles-open-mode menulist::part(label) { white-space: normal; overflow-wrap: anywhere; }
     /* Pulse while Animations is off, until Sine applies its condition (see pulseCondition). */
     #glance-bubbles-pulse[data-glance-bubbles-condition] { display: none; }
     .glance-bubbles-size { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
@@ -50,7 +68,8 @@
     /* At high zoom the whole settings page can be narrower than one slider and its value. */
     @media (max-width: 500px) {
       [mod-id="glance-bubbles"] .sineItemPreferenceDialogTopBar { flex-wrap: wrap; gap: 6px; }
-      #glance-bubbles-bubble-size { flex-direction: column; align-items: stretch; gap: 4px; }
+      #glance-bubbles-open-mode menulist { min-width: 0; max-width: 100%; margin: 0; padding-inline: 4px; }
+      #glance-bubbles-open-mode, #glance-bubbles-bubble-size { flex-direction: column; align-items: stretch; gap: 4px; }
       .glance-bubbles-size { flex-wrap: wrap; gap: 4px; }
       .glance-bubbles-size input[type="range"] { min-width: 0; max-width: 100%; flex: 1 1 120px; }
     }

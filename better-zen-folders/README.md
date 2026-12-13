@@ -1,357 +1,341 @@
 # Better Zen Folders
 
-Better Zen Folders adds to Zen's tab folders (groups of tabs in the sidebar). It keeps
-the tabs you use most in view when a folder is closed, gives each folder its own
-colour, adds a + button for opening a tab inside a folder, and lets you choose which
-folder tabs keep a pinned address.
+Keep the tabs you use all day in sight when you close a folder (a group of
+tabs in Zen's sidebar). Give folders different colours, search inside them
+and open new tabs right where you want them. You can also choose which
+tabs [remember an address to return to](#pinned-urls-in-folders).
 
-The folder **Work** is open on the left and closed on the right. **Weekly plan** and
-**Design specs** stay in view because they are Sticky (the short coloured line under
-the icon), and the **Design** subfolder stays because it holds one of them.
+## Sticky tabs and folders
 
-![Two views of the same sidebar. Left: the red Work folder open, with Team chat, Weekly plan, Quarterly report and the blue Design subfolder. Right: Work closed, still showing Weekly plan, Design and Design specs, each Sticky tab with a short coloured line under its icon.](screenshots/sticky-and-colours.png)
+Right-click a tab in a folder and choose **Sticky Tab**. Close the folder
+by clicking its name. The tab stays in view. **Sticky Folder** does the
+same for a subfolder (a folder inside another folder).
 
-## Features
+Here **Work** is open on the left and closed on the right. **Weekly plan**
+and **Design specs** are Sticky. **Design** stays visible too, so you can
+see where **Design specs** belongs.
 
-### Sticky tabs and folders
+![The Work folder open and closed. Short red and blue lines mark the two Sticky tabs.](screenshots/sticky-and-colours.png)
 
-A Sticky tab or folder stays in view when you close the folder it's in. A closed
-folder can then still show the two or three tabs you open all day. It also works when
-you collapse a Space's pinned tabs (a Space is one of Zen's separate sets of tabs, such
-as Work and Home). Sticky only changes what you see: it doesn't move, load or protect
-the tab.
+To make a folder, right-click a tab and choose **Move to Folder → New
+Folder**. Give it a name and press Enter. Drag more tabs onto its name.
+To make a subfolder, right-click the folder and choose **New Subfolder…**.
 
-To make a tab Sticky, right-click it and choose **Sticky Tab** (for a folder, **Sticky
-Folder**). Or point just below its icon, where a faint line appears, and click it.
-Click the marker again to take Sticky off. It fades for half a second first, so a
-second click in that time keeps it.
+Sticky also works when you collapse the pinned tabs in a Space (one of
+Zen's separate sets of tabs, such as Work or Home). It only changes what
+you see. It doesn't move a tab, load it or stop you closing it. Zen remembers
+your Sticky choices when you restart.
 
-The **Sticky Marker** setting picks how a Sticky item is marked: **Line Under the
-Icon** (left), a short line in the folder's colour under the icon, or **Folded
-Corner** (right), a small triangle in the folder's colour at the top-left corner of
-the row. With the corner, you click that corner instead.
+### Choose a Sticky marker
 
-![The closed Work folder twice. Left: Weekly plan and Design specs with a short red and blue line under their icons. Right: the same tabs with a small folded corner at the top left of each row.](screenshots/sticky-markers.png)
+Point just below a tab or folder icon and click the faint line to make it
+Sticky. Click again to remove it. If you change your mind, click while the
+line fades to keep it.
 
-In the settings, each choice is drawn as a Sticky tab at its real size; click the one
-you want. The arrow keys also move between them.
+**Sticky Marker** gives you two places to click. **Line Under the Icon**
+(left, the default) uses the folder's colour. **Folded Corner** (right)
+puts a small triangle at the top left of the row. If your sidebar shows
+only icons, use the right-click menu. The markers are hidden there.
 
-![Sticky Marker in the settings: two drawings of the Work folder with its Sticky tab Weekly plan, one with a short red line under the tab's icon (chosen, outlined and ticked), one with a red folded corner.](screenshots/settings-sticky-marker.png)
+![The same two Sticky tabs with lines under the icons on the left and folded corners on the right.](screenshots/sticky-markers.png)
 
-A subfolder that leads to a Sticky tab stays in view too, so you can see where the tab
-lives. When the sidebar is collapsed to icons, the marker is hidden, but the menu
-command still works. Your Sticky choices survive a restart.
+To change a setting, open **More settings → Sine Mods** in Zen and click
+the gear on Better Zen Folders. Use **Jump to section…** at the top to
+go straight to a group of settings. Press Tab to reach its first control.
+For **Sticky Marker**, click a picture or use the arrow keys.
 
-Settings: **What Can Be Sticky** (Tabs and Folders, Tabs Only, Folders Only or Off;
-Off keeps your choices for later), **Sticky Marker**, **Time to Undo Removing Sticky**
-(No Wait, Half a Second, 1 Second or 2 Seconds) and **Subfolders in a Closed Folder**:
-whether a closed folder hides its subfolders (the default), shows the open ones, or
-shows all of them. Sticky items and the subfolders that lead to them always show.
+![The two Sticky Marker choices in settings with Line Under the Icon selected.](screenshots/settings-sticky-marker.png)
 
-### Folder colours
+- **What Can Be Sticky** starts at **Tabs and Folders**. Choose **Tabs
+  Only**, **Folders Only** or **Off**. Off keeps your choices for later.
+- **Time to Undo Removing Sticky** starts at **Half a Second**. The other
+  choices are **No Wait**, **1 Second** and **2 Seconds**.
+- **Subfolders in a Closed Folder** starts at **Hide Them**. You can
+  **Show the Open Ones** or **Show All of Them**. Sticky items and the
+  folders that lead to them stay visible with any of these choices.
 
-Right-click a folder and choose **Folder Colour…**. Pick one of eight preset colours,
-**Custom Colour…** for any colour, or **Reset to Default**. The tick marks the current
-colour.
+![The Sticky Tabs and Folders settings together, with the default choices selected.](screenshots/settings.png)
 
-![The Folder Colour panel below the Work folder: eight colour swatches with a tick on red, then Custom Colour… and Reset to Default.](screenshots/folder-colour.png)
+## Folder colours
 
-The colour shows on the folder's icon, on the line down the side of its open folder
-and on the Sticky lines of its tabs. The icon gets a thin outline (dark in light mode,
-light in dark mode) so even a very dark colour stays visible. Subfolders keep their
-own colour, and the side line changes pattern with depth (solid, long dashes, short
-dashes, dots) so nested folders are easy to tell apart. **Folder Lines** turns the
-side lines off.
+Right-click a folder and choose **Folder Colour…**. Pick one of eight
+colours, use **Custom Colour…** to mix your own or choose **Reset to
+Default**. A tick marks the current colour.
 
-You can change the eight presets themselves under **Preset Colours** in the settings:
-click a colour to pick a new one, and **Reset** under it to go back. Folders that use
-a preset change with it; folders with a custom colour don't.
+![The Work folder's colour picker with red selected.](screenshots/folder-colour.png)
 
-![The Folder Colours part of the mod's settings: Uncoloured Folders Use the Space Colour, ticked, and Preset Colours with eight colour buttons, the last one changed to a darker purple with Reset under it.](screenshots/settings-colours.png)
+The colour appears on the folder icon, its tabs' Sticky markers and the
+line beside its tabs. Each subfolder can have its own colour. A thin outline
+helps the icon stand out in light and dark themes.
 
-A folder you haven't coloured takes its Space's colour. Turn off **Uncoloured Folders
-Use the Space Colour** to make those folders grey.
+- **Folder Lines** is on by default. As you go deeper into subfolders,
+  the line changes from solid to long dashes, short dashes and dots.
+- **Uncoloured Folders Use the Space Colour** is on by default. Turn it
+  off for grey folders.
+- **Preset Colours** starts with red, orange, yellow, green, cyan, blue,
+  purple and pink. Click a colour to change it, or **Reset** below it to
+  bring it back. Every folder using that preset changes with it. Folders
+  with a custom colour keep it.
 
-### Peeking into a closed folder
+![The last preset changed to dark purple, with Reset below it.](screenshots/settings-colours.png)
 
-Point at a closed folder's name and Zen opens the folder preview: a list of the tabs
-hidden inside it, with a search box. The mod groups that list by subfolder, in the
-same order as the sidebar, and leaves out Sticky tabs, which are already in view.
-Click a subfolder's heading to open or close it in the list. The sidebar stays
-as it was. When searching, use ↑ and ↓ to move between matching tabs and press
-Enter to switch to the one you picked.
+## Peeking into a closed folder
 
-**Subfolders in the Folder Preview** picks how subfolders start out each time the
-preview opens. Here is the same closed folder, **Weekend**, with each choice. It holds
-two tabs, the subfolder **Media**, and inside that the subfolder **Music**.
+Point at a closed folder's name to open its preview (a searchable list of
+tabs). The mod groups tabs by subfolder in sidebar order. It leaves out
+Sticky tabs because you can already see them.
 
-| All Open (default) | First Level Open |
+Click a heading to open or close a subfolder in the preview. The sidebar
+stays as it was. Type to search, use ↑ and ↓ to move through matches and
+press Enter to switch tabs.
+
+**Subfolders in the Folder Preview** decides what you see each time you
+open the preview. Here **Weekend** contains **Media**, which contains
+**Music**.
+
+| **All Open** (default) shows every level. | **First Level Open** opens Media and leaves Music closed. |
 | --- | --- |
-| ![The preview of Weekend: Home budget and Shopping list, then the Media heading with Reading list under it, then the Music heading with Focus music under it.](screenshots/preview-all-open.png) | ![The same preview with Media open, showing Reading list, and the Music heading closed.](screenshots/preview-first-level-open.png) |
-| **All Closed** | **Not Shown** |
-| ![The same preview with the Media heading closed.](screenshots/preview-all-closed.png) | ![The same preview listing only Home budget and Shopping list.](screenshots/preview-not-shown.png) |
+| ![Weekend with the tabs in both Media and Music visible.](screenshots/preview-all-open.png) | ![Media shows Reading list and the closed Music folder.](screenshots/preview-first-level-open.png) |
+| **All Closed** shows just the Media heading below Weekend's tabs. | **Not Shown** leaves subfolders out of both the list and the search. |
+| ![Weekend with Media closed.](screenshots/preview-all-closed.png) | ![Only Home budget and Shopping list appear.](screenshots/preview-not-shown.png) |
 
-With **Not Shown**, the search box also leaves out the subfolders' tabs.
+Click the picture you want in settings, or use the arrow keys. The pictures
+use your seventh and eighth preset colours for Media and Music.
 
-In the settings, each choice is a small drawing of this same preview, at 60% of its
-real size; click the one you want, or use the arrow keys. The drawings use your preset
-colours, so Media and Music there have the colours of presets 7 and 8.
+![Four preview choices in settings with All Open selected.](screenshots/settings-preview-subfolders.png)
 
-![Subfolders in the Folder Preview in the settings: four small drawings of the Weekend preview, one per choice, with All Open outlined and ticked.](screenshots/settings-preview-subfolders.png)
+## Opening a tab in a folder
 
-### Opening a tab in a folder
+Point at a folder and click **+** at the end of its row. Type an address
+and press Enter. You can also right-click the folder and choose **New Tab
+in Folder**.
 
-Point at a folder and click the **+** at the end of its row, or right-click the folder
-and choose **New Tab in Folder**. Type an address as usual and the tab opens inside
-that folder. To switch folders before choosing an address, click the other
-folder’s **+**. If Zen’s search box covers it, press Escape first.
+![The + button at the end of the Home folder's row, above Recipes and Trip to Lisbon.](screenshots/new-tab-button.png)
 
-An empty folder prompt clears filters left over from a previous search, including
-Tabs, History, Bookmarks, Spaces and Actions. You can still choose a filter in the
-new prompt.
+Clicked the wrong folder? Click the other folder's **+** before choosing
+an address. If Zen's search box covers it, press Escape first. An empty
+search starts fresh, even if you just searched Tabs, History, Bookmarks,
+Spaces or Actions. You can pick a filter again.
 
-![The Home folder's row with a + button at its right end, above its tabs Recipes and Trip to Lisbon.](screenshots/new-tab-button.png)
+- **Folder + Button** appears **When You Point at the Folder** by default.
+  Choose **Always** to keep it visible or **Off** to use just the menu.
+- **Place New Tabs** puts tabs opened either way **At the Bottom** by
+  default. Choose **At the Top** to put them first.
 
-Links you open in a new tab from a folder tab land in the same folder, right after the
-tab they came from. So does a Glance (Zen's pop-up preview of a link) that you open as
-a full tab. In a long folder, the list scrolls just enough to show that tab.
-Zen's live folders (RSS or GitHub folders) keep their own behaviour and get no +.
+Open a link in a new tab from a folder tab and it appears right after
+the original tab. The same goes for a Glance (Zen's pop-up link preview)
+that you turn into a full tab. The folder scrolls to show it. If you open
+a Glance from a split view (tabs shown side by side), Zen decides where
+the full tab goes.
 
-Settings: **Folder + Button** shows the + **When You Point at the Folder** (default),
-**Always**, or turns it **Off**. **Place New Tabs** puts new tabs **At the Bottom**
-of the folder (default) or **At the Top**.
+Live folders (feeds from RSS or GitHub) keep their usual behaviour and
+have no **+**.
 
-### Moving tabs and folders
+## Moving tabs and folders
 
-Right-click a folder to find the mod's commands next to Zen's own. **Folder Colour…**,
-**Sticky Folder**, **New Tab in Folder** and **Move to Folder** come from the mod.
-**Move to Space** is Zen's own command with a clearer name.
+Right-click a tab or folder and choose **Move to Folder**. Moving a folder
+takes everything inside it along. Pick a destination in the same Space.
+**Work / Design** means the Design folder inside Work.
 
-![A folder's right-click menu: Rename Folder…, Change Icon…, Folder Colour…, Sticky Folder, Unload All Tabs, New Tab in Folder, New Subfolder…, Move to Folder, Move to Space, Convert folder to Space, Share Folder…, Unpack Folder, Delete Folder.](screenshots/folder-menu.png)
+![The Home folder's Move to Folder menu shows Work and Work / Design with their icons and colours.](screenshots/move-to-folder.png)
 
-**Move to Folder** moves the whole folder, with everything in it, into another folder
-in the same Space. Each folder in the list shows its icon and colour, and a subfolder
-shows its path (**Work / Design**).
+Choose **Move to Space** to move a folder to another Space. With more than
+one Space, tabs also get **Move to Space**. **Move Elsewhere** holds the
+other tab commands, such as **Move to New Window**.
 
-![The Move to Folder submenu for the Home folder, listing Work with a red folder icon and Work / Design with a blue one.](screenshots/move-to-folder.png)
+![A folder's right-click menu with the colour, Sticky, new tab and move commands.](screenshots/folder-menu.png)
 
-A tab's right-click menu gets a **Move to Space** submenu too when you have more than
-one Space. What's left of Zen's **Move Tab** submenu (Move to Start, Move to End, Move
-to New Window) is renamed **Move Elsewhere**.
+The default for all three settings is **At the Bottom**. Choose **At the
+Top** for any of them.
 
-Tabs you move with Move to Folder, or drop on a folder's name, go to the bottom of the
-folder. **Place Moved Tabs** can make that the top; a tab you drop between two tabs
-stays where you dropped it. **Place Moved Folders** does the same for whole folders, and
-**Place New Subfolders** for folders you make with **New Subfolder…**.
+- **Place Moved Tabs** applies to **Move to Folder** and to tabs you drop
+  on a folder's name. Drop between two tabs to choose the exact spot.
+- **Place Moved Folders** does the same for whole folders.
+- **Place New Subfolders** applies to **New Subfolder…**.
 
-**Dropping at the end of a folder.** At the bottom of a folder it's hard to tell where a
-dropped tab will land: inside the folder or just after it. With nested folders, several
-folder ends meet in the same spot. Drag one tab there (in the same window and Space,
-not a Ctrl-drag copy) and hold it still for a moment. A small list appears with **End
-of** the innermost folder and **After** each folder around it, up to the top level.
-Drop on the line you want. Each line shows its folder's colour (turn that off with
-**Folder Colours in the Drop List**).
+### Dropping a tab at the end of a folder
 
-While you drag, a closed folder opens when you hold the tab over it, and closes again
-if you move on without dropping. **Drag Wait Times** sets both waits: **Short
-(0.25 s)**, **Normal (0.5 s)** (default) or **Long (1 s)**. The list of drop places
-waits a little less than that. If you set your own times in about:config
-(`better-zen-folders.drag-hover-delay-ms`, `drag-destination-delay-ms` and
-`drag-recollapse-delay-ms`, in milliseconds), a **Custom** choice appears that uses
-them.
+Suppose Design is the last folder inside Work. Drag one tab to the bottom
+edge of Design and pause. A list lets you drop it at the **End of** Design,
+**After** Design (still in Work) or **After** Work (outside both). This
+works within one window and Space when you move a tab. Holding Ctrl to
+copy it skips the list.
 
-**Icons and Colours in Move Menus** shows each folder's and Space's icon and colour in
-Move to Folder and Move to Space; turn it off for plain text. **Menu Icons** sets the
-icons beside the mod's own commands: **On** (default), **Off**, or **On, Context Menu
-Icons Style** if you use the Context Menu Icons mod. With icons on, Sticky Tab and
-Sticky Folder show their state in the icon (a dotted line when off, a solid coloured
-line when on); with Off, a tick.
+Pause over a closed folder to open it. Move on without dropping and the
+folder closes again.
 
-### Renaming and deleting folders
+- **Drag Wait Times** starts at **Normal (0.5 s)**. Choose **Short
+  (0.25 s)** or **Long (1 s)** to change both waits. The drop list appears
+  a little sooner.
+- **Folder Colours in the Drop List** is on by default.
 
-Double-click a folder's name to rename it. Type the new name, then press Enter or click
-elsewhere. Escape also keeps what you typed; set **Escape While Renaming** to **Cancels
-the Change** if you'd rather it undid your typing.
+### Menu icons
 
-Because of the double-click, a single click on a folder's name waits a moment for a
-second click before it opens or closes the folder. **Double-Click a Folder Name to
-Rename It** sets that wait: **On, Short Wait (0.2 s)**, **On (0.3 s)** (default) or
-**On, Long Wait (0.5 s)**. **Off** makes single clicks instant; Zen's **Rename
-Folder…** command always works.
+- **Icons and Colours in Move Menus** is on by default. Turn it off for
+  plain text in **Move to Folder** and **Move to Space**.
+- **Outline-Free Icon Size in Move to Folder (%)** starts at **120**.
+  If you use [Zen Icons](../zen-icons/) to remove folder outlines, choose
+  75 to 200. At 100 the icons are their normal size.
+- **Menu Icons** starts at **On**. The Sticky commands show a dotted
+  line when off and a solid coloured line when on. Choose **Off** for
+  a tick instead, or **On, Context Menu Icons Style** to match that mod.
 
-Middle-click a folder's name to delete the folder and its tabs. Zen asks first
-(**Delete Folder** or **Cancel**; Enter and Escape both cancel). **Middle-Click a
-Folder Name** can make it delete at once (**Deletes at Once**) or do nothing (**Does
-Nothing**). Zen's own **Delete Folder** command never asks.
+## Renaming and deleting folders
 
-If the folder's name or contents change while the question is open, the mod
-keeps the folder. Check it before trying again. If you've turned off closed-tab
-history, you can't undo a deletion.
+Double-click a folder's name to rename it. Type the new name and press
+Enter or click elsewhere.
 
-With one Zen window open, Reopen Closed Tab (Ctrl+Shift+T) brings a deleted folder
-back in one step, right after you delete it: in the same place, with its colour,
-icon, tabs, subfolders and Sticky choices. It can't bring back an empty folder, an
-empty subfolder or new tabs that never had a page.
+- **Double-Click a Folder Name to Rename It** starts at **On (0.3 s)**.
+  A single click waits that long for a second click. Choose **On, Short
+  Wait (0.2 s)** or **On, Long Wait (0.5 s)** to change the delay. **Off**
+  makes single clicks instant. You can still right-click and choose
+  **Rename Folder…**.
+- **Escape While Renaming** starts at **Keeps the New Name**. Choose
+  **Cancels the Change** to undo your typing with Escape. This applies to
+  tab names too.
 
-If the last tab Zen kept from the folder is inside a subfolder, Ctrl+Shift+T brings
-back nothing (Zen doesn't keep new tabs that never had a page).
-Open Zen's menu, then **History** › **Recently Closed Tabs**, point at the folder's
-name and choose **Reopen tab group**. The question tells you when to do this.
+### Closing a tab
 
-If all the tabs Zen kept from the folder are inside subfolders, neither way brings
-the folder back.
-Recently Closed Tabs lists its tabs one by one; reopening one there puts it back in
-its subfolder. The question tells you this too.
+Press Ctrl+W or middle-click a folder tab to close it. **Reopen Closed
+Tab** (Ctrl+Shift+T) puts it back in its folder. A split view counts
+as one row. A tab closed beside a split before
+version 0.3.48 may reopen on the other side.
 
-With more than one Zen window open (Zen keeps windows in sync by default), getting a
-folder back is less reliable, as in earlier versions of this mod. Ctrl+Shift+T may
-bring back only one of its tabs, or none, and the folder's entry under Recently Closed
-Tabs may bring back nothing. The folder may be listed there several times, some of
-them empty; its tabs stay listed there. Your other windows may show copies of the
-folder with tabs missing, or empty copies of its subfolders. Don't delete them:
-deleting such a copy can close the tabs you brought back. To be safe, delete a folder
-with subfolders while only one Zen window is open.
+**Delete Folders When They Become Empty** is on by default. Turn it off
+to keep a folder when its last tab closes or moves out. Live folders stay
+either way.
 
-Some folders can't come back as they were, as in earlier versions of this mod. With a
-live folder inside, the folder comes back without its subfolders, and their tabs come
-back outside it. If the folder contains a split view, Ctrl+Shift+T can reopen
-tabs outside the folder or restore nothing. Separate the split before deleting
-the folder if you want to reopen it. The question warns you about both.
+### Deleting a whole folder
 
-Ctrl+W or a middle-click on a folder tab closes it like an ordinary tab, and Reopen
-Closed Tab puts it back in its folder. A split view counts as one row. If you
-closed a tab beside a split before updating to 0.3.48, it may reopen on the
-other side of the split.
+**Middle-Click a Folder Name** starts at **Asks, Then Deletes**. The
+question tells you what you can recover. Choose **Delete Folder** to close
+the folder and all its tabs. Enter and Escape both cancel. If the folder's
+name or contents change while the question is open, the mod keeps it.
 
-A folder is deleted when its last tab closes or moves out. Turn off
-**Delete Folders When They Become Empty** to keep empty folders.
-Live folders are never deleted this way.
+The other choices are **Deletes at Once** and **Does Nothing**. Zen's own
+**Delete Folder** command skips the question.
 
-### Pinned URLs in folders
+**Before deleting a folder with subfolders, close your other Zen windows.**
+With several windows open, Zen may restore only one tab or none. Other
+windows can show incomplete copies. Leave those copies alone. Deleting one
+can close tabs you just brought back.
 
-In Zen, every tab in a folder is a pinned tab, and Zen remembers the address each one
-had when it went into the folder. **Reset to Pinned URL** sends the tab back there. If
-Zen's startup reset is on, every folder tab also jumps back to that address each time
-Zen starts. That's handy for a dashboard and annoying for an article you were halfway
-through.
+### Getting a deleted folder back
 
-With this mod, folder tabs act like ordinary tabs and stay on the page you left them
-on. To give one a home address, right-click it and choose **Pinned URL** › **Pin URL**.
-A small pin appears before its name (hidden in the icon-only sidebar). The same
-submenu has **Reset to Pinned URL**, **Edit Pinned URL…** and **Use Current Page as
-Pinned URL**. Choose **Unpin URL**, or click the pin, to remove it; that doesn't move,
-reload or close the tab. With several Zen windows open, the choice applies to the tab in
-every window Zen keeps in sync.
+With one Zen window open, try **Ctrl+Shift+T** right after deleting. This
+usually restores the folder in place with its icon, colour, tabs, subfolders
+and Sticky choices. Zen needs closed-tab history to do this.
 
-A tab that has just gone into a folder may also show **Keep URL Unpinned**. It records that
-the tab stays an ordinary tab, without saving an address. If the other Pinned URL items
-refuse such a tab, choose it once to fix that.
+| If the folder contained… | What you can recover |
+| --- | --- |
+| Empty folders or new tabs that never had a page | Zen skips those items. |
+| A mix of tabs and subfolders, with the last saved tab in a subfolder | The shortcut can do nothing. Open **History → Recently Closed Tabs**, point at the folder name and choose **Reopen tab group**. |
+| Saved tabs only inside subfolders | Reopen individual tabs from **Recently Closed Tabs**. Each goes back into its subfolder. Neither method restores the whole folder at once. |
+| A live folder | The main folder comes back without its subfolders. Their tabs reopen outside it. |
+| A split view | Tabs may reopen outside the folder or fail to reopen. Separate the split before deleting. |
 
-If the mod can't tell whether a tab has a pinned address, it can stop a close
-to protect it. Check **Pinned URL** in the tab's menu before trying again.
-If all its commands are greyed out, save any addresses you need. To close the
-tab anyway, temporarily set **Pinned URLs in Folders** to **Every Tab (Zen's
-Own Behaviour)**. Close the tab, then switch the setting back. This affects
-all folder tabs while it's on.
+## Pinned URLs in folders
 
-![The right-click menu of the Weekly plan tab, with Sticky Tab ticked and the Pinned URL submenu open: Unpin URL, Reset to Pinned URL, Edit Pinned URL… and Use Current Page as Pinned URL. In the sidebar, a small pin sits before the name Weekly plan.](screenshots/pinned-url.png)
+A pinned URL is a saved web address. **Reset to Pinned URL** takes you
+back to it. Zen normally gives every folder tab one. You might want that
+for a dashboard and prefer an article to stay on the page you reached.
 
-The first time the mod starts, Zen asks whether to switch this on:
+### What the first question means
 
-![The Pinned URLs in Folders question: tabs in folders can work like ordinary tabs; only tabs you mark with Pin URL keep an address to return to. Buttons: Not Now and Turn Off Startup Reset and Enable (Enable Pinned URLs in Folders when Zen's startup reset is off).](screenshots/first-run.png)
+When you first use the mod, Zen asks about **Pinned URLs in Folders**.
 
-Saying yes changes two things. Folder tabs without a Pin URL choice yet become ordinary
-tabs, because Zen can't tell which ones you meant to pin; pin the ones you want again.
-And if Zen's **Restore pinned tabs to their originally pinned URL on startup** setting
-is on, the mod turns it off. That setting covers pinned tabs in every Space, so pinned
-tabs outside folders also stop going back to their address at startup. They keep the
-address, and you can still reset any tab by hand. **Not Now** keeps Zen's behaviour.
-Private windows always keep Zen's behaviour, and Zen's Essentials aren't affected.
+- **Not Now** keeps Zen's usual behaviour. You can still use Sticky,
+  colours and the other folder features.
+- **Enable Pinned URLs in Folders** lets you choose which tabs keep a
+  return address. Existing folder tabs without a previous choice start as
+  ordinary tabs. Pin the ones you want again.
+- If Zen resets pinned tabs at startup, the second button reads **Turn
+  Off Startup Reset and Enable**. This also turns off **Restore pinned
+  tabs to their originally pinned URL on startup** for **every Space**.
+  Pinned tabs outside folders keep their addresses, but stop returning
+  to them automatically. You can still reset them by hand.
 
-**Pinned URLs in Folders** changes this later:
+![The first question when startup reset is on. The choices are Not Now and Turn Off Startup Reset and Enable.](screenshots/first-run.png)
 
-- **Only Tabs You Pin** (default): only tabs you choose Pin URL for keep an address.
-- **New Tabs Are Pinned**: new tabs in folders get Pin URL straight away. Tabs you
-  move or restore keep their own choice.
-- **Every Tab (Zen's Own Behaviour)**: turns the feature off. Your Pin URL choices are
-  kept for later, and Zen's startup setting stays as it is.
+### Giving a tab a return address
 
-**Time to Undo Unpinning** gives you time to click a pin again and keep it (No Wait by
-default). **Pin on Pinned Tabs Outside Folders** shows the pin on other pinned tabs
-too; clicking it unpins the tab, which moves it down to your other tabs.
+Right-click a single folder tab and choose **Pinned URL → Pin URL**.
+A pin appears before the tab name unless the sidebar shows only icons.
+Open **Pinned URL** again to reset the tab, choose **Edit Pinned URL…**
+or **Use Current Page as Pinned URL**.
 
-### Folder rows
+![Weekly plan with a pin before its name and the Pinned URL submenu open.](screenshots/pinned-url.png)
 
-A few smaller settings change how folder rows look. **Folder Name Size (px)** sets the
-text size of folder names (14 by default; from 10 to 24, and decimals such as 14.5 work). **Open or
-Closed Arrow** adds a small arrow at the end of a folder's row: by default only on
-folders without an outline (a [Zen Icons](../zen-icons/) option, so without Zen Icons
-you see no arrows), or **On All Folders**, or **Off**. **Dots on Closed Folders
-Without an Icon** shows … on such a folder while some of its tabs are still in view.
-**Unload Button on Folders** shows Zen's minus button on a closed folder that still
-shows a tab you're using; it unloads the folder's tabs to free memory.
+Click the pin or choose **Unpin URL** to remove the address. The tab stays
+open where it is. The choice applies in every window Zen keeps in sync.
+Private windows and windows outside that sync keep Zen's usual behaviour.
+Essentials (Zen's shortcuts at the top of the sidebar) keep working as usual.
+
+### Choosing which tabs get a pin
+
+| Pinned URLs in Folders | What happens |
+| --- | --- |
+| **Only Tabs You Pin** (default once enabled) | Choose **Pin URL** for each tab that needs a return address. |
+| **New Tabs Are Pinned** | New tabs in folders get an address automatically. Moved and restored tabs keep their previous choice. |
+| **Every Tab (Zen's Own Behaviour)** | Zen handles all folder tabs. The mod keeps your choices for later and leaves Zen's startup setting as it is. |
+
+- **Time to Undo Unpinning** starts at **No Wait**. Choose **Half a
+  Second**, **1 Second** or **2 Seconds** to give yourself time to click
+  the pin again and keep it.
+- **Pin on Pinned Tabs Outside Folders** is off by default. If you turn
+  it on, clicking one of those pins unpins the whole tab and moves it
+  down to your ordinary tabs.
+
+### If a tab won't close
+
+The mod can block a close or unload when it can't tell which address to
+keep. Check **Pinned URL** on a single tab. Choose **Keep URL Unpinned**
+if it appears and you want an ordinary tab. If windows disagree, choose
+**Pin URL** or **Unpin URL** again to update them together.
+
+If everything is greyed out, save any addresses you need first. Temporarily
+set **Pinned URLs in Folders** to **Every Tab (Zen's Own Behaviour)**,
+close the tab, then switch back. This affects all folder tabs while it's on.
+
+## Folder rows
+
+- **Folder Name Size (px)** starts at **14**. Choose 10 to 24, including
+  decimals such as 14.5. Tab names keep their size. Long names in Hebrew
+  or Arabic show the beginning and cut off at the end.
+- **Open or Closed Arrow** starts at **Only on Folders Without an Outline**
+  (a [Zen Icons](../zen-icons/) option). Choose **On All Folders** to
+  see the arrow without Zen Icons, or **Off** to hide it.
+- **Dots on Closed Folders Without an Icon** is off by default. Turn it on
+  to show … when some tabs in a closed folder are still visible.
+- **Unload Button on Folders** is off by default. Turn it on and point at
+  a closed folder that still shows a tab you're using. Zen's minus button
+  unloads the folder's tabs (frees memory while keeping the tabs).
 
 ## Settings
 
-Open them from the gear on the mod's card in Sine's mods page. Settings that only
-matter when another one is on are hidden until it is.
+Open **More settings → Sine Mods** and click the gear on Better Zen Folders.
+Some settings appear only when you turn on the feature they control.
 
-![The top of the mod's settings window: the Sticky Tabs and Folders group with What Can Be Sticky, Sticky Marker drawn as two Sticky tabs to click, Time to Undo Removing Sticky and Subfolders in a Closed Folder.](screenshots/settings.png)
+<details>
+<summary>Custom sizes and delays</summary>
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Sticky Tabs and Folders** | | |
-| What Can Be Sticky | Tabs and Folders | Which items can be [Sticky](#sticky-tabs-and-folders), or Off. |
-| Sticky Marker | Line Under the Icon | Line Under the Icon or Folded Corner, each [drawn as a Sticky tab](#sticky-tabs-and-folders); click one. |
-| Time to Undo Removing Sticky | Half a Second | How long a removed marker fades before Sticky is gone. |
-| Subfolders in a Closed Folder | Hide Them | Hide Them, Show the Open Ones or Show All of Them. |
-| **Folder Colours** | | |
-| Uncoloured Folders Use the Space Colour | On | Off makes [uncoloured folders](#folder-colours) grey. |
-| Preset Colours | Red to Pink | The eight colours in Folder Colour…; click one to change it. |
-| **Folder Preview** | | |
-| Subfolders in the Folder Preview | All Open | All Open, First Level Open, All Closed or Not Shown, each [drawn as the preview it gives](#peeking-into-a-closed-folder); click one. |
-| **Folder Buttons and Clicks** | | |
-| Folder + Button | When You Point at the Folder | When the [+ button](#opening-a-tab-in-a-folder) shows: also Always or Off. |
-| Double-Click a Folder Name to Rename It | On (0.3 s) | [Off, or how long a single click waits](#renaming-and-deleting-folders) for a second one. |
-| Escape While Renaming | Keeps the New Name | Or Cancels the Change. |
-| Middle-Click a Folder Name | Asks, Then Deletes | Or Deletes at Once, or Does Nothing. |
-| Delete Folders When They Become Empty | On | Deletes a folder when its last tab closes or moves out. |
-| Unload Button on Folders | Off | Zen's minus button on [folder rows](#folder-rows). |
-| **Adding and Moving** | | |
-| Place New Tabs | At the Bottom | Where new tabs go in a folder. |
-| Place Moved Tabs | At the Bottom | Where tabs you [move](#moving-tabs-and-folders) into a folder go. |
-| Place New Subfolders | At the Bottom | Where New Subfolder… puts the new folder. |
-| Place Moved Folders | At the Bottom | Where folders you move into a folder go. |
-| **Dragging Tabs** | | |
-| Drag Wait Times | Normal (0.5 s) | Short (0.25 s), Normal or Long (1 s); Custom (Set in about:config) once you set your own times. |
-| Folder Colours in the Drop List | On | Folder colours in the list of drop places. |
-| **Pinned URLs** | | |
-| Pinned URLs in Folders | Only Tabs You Pin | Or New Tabs Are Pinned, or [Every Tab (Zen's Own Behaviour)](#pinned-urls-in-folders). |
-| Time to Undo Unpinning | No Wait | Time to click a pin again and keep it. |
-| Pin on Pinned Tabs Outside Folders | Off | Shows the pin on pinned tabs outside folders. |
-| **Looks** | | |
-| Folder Lines | On | The coloured line down the side of an open folder. |
-| Open or Closed Arrow | Only on Folders Without an Outline | Or On All Folders, or Off. |
-| Folder Name Size (px) | 14 | Text size of [folder names](#folder-rows), from 10 to 24. |
-| Dots on Closed Folders Without an Icon | Off | Shows … while some of its tabs are in view. |
-| **Menus** | | |
-| Menu Icons | On | Off, On, or On, Context Menu Icons Style. |
-| Icons and Colours in Move Menus | On | Icons and colours in Move to Folder and Move to Space. |
-| Outline-Free Icon Size in Move to Folder (%) | 120 | Size of folder icons drawn without an outline, from 75 to 200. 100 is their normal size. |
+The size boxes use the nearest limit if you type a number outside their
+range. Older sizes and sizes set in `about:config` (Zen's advanced settings)
+keep working until you edit them here.
 
-In the dropdowns for the two Time to Undo settings, Double-Click a Folder Name to Rename
-It and Drag Wait Times, a value the window doesn't offer (for example one set in
-about:config) shows as an extra choice marked **(Custom)**.
+Custom delays appear as an extra choice for both undo times and the
+double-click wait. For **Drag Wait Times**, custom values appear as
+**Custom (Set in about:config)**. The three advanced settings are
+`better-zen-folders.drag-hover-delay-ms`,
+`better-zen-folders.drag-destination-delay-ms` and
+`better-zen-folders.drag-recollapse-delay-ms`, all in milliseconds.
 
-The two size boxes take 10 to 24 px and 75% to 200% when you type in them; a number
-outside becomes the nearest limit. A size outside those limits that was saved before
-0.3.37, or set in about:config, keeps working, with a note under its box, until you
-change it there.
+</details>
 
-### Upgrading from 0.3.33 or older
+<details>
+<summary>Upgrading from 0.3.33 or older</summary>
 
-0.3.35 merged several settings into one each. Your choices carry over when 0.3.35
-starts:
+Version 0.3.35 combined several settings. Your choices carry over when you upgrade.
 
 - **Enable Sticky Tabs** and **Enable Sticky Folders** became **What Can Be Sticky**.
 - **Middle-Click a Folder to Delete It** and **Ask Before Deleting a Folder** became
@@ -375,30 +359,26 @@ starts:
 - **Record Drag Diagnostics** left the window. It is still the about:config setting
   `better-zen-folders.drag-diagnostics-enabled`, for reporting a drag problem.
 
-## Limits and known problems
+</details>
 
-- Version 0.3.48 was tested on Zen 1.26b in fresh Linux profiles
-  with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
-  Button and SuperPins. We checked switching back to a tab in a closed
-  folder, closing the last tab and closing tabs while a folder opens.
-- Zen has no official mod interface, so a Zen update can break parts of this mod until
-  it's updated.
-- The mod changes how folder tabs are restored and closed. As with any mod that changes
-  tabs, back up your Zen profile before you install it.
-- Folder names in Hebrew, Arabic or another right-to-left script read right to left: a
-  long name shows its beginning and is cut at its end, like a tab title.
-- A tab went back to an old address after a restart? Zen's startup reset is on: you
-  chose Not Now at the first question, or turned Zen's setting back on later. Set
-  **Pinned URLs in Folders** to Only Tabs You Pin and accept the question, or turn Zen's
-  setting off.
-- In Zen 1.25's new settings window, Sine's **Mods** page can be blank. Use **More
-  settings** › **Sine Mods**, or open `about:preferences#sineMods` in a tab.
+## Tips and limits
+
+- If a tab returns to an old address after a restart, check Zen's startup
+  reset setting. Choose **Only Tabs You Pin** and accept the question to
+  switch it off, or turn it off in Zen.
+- Back up your Zen profile before installing. This mod changes how Zen
+  closes and restores tabs.
+- Version **0.3.49** was tested with Sine in fresh Zen **1.26b** profiles
+  on Linux alongside [Context Menu Editor](../context-menu-editor/).
+  A future Zen update could affect these features.
 
 ## Install
 
-Install it with [Sine](https://github.com/CosmoCreeper/Sine) from
-`https://github.com/YiftahCooper/Zen-Mods/tree/main/better-zen-folders`, with Sine's
-**Enable installing JS from unofficial sources** turned on. The
-[root README](../README.md#installation) has the details.
+Use this folder URL in [Sine](../README.md#installation) with **Enable installing
+JS from unofficial sources** turned on.
 
-[Mozilla Public License 2.0](LICENSE). [All mods](../README.md)
+```text
+https://github.com/YiftahCooper/Zen-Mods/tree/main/better-zen-folders
+```
+
+[Mozilla Public License 2.0](LICENSE) · [All mods](../README.md)

@@ -1,5 +1,7 @@
 [
-  {"property":"extension.define-word.english","label":"Default English Dictionary\nUsed first for English words. Choosing one in the popup also changes it.","type":"dropdown","defaultValue":"wiktionary-en","placeholder":false,"options":[{"label":"Wiktionary","value":"wiktionary-en"},{"label":"Free Dictionary API","value":"free-en"},{"label":"Merriam-Webster Collegiate (Needs a Key)","value":"mw-collegiate"},{"label":"Merriam-Webster Learner's (Needs a Key)","value":"mw-learners"}]},
-  {"property":"extension.define-word.hebrew","label":"Default Hebrew Dictionary\nUsed first for Hebrew words. Choosing one in the popup also changes it.","type":"dropdown","defaultValue":"academy-he","placeholder":false,"options":[{"label":"האקדמיה ללשון העברית","value":"academy-he"},{"label":"מילוג","value":"milog-he"},{"label":"ויקימילון","value":"wiktionary-he"}]},
+  {"type":"separator","id":"define-word-dictionaries","label":"Dictionaries\nChoosing a dictionary in the popup changes the default for that language."},
+  {"property":"extension.define-word.english","label":"Default English Dictionary","type":"dropdown","defaultValue":"wiktionary-en","placeholder":false,"options":[{"label":"Wiktionary","value":"wiktionary-en"},{"label":"Free Dictionary API","value":"free-en"},{"label":"Merriam-Webster Collegiate (Needs a Key)","value":"mw-collegiate"},{"label":"Merriam-Webster Learner's (Needs a Key)","value":"mw-learners"}]},
+  {"property":"extension.define-word.hebrew","label":"Default Hebrew Dictionary","type":"dropdown","defaultValue":"academy-he","placeholder":false,"options":[{"label":"האקדמיה ללשון העברית","value":"academy-he"},{"label":"מילוג","value":"milog-he"},{"label":"ויקימילון","value":"wiktionary-he"}]},
+  {"type":"separator","id":"define-word-appearance","label":"Menu and Popup"},
   {"property":"extension.define-word.show-icon","label":"Show the Book Icon in the Right-Click Menu","type":"checkbox","defaultValue":true}
 ]

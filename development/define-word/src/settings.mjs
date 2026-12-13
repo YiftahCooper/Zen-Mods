@@ -34,7 +34,7 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   const sizeRow=el('div');sizeRow.className='dw-setting-row dw-size-row';
   const sizeLabel=el('label','Popup Text Size'),sizeInput=el('input'),sizeValue=el('output');sizeInput.id='dw-text-size';sizeLabel.htmlFor=sizeInput.id;sizeInput.type='range';sizeInput.min='10';sizeInput.max='32';sizeInput.step='0.5';
   sizeValue.id='dw-text-size-value';sizeValue.htmlFor=sizeInput.id;
-  const sizeHelp=el('p','The sample below shows the popup\'s text at the chosen size. Headings and buttons grow with it. Saved when you let go of the slider.');sizeHelp.id='dw-text-size-help';
+  const sizeHelp=el('p','Headings and buttons resize too. Release the slider to save.');sizeHelp.id='dw-text-size-help';
   const sizeStatus=el('p');sizeStatus.id='dw-text-size-status';sizeStatus.dataset.textSizeStatus='';sizeStatus.setAttribute('role','status');sizeStatus.setAttribute('aria-live','polite');sizeInput.setAttribute('aria-describedby',`${sizeHelp.id} ${sizeStatus.id}`);
   const sample=el('div');sample.className='dw-size-sample';sample.setAttribute('aria-hidden','true');sample.append(el('div','Resilient'),el('div','1. Able to recover quickly from difficulties.'));sample.firstChild.className='dw-size-sample-head';
   const sliderLine=el('div');sliderLine.className='dw-size-slider';sliderLine.append(sizeInput,sizeValue);
@@ -55,7 +55,7 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   }
   sizeInput.addEventListener('input',()=>showTextSize(sizeInput.value));sizeInput.addEventListener('change',commitTextSize);
   const error=el('p');error.setAttribute('role','status');error.setAttribute('aria-live','polite');
-  root.append(el('h3','Keyboard Shortcut'),el('p','Select a word on a page and press these keys to look it up. A new shortcut is saved as soon as you press it.'));
+  root.append(el('h3','Keyboard Shortcut'),el('p','Select a word and press these keys to look it up. Recording new keys saves them immediately.'));
   const shortcutRow=el('div');shortcutRow.className='dw-setting-row';root.append(shortcutRow);
   const label=el('label','Current Shortcut'),field=el('input');field.readOnly=true;field.value=bindingLabel(binding);label.append(field);shortcutRow.append(label);
   const actions=el('div');actions.className='dw-actions';
@@ -87,7 +87,7 @@ export function createSettingsControls(window,{prefs,credentials,onCredentialsCh
   });
   disable.addEventListener('click',()=>{recording=false;try{commitShortcut(null,'Shortcut turned off. Right-click a selected word to use Define.');}catch(problem){error.textContent=problem.message;}});
   restore.addEventListener('click',()=>{recording=false;try{commitShortcut({...DEFAULT_BINDING},`Shortcut saved: ${bindingLabel(DEFAULT_BINDING)}.`);}catch(problem){field.value=bindingLabel(binding);error.textContent=problem.message;}});
-  root.append(el('h3','Merriam-Webster API Keys'),el('p','Only the two Merriam-Webster dictionaries need a key, a separate one for each; every other dictionary works without one. A key is saved when you leave its box, in Zen\'s saved passwords. Clear the box to remove it.'));
+  root.append(el('h3','Merriam-Webster API Keys'),el('p','Only Merriam-Webster needs a key, one per dictionary. Leave the box to save it in Zen\'s passwords. Clear the box to remove it.'));
   const keyControls=[];
   for(const id of ['mw-collegiate','mw-learners']){
     const group=el('div');group.className='dw-setting-row';root.append(group);

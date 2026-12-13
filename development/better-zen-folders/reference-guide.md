@@ -223,14 +223,15 @@ The Sine settings use these defaults:
 | Uncoloured Folders Use the Space Colour | Enabled | Off gives neutral grey default folders, with native light/dark shading. Manual colours are unchanged; Reset to Default follows this choice. The mod draws a **Preset Colours** row after it (eight swatches; click to change, Reset per changed swatch), replacing Customise Preset Colours and Swatch 1-8. |
 | **Folder Preview** | — | — |
 | Subfolders in the Folder Preview | All Open | **All Open** opens every branch; **First Level Open** opens immediate children but starts deeper folders closed; **All Closed** shows their clickable headings first; **Not Shown** excludes their contents and headings, including from search. Choices reset when the preview reopens and never change the sidebar. |
-| **Folder Buttons and Clicks** | — | — |
+| **Folder Buttons** | — | — |
 | Folder + Button | When You Point at the Folder | **When You Point at the Folder** (hover or keyboard focus), **Always** or **Off**. New Tab in Folder stays in the context menu. |
+| Unload Button on Folders | Disabled | Shows Zen's native minus on eligible hovered ordinary folders. Hiding it does not remove **Unload All Tabs** from the context menu or affect the New Tab button, chevron or live-provider actions. |
+| **Renaming and Deleting** | — | — |
 | Double-Click a Folder Name to Rename It | On (0.3 s) | **Off**, **On, Short Wait (0.2 s)**, **On (0.3 s)** or **On, Long Wait (0.5 s)**: how long a single click on the title text waits for a second click. Icons and blank row space stay immediate. Older values show as "(Custom)". Replaces the checkbox and Folder Title Click Delay (0.3.35). |
 | Escape While Renaming | Keeps the New Name | **Keeps the New Name** or **Cancels the Change**, for tabs and folders. Clicking away saves. Uses Zen's native rename editor. |
 | Middle-Click a Folder Name | Asks, Then Deletes | **Asks, Then Deletes** (Zen's in-window dialog box; Cancel is the default button), **Deletes at Once** or **Does Nothing**. Zen's context-menu **Delete Folder** never asks. Replaces two checkboxes (0.3.35). |
 | Delete Folders When They Become Empty | Enabled | Removes an ordinary folder after its final real tab is gone. Live folders are not affected. |
-| Unload Button on Folders | Disabled | Shows Zen's native minus on eligible hovered ordinary folders. Hiding it does not remove **Unload All Tabs** from the context menu or affect the New Tab button, chevron or live-provider actions. |
-| **Adding and Moving** | — | — |
+| **Tab and Folder Placement** | — | — |
 | Place New Tabs | At the Bottom | **At the Top** or **At the Bottom** for tabs from the folder `+` and **New Tab in Folder**. Available even when the `+` is hidden. |
 | Place Moved Tabs | At the Bottom | **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Selected tabs retain their relative order. Dropping between items or using the hierarchy chooser keeps your chosen position. |
 | Place New Subfolders | At the Bottom | **At the Top** or **At the Bottom**: where Zen's **New Subfolder…** inserts the subfolder. |
@@ -242,12 +243,12 @@ The Sine settings use these defaults:
 | Pinned URLs in Folders | Only Tabs You Pin | **Only Tabs You Pin** (separate URL pins; first activation asks for consent before converting unknown old folder tabs or turning off native startup reset), **New Tabs Are Pinned** (also pins genuinely new folder tabs) or **Every Tab (Zen's Own Behaviour)** (native; keeps saved choices and leaves the startup-reset preference as it is). Replaces two checkboxes (0.3.35). |
 | Time to Undo Unpinning | No Wait | **No Wait**, **Half a Second**, **1 Second** or **2 Seconds** to activate the pin again and cancel, without changing its saved address. Hidden while Pinned URLs is Zen's own behaviour. |
 | Pin on Pinned Tabs Outside Folders | Disabled | Adds a badge to native root pins. Clicking it unpins the tab and moves it to the regular area. Hidden in the icon-only (collapsed) sidebar; the menu commands still work. |
-| **Looks** | — | — |
+| **Folder Appearance** | — | — |
 | Folder Lines | Enabled | Draws non-layout guide lines: solid, long dashes, short dashes, dots; this four-level cycle repeats with depth. |
 | Open or Closed Arrow | Only on Folders Without an Outline | **Only on Folders Without an Outline**, **On All Folders** or **Off**. The trailing arrow shows the effective expand/collapse action and leaves space for the folder New Tab control. |
 | Folder Name Size (px) | 14 | Explicit CSS pixel size for folder labels, not tabs. Decimal values such as 14.5 are supported. Since 0.3.37 the settings window takes 10 to 24 (see below). |
 | Dots on Closed Folders Without an Icon | Disabled | Enable active dots on iconless folders without changing their contents or Sticky visibility. |
-| **Menus** | — | — |
+| **Right-Click Menus** | — | — |
 | Menu Icons | On | **Off** removes BZF decorative icons; **On** adds artwork to BZF commands; **On, Context Menu Icons Style** uses CMI for ordinary command icons and checkmarks. Sticky gets separate artwork matching **Sticky Marker**, never in place of its checkmark. |
 | Icons and Colours in Move Menus | Enabled | Shows destination icons and colour markers in **Move to Folder** and **Move to Space**, for tabs and folders. Space themes may use a gradient. Native current-Space checkmarks remain functional. |
 | Outline-Free Icon Size in Move to Folder (%) | 120 | Move to Folder only: 100% retains the original copied glyph size, 120% enlarges it by 20%. Requires menu decoration and Zen Icons' outline-free presentation. Sidebar and outlined icons are unchanged. Since 0.3.37 the settings window takes 75 to 200 (see below). |

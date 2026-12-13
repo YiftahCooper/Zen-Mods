@@ -670,8 +670,8 @@ export function createSettingsUI(window, {store, registry, icons}) {
     if(kind==='add'){
       panel.append(button('Add Submenu',()=>add('submenu'),{'data-cme-add':'submenu'}),button('Add Separator',()=>add('separator'),{'data-cme-add':'separator'}),node('p','',{class:'cme-help','data-cme-add-help':''}));updateAddControls();
     }else if(kind==='appearance'){
-      panel.append(node('p','These apply to every menu.',{class:'cme-help'}));
-      optionControl(panel,'showIcons','Show Icons','An icon beside each row. Off hides them all, including icons you chose.');
+      panel.append(node('p','These icon settings apply to all menus.',{class:'cme-help'}));
+      optionControl(panel,'showIcons','Show Icons','Show suggested icons and your own choices. Other mods can still show their icons.');
       iconStyleControl(panel);
       sliderControl(panel,'iconSize','Icon Size','How big the icons are.',[12,24],px);
       sliderControl(panel,'iconGap','Space After Icons','The gap between an icon and the row\'s name.',[0,16],px);
@@ -685,16 +685,16 @@ export function createSettingsUI(window, {store, registry, icons}) {
       panel.append(node('h4','All Menus',{class:'cme-panel-group'}));
       optionControl(panel,'enabled','Use My Changes','Off shows Zen\'s normal menus everywhere. Your changes are kept for when you turn it back on.');
       optionControl(panel,'shiftBypass','Shift Shows the Original Menu','Hold Shift while you right-click to see Zen\'s normal menu for a moment.');
-      optionControl(panel,'preferCleanLinks','Prefer Clean Links','In the Page menu, show Copy Clean Link in place of Copy Link where it works.');
+      optionControl(panel,'preferCleanLinks','Prefer Clean Links','In the Page menu, replace Copy Link with Copy Clean Link when Zen can remove tracking details.');
       panel.append(node('h4',`This Menu: ${rootInfo()?.label||'Menu'}`,{class:'cme-panel-group'}));
-      optionControl(panel,'hideUnavailable','Hide Unavailable Commands','Hide greyed-out rows in this menu.');
+      optionControl(panel,'hideUnavailable','Hide Unavailable Commands','Show only commands you can use here.');
       panel.append(button('Restore Removed Rows…',()=>openTopPanel('removed'),{'data-cme-restore-removed':''}));
       const order=button('Restore Original Order',()=>commit(state=>restoreOriginalOrder(state,currentRoot,descriptors()),'Original order restored.'),{'data-cme-restore-order':''});
       const reset=button('Reset This Menu',()=>commit(state=>resetRoot(state,currentRoot),'Menu reset.'),{'data-cme-reset-menu':''});order.disabled=reset.disabled=!view.roots[currentRoot];panel.append(order,reset);
       panel.append(node('p','Restore Original Order puts the rows back in Zen\'s order and keeps your names, icons and hidden rows. Reset This Menu undoes every change to it.',{class:'cme-help'}));
       panel.append(node('h4','Menus Saved by Older Versions',{class:'cme-panel-group'}));
       const tidy=button('Tidy Saved Menus…',()=>{tidyTicks.clear();openTopPanel('tidy');},{'data-cme-tidy':''});tidy.disabled=Boolean(readError);
-      panel.append(tidy,node('p','Versions up to 0.2.10 saved every menu, even ones you never changed, so rows added later land at their bottom. Tidy lists them and resets only the ones you tick.',{class:'cme-help'}));
+      panel.append(tidy,node('p','If new commands appear at the bottom after an update, review old menus here. Only ticked menus are reset.',{class:'cme-help'}));
     }else if(kind==='tidy'){
       renderTidy(panel);
     }else{
@@ -813,7 +813,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const menuChoice=node('select',null,{'aria-label':'Menu','data-cme-menu':'','data-focus':'menu'});
     for(const root of inventory)menuChoice.append(node('option',root.label,{value:root.id}));menuChoice.value=currentRoot;
     menuChoice.addEventListener('change',()=>{currentRoot=menuChoice.value;selected=null;query='';findOpen=false;matchIndex=0;refresh(true);});toolbar.append(menuChoice);
-    for(const [id,title] of [['add','Add'],['appearance','Appearance'],['find','⌕'],['options','⋯']]){
+    for(const [id,title] of [['add','Add'],['appearance','Appearance'],['find','⌕'],['options','Menu Options']]){
       const control=button(title,()=>{
         if(id==='find'){findOpen=!findOpen;const bar=element.querySelector('.cme-find');bar.hidden=!findOpen;control.setAttribute('aria-expanded',String(findOpen));if(findOpen)bar.querySelector('input').focus();else{query='';bar.querySelector('input').value='';applyFind(false);}return;}
         openTopPanel(id);

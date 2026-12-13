@@ -175,12 +175,12 @@ def main(out):
             park()
             print('appearance', s.grab(out / 'appearance.png', crop=pad(box)), flush=True)
 
-            # menu-options.png: the editor's options panel (the ⋯ button in its top bar).
+            # menu-options.png: the editor's Menu Options panel.
             box = js(EDITOR + '''
                 ed().querySelector('[data-cme-toolbar="appearance"]').click(); await sleep(300);
                 ed().querySelector('[data-cme-toolbar="options"]').click(); await sleep(500);
                 d.activeElement?.blur(); await sleep(200);
-                return rect([dialog(), popover()]);''')
+                return rect([popover()]);''')
             park()
             print('menu-options', s.grab(out / 'menu-options.png', crop=pad(box)), flush=True)
             js(EDITOR + '''ed().querySelector('[data-cme-toolbar="options"]').click(); await sleep(300); return 1;''')

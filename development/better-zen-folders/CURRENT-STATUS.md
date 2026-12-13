@@ -1,8 +1,20 @@
 # Current status and remaining investigation
 
-Current release: **0.3.48** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.49** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.49 (13 Dec 2026)
+
+- Expanding a link opened directly in Glance Bubbles now respects **New Tabs Are Pinned**
+  regardless of which mod loaded first.
+- The settings window keeps **Jump to section…** and **Close** in view when space allows.
+  The picker follows Sine's headings. Press Tab after choosing a section
+  to reach its first control. Folder Buttons and Renaming and Deleting
+  now have separate headings. All 28 preference keys and defaults stay
+  unchanged.
+- Test with `tools/settings_native.py window unload`. The window check
+  exercises every section. Unload checks that the picker is removed.
 
 ## 0.3.48 (13 Dec 2026)
 

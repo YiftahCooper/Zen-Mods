@@ -1,298 +1,244 @@
 # Context Menu Editor
 
-Change Zen's right-click menus (context menus) with the mouse, without writing
-any CSS. Reorder rows, hide the ones you never use, rename them, group them into
-your own submenus and give every row an icon. **Version 0.2.18.**
+Put the commands you use most at the top of Zen's right-click menus
+(context menus). Hide the ones you never use, rename them or give them
+new icons. You can also group commands in a submenu (a menu that opens
+from one row).
 
-![The editor in Sine's settings showing the Tab Menu. Reload Tab is renamed Refresh, a new submenu called Organise holds Pin Tab, Duplicate Tab and Unload Tab, and Mute Tab is unticked.](screenshots/editor.png)
+Here **Reload Tab** became **Refresh**. **Pin Tab**, **Duplicate Tab**
+and **Unload Tab** share an **Organise** submenu. **Mute Tab** is hidden.
 
-*The editor, showing the Tab Menu: Reload Tab renamed to Refresh, a new Organise
-submenu with three rows moved into it, and Mute Tab unticked (hidden).*
+![Right-clicking a tab shows Refresh near the top and Organise open with three commands.](screenshots/menu-result.png)
 
-![Zen's Tab menu after those edits. Refresh is near the top, the Organise submenu is open showing Pin Tab, Duplicate Tab and Unload Tab, Mute Tab is gone, and every row has an icon.](screenshots/menu-result.png)
+## Move, hide or rename a command
 
-*The same Tab menu in Zen after those edits, with the Organise submenu open.*
+Open **More settings → Sine Mods** in Zen. Click the gear on Context Menu
+Editor and choose **Tab Menu** at the top. Each row stands for a command,
+a submenu or a separator (a line between groups of commands).
 
-Open the editor from the gear on the mod's card in **More settings → Sine Mods**.
-Every change is saved straight away and shows the next time you open that menu.
+![The same Tab Menu in the editor. The three commands sit under Organise and Mute Tab is unticked.](screenshots/editor.png)
 
-## Features
+- **Find a row** with the magnifying glass. Type part of the command or
+  mod name. Press Enter for the next match or Shift+Enter for the previous
+  one. Escape closes the search.
+- **Move a row** by dragging its handle (⠿). You can also click **⋯** on
+  the row and choose **Move Up**, **Move Down** or **Move To…**.
+- **Hide a command** by clearing its tick. The row stays in the editor,
+  greyed out. Tick it again to bring it back.
+- **Rename a command** by clicking its name. Type the new name and press
+  Enter to save. Escape cancels. Use **⋯ → Reset Name** to let Zen name
+  it again. This is handy for names that change, like Mute and Unmute.
+- **Remove a row** with **⋯ → Remove** to hide it in both the menu and
+  the editor. To bring it back, use **Menu Options → Restore Removed Rows…** at
+  the top of the editor.
 
-### Menus you can edit
+The editor saves each change as you make it. Right-click a tab to see
+the result. **Undo** at the bottom reverses one change. It becomes
+unavailable if you save a change in another window.
+To see the original menu just once, **hold Shift while you right-click**.
 
-Pick a menu from the list at the top of the editor.
+## Group commands in a submenu
 
-| In the editor | What you right-click in Zen |
+1. Click the handle on the row above the spot you want.
+2. Choose **Add → Add Submenu**, type a name such as **Organise** and
+   press Enter.
+3. Drag commands into it, or use **⋯ → Move To…** on a command and
+   pick **Organise**. Choose **Main Menu** to move it back out.
+
+Click the arrow on a submenu to see its rows in the editor. If you select
+a submenu, **Add** puts the next item inside it. Use **Add → Add Separator**
+to divide a long list into groups.
+
+Zen hides a submenu with no visible commands. Removing a submenu you made
+puts its commands back where the submenu was. Removing a separator you
+added deletes the line.
+
+You can rearrange rows within a menu. A tab command has to stay in the
+Tab Menu, and commands inside Zen's own submenus stay inside them. The
+AI chatbot row stays with its separator. Choose **⋯ → Row Details…** on
+a row to check for restrictions.
+
+## Which menu to choose
+
+| Choose this in the editor | When you right-click… |
 | --- | --- |
-| Page Menu | A web page, link, image, selected text or text box on a page |
+| Page Menu | A page, link, image, selection or text box on a website |
 | Tab Menu | A tab |
 | Bookmarks Menu | A bookmark |
-| Folder Menu | A Zen folder in the sidebar |
-| Space Menu | The current Space's name at the top of the sidebar |
+| Folder Menu | A folder (a group of tabs in the sidebar) |
+| Space Menu | The name of the current Space (one of Zen's sets of tabs) at the top of the sidebar |
 | Toolbar Menu | An empty part of the sidebar or a toolbar |
 
-Menus that other mods create, and other Zen menus that a mod adds rows to, also
-appear in the list once you have opened them (for example Zen Site Appearance
-Toggle's toolbar menu). A row another mod added shows that mod's name in a small
-grey tag.
+The **Page Menu** is long because it covers different things you can
+right-click. Move **Copy Link** to the top and you'll still see it only
+on links. To remove tracking details from links where possible, turn on
+**Prefer Clean Links** under **Menu Options** at the top. This replaces **Copy Link**
+with **Copy Clean Link** when available.
 
-Each list holds every row the menu can show, not only the ones you see right
-now. That is why the Page Menu list is long (link rows, image rows,
-text-selection rows and so on). Zen still shows each row only where it makes
-sense, so a link row moved to the top still appears only when you right-click a
-link. A few rows the editor can't recognise reliably, such as some rows another
-mod adds without an ID, aren't listed; they stay as Zen draws them.
+Other menus can appear after you open them once in Zen. These include
+menus added by mods, such as Zen Site Appearance Toggle's toolbar menu,
+and Zen menus where a mod has added rows. If the editor can't reliably
+recognise a row, Zen keeps displaying it as usual.
 
-### Arrange, hide and rename rows
+## Choose an icon
 
-Each row in the editor has a drag handle (⠿), a tick box, its icon, its name, an
-arrow if it has a submenu, and **⋯** for more actions.
+The mod adds icons automatically. A row that already shows a tick or dot,
+such as a playback speed, can keep just that mark. Built-in icons match
+the text colour when you point at a row. Pictures, emoji and extension
+icons normally keep their colours.
 
-- **Move:** drag a row by its handle, or use **⋯ → Move Up**, **Move Down** or
-  **Move To…**.
-- **Hide:** untick the box. The row stays in the editor, greyed out, so you can
-  tick it again later.
-- **Rename:** click the name, type, then press Enter. Escape cancels.
-  **⋯ → Reset Name** brings back the original name.
-- **Remove:** **⋯ → Remove** hides the row and takes it out of the editor list
-  too. Get it back with **⋯ (top bar) → Restore Removed Rows…**.
-- **Find a row:** click the magnifying glass and type part of a row's name or a
-  mod's name.
-- **Undo:** the **Undo** button at the bottom reverses your last change. It goes
-  back one step only.
+Click a row's icon or choose **⋯ → Change Icon…**. For the Organise
+submenu, try typing *folder* in **Find an icon**.
 
-To put a whole menu back, use **⋯ → Restore Original Order** (Zen's order, your
-names, icons and hidden rows stay) or **⋯ → Reset This Menu** (every change to
-that menu undone).
+![The Built-in tab with the Folder icon selected for Organise and a preview above the search.](screenshots/icon-picker.png)
 
-Some rows have limits, and the editor tells you why when you try:
+- **Built-in** offers 307 icons. Search both styles with **All Packs**
+  or narrow it to **FluentUI** or **ZenUI** (Zen's own icons).
+- **Image** lets you **Choose File**, **Paste** an image or enter a direct
+  `https://` link under **Image Link** and click **Load Image**. Pasting a
+  link into the paste area or using **Paste** loads it immediately.
+- **Symbol** fits one to eight characters or emoji into the icon space.
 
-- A row can't move to a different menu (for example from the Tab Menu to the
-  Page Menu).
-- A row inside one of Zen's own submenus must stay inside that submenu.
-- The AI chatbot row stays together with the separator next to it.
+The preview shows what you'll see in the menu at your chosen size.
+**Show This Icon** is on by default for the editor's icons. Untick it to
+hide this one. **Automatic** picks a suggested icon and ticks the box again.
+Choose **Save Icon** to keep your choice or **Cancel** to discard it.
 
-### Your own submenus and separators
+If another mod controls an icon, it keeps control until you save a different
+icon, use **Automatic** or change **Show This Icon**.
 
-Click a row, then **Add → Add Submenu** or **Add Separator**. The new item goes
-just below that row (or at the end of it, if that row is a submenu). Type the
-submenu's name and press Enter, then drag rows into it. A submenu with nothing
-visible in it is hidden. Removing your own submenu puts its rows back where it
-was; removing your own separator deletes it.
+<details>
+<summary>Image limits and privacy</summary>
 
-### An icon on every row
+Files and pasted images can be up to 5 MB. A linked image must be at most
+256 KB, load within 8 seconds and use a direct link without redirects.
+The maximum width and height are 4096 pixels each. The editor refuses SVG
+images with scripts or links to other files.
 
-As soon as you install the mod, the rows in the menus above get an icon. Rows
-that show a tick or a dot, such as playback speed, may have none. A few menus
-you can't edit get icons too: the menu of the address bar and other text boxes
-in Zen's own interface, the download menus, the Zen Library's menus, the
-extensions menu, the "…" menu in Zen's site panel, the tab group list and the
-Picture-in-Picture button on videos.
+The editor requests the image without cookies or a referrer (the page
+address the request came from). It saves a 32 × 32 copy in your Zen
+profile. Opening the menu later doesn't fetch that picture again.
 
-The mod picks each icon from known Zen and Firefox commands, from the icon the
-row already has, or from the row's meaning; when it can't tell, it uses a plain
-placeholder. Built-in icons take the colour of their row's text, so they stay as
-easy to read as the words on a highlighted or greyed-out row. Pictures, emoji,
-extension icons and the full-colour Firefox logo keep their own colours.
+</details>
 
-Settings: **Show Icons** (on), **Icon Style** (FluentUI), **Icon Size** (16 px)
-and **Space After Icons** (8 px), under **Appearance**. Icons sit centred in
-their space.
+## Appearance
 
-### Choose a row's icon
+Click **Appearance** at the top. Compare five examples of each icon style
+at the size you've chosen. Click a style or use the arrow keys.
 
-Click a row's icon (or **⋯ → Change Icon…**). The icon window has three tabs:
+![Appearance with Rows and Lines open and the default settings.](screenshots/appearance.png)
 
-- **Built-in:** 307 icons in two styles, FluentUI and ZenUI (Zen's own icons).
-  Type in **Find an icon** to search by name.
-- **Image:** choose a file, paste an image, or load an `https://` image link.
-- **Symbol:** type 1 to 8 characters or emoji.
+| Setting | Default | What it changes |
+| --- | --- | --- |
+| Show Icons | On | Show icons the editor adds, including ones you choose. Other mods can still show their own. |
+| Icon Style | FluentUI | Switch to ZenUI to use Zen's icons where available. Icons you picked stay as they are. |
+| Icon Size | 16 px | Choose 12 to 24 pixels. |
+| Space After Icons | 8 px | Leave 0 to 16 pixels between the icon and the name. |
 
-The box at the top shows the icon exactly as the row will show it, at your Icon
-Size, or says "No icon". The icon the row will show has a coloured frame in the
-Built-in grid. Untick **Show This Icon** to show no icon on that row. **Automatic**
-goes back to the icon the mod picks for that row. Click **Save Icon** to keep your
-choice, or **Cancel** to leave the row as it was. If another mod set the row's
-icon, it keeps it until you choose another icon, press Automatic or change Show
-This Icon.
+Some other menus get icons too. These include Zen's address bar and text
+boxes, downloads, Library, extensions, the site panel's **…** menu, the
+tab group list and the Picture-in-Picture button on videos. They keep
+Zen's own spacing and lines.
 
-![The icon window for the Organise submenu, open on the Built-in tab: the preview, Show This Icon and the Automatic button on one line, a search for "folder", and the chosen Folder icon framed in the grid.](screenshots/icon-picker.png)
+Open **Rows and Lines** for settings that apply to the menus you can edit.
 
-*Choosing an icon for the Organise submenu from the Built-in icons.*
+| Setting | Default | What it changes |
+| --- | --- | --- |
+| Row Spacing | 2 px | Add 0 to 8 pixels above and below each row. |
+| Rounded Corners | On | Round the corners of Zen's highlight as you point at a row. |
+| Separator Lines | 50% | Make lines stronger or fainter. Slide all the way left to hide them. |
+| Grey Extension Icons | Off | Show extension icons in grey. |
 
-### Menu look
+## Menu Options
 
-Row spacing, rounded corners, the separator lines and grey extension icons can
-all be changed under **Appearance → Rows and Lines**. They apply to the menus
-you can edit. The menus that only get icons, such as the address bar's, keep
-Zen's own spacing and lines. The row under the mouse always shows Zen's own
-highlight colour.
+Click **Menu Options** at the top of the editor. **All Menus** affects the whole
+browser. **This Menu** affects just the menu you selected.
 
-### Zen's normal menu, one click away
+![Menu Options for the Tab Menu with separate groups for All Menus, This Menu and Menus Saved by Older Versions.](screenshots/menu-options.png)
 
-Hold Shift while you right-click to see Zen's normal menu for a moment, without
-your changes. Setting: **Shift Shows the Original Menu** (on). To switch every
-change off for longer, untick **Use My Changes** (on); your changes are kept.
+| Setting | Default | What it changes |
+| --- | --- | --- |
+| **All Menus** | | |
+| Use My Changes | On | Turn off to see Zen's menus everywhere. Your changes are saved for later. |
+| Shift Shows the Original Menu | On | Hold Shift while you right-click to see Zen's menu once. |
+| Prefer Clean Links | Off | In the Page menu, offer **Copy Clean Link** in place of **Copy Link** where possible. |
+| **This Menu** | | |
+| Hide Unavailable Commands | Off | Hide greyed-out commands in the selected menu. |
 
-### Clean links and greyed-out rows
+To undo more than one edit, choose how much you want to restore.
 
-**Prefer Clean Links** (off) shows Copy Clean Link in place of Copy Link in the
-Page Menu, where Firefox can clean the link. **Hide Unavailable Commands** (off)
-hides greyed-out rows; it is set for each menu separately.
+- **Restore Removed Rows…** lists removed rows you can bring back.
+- **Restore Original Order** puts rows back in Zen's order. Your names,
+  icons and hidden rows stay.
+- **Reset This Menu** clears every change to the selected menu. Click
+  **Undo** straight away to reverse the reset.
 
 ### Tidy Saved Menus
 
-Versions 0.2.10 and older saved whole menus, even ones you never changed, so a
-row Zen or a mod adds later lands at the bottom of such a menu. Since 0.2.11 a
-change saves only the menu you changed. **⋯ → Tidy Saved Menus…** finds the old
-saved menus and sorts them into three lists:
+Versions up to 0.2.10 saved the order of every menu. Later additions to
+those menus can end up at the bottom. If you see this, open **Menu Options →
+Tidy Saved Menus…** under **Menus Saved by Older Versions**.
 
-- **Reset only if you never moved their rows.** No change of yours was found
-  (no renamed, hidden or removed row, no chosen icon, no submenu or separator
-  you added) and the saved order matches the menu's own order today. Tidy can't
-  tell whether you once moved rows into that very order, so it ticks nothing
-  here. Each menu says which rows will leave the bottom for their own place.
-- **Left as they are: they have your changes**, with the changes it found.
-- **Left as they are: not sure.** For example a menu you haven't opened in every
-  Zen window since Zen started (right-click it once in each, then come back).
+![Tidy Saved Menus offers to reset the Tab Menu and explains why it leaves the Page and Folder menus alone.](screenshots/tidy-saved-menus.png)
 
-Nothing changes until you tick menus and click **Reset**. Just before it saves,
-Tidy checks every window again; if a ticked menu would now do something other
-than the list said, it resets nothing and tells you what changed. **Undo**,
-while the editor is still open, puts the menus back.
+Tick only menus whose rows you never moved. The editor lists what will
+move back into place. It leaves menus with your changes alone. If it's
+unsure, try opening that menu once in each Zen window and check again.
 
-![The Tidy Saved Menus panel beside the editor: the Tab Menu offered unticked under "Reset only if you never moved their rows", with Duplicate Tab named as the row that moves back into place; the Page Menu left as it is because it has renamed rows; the Folder Menu left as it is until it has been opened once in every window; and the Reset 0 Menus button.](screenshots/tidy-saved-menus.png)
+Nothing changes until you click **Reset**. If anything on the list has
+changed, the editor stops and tells you. **Undo** puts the menus back
+while the editor is still open.
 
-*Tidy Saved Menus lists what it would reset and what it leaves alone.*
+## Moving from older mods
 
-### Moving from older mods
-
-This mod replaces Zen Context Menu (by KiKaraage) and Context-Menu-Icons (by
-Starry-AXQG). The first time it runs with no saved settings of its own, it
-copies the choices it can understand from them: hidden commands, icons on or
-off, the icon style, separators, Copy Clean Link, hiding greyed-out rows and
-rounded corners. It never changes the old mods' settings, and it doesn't
-copy pixel offsets or custom CSS. Turn the old mods off before you turn this
-one on: their styles can clash with it.
-
-## Settings
-
-### Appearance
-
-Click **Appearance** in the editor. These apply to every menu. Icon Style shows
-five real icons from each style, drawn at the size the Icon Size slider is set
-to, so you can compare them before you choose.
-
-![The Appearance panel beside the editor, with Rows and Lines open, at the default values.](screenshots/appearance.png)
-
-*The Appearance panel with Rows and Lines open, all at their defaults.*
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| Show Icons | An icon beside each row. Off hides them all, including icons you chose. | On |
-| Icon Style | The style of the icons the mod picks: **FluentUI** or **ZenUI** (Zen's own icons). Icons you chose stay as they are. | FluentUI |
-| Icon Size | How big the icons are, 12 to 24 px. | 16 px |
-| Space After Icons | The gap between an icon and the row's name, 0 to 16 px. | 8 px |
-
-Under **Rows and Lines** (for the menus you can edit; the menus that only get
-icons keep Zen's own spacing and lines):
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| Row Spacing | Extra space above and below each row, 0 to 8 px. | 2 px |
-| Rounded Corners | Round the corners of the highlight on the row under the mouse. | On |
-| Separator Lines | How strong the lines between groups of rows are. All the way left hides them. | 50% |
-| Grey Extension Icons | Show the icons that extensions add in grey, to match the rest. | Off |
-
-### Menu Options
-
-Click **⋯** at the top of the editor.
-
-![The Menu Options panel beside the editor, in three groups: All Menus, This Menu: Tab Menu, and Menus Saved by Older Versions.](screenshots/menu-options.png)
-
-*Menu Options for the Tab Menu.*
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| **All Menus** | | |
-| Use My Changes | Off shows Zen's normal menus everywhere. Your changes are kept for when you turn it back on. | On |
-| Shift Shows the Original Menu | Hold Shift while you right-click to see Zen's normal menu for a moment. | On |
-| Prefer Clean Links | In the Page Menu, show Copy Clean Link in place of Copy Link where it works. | Off |
-| **This Menu** | | |
-| Hide Unavailable Commands | Hide greyed-out rows in this menu. | Off |
-| Restore Removed Rows… | Bring back rows you removed from this menu. | |
-| Restore Original Order | Put the rows back in Zen's order. Your names, icons and hidden rows stay. | |
-| Reset This Menu | Undo every change to this menu. Undo can bring it back. | |
-| **Menus Saved by Older Versions** | | |
-| Tidy Saved Menus… | List the menus older versions saved with no changes of yours found, and reset the ones you tick. | |
+If you use **Zen Context Menu** or **Context-Menu-Icons**, turn them off
+first to avoid conflicting styles. On first use, the editor copies the
+settings it recognises if you have no saved edits here. These include
+hidden rows, icons, separators, clean links, unavailable commands and
+rounded corners. The old mods keep their settings. Custom styles and
+pixel offsets stay with them.
 
 ## Tips and limits
 
-- **Other mods' rows:** the editor keeps your changes to a mod's row as long as
-  that mod keeps the row's ID or name. If you later change a setting in that mod
-  which moves or renames the row, the mod's new choice wins for that part.
-  Editing the row here again takes it back.
-- Tested on Zen 1.26b on Linux (December 2026), including alongside other
-  mods in this collection. Zen has no official interface for mods, so a future Zen update can
-  break parts of the editor until the mod is updated.
+- **Missing menu or odd name?** Right-click that menu in Zen once, then
+  reopen the editor. Zen and other mods sometimes add or name commands
+  only when a menu opens.
+- **Missing Sticky Tab?** Older versions could hide this command from
+  Better Zen Folders. Right-click a tab in a folder, then tick **Sticky
+  Tab** in the editor's **Tab Menu**.
+- **No changes showing?** Check **Menu Options → Use My Changes** and release Shift.
+  For a missing icon, check both **Appearance → Show Icons** and **Show
+  This Icon**.
+- **A mod changed a command you edited?** If a setting in that mod moves
+  or renames its command, edit the row here again. A grey tag names the
+  mod. **Source unknown** means the editor couldn't tell who added it.
+  **Icon: Mod name** means the mod supplied just the icon. **⋯ → Row
+  Details…** shows the row's ID (its internal name). Without one, a
+  renamed command may appear as a new row.
+- **Saved settings can't be read?** The editor turns your changes off.
+  **Reset Saved Settings** keeps a copy in your Zen profile before
+  resetting them.
 
-## Troubleshooting
-
-- **A menu is missing from the editor's list:** right-click that menu once in
-  Zen, then come back. The same applies to rows another mod adds only when its
-  menu opens.
-- **Sticky Tab disappeared after changing a folder setting.** In older versions
-  the editor could hide this command by mistake. Right-click a tab inside a
-  folder, then tick **Sticky Tab** in the editor's **Tab Menu**.
-- **Rows show rough names such as "reload Tab" instead of "Reload Tab":** Zen
-  names some rows only when their menu first opens. Right-click that menu once
-  and reopen the editor.
-- **My changes don't show:** check that **⋯ → Use My Changes** is on, and that
-  you are not holding Shift.
-- **The editor says your settings can't be read:** it turns your changes off and
-  offers **Reset Saved Settings**. A copy of the old value is kept first (see
-  *Privacy* below).
-- **To undo everything:** use **⋯ → Reset This Menu** on each menu, or turn the
-  mod off in Sine; every menu then goes back to the way Zen draws it.
+Context Menu Editor **0.2.19** was tested with Sine in fresh Zen **1.26b**
+profiles on Linux, including alongside Better Zen Folders.
+A future Zen update could affect these menus.
 
 <details>
-<summary>More detail: where rows come from, images and privacy</summary>
+<summary>Where settings are saved</summary>
 
-**Where a row came from.** The small grey tag on a row names the mod that added
-it; Zen's own rows have no tag. **Source unknown** means the editor couldn't
-tell. **Icon: Mod name** means that mod only supplied the icon. **⋯ → Row
-Details…** shows the row's ID. If a mod renames a row that has no ID, it shows
-up as a new row.
+The editor uses `extension.context-menu-editor.settings` in your Zen
+profile. When you reset unreadable settings, the old copy goes to
+`extension.context-menu-editor.settings.recovery`.
 
-**When another mod changes the same row.** Only settings listed in that mod's
-own settings file count; Zen's and Firefox's own settings never do. If a mod
-changes its rows in a way the editor can't link to a setting, edit or reset the
-row here.
-
-**ZenUI icons.** The ZenUI style uses the icons already inside your Zen; if Zen
-ever drops one, a FluentUI icon is used instead.
-
-**Images.** Files and pasted images can be up to 5 MB. Image links must be
-`https://`, up to 256 KB, load within 8 seconds and not redirect. Images can be
-up to 4096 pixels on each side. SVG files with scripts or links to other files
-are refused. Each image is shrunk to a 32 × 32 picture and stored in your
-settings, so the original file or link is no longer needed.
-
-**Privacy.** An image link is fetched only when you click **Load Image**, with
-no cookies or referrer. The icons this mod adds never load anything from the
-internet when a menu opens. Your settings are kept in your Zen profile, in the
-preference `extension.context-menu-editor.settings`. If that value can't be
-read, the editor turns your changes off and offers to reset it; it first keeps a
-copy in `extension.context-menu-editor.settings.recovery`.
-
-Developer notes and test records are in
-[DEVELOPMENT.md](https://github.com/YiftahCooper/Zen-Mods/blob/main/development/context-menu-editor/DEVELOPMENT.md).
+[Developer notes and test records](https://github.com/YiftahCooper/Zen-Mods/blob/main/development/context-menu-editor/DEVELOPMENT.md)
 
 </details>
 
 <details>
 <summary>Version history</summary>
 
+- **0.2.19** puts **Menu Options** on the toolbar. Use the **⋯** on a
+  row to change just that command.
 - **0.2.18** keeps your place after removing or moving a row. Pressing Enter
   without changing a name lets labels such as Mute and Unmute keep updating.
   The icon picker follows right-to-left layouts. Changing how folders look
@@ -372,25 +318,24 @@ Developer notes and test records are in
 
 ## Credits and licence
 
-The editor is new code. Its design was informed by KiKaraage's Zen Context
-Menu. The icons and their command mappings come from Starry-AXQG's
-Context-Menu-Icons (MIT). The QR code, comment, highlight and the other icons
+KiKaraage's Zen Context Menu inspired the design of this editor.
+The editor itself is new code. Starry-AXQG's Context-Menu-Icons (MIT)
+provided the icons and the list of commands that use them.
+The QR code, comment, highlight and the other icons
 listed in THIRD_PARTY.md come from Microsoft's Fluent UI System Icons (MIT). The
 ZenUI style shows the icons that come with your Zen and doesn't copy them.
 
-The mod itself is under the [Mozilla Public License 2.0](LICENSE). See
+The mod is under the [Mozilla Public License 2.0](LICENSE). See
 [THIRD_PARTY.md](THIRD_PARTY.md) and the [licenses](licenses/) folder for the
 icons' full notices.
 
 ## Install
 
-Install it in [Sine](https://github.com/CosmoCreeper/Sine) from this folder URL:
+Use this folder URL in [Sine](../README.md#installation) with **Enable installing
+JS from unofficial sources** turned on.
 
 ```text
 https://github.com/YiftahCooper/Zen-Mods/tree/main/context-menu-editor
 ```
-
-Sine's **Enable installing JS from unofficial sources** must be on. See the
-[Installation section](../README.md#installation) of the main README for the rest.
 
 [All mods](../README.md)

@@ -114,7 +114,7 @@ try{
  check('slider_stops_at_minimum',await sizeSaved('10'));
  const settingFit=await page.locator('dialog').evaluate(el=>({width:el.getBoundingClientRect().width,scroll:el.scrollWidth,client:el.clientWidth}));
  check('settings_narrow_and_no_horizontal_scroll',settingFit.width<=488&&settingFit.scroll<=settingFit.client,settingFit);
- await page.setViewportSize({width:1280,height:900});const wide=await page.locator('dialog').boundingBox();check('settings_800px_cap',wide.width<=800,wide);
+ await page.setViewportSize({width:1280,height:900});const wide=await page.locator('dialog').boundingBox();check('settings_660px_cap',wide.width<=660,wide);
  await page.locator('#dw-key-mw-collegiate').fill('');await page.locator('#dw-key-mw-collegiate').press('Tab');check('clearing_key_removes_only_own',await page.evaluate(()=>!keyStore.has('mw-collegiate')&&keyStore.get('mw-learners')==='other-synthetic'));
  await page.screenshot({path:fileURLToPath(new URL('settings.png',out))});
  // Read the painted positions. The text content alone is the same even when “10 px” looks like “px 10”.

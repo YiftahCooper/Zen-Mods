@@ -3,7 +3,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.sticky",
-    "label": "What Can Be Sticky\nA Sticky tab or folder stays in view when you close the folder it's in. Off hides the effect but keeps your choices for later.",
+    "label": "What Can Be Sticky\nKeep tabs or subfolders visible when you close a folder. Off remembers your choices.",
     "defaultValue": "all",
     "placeholder": false,
     "options": [
@@ -16,7 +16,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.sticky-marker",
-    "label": "Sticky Marker\nHow a Sticky tab or folder is marked. You also click the marker to turn Sticky on or off.",
+    "label": "Sticky Marker\nClick the line or corner to turn Sticky on or off.",
     "defaultValue": "underline",
     "placeholder": false,
     "options": [
@@ -28,7 +28,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.sticky-removal-delay-seconds",
-    "label": "Time to Undo Removing Sticky\nWhen you click a marker to remove Sticky, it fades for this long first. Click it again in that time to keep it.",
+    "label": "Time to Undo Removing Sticky\nClick the fading marker again to keep the tab or folder Sticky.",
     "defaultValue": "0.5",
     "placeholder": false,
     "options": [
@@ -42,7 +42,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.subfolder-collapse-policy",
-    "label": "Subfolders in a Closed Folder\nWhat a closed folder still shows of its subfolders. Sticky items, and the subfolders that lead to them, always show.",
+    "label": "Subfolders in a Closed Folder\nSticky items and the folders that lead to them always stay visible.",
     "defaultValue": "hide",
     "placeholder": false,
     "options": [
@@ -62,7 +62,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.preview-subfolders",
-    "label": "Subfolders in the Folder Preview\nThe preview is the list that opens when you point at a closed folder's name. Not Shown also leaves their tabs out of its search.",
+    "label": "Subfolders in the Folder Preview\nPoint at a closed folder to see this list. Not Shown also excludes subfolders from search.",
     "defaultValue": "expanded",
     "placeholder": false,
     "options": [
@@ -72,11 +72,11 @@
       { "value": "hide", "label": "Not Shown" }
     ]
   },
-  { "type": "separator", "label": "Folder Buttons and Clicks" },
+  { "type": "separator", "label": "Folder Buttons" },
   {
     "type": "dropdown",
     "property": "better-zen-folders.new-tab-button-visibility",
-    "label": "Folder + Button\nOpens a new tab inside the folder. New Tab in Folder is in the folder's menu either way.",
+    "label": "Folder + Button\nOpen a tab inside the folder. You can always right-click and choose New Tab in Folder.",
     "defaultValue": "hover",
     "placeholder": false,
     "options": [
@@ -86,9 +86,16 @@
     ]
   },
   {
+    "type": "checkbox",
+    "property": "better-zen-folders.show-folder-unload-button",
+    "label": "Unload Button on Folders\nPoint at a closed folder with a tab in use. Click the minus to free memory without closing tabs.",
+    "defaultValue": false
+  },
+  { "type": "separator", "label": "Renaming and Deleting" },
+  {
     "type": "dropdown",
     "property": "better-zen-folders.rename-on-double-click",
-    "label": "Double-Click a Folder Name to Rename It\nA single click on the name then waits a moment for a second click before it opens or closes the folder.",
+    "label": "Double-Click a Folder Name to Rename It\nA single click waits this long for a second click. Off opens or closes folders immediately.",
     "defaultValue": "300",
     "placeholder": false,
     "options": [
@@ -101,7 +108,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.rename-escape-action",
-    "label": "Escape While Renaming\nWhat Escape does while you rename a tab or folder. Clicking elsewhere always keeps the new name.",
+    "label": "Escape While Renaming\nApplies to tabs and folders. Clicking elsewhere always keeps the new name.",
     "defaultValue": "save",
     "placeholder": false,
     "options": [
@@ -112,7 +119,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.middle-click-folder",
-    "label": "Middle-Click a Folder Name\nDeletes the folder and its tabs. Reopen Closed Tab (Ctrl+Shift+T) can bring it back; the README says when it can't.",
+    "label": "Middle-Click a Folder Name\nDeleting a folder closes all its tabs. The confirmation tells you what you can recover.",
     "defaultValue": "ask",
     "placeholder": false,
     "options": [
@@ -124,16 +131,10 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.delete-empty-regular-folders",
-    "label": "Delete Folders When They Become Empty\nWhen the last tab closes or moves out. Live folders (RSS or GitHub) stay.",
+    "label": "Delete Folders When They Become Empty\nRemove the folder when its last tab closes or moves out. Live folders stay.",
     "defaultValue": true
   },
-  {
-    "type": "checkbox",
-    "property": "better-zen-folders.show-folder-unload-button",
-    "label": "Unload Button on Folders\nZen's minus button, shown when you point at a closed folder that still shows a tab you're using. It unloads the folder's tabs to free memory.",
-    "defaultValue": false
-  },
-  { "type": "separator", "label": "Adding and Moving" },
+  { "type": "separator", "label": "Tab and Folder Placement" },
   {
     "type": "dropdown",
     "property": "better-zen-folders.new-tab-position",
@@ -182,7 +183,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.drag-timing",
-    "label": "Drag Wait Times\nHow long you hold a dragged tab over a closed folder before it opens, and at a folder's bottom edge before the list of drop places shows. A folder opened this way closes that long after you move on.",
+    "label": "Drag Wait Times\nPause over a folder to open it, or at its bottom edge for drop options. Move away to close it.",
     "defaultValue": "normal",
     "placeholder": false,
     "options": [
@@ -201,7 +202,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.folder-url-pins",
-    "label": "Pinned URLs in Folders\nA pinned URL is the address Reset to Pinned URL takes a tab back to. Zen gives one to every folder tab; this mod lets you choose.",
+    "label": "Pinned URLs in Folders\nChoose which tabs remember a return address. Right-click a tab and choose Pinned URL to manage it.",
     "defaultValue": "chosen",
     "placeholder": false,
     "options": [
@@ -213,7 +214,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.url-unpin-grace-seconds",
-    "label": "Time to Undo Unpinning\nClicking a tab's pin removes its pinned URL. Click it again in this time to keep it.",
+    "label": "Time to Undo Unpinning\nAfter clicking a pin to remove an address, click it again within this time to keep it.",
     "defaultValue": "0",
     "placeholder": false,
     "options": [
@@ -230,7 +231,7 @@
     "label": "Pin on Pinned Tabs Outside Folders\nShows the pin on pinned tabs that aren't in a folder too. Clicking it unpins the tab, which moves it down to your other tabs.",
     "defaultValue": false
   },
-  { "type": "separator", "label": "Looks" },
+  { "type": "separator", "label": "Folder Appearance" },
   {
     "type": "checkbox",
     "property": "better-zen-folders.show-hierarchy-guides",
@@ -262,11 +263,11 @@
     "label": "Dots on Closed Folders Without an Icon\nShows … on a closed folder without its own icon when some of its tabs are still in view.",
     "defaultValue": false
   },
-  { "type": "separator", "label": "Menus" },
+  { "type": "separator", "label": "Right-Click Menus" },
   {
     "type": "dropdown",
     "property": "better-zen-folders.command-icon-mode",
-    "label": "Menu Icons\nIcons beside the commands this mod adds. With icons on, Sticky Tab and Sticky Folder show their state in the icon; with Off, a tick.",
+    "label": "Menu Icons\nChoose icons for this mod's commands. Off shows a tick for Sticky tabs and folders.",
     "defaultValue": "mod",
     "placeholder": false,
     "options": [

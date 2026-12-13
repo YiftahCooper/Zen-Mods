@@ -126,6 +126,55 @@ def run_checks(z):
     check('a Glance still has Close/Expand/Split, plus Minimise, and closes normally',
           r['hasButtons'] and r['hasMin'] and r['closed'] and r['bubbles'] == 0, r)
 
+    # Real links in both modes, including a slow page replaced before it finishes.
+    r = js('''const base = arguments[0], home = await T.home(base + '/reading');
+        const key = 'glance.bubbles.open-mode', pref = Services.prefs;
+        const open = path => G.openGlance({url:base + path, triggeringPrincipal:home.linkedBrowser.contentPrincipal});
+        let selections = 0;
+        const selected = () => ++selections;
+        gBrowser.tabContainer.addEventListener('TabSelect', selected);
+        const out = {};
+        try {
+          pref.setStringPref(key, 'replace');
+          const slow = await open('/slow?ms=1800');
+          await sleep(150);
+          out.loading = slow.hidden && slow.hasAttribute('busy') && T.bubbles().length === 1;
+          const next = await open('/next');
+          const last = await open('/last');
+          await until(() => last.label === '/last' && !last.hasAttribute('busy'));
+          out.latest = !slow.isConnected && !next.isConnected && last.hidden &&
+            T.bubbles().length === 1 && T.bubbles()[0]._page === last && last.label === '/last';
+          pref.setStringPref(key, 'stack');
+          const extra = await open('/extra');
+          await until(() => extra.label === '/extra'); await sleep(150);
+          out.stack = extra.hidden && T.bubbles().length === 2 && T.bubbles().every(T.hit);
+          out.undisturbed = !selections && gBrowser.selectedTab === home && !home.hasAttribute('glance-id');
+          await T.click(T.bubbles()[0]); await until(() => !G._animating);
+          out.restore = gBrowser.selectedTab === last && last.hasAttribute('zen-glance-tab');
+          await T.api().minimise();
+          pref.setStringPref(key, 'replace');
+          const replacement = await open('/replacement');
+          await sleep(350);
+          out.manual = !last.isConnected && extra.hidden && replacement.hidden &&
+            T.bubbles().length === 2 && T.bubbles().every(T.hit);
+          const other = await T.home(base + '/another');
+          const solo = await open('/solo');
+          await sleep(200);
+          out.separate = T.bubbles().length === 1 && T.bubbles()[0]._page === solo;
+          gBrowser.removeTab(other);
+          gBrowser.selectedTab = home; await sleep(250);
+          out.separate &&= T.bubbles().length === 2 && T.bubbles().every(T.hit);
+        } finally {
+          gBrowser.tabContainer.removeEventListener('TabSelect', selected);
+          pref.clearUserPref(key);
+          gBrowser.removeTab(home); await sleep(300);
+        }
+        return out;''', BASE)
+    check('a background Glance loads without selecting a tab or showing the overlay', r['loading'] and r['undisturbed'], r)
+    check('rapid replacement keeps only the latest page', r['latest'], r)
+    check('stacked links are clickable and restore as expanded Glances', r['stack'] and r['restore'], r)
+    check('replace targets the most recently minimised page on this tab only', r['manual'] and r['separate'], r)
+
     # Zen 1.26's Library clones the Glance toolbar for an editor without a page tab.
     if js("return typeof G.openDetachedGlance === 'function'"):
         r = js('''const pop = await G.openDetachedGlance({url: arguments[0], clientX: 200, clientY: 200,
@@ -390,6 +439,13 @@ def run_checks(z):
     active = z.m.command('WebDriver:ExecuteScript', {'script': 'return navigator.userActivation.hasBeenActive', 'args': []})['value']
     z.m.command('WebDriver:SwitchToWindow', {'handle': original, 'focus': False})
     r = js('''const p = window.__ask; await T.clickMinimise(); await sleep(150);
+        const key = 'glance.bubbles.open-mode';
+        Services.prefs.setStringPref(key, 'replace');
+        const newer = await G.openGlance({url:arguments[0], triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+        await sleep(500);
+        const accessible = [newer, p].every(page => T.bubbles().some(b => b._page === page && T.hit(b)));
+        Services.prefs.clearUserPref(key);
+        await T.api().closePage(newer);
         const browser = p.linkedBrowser, original = Object.getOwnPropertyDescriptor(browser, 'asyncPermitUnload');
         let calls = 0;
         try {
@@ -420,7 +476,8 @@ def run_checks(z):
             }
           }
         } finally { Services.obs.removeObserver(observer, 'common-dialog-loaded'); }
-        return {calls, kept, cancelled, dialogs, gone: !p.isConnected};''')
+        return {accessible, calls, kept, cancelled, dialogs, gone: !p.isConnected};''', BASE + '/newer')
+    check('replace keeps both bubbles reachable when the old page would ask before leaving', active and r['accessible'], r)
     check('a failed permission check keeps the bubble and a retry lets you cancel',
           active and r['calls'] == 1 and r['kept'] and r['cancelled'], r)
     check('a page that would ask "leave page?" is shown as a Glance, asks, and closes on "Leave"',
@@ -862,6 +919,18 @@ def restart_check(how):
             await sleep(200); const b = T.bubbles()[0]; const panel = document.getElementById('tabbrowser-tabpanels').getBoundingClientRect();
             await T.drag(b, panel.left + 60 - T.center(b)[0], 0);
             await sleep(3000); return true;''', BASE + '/restart-home', BASE + '/restart-page')
+        if how == 'quit':
+            # Re-minimising an older page makes it the latest bubble. A
+            # restart must not confuse tab-strip order with that chronology.
+            z.m.chrome(WRAP % """const pref = Services.prefs;
+                pref.setStringPref('glance.bubbles.open-mode', 'stack');
+                const open = url => G.openGlance({url,triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+                const earlier = await open(arguments[0]); await open(arguments[1]);
+                await sleep(500);
+                await T.api().restore(earlier);
+                await T.api().minimise();
+                pref.setStringPref('glance.bubbles.open-mode','replace');
+                await sleep(2000);""", BASE + '/earlier', BASE + '/later')
         if how == 'window':
             # Closing on a different Space must not detach the bubble from
             # its owner when the first Space is next selected.
@@ -877,6 +946,20 @@ def restart_check(how):
         z2.ready()
         time.sleep(3)
         z2.m.chrome(LIB)
+        if how == 'quit':
+            r = z2.m.chrome(WRAP % """const tab = suffix => [...gBrowser.tabs].find(t =>
+                  t.linkedBrowser.currentURI.spec.endsWith(suffix));
+                const home = tab('/restart-home'), earlier = tab('/earlier'), later = tab('/later');
+                gBrowser.selectedTab = home; await sleep(350);
+                const count = T.bubbles().length;
+                const next = await G.openGlance({url:arguments[0],triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+                await sleep(350);
+                const replaced = earlier && !earlier.isConnected && later?.hidden && next.hidden;
+                for (const b of T.bubbles()) if (!b._page.linkedBrowser.currentURI.spec.endsWith('/restart-page'))
+                  await T.api().closePage(b._page);
+                return {count, replaced};""", BASE + '/fresh')
+            check('after restart Replace Last Bubble respects the last manual minimise',
+                  r['count'] == 3 and r.get('replaced'), r)
         if how == 'window':
             changed = z2.m.chrome(WRAP % """const id = arguments[0];
                 if (id === gZenWorkspaces.activeWorkspace) return false;
