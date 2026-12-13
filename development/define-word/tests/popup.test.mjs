@@ -1,15 +1,59 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';
 import {createPopup} from '../src/popup.mjs';
 
-function queryFixture(t){
+function queryFixture(t,onClose){
   const dom=new JSDOM(''),w=dom.window,searches=[],changes=[],inputs=[];
   w.document.createXULElement=tag=>w.document.createElement(tag);
-  const popup=createPopup(w,{onSearch:value=>searches.push(value),onProviderChange:(id,value)=>changes.push({id,value}),onQueryInput:value=>inputs.push(value)});
+  const popup=createPopup(w,{onClose,onSearch:value=>searches.push(value),onProviderChange:(id,value)=>changes.push({id,value}),onQueryInput:value=>inputs.push(value)});
   t.after(()=>{popup.destroy();dom.window.close();});
   const state={term:{original:'may',language:'en'},providerId:'mw-collegiate',providers:[{id:'mw-collegiate',language:'en',label:'Merriam-Webster'},{id:'free-en',language:'en',label:'Free Dictionary'}]};
   popup.render({...state,outcome:{status:'loading'}});popup.render({...state,outcome:{status:'no-result'}});
   return {w,popup,searches,changes,inputs,input:w.document.querySelector('[role=combobox]'),provider:w.document.querySelector('select'),submit(){w.document.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));},change(){const provider=w.document.querySelector('select');provider.value='free-en';provider.dispatchEvent(new w.Event('change'));}};
 }
+
+test('a suggestion failure does not add a second retry prompt to a submitted search',t=>{
+  const {w,popup}=queryFixture(t);
+  const matches=w.document.querySelector('.dw-matches');
+  popup.renderSuggestions({outcome:{status:'timeout'}});
+  assert.equal(matches.hidden,true);
+  popup.editing({term:{original:'may',language:'en'},providerId:'free-en',providers:[]});
+  popup.renderSuggestions({outcome:{status:'unavailable'}});
+  assert.equal(matches.hidden,false);
+  assert.equal(matches.textContent,'Suggestions unavailable.');
+});
+
+test('empty suggestions do not contradict a submitted definition or erase useful matches',t=>{
+  const {w,popup}=queryFixture(t);
+  const matches=w.document.querySelector('.dw-matches');
+  const empty={outcome:{status:'ok',suggestions:[]}};
+  popup.renderSuggestions(empty);
+  assert.equal(matches.hidden,true,'the missing entry already has an explanation');
+  popup.render({term:{original:'may',language:'en'},providerId:'wiktionary-en',providers:[],outcome:{
+    status:'ok',definition:{language:'en',senses:[{text:'Expresses permission.'}],attribution:{label:'Wiktionary'}}}});
+  popup.renderSuggestions(empty);
+  assert.equal(matches.hidden,true);
+  popup.renderSuggestions({label:'Matches',outcome:{status:'ok',suggestions:[{word:'maybe',language:'en'}]}});
+  popup.renderSuggestions(empty);
+  assert.equal(matches.hidden,false);
+  assert.equal(matches.querySelector('li').textContent,'Maybe');
+});
+
+test('Escape dismisses the popup unless a list of choices is open',t=>{
+  let closed=0;
+  const {w,popup,input}=queryFixture(t,()=>closed++);
+  const escape=()=>input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  popup.editing({term:{original:'may',language:'en'},providerId:'wiktionary-en',providers:[]});
+  popup.renderSuggestions({outcome:{status:'ok',suggestions:[]}});
+  const matches=w.document.querySelector('.dw-matches');
+  assert.equal(matches.hidden,false);
+  assert.equal(matches.textContent,'No matching words found.');
+  escape();assert.equal(closed,1);
+  popup.renderSuggestions({outcome:{status:'unavailable'}});
+  escape();assert.equal(closed,2);
+  popup.renderSuggestions({label:'Matches',outcome:{status:'ok',suggestions:[{word:'maybe',language:'en'}]}});
+  escape();assert.equal(closed,2);assert.equal(matches.hidden,true);
+  escape();assert.equal(closed,3);
+});
 
 test('Search preserves the original case shown in an unedited input',t=>{
   const h=queryFixture(t);assert.equal(h.input.value,'may');h.submit();
@@ -102,7 +146,7 @@ test('niqqud retry keeps the original selected word and labels the different dic
 test('missing Hebrew entry names the dictionary without suggesting a nonexistent alternative',()=>{
   const dom=new JSDOM(''),w=dom.window;w.document.createXULElement=t=>{const n=w.document.createElement(t);n.openPopup=()=>{};n.hidePopup=()=>{};return n;};
   const popup=createPopup(w,{onClose(){}});popup.render({term:{original:'מדריך',language:'he'},providerId:'wiktionary-he',providers:[{id:'wiktionary-he',label:'ויקימילון'}],outcome:{status:'no-result'}});
-  const text=w.document.querySelector('[data-result]').textContent;assert(text.includes('ויקימילון'));assert(!text.includes('Try another dictionary'));assert(text.includes('מדריך'));popup.destroy();dom.window.close();
+  const text=w.document.querySelector('[data-result]').textContent;assert(text.includes('במילון ״ויקימילון״'));assert(!text.includes('Try another dictionary'));assert(text.includes('מדריך'));popup.destroy();dom.window.close();
 });
 
 test('search box and query keep user and dictionary casing; display only capitalises an all-lowercase word (0.3.6)',t=>{
@@ -125,8 +169,26 @@ test('a refused request names the API key only for dictionaries that use one',t=
   const popup=createPopup(w,{});t.after(()=>{popup.destroy();dom.window.close();});
   const status=()=>w.document.querySelector('[data-result] > p:not([data-headword])').textContent;
   const term={original:'גינה',language:'he'};
-  popup.render({term,providerId:'milog-he',providers:[{id:'milog-he',language:'he',label:'מילוג',keyRequired:false}],outcome:{status:'access-denied'}});
-  assert.match(status(),/refused/);assert.doesNotMatch(status(),/key/i);
-  popup.render({term,providerId:'lexicala-he',providers:[{id:'lexicala-he',language:'he',label:'Lexicala',keyRequired:true}],outcome:{status:'access-denied'}});
-  assert.match(status(),/key/);
+  for(const code of ['access-denied','unauthorized']){
+    popup.render({term,providerId:'milog-he',providers:[{id:'milog-he',language:'he',label:'מילוג',keyRequired:false}],outcome:{status:code}});
+    assert.match(status(),/refused/);assert.doesNotMatch(status(),/key/i);
+    popup.render({term:{original:'garden',language:'en'},providerId:'mw-collegiate',providers:[{id:'mw-collegiate',language:'en',label:'Merriam-Webster',keyRequired:true}],outcome:{status:code}});
+    assert.match(status(),/key/);
+  }
+});
+
+test('the dictionary selector stays labelled without a language and recovers when typing',t=>{
+  const {popup,provider,changes}=queryFixture(t);
+  popup.render({term:{original:''},providers:[],providerId:'free-en',outcome:{status:'too-long'}});
+  assert.equal(provider.disabled,true);
+  assert.equal(provider.selectedOptions[0]?.textContent,'Dictionary');
+  assert.equal(provider.value,'');
+  popup.editing({term:{original:'בית',language:'he'},providerId:'milog-he',providers:[{id:'milog-he',label:'מילוג'}]});
+  assert.equal(provider.disabled,false);
+  assert.equal(provider.value,'milog-he');
+  assert.deepEqual([...provider.options].map(option=>option.textContent),['מילוג']);
+  popup.editing({term:{status:'empty'},providers:[]});
+  assert.equal(provider.disabled,true);
+  assert.equal(provider.selectedOptions[0]?.textContent,'Dictionary');
+  assert.deepEqual(changes,[]);
 });

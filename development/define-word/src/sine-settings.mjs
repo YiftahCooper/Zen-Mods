@@ -1,4 +1,4 @@
-import {createSettingsControls} from './settings.mjs';
+import {createSettingsControls,readSettings} from './settings.mjs';
 import {VERSION} from './version.mjs';
 
 // Sine's built-in preference types cannot securely store API keys or record keys.
@@ -10,6 +10,16 @@ export function createSineSettingsBridge(window,options){
   style.rel='stylesheet';style.href=`chrome://sine/content/define-word/style.css?v=${VERSION}`;
   document.documentElement.append(style);
   const reset=()=>controls?.reset();
+  // Sine builds these menus once. The popup may have changed either default
+  // since then. XUL updates the label and value without firing a command.
+  function syncDictionaries(){
+    const {englishProvider,hebrewProvider}=readSettings(options.prefs);
+    for(const [language,value] of [['english',englishProvider],['hebrew',hebrewProvider]]){
+      const list=container.querySelector(`#extension-define-word-${language} menulist`);
+      const item=list?.querySelector(`menuitem[value="${value}"]`);
+      if(item)list.selectedItem=item;
+    }
+  }
   function openRequestedDialog(){
     if(new URL(window.location.href).searchParams.get('defineWordSettings')!=='1'||document.documentElement.hasAttribute('data-define-word-settings-shown'))return;
     const button=container?.closest('[mod-id]')?.querySelector('.sineItemConfigureButton');
@@ -24,8 +34,9 @@ export function createSineSettingsBridge(window,options){
     unmount();if(!next)return;
     container=next;controls=createSettingsControls(window,options);container.append(controls.element);
     dialog=container.closest('dialog');dialog?.addEventListener('close',reset);
+    if(dialog?.open)syncDictionaries();
     openRequestedDialog();
   }
-  const observer=new window.MutationObserver(records=>{mount();if(records.some(record=>record.type==='attributes'&&record.target===dialog)&&dialog?.open)controls?.reset();});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});mount();
+  const observer=new window.MutationObserver(records=>{mount();if(records.some(record=>record.type==='attributes'&&record.target===dialog)&&dialog?.open){syncDictionaries();reset();}});observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});mount();
   return {destroy(){if(disposed)return;disposed=true;observer.disconnect();unmount();style.remove();}};
 }

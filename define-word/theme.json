@@ -4,9 +4,9 @@
   "description": "Compact English and Hebrew dictionary definitions for selected words.",
   "author": "YiftahCooper",
   "ai": "yes",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "createdAt": "2026-09-29",
-  "updatedAt": "2026-12-12T18:32:21Z",
+  "updatedAt": "2026-12-12T23:40:49Z",
   "supportsUnload": true,
   "preferences": "preferences.json",
   "style": {

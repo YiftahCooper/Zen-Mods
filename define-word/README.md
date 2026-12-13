@@ -12,7 +12,9 @@ leave the page to look it up.
 
 Select a word, then either press **Ctrl+Alt+D** or right-click it and choose
 **Define "…"**, which sits just below the "Search … for" row. It also works for a word
-selected inside a text box, but never in a password box.
+selected inside a text box, but never in a password box. You can also select a
+short phrase (up to 100 characters). If it spans two lines, the words stay
+separate.
 
 ![The right-click menu on the selected word "resilient". Define "resilient", with an open-book icon, sits just below Search Google for "resilient".](screenshots/context-menu.png)
 
@@ -24,10 +26,9 @@ selected inside a text box, but never in a password box.
 
 ### The popup
 
-The popup selects the word in the search box. Type a new word and press Enter to look
-that up instead; English or Hebrew is detected from the letters. The buttons under the
-search box are matching entries or other spellings: click one, or reach it with the arrow
-keys and press Enter.
+The popup selects the word in the search box. Type a new word and press Enter to
+look it up. The mod detects English or Hebrew from the letters. If matching entries
+or other spellings appear below, click one or use the arrow keys and press Enter.
 
 The list at the top switches to another dictionary for the same word. Whatever you choose
 there also becomes your default for that language. **View dictionary entry** opens the
@@ -35,8 +36,12 @@ full entry on the dictionary's website in a new tab.
 
 Drag the top bar to move the popup, and any edge or corner to resize it. Zen remembers the
 size. With the keyboard, focus the top bar or a corner and use the arrow keys (Shift for
-bigger steps). Escape or **×** closes it, and so does switching tab or leaving the page.
-You can select and copy the text in it.
+bigger steps). If a long selection leaves too little room, the popup can cover part
+of it. You can select and copy text in the popup.
+
+Press Escape or click **×** to close it. In the search box, Escape dismisses a list
+of matches first. Press Escape again to close. Switching tabs or leaving the page
+also closes the popup.
 
 **Popup Text Size** in the settings sets the size of the popup's text, from 10 to 32 px
 in half-pixel steps (14 by default). Headings and buttons grow with it. When space is
@@ -50,7 +55,7 @@ Hebrew words are shown right to left, in a Hebrew dictionary.
 ![The popup for the Hebrew word שולחן, written right to left, showing the Hebrew Academy's entry with its pointed spelling, two meanings and related entries as buttons.](screenshots/popup-hebrew.png)
 
 Dictionaries differ in what they cover, especially for Hebrew words with a prefix or a
-plural ending (הבית, שושנים). When a word has no entry, the popup says so and offers
+plural ending (הבית, שושנים). When a word has no entry, the popup may suggest
 similar words. Try the base form, or another dictionary from the list. A failed lookup
 never switches dictionary on its own.
 
@@ -101,8 +106,8 @@ Every setting applies at once, without a restart.
   to check which are English. For a Hebrew word starting with ה, Hebrew Wiktionary is also
   asked about the word without it.
 - Wiktionary's requests carry the mod's name and GitHub address, as Wikimedia asks of
-  programs. Milog gets the mod's name instead of your browser's. Neither gets anything
-  about you.
+  programs. Milog gets the mod's name instead of your browser's. As with any
+  website, the dictionary can see the IP address your request comes from.
 - API keys are kept in Zen's saved passwords, not in the mod's files. A Merriam-Webster
   key goes only to Merriam-Webster (dictionaryapi.com), inside the request address, as
   that service requires. Removing the mod doesn't delete saved keys: clear the boxes
@@ -130,7 +135,7 @@ Every setting applies at once, without a restart.
   keys.
 - Lexicala was removed in version 0.3.9. If it was your Hebrew dictionary, the Academy's
   is used instead, and its saved key is deleted.
-- Version 0.4.3, tested on Zen 1.26b on Linux (December 2026), including with Context Menu Editor.
+- Version 0.4.4, tested on Zen 1.26b on Linux (December 2026), including with Context Menu Editor.
   Zen has no official interface for mods, so a Zen update can break parts of it.
 
 ## Credits and licence

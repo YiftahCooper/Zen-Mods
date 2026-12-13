@@ -1,7 +1,10 @@
 export function normalizeTerm(rawText) {
-  const original=typeof rawText==='string'?rawText.trim():'';
-  if(!original) return {status:'empty'};
-  if([...original].length>100) return {status:'too-long'};
+  const trimmed=typeof rawText==='string'?rawText.trim():'';
+  if(!trimmed) return {status:'empty'};
+  if([...trimmed].length>100) return {status:'too-long'};
+  // A single-line input drops newlines. Keep the same word boundaries in
+  // the field and the request as in Zen's right-click selection.
+  const original=trimmed.replace(/\s+/gu,' ');
   const query=original.normalize('NFC').replace(/^[\p{P}\p{Z}\s]+|[\p{P}\p{Z}\s]+$/gu,'');
   if(!query) return {status:'empty'};
   const letters=[...query].filter(c=>/\p{L}/u.test(c));

@@ -17,9 +17,10 @@ export function createPopupResizer(window,{panel,shell,handle,handles=[handle],i
   function constrainHeight(){
     const origin=window.mozInnerScreenY||0;
     const available=anchor?Math.max(anchor.y-origin-20,origin+window.innerHeight-anchor.y-anchor.height-20):window.innerHeight-32;
-    // Automatic sizing must keep its selection clearance as the viewport
-    // changes. Deliberate resizing can use the full viewport until reset.
-    const limit=automatic?Math.min(window.innerHeight-32,available-geometry().frameHeight):window.innerHeight-32;
+    // Select All can span the page, and a textarea reports its whole box.
+    // Allow overlap if neither side fits the minimum height used for resizing.
+    const beside=automatic?available-geometry().frameHeight:0;
+    const limit=beside>=200?Math.min(window.innerHeight-32,beside):window.innerHeight-32;
     shell.style.maxHeight=`${Math.max(1,limit)}px`;
   }
   function apply(width,height,preparing=false,at=null){

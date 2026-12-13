@@ -1,8 +1,8 @@
-// Define Word 0.4.3 - generated from src/entry.js; run node build.mjs.
+// Define Word 0.4.4 - generated from src/entry.js; run node build.mjs.
 // Local candidate; native Zen verification required.
 (() => {
   // project:src/version.mjs
-  var VERSION = "0.4.3";
+  var VERSION = "0.4.4";
 
   // project:src/providers/http.mjs
   function failure(code) {
@@ -82,16 +82,17 @@
     if (!senses.length) return null;
     return { headword: text(data[0]?.word) || query, language: "en", senses: senses.slice(0, 20), sourceUrl: sourceUrl || "https://dictionaryapi.dev/", attribution: { label: "Free Dictionary API", url: "https://dictionaryapi.dev/", licenseLabel: text(license?.name), licenseUrl: safeUrl(license?.url, ["creativecommons.org"]) } };
   }
-  var freeDictionary = { id: "free-en", label: "Free Dictionary API", language: "en", keyRequired: false, suggestionsLabel: null, async lookup(options) {
+  var freeDictionary = { id: "free-en", label: "Free Dictionary API", language: "en", keyRequired: false, supportsFallback: false, suggestionsLabel: null, async lookup(options) {
     const query = options.query.toLocaleLowerCase("en");
     return parseFreeDictionary(await requestJson(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(query)}`, options), options.query);
   } };
 
   // project:src/normalize.mjs
   function normalizeTerm(rawText) {
-    const original = typeof rawText === "string" ? rawText.trim() : "";
-    if (!original) return { status: "empty" };
-    if ([...original].length > 100) return { status: "too-long" };
+    const trimmed = typeof rawText === "string" ? rawText.trim() : "";
+    if (!trimmed) return { status: "empty" };
+    if ([...trimmed].length > 100) return { status: "too-long" };
+    const original = trimmed.replace(/\s+/gu, " ");
     const query = original.normalize("NFC").replace(/^[\p{P}\p{Z}\s]+|[\p{P}\p{Z}\s]+$/gu, "");
     if (!query) return { status: "empty" };
     const letters = [...query].filter((c) => new RegExp("\\p{L}", "u").test(c));
@@ -177,6 +178,7 @@
       const url = `https://${language}.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(options.query)}&prop=text&format=json&formatversion=2&redirects=1`;
       const data = await requestJson(url, options);
       if (!data || data.error?.code === "missingtitle") return null;
+      if (data.error?.code === "ratelimited") throw failure("rate-limit");
       if (data.error || typeof data.parse?.text !== "string") throw failure("unavailable");
       return parse(options.parseDocument(data.parse.text), data.parse.title || options.query, language);
     } };
@@ -474,7 +476,8 @@
     function constrainHeight() {
       const origin = window2.mozInnerScreenY || 0;
       const available = anchor ? Math.max(anchor.y - origin - 20, origin + window2.innerHeight - anchor.y - anchor.height - 20) : window2.innerHeight - 32;
-      const limit = automatic ? Math.min(window2.innerHeight - 32, available - geometry().frameHeight) : window2.innerHeight - 32;
+      const beside = automatic ? available - geometry().frameHeight : 0;
+      const limit = beside >= 200 ? Math.min(window2.innerHeight - 32, beside) : window2.innerHeight - 32;
       shell.style.maxHeight = `${Math.max(1, limit)}px`;
     }
     function apply(width, height, preparing = false, at = null) {
@@ -1308,13 +1311,19 @@
     }
     function chooseProviders(term, providerId, providers2) {
       provider.replaceChildren();
+      provider.disabled = !providers2.length;
+      if (provider.disabled) {
+        const placeholder = el("option", "Dictionary");
+        placeholder.value = "";
+        provider.append(placeholder);
+        return;
+      }
       for (const p of providers2) {
         const option = el("option", p.label + (p.keyRequired ? " · API key" : ""));
         option.value = p.id;
         provider.append(option);
       }
       provider.value = providerId;
-      provider.disabled = !providers2.length;
     }
     function clearResult() {
       headword.textContent = "";
@@ -1366,7 +1375,7 @@
       } else if (event.key === "Enter" && selected >= 0) {
         event.preventDefault();
         choose(candidates2[selected].word);
-      } else if (event.key === "Escape" && !matches.hidden) {
+      } else if (event.key === "Escape" && candidates2.length) {
         event.preventDefault();
         event.stopPropagation();
         clearMatches();
@@ -1413,22 +1422,23 @@
         chooseProviders(term, providerId, providers2);
       },
       renderSuggestions({ outcome, label }) {
-        clearMatches();
-        if (outcome.status === "unsupported-suggestions") return;
-        matches.hidden = false;
-        matchLabel.textContent = outcome.status === "ok" ? label : outcome.status === "timeout" ? "Suggestions timed out. Press Enter to retry." : outcome.status === "missing-key" ? "Add an API key in Configure to use this dictionary." : "Suggestions unavailable. You can still press Enter to look up a word.";
-        if (outcome.status !== "ok") return;
         const seen = /* @__PURE__ */ new Set();
-        candidates2 = (outcome.suggestions || []).filter((item) => {
+        const choices = outcome.status === "ok" ? (outcome.suggestions || []).filter((item) => {
           const key = wordKey2(item.word);
           if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
-        }).slice(0, 8);
-        if (!candidates2.length) {
-          matchLabel.textContent = "No matching words found.";
+        }).slice(0, 8) : [];
+        if (word.textContent && !choices.length) return;
+        clearMatches();
+        if (outcome.status === "unsupported-suggestions") return;
+        matches.hidden = false;
+        if (!choices.length) {
+          matchLabel.textContent = outcome.status === "ok" ? "No matching words found." : outcome.status === "timeout" ? "Suggestions timed out." : "Suggestions unavailable.";
           return;
         }
+        candidates2 = choices;
+        matchLabel.textContent = label;
         query.setAttribute("aria-expanded", "true");
         for (const [index, item] of candidates2.entries()) {
           const li = el("li", displayWord2(item.word, item.language));
@@ -1457,10 +1467,10 @@
         status.textContent = messages[outcome.status] || "";
         status.dir = "ltr";
         status.lang = "en";
-        if (outcome.status === "access-denied" && !providers2.find((p) => p.id === providerId)?.keyRequired) status.textContent = "This dictionary refused the request. Try again later, or choose another dictionary.";
+        if ((outcome.status === "access-denied" || outcome.status === "unauthorized") && !providers2.find((p) => p.id === providerId)?.keyRequired) status.textContent = "This dictionary refused the request. Try again later, or choose another dictionary.";
         if (outcome.status === "no-result") {
           const label = providers2.find((p) => p.id === providerId)?.label || "This dictionary";
-          status.textContent = term.language === "he" ? `לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו לחפש את צורת הבסיס.` : `No entry for “${term.original}” in ${label}. Edit your search.`;
+          status.textContent = term.language === "he" ? `לא נמצא ערך עבור ״${term.original}״ במילון ״${label}״. נסו לחפש את צורת הבסיס.` : `No entry for “${term.original}” in ${label}. Edit your search.`;
           if (providers2.length > 1) status.textContent += term.language === "he" ? " אפשר לבחור מילון אחר." : " Choose another dictionary above.";
           status.dir = term.language === "he" ? "rtl" : "ltr";
           status.lang = term.language || "en";
@@ -1724,6 +1734,14 @@
     style.href = `chrome://sine/content/define-word/style.css?v=${VERSION}`;
     document2.documentElement.append(style);
     const reset = () => controls?.reset();
+    function syncDictionaries() {
+      const { englishProvider, hebrewProvider } = readSettings(options.prefs);
+      for (const [language, value] of [["english", englishProvider], ["hebrew", hebrewProvider]]) {
+        const list = container.querySelector(`#extension-define-word-${language} menulist`);
+        const item = list?.querySelector(`menuitem[value="${value}"]`);
+        if (item) list.selectedItem = item;
+      }
+    }
     function openRequestedDialog() {
       if (new URL(window2.location.href).searchParams.get("defineWordSettings") !== "1" || document2.documentElement.hasAttribute("data-define-word-settings-shown")) return;
       const button = container?.closest("[mod-id]")?.querySelector(".sineItemConfigureButton");
@@ -1751,11 +1769,15 @@
       container.append(controls.element);
       dialog = container.closest("dialog");
       dialog?.addEventListener("close", reset);
+      if (dialog?.open) syncDictionaries();
       openRequestedDialog();
     }
     const observer2 = new window2.MutationObserver((records) => {
       mount();
-      if (records.some((record) => record.type === "attributes" && record.target === dialog) && dialog?.open) controls?.reset();
+      if (records.some((record) => record.type === "attributes" && record.target === dialog) && dialog?.open) {
+        syncDictionaries();
+        reset();
+      }
     });
     observer2.observe(document2.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
     mount();

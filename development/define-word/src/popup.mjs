@@ -33,7 +33,16 @@ export function createPopup(window,callbacks){
   function setQuery(value){queryText=String(value||'');query.value=queryText;}
   function choose(word){setQuery(word);clearMatches();callbacks.onSearch?.(word);query.focus();}
   function setTextSize(size=14){shell.style.setProperty('--dw-text-size',`${normalizeTextSize(size)}px`);}
-  function chooseProviders(term,providerId,providers){provider.replaceChildren();for(const p of providers){const option=el('option',p.label+(p.keyRequired?' · API key':''));option.value=p.id;provider.append(option);}provider.value=providerId;provider.disabled=!providers.length;}
+  function chooseProviders(term,providerId,providers){
+    provider.replaceChildren();
+    provider.disabled=!providers.length;
+    if(provider.disabled){
+      const placeholder=el('option','Dictionary');placeholder.value='';provider.append(placeholder);
+      return;
+    }
+    for(const p of providers){const option=el('option',p.label+(p.keyRequired?' · API key':''));option.value=p.id;provider.append(option);}
+    provider.value=providerId;
+  }
   function clearResult(){headword.textContent='';headword.hidden=true;senses.replaceChildren();attribution.replaceChildren();sourceUrl=null;source.hidden=true;}
   function close({restoreFocus=false}={}){resizer.stop();positioner.stop();if(!active)return;active=false;panel.hidePopup();if(restoreFocus&&originBrowser===window.gBrowser.selectedBrowser&&origin?.isConnected)origin.focus();}
   function link(value,label){const url=safeUrl(value,hosts);const a=el('button',label);a.type='button';a.className='dw-source-link';a.disabled=!url;if(url)a.addEventListener('click',()=>window.openTrustedLinkIn(url,'tab'));return a;}
@@ -45,7 +54,7 @@ export function createPopup(window,callbacks){
   query.addEventListener('keydown',event=>{
     if((event.key==='ArrowDown'||event.key==='ArrowUp')&&candidates.length){event.preventDefault();selected=selected<0?(event.key==='ArrowDown'?0:candidates.length-1):(selected+(event.key==='ArrowDown'?1:-1)+candidates.length)%candidates.length;for(const [index,node] of [...list.children].entries())node.setAttribute('aria-selected',String(index===selected));query.setAttribute('aria-activedescendant',list.children[selected].id);list.children[selected].scrollIntoView?.({block:'nearest'});}
     else if(event.key==='Enter'&&selected>=0){event.preventDefault();choose(candidates[selected].word);}
-    else if(event.key==='Escape'&&!matches.hidden){event.preventDefault();event.stopPropagation();clearMatches();}
+    else if(event.key==='Escape'&&candidates.length){event.preventDefault();event.stopPropagation();clearMatches();}
   });
   panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();callbacks.onClose({restoreFocus:true});}});
   // Opening a native panel can clear focus before it becomes visible. Wait
@@ -63,8 +72,22 @@ export function createPopup(window,callbacks){
       status.textContent=term.status?messages[term.status]:'Press Enter to look up this word.';
       status.dir='ltr';status.lang='en';chooseProviders(term,providerId,providers);
     },
-    renderSuggestions({outcome,label}){clearMatches();if(outcome.status==='unsupported-suggestions')return;matches.hidden=false;matchLabel.textContent=outcome.status==='ok'?label:outcome.status==='timeout'?'Suggestions timed out. Press Enter to retry.':outcome.status==='missing-key'?'Add an API key in Configure to use this dictionary.':'Suggestions unavailable. You can still press Enter to look up a word.';
-      if(outcome.status!=='ok')return;const seen=new Set();candidates=(outcome.suggestions||[]).filter(item=>{const key=wordKey(item.word);if(!key||seen.has(key))return false;seen.add(key);return true;}).slice(0,8);if(!candidates.length){matchLabel.textContent='No matching words found.';return;}query.setAttribute('aria-expanded','true');
+    renderSuggestions({outcome,label}){
+      const seen=new Set();
+      const choices=outcome.status==='ok'?(outcome.suggestions||[]).filter(item=>{
+        const key=wordKey(item.word);if(!key||seen.has(key))return false;
+        seen.add(key);return true;
+      }).slice(0,8):[];
+      // Once submitted, the definition has its own result or recovery message.
+      // Keep any matches it supplied if autocomplete fails or finds nothing.
+      if(word.textContent&&!choices.length)return;
+      clearMatches();if(outcome.status==='unsupported-suggestions')return;
+      matches.hidden=false;
+      if(!choices.length){
+        matchLabel.textContent=outcome.status==='ok'?'No matching words found.':outcome.status==='timeout'?'Suggestions timed out.':'Suggestions unavailable.';
+        return;
+      }
+      candidates=choices;matchLabel.textContent=label;query.setAttribute('aria-expanded','true');
       for(const [index,item] of candidates.entries()){const li=el('li',displayWord(item.word,item.language));li.id=`dw-match-${index}`;li.setAttribute('role','option');li.setAttribute('aria-selected','false');li.dir=item.language==='he'?'rtl':'ltr';li.lang=item.language||'en';li.addEventListener('mousedown',event=>event.preventDefault());li.addEventListener('click',()=>choose(item.word));list.append(li);}
     },
     render({term,providerId,providers,outcome,textSize}){
@@ -73,10 +96,10 @@ export function createPopup(window,callbacks){
       result.dir=term.language==='he'?'rtl':'ltr';result.lang=term.language||'en';word.textContent=displayWord(term.original,term.language)||'Define';clearResult();
       status.textContent=messages[outcome.status]||'';status.dir='ltr';status.lang='en';
       // A dictionary without a key can still refuse a request; don't blame a key.
-      if(outcome.status==='access-denied'&&!providers.find(p=>p.id===providerId)?.keyRequired)status.textContent='This dictionary refused the request. Try again later, or choose another dictionary.';
+      if((outcome.status==='access-denied'||outcome.status==='unauthorized')&&!providers.find(p=>p.id===providerId)?.keyRequired)status.textContent='This dictionary refused the request. Try again later, or choose another dictionary.';
       if(outcome.status==='no-result'){
         const label=providers.find(p=>p.id===providerId)?.label||'This dictionary';
-        status.textContent=term.language==='he'?`לא נמצא ערך עבור ״${term.original}״ ב${label}. נסו לחפש את צורת הבסיס.`:`No entry for “${term.original}” in ${label}. Edit your search.`;
+        status.textContent=term.language==='he'?`לא נמצא ערך עבור ״${term.original}״ במילון ״${label}״. נסו לחפש את צורת הבסיס.`:`No entry for “${term.original}” in ${label}. Edit your search.`;
         if(providers.length>1)status.textContent+=term.language==='he'?' אפשר לבחור מילון אחר.':' Choose another dictionary above.';
         status.dir=term.language==='he'?'rtl':'ltr';status.lang=term.language||'en';
       }

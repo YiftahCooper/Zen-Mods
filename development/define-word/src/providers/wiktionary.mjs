@@ -67,6 +67,7 @@ export function wiktionary(language){return {id:`wiktionary-${language}`,label:l
   const url=`https://${language}.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(options.query)}&prop=text&format=json&formatversion=2&redirects=1`;
   const data=await requestJson(url,options);
   if(!data || data.error?.code==='missingtitle')return null;
+  if(data.error?.code==='ratelimited')throw failure('rate-limit');
   if(data.error || typeof data.parse?.text!=='string')throw failure('unavailable');
   return parse(options.parseDocument(data.parse.text),data.parse.title||options.query,language);
 }};}

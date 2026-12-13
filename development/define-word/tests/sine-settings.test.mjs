@@ -13,6 +13,31 @@ function fixture(){
   function addCard(){window.document.querySelector('main').innerHTML='<section mod-id="define-word"><button class="sineItemConfigureButton">Configure</button><dialog class="sineItemPreferenceDialog"><div class="sineItemPreferenceDialogTopBar"><h3>Define Word</h3><button>Close</button></div><div class="sineItemPreferenceDialogContent"></div></dialog></section>';}
   return {dom,window,values,keys,changes,options,addCard};
 }
+test('reopening Configure selects both dictionaries changed in the popup without saving again',async t=>{
+  const h=fixture();t.after(()=>h.dom.window.close());h.addCard();
+  const dialog=h.window.document.querySelector('dialog'),content=dialog.querySelector('.sineItemPreferenceDialogContent');
+  const choices=[['english','wiktionary-en','free-en'],['hebrew','academy-he','milog-he']];
+  for(const [language,initial,changed] of choices){
+    content.insertAdjacentHTML('beforeend',`<div id="extension-define-word-${language}"><menulist><menupopup>
+      <menuitem value="${initial}"></menuitem><menuitem value="${changed}"></menuitem>
+    </menupopup></menulist></div>`);
+    const list=content.lastElementChild.querySelector('menulist');
+    list.selectedItem=list.querySelector('menuitem');
+  }
+  let commands=0,writes=0;
+  dialog.addEventListener('command',()=>commands++);
+  h.options.prefs.setStringPref=()=>writes++;
+  const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());
+  dialog.open=true;await tick();dialog.open=false;await tick();
+  for(const [language,,changed] of choices)h.values.set('extension.define-word.'+language,changed);
+  dialog.open=true;await tick();
+  for(const [language,,changed] of choices){
+    const list=content.querySelector(`#extension-define-word-${language} menulist`);
+    assert.equal(list.selectedItem.getAttribute('value'),changed);
+  }
+  assert.equal(commands,0);assert.equal(writes,0);
+});
+
 test('Sine Configure autosaves masked keys on change, keeps values, and conceals revealed keys on close',async t=>{
   const h=fixture();t.after(()=>h.dom.window.close());const bridge=createSineSettingsBridge(h.window,h.options);t.after(()=>bridge.destroy());h.addCard();await tick();
   const root=h.window.document.querySelector('[data-define-word-settings]');assert(root);assert.equal(root.querySelectorAll('input[type=password]').length,2);

@@ -37,6 +37,20 @@ test('English fallback tries lowercase only after the exact spelling has no defi
   assert.equal(result.status,'ok');assert.equal(result.definition.headword,'browser');assert.equal(result.normalizedRetry,true);assert.deepEqual(calls,['Browser','browser']);
   calls.length=0;assert.equal((await service.lookup({term:{query:'May',language:'en'},providerId:'en'})).definition.headword,'May');assert.deepEqual(calls,['May']);
 });
+test('a capitalized Free Dictionary miss only requests the lowercase word once',async()=>{
+  const urls=[];
+  const service=createLookupService({providers,fetch:async url=>{urls.push(new URL(url).pathname);return new Response(null,{status:404});}});
+  const result=await service.lookup({term:{query:'Sleeeep',language:'en'},providerId:'free-en'});
+  assert.equal(result.status,'no-result');
+  assert.deepEqual(urls,['/api/v2/entries/en/sleeeep']);
+});
+test('Wiktionary can report a request limit in a successful HTTP response',async()=>{
+  const service=createLookupService({providers,fetch:async()=>Response.json({error:{code:'ratelimited'}})});
+  for(const [language,query] of [['en','house'],['he','בית']]){
+    const result=await service.lookup({term:{query,language},providerId:'wiktionary-'+language});
+    assert.equal(result.status,'rate-limit');
+  }
+});
 test('a non-Error provider rejection becomes a terminal unavailable outcome',async()=>{
   for(const rejected of [null,undefined,'bad']){
     const service=createLookupService({providers:new Map([['he',{language:'he',lookup:()=>Promise.reject(rejected)}]])});

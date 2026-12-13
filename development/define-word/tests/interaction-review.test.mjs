@@ -18,6 +18,20 @@ function constrainedContent(anchor={x:100,y:400,width:40,height:20},naturalHeigh
   return {window,panel,shell,handle,saved,close(){resizer.destroy();dom.window.close();}};
 }
 
+test('Select All across an article leaves the overlength warning at its natural height',t=>{
+  const h=constrainedContent({x:100,y:15,width:850,height:2300},209);t.after(()=>h.close());
+  assert.equal(h.shell.getBoundingClientRect().height,209);
+  assert.deepEqual(h.saved,[]);
+});
+
+test('a word in a tall textarea stays readable and regains clearance when space returns',t=>{
+  const h=constrainedContent({x:100,y:100,width:800,height:560},380);t.after(()=>h.close());
+  assert.equal(h.shell.getBoundingClientRect().height,380);
+  h.window.innerHeight=1000;h.window.dispatchEvent(new h.window.Event('resize'));
+  assert.equal(h.shell.getBoundingClientRect().height,320);
+  assert.deepEqual(h.saved,[]);
+});
+
 test('automatic long content fits after the browser viewport becomes shorter',t=>{
   const h=constrainedContent();t.after(()=>h.close());
   assert.equal(h.shell.getBoundingClientRect().height,380);

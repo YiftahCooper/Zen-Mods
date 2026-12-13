@@ -95,19 +95,39 @@ try{
  });
  const key=page.locator('#dw-key-mw-collegiate');await key.fill('synthetic-credential');await key.press('Tab');
  check('key_autosaves_on_blur',await page.evaluate(()=>keyStore.get('mw-collegiate')==='synthetic-credential'));
- check('one_reveal_button_per_field',await page.locator('.dw-key-reveal').count()===3&&await page.locator('.dw-key-field').count()===3);
- await page.locator('.dw-key-reveal').first().click();check('key_reveal',await key.getAttribute('type')==='text');
+ const learner=page.locator('#dw-key-mw-learners');await learner.fill('other-synthetic');await learner.press('Tab');
+ check('one_reveal_button_per_field',await page.locator('.dw-key-field').evaluateAll(rows=>
+  rows.length===2&&rows.every(row=>row.querySelectorAll('input[type="password"]').length===1&&row.querySelectorAll('.dw-key-reveal').length===1)));
+ await page.locator('.dw-key-reveal').first().click();
+ check('key_reveal',await key.getAttribute('type')==='text'&&await learner.getAttribute('type')==='password');
  await page.evaluate(()=>controls.reset());await page.waitForFunction(()=>document.querySelector('#dw-key-mw-collegiate').value==='synthetic-credential'&&!document.querySelector('#dw-key-mw-collegiate').disabled);
  check('key_mask_and_reopen',await key.getAttribute('type')==='password');
- await page.locator('#dw-text-size').fill('22');await page.locator('#dw-text-size').press('Tab');
- check('numeric_size_saves',await page.evaluate(()=>preferences.get('extension.define-word.text-size')==='22'));
- await page.locator('#dw-text-size').fill('99');await page.locator('#dw-text-size').press('Tab');
- check('invalid_size_preserves_previous',await page.evaluate(()=>preferences.get('extension.define-word.text-size')==='22'&&document.querySelector('#dw-text-size').getAttribute('aria-invalid')==='true'));
+ const size=page.locator('#dw-text-size');
+ const sizeSaved=async value=>await size.inputValue()===value&&await page.evaluate(v=>preferences.get('extension.define-word.text-size')===v,value);
+ await size.fill('22');await size.press('Tab');
+ check('slider_saves',await sizeSaved('22'));
+ await size.press('ArrowRight');
+ check('half_pixel_steps',await sizeSaved('22.5')&&await page.locator('#dw-text-size-value').textContent()==='22.5 px');
+ await size.press('End');await size.press('ArrowRight');
+ check('slider_stops_at_maximum',await sizeSaved('32'));
+ await size.press('Home');await size.press('ArrowLeft');
+ check('slider_stops_at_minimum',await sizeSaved('10'));
  const settingFit=await page.locator('dialog').evaluate(el=>({width:el.getBoundingClientRect().width,scroll:el.scrollWidth,client:el.clientWidth}));
  check('settings_narrow_and_no_horizontal_scroll',settingFit.width<=488&&settingFit.scroll<=settingFit.client,settingFit);
  await page.setViewportSize({width:1280,height:900});const wide=await page.locator('dialog').boundingBox();check('settings_800px_cap',wide.width<=800,wide);
- await page.locator('#dw-key-mw-collegiate').fill('');await page.locator('#dw-key-mw-collegiate').press('Tab');check('clearing_key_removes_only_own',await page.evaluate(()=>!keyStore.has('mw-collegiate')));
+ await page.locator('#dw-key-mw-collegiate').fill('');await page.locator('#dw-key-mw-collegiate').press('Tab');check('clearing_key_removes_only_own',await page.evaluate(()=>!keyStore.has('mw-collegiate')&&keyStore.get('mw-learners')==='other-synthetic'));
  await page.screenshot({path:fileURLToPath(new URL('settings.png',out))});
+ // Read the painted positions. The text content alone is the same even when “10 px” looks like “px 10”.
+ const readable=await page.locator('dialog').evaluate(dialog=>{
+  dialog.dir='rtl';
+  function inOrder(selector){
+   const text=dialog.querySelector(selector).firstChild,range=document.createRange();
+   const left=i=>{range.setStart(text,i);range.setEnd(text,i+1);return range.getBoundingClientRect().left;};
+   return left(0)<left(text.length-1);
+  }
+  return inOrder('#dw-text-size-value')&&inOrder('.dw-size-sample > div:last-child');
+ });
+ check('rtl_window_keeps_sample_number_and_units_in_order',readable);
 }catch(error){details.error=String(error);checks.execution=false;}
 finally{await context.close();}
 const report={scope:'Chromium production DOM/CSS with simulated XUL panel, not native Zen',checks,details};
