@@ -160,7 +160,7 @@ for (const direction of ['ltr','rtl']) for (const [background,thickness] of [['#
         return {row:rtl ? row.right : row.left, ear:rtl ? ear.right : ear.left};
       }));
       for (let depth=0;depth<folderCorners.length;depth++) {
-        assert.equal(folderCorners[depth].ear, folderCorners[depth].row, `depth ${depth}: row leading corner`);
+        assert.equal(folderCorners[depth].ear, folderCorners[depth].row + (direction === 'rtl' ? -3 : 3), `depth ${depth}: inset from leading corner`);
         if (depth) assert.equal((folderCorners[depth].ear-folderCorners[depth-1].ear)*(direction==='rtl'?-1:1),
           14, `depth ${depth}: exactly one native indentation step, including root to first child`);
       }
@@ -177,13 +177,13 @@ for (const direction of ['ltr','rtl']) for (const [background,thickness] of [['#
       for (const {ear,button,guideIndex,...paint} of markers) {
         const guide=guides[guideIndex].guide;
         const gap = direction==='ltr' ? ear.left-guide.x-guide.width : guide.x-ear.right;
-        assert.equal(gap,0,`guide ${guideIndex}: paint begins after the parent guide, without overlap`);
+        assert.equal(gap,3,`guide ${guideIndex}: clear space after the parent guide`);
         assert.equal(button.width,27,'expanded gutter hitbox must not change');
         assert.equal(button.height,16,'production button height must not change');
-        assert.equal(ear.width,13-thickness,'fit paint and 1px gap within the 14px gutter');
+        assert.equal(ear.width,9,'consistent size for thin and thick guides');
         assert.equal(ear.height,ear.width);
         assert.ok(ear.left>=button.left&&ear.right<=button.right,'paint stays inside expanded hitbox');
-        assert.equal(ear.top,button.top+1);
+        assert.equal(ear.top,button.top+3);
         assert.equal(paint.hit,true,'original button hit area stays reachable');
         assert.equal(paint.background,'rgb(224, 0, 0)');assert.equal(paint.image,'none');
         assert.equal(paint.opacity,'1');assert.equal(paint.pointer,'none');

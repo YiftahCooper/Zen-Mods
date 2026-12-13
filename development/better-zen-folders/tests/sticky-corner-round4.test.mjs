@@ -20,11 +20,11 @@ test('folded corner keeps rounded paint inside the expanded gutter hit area', {
     await page.evaluate(() => document.documentElement.setAttribute('zen-sidebar-expanded', 'true'));
     const ear = page.locator('.better-zen-folders-sticky-ear');
     const bounds = await ear.boundingBox();
-    assert.equal(bounds.width, 12);
-    assert.equal(bounds.height, 12);
+    assert.equal(bounds.width, 9);
+    assert.equal(bounds.height, 9);
     const hitbox=await page.locator('button').boundingBox();
     assert.deepEqual(hitbox,{x:6,y:20,width:27,height:16});
-    assert.equal(bounds.x,20,'paint begins at the row corner while the expanded gutter remains clickable');
+    assert.equal(bounds.x,23,'paint sits inside the row while the expanded gutter remains clickable');
     assert.ok(bounds.x>=hitbox.x&&bounds.x+bounds.width<=hitbox.x+hitbox.width);
     const paints = await ear.evaluate(node => ({
       surface: getComputedStyle(node).backgroundImage,
@@ -37,7 +37,7 @@ test('folded corner keeps rounded paint inside the expanded gutter hit area', {
       const img = new Image(); img.src = `data:image/png;base64,${base64}`; await img.decode();
       const canvas = document.createElement('canvas'); canvas.width=img.width;canvas.height=img.height;
       const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
-      return [[88,1],[1,88],[12,12],[72,72],[5,2]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);
+      return [[66,1],[1,66],[9,9],[54,54],[3,1]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);
     }, png.toString('base64'));
     assert.equal(alpha[0], 0, 'upper-right needle tip must be rounded away');
     assert.equal(alpha[1], 0, 'lower-left needle tip must be rounded away');

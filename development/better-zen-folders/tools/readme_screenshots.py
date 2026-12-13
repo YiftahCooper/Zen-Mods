@@ -427,7 +427,7 @@ def sticky_markers(s, js, full):
     for value in ('underline', 'corner'):
         r = js(STICKY_MARKER, value)
         files.append(SCRATCH / f'sticky-marker-{value}.png')
-        s.grab(files[-1], crop=(0, r['y'] - 8, SIDEBAR - 8, r['h'] + 16))
+        s.grab(files[-1], crop=(0, r['y'] - 4, SIDEBAR - 8, r['h'] + 12))
     side_by_side(*files, OUT / 'sticky-markers.png', s.scale)
     js("Services.prefs.clearUserPref('better-zen-folders.sticky-marker'); T.folders.work.collapsed = false;"
        " await sleep(1200); return true;")

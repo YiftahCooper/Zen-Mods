@@ -368,7 +368,7 @@ Version 0.3.35 combined several settings. Your choices carry over when you upgra
   switch it off, or turn it off in Zen.
 - Back up your Zen profile before installing. This mod changes how Zen
   closes and restores tabs.
-- Version **0.3.49** was tested with Sine in fresh Zen **1.26b** profiles
+- Version **0.3.50** was tested with Sine in fresh Zen **1.26b** profiles
   on Linux alongside [Context Menu Editor](../context-menu-editor/).
   A future Zen update could affect these features.
 

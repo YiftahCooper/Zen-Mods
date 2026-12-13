@@ -201,30 +201,26 @@ zen-folder[data-bzf-stable-row] > .tab-group-container > .zen-tab-group-start {
   opacity: 0;
   /* Upper-left right angle, diagonal edge facing down/right towards the
      icon and title. It is a page corner, not a lower-left pointer. */
-  width: calc(100% - 1px);
+  /* Keep a clear gap from both the guide and the top of the row. */
+  width: min(9px, calc(var(--better-zen-folders-native-indent, 14px) - var(--tab-group-line-thickness, 1px) - 3px));
   aspect-ratio: 1;
-  inset-block-start: 1px;
-  inset-inline-end: 1px;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
   background: currentColor;
   /* Round the silhouette itself, including the upper-left bend. Flat colour
      keeps the fold legible without simulated lighting or a gradient seam. */
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='white' d='M20 0H76Q100 0 83 17L17 83Q0 100 0 76V20Q0 0 20 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 :dir(rtl) .better-zen-folders-sticky-ear { transform: scaleX(-1); }
-/* Keep the expanded parent-gutter hitbox and original row-corner target.
-   Paint starts at the row corner, one native indent after its parent's corner.
-   Icons, titles and adjacent rows retain their layout and pointer area. */
+/* The nested button also covers the parent gutter. Offset the marker
+   by that extra indent so it sits 3px inside the row at every depth. */
 .better-zen-folders-sticky-toggle:not([data-bzf-root-sticky-control="true"]) {
   inset-inline-start: calc(0px - var(--better-zen-folders-native-indent, 14px));
   width: calc(2 * var(--better-zen-folders-native-indent, 14px) - 1px);
 }
 .better-zen-folders-sticky-toggle:not([data-bzf-root-sticky-control="true"])
   > .better-zen-folders-sticky-ear {
-  /* Advance paint only: the parent guide ends at this row's leading edge.
-     Leave space before the next guide; preserve the rounded flat silhouette. */
-  width: min(12px, calc(var(--better-zen-folders-native-indent, 14px) - var(--tab-group-line-thickness, 1px) - 1px));
-  inset-inline-start: var(--better-zen-folders-native-indent, 14px);
-  inset-inline-end: auto;
+  inset-inline-start: calc(var(--better-zen-folders-native-indent, 14px) + 3px);
 }
 /* The Sticky command's icon is its state: the sidebar's Sticky sign, a faint
    dotted line under the icon when off, solid in the folder's colour when on

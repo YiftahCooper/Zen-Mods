@@ -159,7 +159,7 @@ test('root tab/folder corners remain inside the viewport, hit the button and lea
       const ear=button.querySelector('.better-zen-folders-sticky-ear');const b=rect(button),e=rect(ear),r=rect(row);
       const hit=document.elementFromPoint(e.x+e.width/2,e.y+e.height/2);
       return{inside:b.x>=r.x&&b.x+b.width<=r.x+r.width&&b.y>=r.y&&b.y+b.height<=r.y+r.height,
-        visible:e.width>=11&&e.height>=11,hit:hit===button||button.contains(hit),short:b.height<r.height};
+        visible:e.width===9&&e.height===9,hit:hit===button||button.contains(hit),short:b.height<r.height};
     });
     manager.destroy();return{corners,before,after:rows.map(rect)};
   });

@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.49
+// Better Zen Folders 0.3.50
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3773,7 +3773,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.49", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.50", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -5533,7 +5533,7 @@ export function installDrawnChoicesUi(host, preferences) {
     .${C}-st-tab > .${C}-st-name { inset-inline-start: 56.3px; }
     .${C}-st-under { position: absolute; inset-inline-start: 31.3px; inset-block-start: 29px; inline-size: 14px; block-size: 2px;
       border-radius: 999px; background: var(--bzf-colour); }
-    .${C}-st-ear { position: absolute; inset-inline-start: 19px; inset-block-start: 1px; inline-size: 11px; block-size: 11px;
+    .${C}-st-ear { position: absolute; inset-inline-start: 22px; inset-block-start: 3px; inline-size: 9px; block-size: 9px;
       background: var(--bzf-colour); mask: ${STICKY_EAR_MASK} center / 100% 100% no-repeat; }
     .${C}-st-ear:dir(rtl) { transform: scaleX(-1); }
     @media (max-width: 300px) {
@@ -11366,7 +11366,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.49 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.50 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

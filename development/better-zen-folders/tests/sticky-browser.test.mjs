@@ -363,8 +363,8 @@ test('dog-ear follows the parent guide without moving the tab; title leaves room
     manager.destroy();return result;
   });
   assert.equal(actual.before,actual.after);
-  assert.equal(actual.gap,0,JSON.stringify(actual));
-  assert.ok(actual.earTop>=actual.rowTop&&actual.earTop<=actual.rowTop+2);
+  assert.equal(actual.gap,3,JSON.stringify(actual));
+  assert.ok(actual.earTop===actual.rowTop+3);
   assert.ok(actual.earWidth>6 && actual.earWidth<15);
   assert.ok(actual.labelRight<=actual.chevronLeft);
 }));
@@ -963,9 +963,9 @@ test('folded corner is legible within the unchanged gutter in light, dark and RT
         gap:rtl ? g.right-offset-1-e.right : e.left-g.left-offset-1,
         insideButton:e.left>=button.left&&e.right<=button.right};
     });
-    assert.ok(box.width>=12 && box.height>=12,'folded corner must be large enough to read at normal 14px tab text');
+    assert.ok(box.width===9 && box.height===9,'folded corner must be large enough to read at normal 14px tab text');
     assert.ok(box.width<=box.gutterWidth,'fold stays within the existing gutter, without indenting the tab');
-    assert.equal(box.gap,0,JSON.stringify(box));
+    assert.equal(box.gap,3,JSON.stringify(box));
     assert.equal(box.insideButton,true,'paint remains inside the expanded hitbox');
     if(process.env.BZF_SAVE_VISUAL_TESTS){
       const output=new URL('../artifacts/round3-review/sticky-corners/',import.meta.url);await mkdir(output,{recursive:true});
@@ -994,7 +994,7 @@ test('first nested folder marker is fully inside the sidebar and clickable at na
         row:child.getBoundingClientRect().toJSON()};
     });
     assert.ok(box.left>=0&&box.right<=box.viewport,`entire folded corner must be visible: ${JSON.stringify(box)}`);
-    assert.ok(box.width>=12);assert.equal(box.hit,true,'native gutter hit target must be reachable');
+    assert.equal(box.width,9);assert.equal(box.hit,true,'native gutter hit target must be reachable');
     assert.equal(box.row.width,286,'marker must not add indentation or consume row width');
   }
 }));
@@ -1031,7 +1031,7 @@ test(`paint and dead-space pointer gestures toggle without clipping or moving co
     const points=await button.evaluate(button=>{
       const b=button.getBoundingClientRect(),e=button.firstElementChild.getBoundingClientRect(),r=button.parentElement.getBoundingClientRect();
       const rtl=getComputedStyle(button).direction==='rtl';
-      return {paint:{x:rtl?e.right-2:e.left+2,y:e.top+2},dead:{x:rtl?r.right-6:r.left+6,y:r.top+8},
+      return {paint:{x:rtl?e.right-2:e.left+2,y:e.top+2},dead:{x:rtl?r.right-6:r.left+6,y:r.top+13},
         b:b.toJSON(),e:e.toJSON(),r:r.toJSON(),
         outsideAbove:document.elementFromPoint(b.x+b.width/2,b.top-1)!==button,
         outsideBelow:document.elementFromPoint(b.x+b.width/2,b.bottom+1)!==button};

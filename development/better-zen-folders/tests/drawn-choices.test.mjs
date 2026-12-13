@@ -190,11 +190,11 @@ test('the drawings keep the real sizes: the preview at 60%, the Sticky tab at fu
   assert.ok(Math.abs(sizes.tabRow[0] - 240 * 0.6) <= 1, String(sizes.tabRow[0]));
   assert.equal(sizes.tabRow[1], 28.8);
   assert.equal(sizes.folderRow[1], 19.2);
-  // Sticky marks, as in the sidebar: a 14 x 2 line 29 px below the tab's top, a 11 px corner.
+  // Sticky marks, as in the sidebar: a 14 x 2 line 29 px below the tab's top, a 9 px corner.
   assert.deepEqual(sizes.under, [14, 2]);
   assert.deepEqual(sizes.underAt.map(n => Math.round(n * 10) / 10), [31.3, 29]);
-  assert.deepEqual(sizes.ear, [11, 11]);
-  assert.deepEqual(sizes.earAt, [19, 1]);
+  assert.deepEqual(sizes.ear, [9, 9]);
+  assert.deepEqual(sizes.earAt, [22, 3]);
   assert.match(sizes.earMask, /M20 0H76Q100 0 83 17L17 83Q0 100 0 76V20Q0 0 20 0Z/);
 }));
 
@@ -203,7 +203,7 @@ test("the drawings' sizes match this mod's own chrome.css", () => {
   assert.ok(chromeCss.includes(`mask: ${api.STICKY_EAR_MASK} center / 100% 100% no-repeat;`), 'same folded-corner outline');
   assert.match(chromeCss, /\.better-zen-folders-sticky-underline \{[^}]*inline-size: 14px;/);
   assert.match(chromeCss, /\.better-zen-folders-sticky-underline::after \{[^}]*inset-block-start: 1px;[^}]*block-size: 2px;[^}]*border-radius: 999px;/);
-  assert.match(chromeCss, /width: min\(12px, calc\(var\(--better-zen-folders-native-indent, 14px\) - var\(--tab-group-line-thickness, 1px\) - 1px\)\);/);
+  assert.match(chromeCss, /width: min\(9px, calc\(var\(--better-zen-folders-native-indent, 14px\) - var\(--tab-group-line-thickness, 1px\) - 3px\)\);/);
   assert.match(chromeCss, /#zen-folder-tabs-list > \.better-zen-folders-preview-folder \{[^}]*gap: 8px;[^}]*min-height: 32px;[^}]*padding: 6px 8px;[^}]*border-inline-start: 3px solid/);
   assert.match(chromeCss, /\.better-zen-folders-preview-chevron \{\s*width: 6px; height: 6px;/);
   assert.match(chromeCss, /margin-inline-start: calc\(var\(--bzf-preview-depth, 0\) \* 14px\);/);
