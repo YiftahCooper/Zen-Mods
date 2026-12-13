@@ -339,6 +339,11 @@ test("chrome CSS preserves selected inner icons through native active-folder sta
   );
   assert.match(
     css,
+    /:is\(zen-folder, tab-group\)\[zen-icons-custom-unavailable\]\s*>\s*\.tab-group-label-container\s*>\s*\.tab-group-folder-icon\s+svg\s+\.icon\s*\{[^}]*display:\s*none\s*!important/,
+    "a missing picture must hide only this folder's cached inner icon",
+  );
+  assert.match(
+    css,
     /\[zen-icons-has-inner-icon\][^{]*>\s*\.tab-group-label-container\s*>\s*\.tab-group-folder-icon[^{]*svg[^{]*\.icon\s*\{[^}]*opacity:\s*1\s*!important/s,
   );
   assert.match(

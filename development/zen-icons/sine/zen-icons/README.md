@@ -251,7 +251,7 @@ Filter.
 
 ## Credits and licence
 
-Version 0.4.7. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
+Version 0.4.8. Zen Icons is under the [Mozilla Public License 2.0](LICENSE-MPL-2.0.txt),
 like the Zen code it builds on. Lucide and its Feather-derived artwork keep their complete
 [ISC and MIT notices](lucide/LICENSE.md), covering both included SVG variants. The 8 added
 icons in the Zen Icons set come from [Ionicons](https://github.com/ionic-team/ionicons)

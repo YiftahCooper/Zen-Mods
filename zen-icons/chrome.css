@@ -574,6 +574,7 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
 
 #zen-icons-sine-root .zen-icons-empty p {
   margin: 0;
+  unicode-bidi: plaintext;
 }
 
 #zen-icons-sine-root .zen-icons-empty-title {
@@ -612,6 +613,16 @@ toolbarbutton[image^="chrome://sine/content/zen-icons-local/lucide/"] .toolbarbu
     currentColor
   ) !important;
   stroke-opacity: 0.9 !important;
+}
+
+/* Zen can keep painting the last decoded picture after its file disappears.
+ * Leave the saved path in place so a restored pack works again. */
+:is(zen-folder, tab-group)[zen-icons-custom-unavailable]
+  > .tab-group-label-container
+  > .tab-group-folder-icon
+  svg
+  .icon {
+  display: none !important;
 }
 
 /*
