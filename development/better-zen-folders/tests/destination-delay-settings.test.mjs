@@ -31,7 +31,8 @@ async function settingsPage(run, stored) {
    // The settings page's own window: the remembered custom numbers live in a pref.
    window.Services={prefs:{PREF_INT:64,getPrefType:adapters.getPrefType,prefHasUserValue:key=>values.has(key),
     getIntPref:key=>values.get(key),getStringPref:(key,fallback)=>values.has(key)?values.get(key):fallback,
-    setStringPref:(key,value)=>{if(window.refuseWrites)throw new Error('locked');values.set(key,value);}}};
+    setIntPref:window.set,
+    setStringPref:(key,value)=>{if(window.refuseWrites)throw new Error('locked');window.set(key,value);}}};
    // What Sine does when a dropdown choice is picked: save the item's value.
    window.pick=(id,label)=>{const l=document.querySelector('#better-zen-folders-'+id+' menulist');
     const item=[...l.querySelectorAll('menuitem')].find(i=>i.getAttribute('label')===label);
@@ -354,4 +355,41 @@ test('unload leaves a row alone that another script changed after a refresh',{sk
   return {refreshed,after:row.style.display};
  }),{'better-zen-folders.sticky':'off'});
  assert.deepEqual(result,{refreshed:'none',after:'block'});
+});
+
+test('all six waits are editable, survive a Sine rebuild and restore the original controls on unload',{skip},async()=>{
+ const result=await settingsPage(page=>page.evaluate(async()=>{
+  const fields=()=>[...document.querySelectorAll('[data-bzf-delay]')];
+  const displayed=()=>Object.fromEntries(fields().map(input=>[input.dataset.bzfDelay, input.value]));
+  const before=displayed();
+  const hidden=[...document.querySelectorAll('.bzf-delay-fallback')].map(menu=>getComputedStyle(menu).display);
+  const edit=(name,value)=>{
+   const input=fields().find(el=>el.dataset.bzfDelay===name);
+   input.value=value;
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  edit('dragDestinationDelayMs','412');
+  edit('stickyRemovalDelaySeconds','757');
+  edit('urlUnpinGraceSeconds','0');
+  edit('dragHoverDelayMs','-4');
+  edit('dragRecollapseDelayMs','1.25');
+  edit('renameOnDoubleClick','427');
+  document.querySelector('.bzf-rename-enabled').click();
+  await sineRebuilds();
+  const off=fields().find(el=>el.dataset.bzfDelay==='renameOnDoubleClick').disabled;
+  document.querySelector('.bzf-rename-enabled').click();
+  const after=displayed();
+  stopRows();
+  return {before,hidden,off,after,left:fields().length,hiddenMenus:document.querySelectorAll('.bzf-delay-fallback').length,
+   stored:values.get('better-zen-folders.sticky-removal-delay-seconds')};
+ }),{'better-zen-folders.drag-timing':'short','better-zen-folders.url-unpin-grace-seconds':'0.75'});
+ assert.deepEqual(result.before,{stickyRemovalDelaySeconds:'500',urlUnpinGraceSeconds:'750',renameOnDoubleClick:'300',
+  dragHoverDelayMs:'250',dragDestinationDelayMs:'150',dragRecollapseDelayMs:'250'});
+ assert.deepEqual(result.hidden,['none','none','none','none']);
+ assert.equal(result.off,true);
+ assert.deepEqual(result.after,{...result.before,stickyRemovalDelaySeconds:'757',urlUnpinGraceSeconds:'0',
+  renameOnDoubleClick:'427',dragDestinationDelayMs:'412'});
+ assert.equal(result.stored,'0.757');
+ assert.equal(result.left,0);
+ assert.equal(result.hiddenMenus,0);
 });

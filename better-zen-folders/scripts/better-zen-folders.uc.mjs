@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.50
+// Better Zen Folders 0.3.51
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3773,7 +3773,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.50", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.51", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -4309,7 +4309,7 @@ export const PREFERENCE_DEFINITIONS = Object.freeze({
   showFolderUnloadButton: preferenceDefinition("show-folder-unload-button", "boolean", false),
   // about:config only since 0.3.35 (see development/better-zen-folders/README.md).
   dragDiagnosticsEnabled: preferenceDefinition("drag-diagnostics-enabled", "boolean", false),
-  // Drag Wait Times: a named preset, or "custom" for the three about:config values below.
+  // Drag Wait Times: preserve the previous preset until the first edit of an individual wait.
   dragTiming: preferenceDefinition("drag-timing", "string", "normal", ["short", "normal", "long", "custom"]),
   customDragHoverDelayMs: preferenceDefinition("drag-hover-delay-ms", "number", 500),
   customDragDestinationDelayMs: preferenceDefinition("drag-destination-delay-ms", "number", 300),
@@ -4443,9 +4443,9 @@ export function parseRenameOnDoubleClick(raw) {
   return typeof raw === "string" && /^\d{1,10}$/.test(raw) && Number(raw) <= 2147483647 ? String(Number(raw)) : null;
 }
 
-// Old settings kept for reading only (0.3.35): never written, so an older version still
-// finds them as it left them. An invalid value counts as its default, as it did there.
-const READ_ONLY_PREFERENCES = new Set([
+// An invalid legacy drag wait uses its default. Do not change the stored value
+// automatically. Only an explicit edit in Drag Wait Times should write here.
+const KEEP_INVALID_DRAG_WAITS = new Set([
   "customDragHoverDelayMs", "customDragDestinationDelayMs", "customDragRecollapseDelayMs",
 ]);
 const NUMERIC_SETTING_NAMES = new Set([
@@ -4453,7 +4453,7 @@ const NUMERIC_SETTING_NAMES = new Set([
   "stickyRemovalDelaySeconds",
   "customDragHoverDelayMs", "customDragDestinationDelayMs", "customDragRecollapseDelayMs", "folderNameSize", "menuIconSizePercent",
 ]);
-// The numbers typed into a box in the settings window (the others are dropdowns).
+// Native Sine size fields. The timer editors handle their own storage units.
 const NUMERIC_FIELD_NAMES = new Set(["folderNameSize", "menuIconSizePercent"]);
 const LEGACY_FONT_SIZES = Object.freeze({default:"13", "slightly-larger":"14", larger:"15", "extra-large":"16"});
 
@@ -4656,7 +4656,7 @@ export class BetterZenFoldersPreferences {
       }
       return value;
     } catch {
-      if (READ_ONLY_PREFERENCES.has(name)) return definition.defaultValue;
+      if (KEEP_INVALID_DRAG_WAITS.has(name)) return definition.defaultValue;
       const replacement = this.started && (NUMERIC_SETTING_NAMES.has(name) || name === "renameOnDoubleClick" || /^palette[1-8]$/.test(name))
         ? this.values.get(name) : definition.defaultValue;
       this.normalizing.add(definition.property);
@@ -4894,6 +4894,14 @@ export function installNumericSettingsUi(host, preferences) {
     .sineItemPreferenceDialogContent hbox[id^="better-zen-folders-"] > :is(input,menulist) {
       max-inline-size: 100%; box-sizing: border-box;
     }
+    .sineItemPreferenceDialogContent .bzf-delay-fallback { display: none !important; }
+    .bzf-delays { display: grid; gap: 6px; min-width: 0; max-width: 100%; }
+    .bzf-delays label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+    .bzf-delays input[type="number"] {
+      width: 8em; max-width: calc(100% - 2.5em); min-width: 0;
+      margin: 0; margin-inline-start: auto; box-sizing: border-box;
+    }
+    .bzf-delays [role="alert"] { max-width: 18em; overflow-wrap: anywhere; }
     #better-zen-folders-command-icon-mode {
       display: flex; flex-wrap: wrap; gap: .5em 1em;
       min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box;
@@ -5180,10 +5188,113 @@ export function installSettingsRowsUi(host, preferences) {
       return value === null ? null : String(value);
     } catch { return null; }
   };
+  // Keep Sine's controls as an unload fallback. While the mod is active,
+  // edit times directly, in ms, without changing the stored preference types.
+  const delays = new Map();
+  const dragFields = [
+    ["dragHoverDelayMs", "Open folder", "customDragHoverDelayMs"],
+    ["dragDestinationDelayMs", "Show drop list", "customDragDestinationDelayMs"],
+    ["dragRecollapseDelayMs", "Close folder", "customDragRecollapseDelayMs"],
+  ];
+  const mountDelay = (name, menu) => {
+    if (delays.has(menu)) return;
+    const html = tag => document.createElementNS("http://www.w3.org/1999/xhtml", tag);
+    const group = html("div");
+    group.className = "bzf-delays";
+    const drag = name === "dragTiming", rename = name === "renameOnDoubleClick";
+    const fields = drag ? dragFields : [[name, menu.parentElement.querySelector(".sineItemPreferenceLabel").textContent.split("\n")[0]]];
+    const write = value => prefs.setStringPref(PREFERENCE_DEFINITIONS[name].property, value);
+    const enabled = rename ? html("input") : null;
+    if (rename) {
+      enabled.type = "checkbox";
+      enabled.className = "bzf-rename-enabled";
+      enabled.setAttribute("aria-label", "Double-click to rename a folder");
+      const toggle = html("label");
+      toggle.append(enabled, "Enabled");
+      group.append(toggle);
+      enabled.addEventListener("change", () => {
+        if (!enabled.checked) remember(name, preferences.get(name));
+        write(enabled.checked ? savedRename() : "off");
+      });
+    }
+    const savedRename = () => {
+      const last = remembered()[name];
+      return validCustomChoice(name, last) ? last : legacyRenameWait() ?? "300";
+    };
+    const updates = fields.map(([key, title]) => {
+      const line = html("label"), input = html("input"), error = html("span");
+      input.type = "number";
+      input.inputMode = "numeric";
+      input.min = "0";
+      input.max = "2147483647";
+      input.step = "1";
+      input.required = true;
+      input.dataset.bzfDelay = key;
+      input.setAttribute("aria-label", title + " (ms)");
+      error.id = "bzf-delay-error-" + key;
+      error.setAttribute("role", "alert");
+      error.hidden = true;
+      input.setAttribute("aria-describedby", error.id);
+      if (drag) line.append(title);
+      line.append(input, "ms");
+      group.append(line, error);
+      const current = () => {
+        const value = preferences.get(key);
+        if (rename) return Number(value === "off" ? savedRename() : value);
+        return drag ? value : Math.round(Number(value) * 1000);
+      };
+      const validate = () => {
+        const valid = input.validity.valid;
+        if (valid) input.removeAttribute("aria-invalid");
+        else input.setAttribute("aria-invalid", "true");
+        error.hidden = valid;
+        error.textContent = valid ? "" : "Enter a whole number from 0 to 2147483647 ms.";
+        return valid;
+      };
+      const restore = () => { input.value = String(current()); validate(); };
+      const save = () => {
+        if (input.disabled || !validate()) return;
+        const ms = input.valueAsNumber;
+        if (ms === current()) return;
+        if (drag) {
+          // Switching from a preset must keep its other two effective waits.
+          const preset = preferences.get(name) !== "custom";
+          for (const [source, , target] of dragFields) {
+            if (preset || key === source) prefs.setIntPref(PREFERENCE_DEFINITIONS[target].property,
+              key === source ? ms : preferences.get(source));
+          }
+          if (preset) write("custom");
+        } else write(String(rename ? ms : ms / 1000));
+      };
+      input.addEventListener("change", save);
+      input.addEventListener("input", validate);
+      input.addEventListener("keydown", event => {
+        if (event.isComposing || event.keyCode === 229 || !["Enter", "Escape"].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "Escape") restore();
+        else save();
+      });
+      return () => {
+        if (rename) {
+          enabled.checked = preferences.get(name) !== "off";
+          input.disabled = !enabled.checked;
+        }
+        if (input.disabled || document.activeElement !== input || document.hasFocus?.() === false) restore();
+      };
+    });
+    menu.before(group);
+    menu.classList.add("bzf-delay-fallback");
+    delays.set(menu, {group, refresh: () => updates.forEach(update => update())});
+  };
   const syncDropdown = name => {
     const menulist = rowFor(name)?.querySelector?.("menulist");
     const popup = menulist?.querySelector?.("menupopup");
     if (!popup) return;
+    if (CUSTOM_DROPDOWN_LABELS[name]) {
+      mountDelay(name, menulist);
+      delays.get(menulist).refresh();
+    }
     const value = String(preferences.get(name));
     const stock = [...popup.children].filter(child => !owned.has(child));
     let custom = null;
@@ -5222,6 +5333,7 @@ export function installSettingsRowsUi(host, preferences) {
   const refresh = () => {
     // Sine rebuilt the list: let go of choices left in the old, detached rows.
     for (const item of owned) if (!item.isConnected) owned.delete(item);
+    for (const [menu, {group}] of delays) if (!menu.isConnected) { group.remove(); delays.delete(menu); }
     syncSections();
     syncConditions();
     for (const name of DROPDOWN_SETTING_NAMES) syncDropdown(name);
@@ -5244,6 +5356,11 @@ export function installSettingsRowsUi(host, preferences) {
     for (const unsubscribe of unsubscribes) unsubscribe();
     for (const item of owned) item.remove();
     owned.clear();
+    for (const [menu, {group}] of delays) {
+      group.remove();
+      menu.classList.remove("bzf-delay-fallback");
+    }
+    delays.clear();
     jump?.remove();
     // Undo only our own inline display, and only where it is still exactly ours.
     for (const [row, [before, ours]] of shaded) {
@@ -11366,7 +11483,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.50 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.51 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

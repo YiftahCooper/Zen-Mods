@@ -1,8 +1,15 @@
 # Current status and remaining investigation
 
-Current release: **0.3.50** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.51** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.51 (13 Dec 2026)
+
+- Both undo timers, double-click renaming and the three drag waits are editable
+  in milliseconds. Sine's original menus are restored on unload. The undo
+  preferences still store seconds. Editing a drag wait copies the active
+  preset into the three existing integer preferences before selecting Custom.
 
 ## 0.3.50 (13 Dec 2026)
 

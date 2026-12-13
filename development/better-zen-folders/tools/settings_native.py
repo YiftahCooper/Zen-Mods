@@ -17,6 +17,8 @@ Cases (default: all; ionicons is skipped without BZF_ZEN_ICONS):
   dropdowns A custom number stays offered after a preset is picked, picking it brings it
             back (also after reopening the window), and Drag Wait Times' Custom choice
             goes back to the about:config numbers and leaves once they match a preset.
+  delays    Type millisecond values into all six boxes, starting from Long drag waits.
+            Check invalid input, Escape, toggling rename and reopening settings.
   unload    The settings page's cleanup (what Sine's second load or a page unload runs)
             shows the rows it hid again, keeps a change another script made, and removes
             the Custom choices it added.
@@ -609,6 +611,92 @@ def case_dropdowns(s):
         z.close()
 
 
+def case_delays(s):
+    fields = ['stickyRemovalDelaySeconds', 'urlUnpinGraceSeconds', 'renameOnDoubleClick',
+              'dragHoverDelayMs', 'dragDestinationDelayMs', 'dragRecollapseDelayMs']
+    z = s.zen('bzf-settings-delays', mods=[MOD], prefs={**BASE, 'better-zen-folders.drag-timing': 'long'})
+
+    def shown():
+        return js(z, r"""const d = window.__settings.w.document;
+          return arguments[0].map(name => d.querySelector('input[data-bzf-delay="' + name + '"]')?.value);""", fields)
+
+    def focus(selector):
+        ready = js(z, r"""const d = window.__settings.w.document, el = d.querySelector(arguments[0]);
+          if (!el) return false;
+          el.scrollIntoView({block: 'center', behavior: 'instant'});
+          el.focus(); await sleep(100);
+          return d.activeElement === el && el.getBoundingClientRect().width > 0;""", selector)
+        if not ready:
+            raise RuntimeError(f'Cannot focus {selector}')
+
+    def edit(name, value, key='Tab'):
+        focus(f'input[data-bzf-delay="{name}"]')
+        if name in ('dragDestinationDelayMs', 'renameOnDoubleClick'):
+            top = js(z, "return window.__settings.w.document.activeElement.closest('dialog').scrollTop")
+            r = js(z, SHOT_DIALOG, top)
+            s.grab(OUT / f'delays-{name}.png', crop=(r['x'], r['y'], r['w'], r['h']))
+        nu.xdo('key', 'ctrl+a', pause=0.05)
+        nu.xdo('type', '--delay', '25', value, pause=0.1)
+        if key:
+            nu.xdo('key', key, pause=0.25)
+
+    try:
+        z.ready(); s.fit(z)
+        js(z, OPEN_SETTINGS)
+        nu.focus_x_window(z.m)
+        first = shown()
+        check('delays: existing Long waits and defaults appear in milliseconds',
+              first == ['500', '0', '300', '1000', '600', '1000'], json.dumps(first))
+        edit('dragDestinationDelayMs', '415', 'Return')
+        drag = js(z, RUNTIME, fields[3:])
+        check('delays: editing only the drop list wait keeps both other Long waits',
+              drag == {'dragHoverDelayMs': 1000, 'dragDestinationDelayMs': 415, 'dragRecollapseDelayMs': 1000}
+              and shown()[3:] == ['1000', '415', '1000'], json.dumps(drag))
+        edit('stickyRemovalDelaySeconds', '735')
+        edit('urlUnpinGraceSeconds', '1234')
+        edit('renameOnDoubleClick', '425')
+        edit('dragHoverDelayMs', '645')
+        edit('dragRecollapseDelayMs', '875')
+        expected = ['735', '1234', '425', '645', '415', '875']
+        runtime = js(z, RUNTIME, [*fields[:2], 'folderTitleClickDelayMs', *fields[3:]])
+        check('delays: all six edits reach the mod, with only undo waits converted to seconds',
+              runtime == {'stickyRemovalDelaySeconds': '0.735', 'urlUnpinGraceSeconds': '1.234',
+                          'folderTitleClickDelayMs': 425, 'dragHoverDelayMs': 645,
+                          'dragDestinationDelayMs': 415, 'dragRecollapseDelayMs': 875}, json.dumps(runtime))
+        edit('dragHoverDelayMs', '4.5', None)
+        invalid = js(z, """const el = window.__settings.w.document.activeElement;
+          return !el.validity.valid && el.getAttribute('aria-invalid') === 'true';""")
+        nu.xdo('key', 'Escape')
+        restored = js(z, """const d = window.__settings.w.document;
+          const el = d.querySelector('input[data-bzf-delay="dragHoverDelayMs"]');
+          return el.closest('dialog').open && el.validity.valid && el.value === '645';""")
+        check('delays: invalid input leaves the wait alone and Escape restores it without closing settings',
+              invalid and restored and js(z, RUNTIME, ['dragHoverDelayMs'])['dragHoverDelayMs'] == 645)
+        focus('input.bzf-rename-enabled')
+        nu.xdo('key', 'space')
+        off = js(z, RUNTIME, ['doubleClickRename'])
+        focus('input.bzf-rename-enabled')
+        nu.xdo('key', 'space')
+        on = js(z, RUNTIME, ['doubleClickRename', 'folderTitleClickDelayMs'])
+        check('delays: switching rename off and back on restores the typed wait',
+              off == {'doubleClickRename': False} and on == {'doubleClickRename': True, 'folderTitleClickDelayMs': 425},
+              json.dumps([off, on]))
+        js(z, "gBrowser.removeTab(window.__settings.tab); await sleep(500); return 1")
+        js(z, OPEN_SETTINGS)
+        reopened = shown()
+        check('delays: all six values survive reopening the page', reopened == expected, json.dumps(reopened))
+        # A background tab remembers its last focused box. A change elsewhere
+        # must still reach that box so the page doesn't show an obsolete wait.
+        focus('input[data-bzf-delay="urlUnpinGraceSeconds"]')
+        js(z, """const other = gBrowser.addTrustedTab('about:blank');
+          gBrowser.selectedTab = other; await sleep(300);
+          Services.prefs.setStringPref('better-zen-folders.url-unpin-grace-seconds', '0');
+          await sleep(300); gBrowser.selectedTab = window.__settings.tab; await sleep(300);""")
+        check('delays: a change in another tab updates the last focused wait', shown()[1] == '0')
+    finally:
+        z.close()
+
+
 def case_unload(s):
     prefs = {**BASE, 'better-zen-folders.sticky': 'off', 'better-zen-folders.rename-on-double-click': '450'}
     z = s.zen('bzf-settings-unload', mods=[MOD], prefs=prefs)
@@ -634,7 +722,8 @@ def case_unload(s):
 
 
 CASES = {'before': case_before, 'migrate': case_migrate, 'downgrade': case_downgrade, 'failwrite': case_failwrite,
-         'dropdowns': case_dropdowns, 'unload': case_unload, 'window': case_window, 'effects': case_effects, 'ionicons': case_ionicons}
+         'dropdowns': case_dropdowns, 'delays': case_delays, 'unload': case_unload, 'window': case_window,
+         'effects': case_effects, 'ionicons': case_ionicons}
 
 
 def main(argv):

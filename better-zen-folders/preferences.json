@@ -28,7 +28,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.sticky-removal-delay-seconds",
-    "label": "Time to Undo Removing Sticky\nClick the fading marker again to keep the tab or folder Sticky.",
+    "label": "Time to Undo Removing Sticky\nClick the fading marker again to keep it. Set to 0 for no undo.",
     "defaultValue": "0.5",
     "placeholder": false,
     "options": [
@@ -95,7 +95,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.rename-on-double-click",
-    "label": "Double-Click a Folder Name to Rename It\nA single click waits this long for a second click. Off opens or closes folders immediately.",
+    "label": "Double-Click a Folder Name to Rename It\nA single click waits this long for a second click. Turn off to open or close folders immediately.",
     "defaultValue": "300",
     "placeholder": false,
     "options": [
@@ -183,7 +183,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.drag-timing",
-    "label": "Drag Wait Times\nPause over a folder to open it, or at its bottom edge for drop options. Move away to close it.",
+    "label": "Drag Wait Times\nPause over a folder to open it or at its bottom edge for drop options. Move away to close it.",
     "defaultValue": "normal",
     "placeholder": false,
     "options": [
@@ -214,7 +214,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.url-unpin-grace-seconds",
-    "label": "Time to Undo Unpinning\nAfter clicking a pin to remove an address, click it again within this time to keep it.",
+    "label": "Time to Undo Unpinning\nClick the pin again to keep the address. Set to 0 for no undo.",
     "defaultValue": "0",
     "placeholder": false,
     "options": [

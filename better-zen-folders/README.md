@@ -48,8 +48,8 @@ For **Sticky Marker**, click a picture or use the arrow keys.
 
 - **What Can Be Sticky** starts at **Tabs and Folders**. Choose **Tabs
   Only**, **Folders Only** or **Off**. Off keeps your choices for later.
-- **Time to Undo Removing Sticky** starts at **Half a Second**. The other
-  choices are **No Wait**, **1 Second** and **2 Seconds**.
+- **Time to Undo Removing Sticky** starts at **500 ms** (half a second).
+  Type a different wait, or enter **0** to remove Sticky immediately.
 - **Subfolders in a Closed Folder** starts at **Hide Them**. You can
   **Show the Open Ones** or **Show All of Them**. Sticky items and the
   folders that lead to them stay visible with any of these choices.
@@ -164,9 +164,9 @@ copy it skips the list.
 Pause over a closed folder to open it. Move on without dropping and the
 folder closes again.
 
-- **Drag Wait Times** starts at **Normal (0.5 s)**. Choose **Short
-  (0.25 s)** or **Long (1 s)** to change both waits. The drop list appears
-  a little sooner.
+- **Drag Wait Times** lets you set each pause separately. **Open folder**
+  starts at **500 ms**, **Show drop list** at **300 ms** and **Close folder**
+  at **500 ms**. Enter **0** for no wait.
 - **Folder Colours in the Drop List** is on by default.
 
 ### Menu icons
@@ -185,11 +185,11 @@ folder closes again.
 Double-click a folder's name to rename it. Type the new name and press
 Enter or click elsewhere.
 
-- **Double-Click a Folder Name to Rename It** starts at **On (0.3 s)**.
-  A single click waits that long for a second click. Choose **On, Short
-  Wait (0.2 s)** or **On, Long Wait (0.5 s)** to change the delay. **Off**
-  makes single clicks instant. You can still right-click and choose
-  **Rename Folder…**.
+- **Double-Click a Folder Name to Rename It** is on by default. A single
+  click waits **300 ms** for a second click. If the folder opens before
+  you finish double-clicking, increase the wait. Turn off renaming for
+  instant single clicks. You can still
+  right-click and choose **Rename Folder…**.
 - **Escape While Renaming** starts at **Keeps the New Name**. Choose
   **Cancels the Change** to undo your typing with Escape. This applies to
   tab names too.
@@ -279,9 +279,8 @@ Essentials (Zen's shortcuts at the top of the sidebar) keep working as usual.
 | **New Tabs Are Pinned** | New tabs in folders get an address automatically. Moved and restored tabs keep their previous choice. |
 | **Every Tab (Zen's Own Behaviour)** | Zen handles all folder tabs. The mod keeps your choices for later and leaves Zen's startup setting as it is. |
 
-- **Time to Undo Unpinning** starts at **No Wait**. Choose **Half a
-  Second**, **1 Second** or **2 Seconds** to give yourself time to click
-  the pin again and keep it.
+- **Time to Undo Unpinning** starts at **0 ms**. Enter a wait such as
+  **750 ms** to give yourself time to click the pin again and keep it.
 - **Pin on Pinned Tabs Outside Folders** is off by default. If you turn
   it on, clicking one of those pins unpins the whole tab and moves it
   down to your ordinary tabs.
@@ -323,12 +322,9 @@ The size boxes use the nearest limit if you type a number outside their
 range. Older sizes and sizes set in `about:config` (Zen's advanced settings)
 keep working until you edit them here.
 
-Custom delays appear as an extra choice for both undo times and the
-double-click wait. For **Drag Wait Times**, custom values appear as
-**Custom (Set in about:config)**. The three advanced settings are
-`better-zen-folders.drag-hover-delay-ms`,
-`better-zen-folders.drag-destination-delay-ms` and
-`better-zen-folders.drag-recollapse-delay-ms`, all in milliseconds.
+Type delays in whole milliseconds (1000 ms is one second). Press Enter
+or leave the field to save. Press Escape to undo an edit. Your previous
+waits carry over, including custom values and the three drag waits.
 
 </details>
 
@@ -340,19 +336,15 @@ Version 0.3.35 combined several settings. Your choices carry over when you upgra
 - **Enable Sticky Tabs** and **Enable Sticky Folders** became **What Can Be Sticky**.
 - **Middle-Click a Folder to Delete It** and **Ask Before Deleting a Folder** became
   **Middle-Click a Folder Name**.
-- **Double-Click a Folder Name to Rename It** and **Folder Title Click Delay** became
-  one dropdown. A delay you typed yourself shows as a (Custom) choice, and it stays
-  in the list after you try another choice. The same goes for the two Time to Undo
-  settings.
+- **Double-Click a Folder Name to Rename It** now includes the wait for
+  a second click.
 - **Separate URL Pins in Folders** and **Pin URLs for New Folder Tabs** became
   **Pinned URLs in Folders**.
-- The three drag delays became **Drag Wait Times**. Delays you changed show as
-  **Custom (Set in about:config)** and keep working.
+- The three drag delays are together under **Drag Wait Times**.
 - **Customise Preset Colours** and the eight Swatch rows became **Preset Colours**.
   Your colours carry over if customising was on. If it was off, the presets start at
   their defaults, as they looked before.
-- Your old settings are left as they were, so going back to an older version keeps
-  them. Changes made there don't carry over when you upgrade again.
+- Editing a drag wait also updates the corresponding settings used by older versions.
 - If **Separate URL Pins in Folders** was off, you get **Every Tab (Zen's Own
   Behaviour)**, even if **Pin URLs for New Folder Tabs** was on. Pick **New Tabs Are
   Pinned** yourself if you want that back.
@@ -368,7 +360,7 @@ Version 0.3.35 combined several settings. Your choices carry over when you upgra
   switch it off, or turn it off in Zen.
 - Back up your Zen profile before installing. This mod changes how Zen
   closes and restores tabs.
-- Version **0.3.50** was tested with Sine in fresh Zen **1.26b** profiles
+- Version **0.3.51** was tested with Sine in fresh Zen **1.26b** profiles
   on Linux alongside [Context Menu Editor](../context-menu-editor/).
   A future Zen update could affect these features.
 
