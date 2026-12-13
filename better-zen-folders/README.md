@@ -106,6 +106,9 @@ and choose **New Tab in Folder**. Type an address as usual and the tab opens ins
 that folder. To switch folders before choosing an address, click the other
 folder’s **+**. If Zen’s search box covers it, press Escape first.
 
+An empty folder prompt starts without a Tabs, History or Bookmarks filter from
+the previous search. You can still choose a filter in the new prompt.
+
 ![The Home folder's row with a + button at its right end, above its tabs Recipes and Trip to Lisbon.](screenshots/new-tab-button.png)
 
 Links you open in a new tab from a folder tab land in the same folder, right after the
@@ -369,7 +372,7 @@ starts:
 
 ## Limits and known problems
 
-- Version 0.3.46 was tested on Zen 1.26b in fresh Linux profiles
+- Version 0.3.47 was tested on Zen 1.26b in fresh Linux profiles
   with other mods, including [Zen Icons](../zen-icons/), Even Better New Tab
   Button and SuperPins. We checked switching back to a tab in a closed
   folder, closing the last tab and closing tabs while a folder opens.

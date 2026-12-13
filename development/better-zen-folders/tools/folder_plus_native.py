@@ -119,6 +119,13 @@ def run(screen, zen, base):
       return icon.width > 0 && plus.width > 0 &&
         (head.matches(':dir(rtl)') ? icon.left >= plus.right : icon.right <= plus.left);
     """))
+    # In two-toolbar mode the folder + remains clickable during a Tabs search.
+    # Zen used to carry the filter into the empty prompt, so Enter did nothing.
+    if js("return !Services.prefs.getBoolPref('zen.view.use-single-toolbar', true)"):
+        x.click(m, 'js:return gURLBar.inputField', wait=.45)
+        x.xdo('type', '--delay', '20', '% Note', pause=.4)
+        check('Tabs search active on a folder tab',
+              js('return gURLBar.searchMode?.source === window.UrlbarShared.RESULT_SOURCE.TABS'))
     enter('folder', 'recipes', 'bottom')
     cancel('regular')
     cancel('shortcut')
@@ -183,10 +190,13 @@ def main(checks=run, description=__doc__):
     parser.add_argument('--package', type=Path, default=rs.MOD)
     parser.add_argument('--with-mod', type=Path, action='append', default=[])
     parser.add_argument('--rtl', action='store_true', help='Exercise the mirrored interface')
+    parser.add_argument('--two-toolbars', action='store_true', help='Keep the address bar above the page')
     args = parser.parse_args()
     prefs = {**rs.PREFS, 'zen.tabs.show-newtab-vertical': True, 'zen.view.show-newtab-button-top': True,
              'btrnewtab.sticky': True, 'uc.pins.stay-at-top': True, 'uc.pins.auto-grow': False,
              'zen.urlbar.replace-newtab': True, 'ui.prefersReducedMotion': 0}
+    if args.two_toolbars:
+        prefs['zen.view.use-single-toolbar'] = False
     if args.rtl:
         prefs['intl.l10n.pseudo'] = 'bidi'
     with socketserver.ThreadingTCPServer(('127.0.0.1', 0), rs.Handler) as server:

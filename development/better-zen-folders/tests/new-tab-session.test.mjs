@@ -99,6 +99,33 @@ function fixture(t, { empty = false } = {}) {
     openOrdinaryDialogue,chooseNewTab,assertReleased};
 }
 
+test("a new folder prompt drops an inherited local filter only when empty", async t => {
+  const sources = { BOOKMARKS: 1, HISTORY: 2, TABS: 4 };
+  for (const [mode, value, clear] of [
+    [{source:sources.TABS}, "", true],
+    [{source:sources.HISTORY}, "", true],
+    [{source:sources.BOOKMARKS}, "", true],
+    [{source:sources.TABS}, "Chapter", false],
+    [{source:3, engineName:"Example Search"}, "", false],
+  ]) {
+    const f = fixture(t), bar = f.host.gURLBar;
+    f.host.UrlbarShared = {RESULT_SOURCE:sources};
+    bar.inputField = {value};
+    bar.searchMode = mode;
+    const queries = [];
+    bar.startQuery = () => queries.push(bar.searchMode);
+    const pending = f.tx.activate(f.folder);
+    assert.equal(bar.searchMode, clear ? null : mode);
+    assert.deepEqual(queries, clear ? [null] : []);
+    assert.equal(bar.inputField.value, value);
+    const chosen = f.chooseNewTab();
+    await f.flush();
+    assert.equal(await pending, true);
+    assert.deepEqual(f.folder.allItems, [chosen]);
+    f.assertReleased();
+  }
+});
+
 test('folder new-tab handoff preserves new versus reused provenance before structural pinning',async t=>{
  for(const empty of [false,true]) {
   const f=fixture(t,{empty}),seen=[];

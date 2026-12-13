@@ -1,8 +1,18 @@
 # Current status and remaining investigation
 
-Current release: **0.3.46** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.47** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.47 (13 Dec 2026)
+
+- With two toolbars, a folder + can be clicked while the address bar is
+  filtering Tabs, History or Bookmarks. Zen could keep that filter in a new
+  empty prompt, so Enter on a full address did nothing. Clear that filter and
+  refresh the suggestions when the folder prompt opens. Leave an existing
+  draft, a chosen engine and any later filter choice alone.
+- Run `tools/folder_plus_native.py --two-toolbars` to exercise a Tabs
+  search followed by a real folder + click, address entry and navigation.
 
 ## 0.3.46 (13 Dec 2026)
 

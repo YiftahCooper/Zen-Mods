@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.46
+// Better Zen Folders 0.3.47
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3773,7 +3773,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.46", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.47", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -11268,7 +11268,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.46 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.47 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -13582,7 +13582,24 @@ export function createBrowserNewTabTransactionAdapters(
       sessionObserver.observe(host.gURLBar, { attributes: true, attributeFilter: ["zen-newtab"] });
       return handoff;
     },
-    handleNewTab: (...args) => host.gZenUIManager.handleNewTab(...args),
+    handleNewTab: (...args) => {
+      const opened = host.gZenUIManager.handleNewTab(...args);
+      // Zen can carry a tab's local filter into an empty folder prompt.
+      // Enter then filters existing entries even for a full address.
+      // Keep restored text and any chosen search engine intact.
+      try {
+        const bar = host.gURLBar, sources = host.UrlbarShared?.RESULT_SOURCE;
+        if (opened && sources && bar?.inputField?.value === "") {
+          const mode = bar.searchMode;
+          if (mode?.source != null && !mode.engineName
+              && [sources.TABS, sources.HISTORY, sources.BOOKMARKS].includes(mode.source)) {
+            bar.searchMode = null;
+            bar.startQuery?.({ allowAutofill: false });
+          }
+        }
+      } catch {} // Retain the folder destination if Zen changes the URL bar.
+      return opened;
+    },
     placeCreatedTab: (tab, origin, operation) => {
       const hooks = host.__betterZenFoldersFolderPins?.origins;
       return hooks?.active ? hooks.placeCreatedTab(tab, origin, operation) : operation();
