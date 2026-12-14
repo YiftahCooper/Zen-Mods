@@ -50,14 +50,15 @@ reviewing or testing mod code.
   and fail quietly. Re-check mods after each Zen update.
 - **Mods run side by side.** Most of them change the same tab sidebar, Glance and menus,
   so check changes against the others.
-- **Sine bugs to design around** (upstream, open on 2026-12-07):
+- **Sine bugs to design around** (upstream, open on 2026-12-14):
   - `CosmoCreeper/Sine#790`: updating two mods from the same repo can delete them, and
     reloading mods can start a second copy of a `.uc.mjs`. Mod code must survive being
     loaded twice and must unload cleanly. The owner's Sine fork carries fixes; its
     `everyday-tools/` folder has a script that patches an installed Sine.
-  - `CosmoCreeper/Sine#822`: since Zen 1.25, Zen's settings open in their own window, and
-    its **Mods** button shows a blank page. **More settings → Sine Mods** (or
-    `about:preferences#sineMods`) works (checked on 1.25.1b). Give users that route.
+  - `CosmoCreeper/Sine#822`: direct users to **Settings → More settings → Sine Mods**.
+    On Zen 1.26b with Sine 2.3.3 or 2.3.4.1c, **Mods** can miss the list and
+    `about:preferences#sineMods` opens Sync. Both routes worked on Sine's development
+    branch at `f21fc3f`. Check the next release before recommending either route.
 - **Forks** (Search Engine Select, Even Better New Tab Button, Zen Site Appearance Toggle,
   Zen Themes/SuperPins, Sine) stay in their own repositories to keep upstream history.
 

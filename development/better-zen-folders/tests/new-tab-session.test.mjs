@@ -99,6 +99,28 @@ function fixture(t, { empty = false } = {}) {
     openOrdinaryDialogue,chooseNewTab,assertReleased};
 }
 
+test("a folder prompt leaves Zen's own search mode reset alone (zen-browser/desktop#17259)", async t => {
+  const f = fixture(t), bar = f.host.gURLBar;
+  f.host.UrlbarShared = {RESULT_SOURCE: {TABS: 4}};
+  bar.inputField = {value: ""};
+  bar.searchMode = {source: 4};
+  let queries = 0;
+  bar.startQuery = () => queries++;
+  const manager = f.host.gZenUIManager, open = manager.handleNewTab.bind(manager);
+  manager.handleNewTab = (...args) => {
+    assert.equal(bar.searchMode.source, 4);
+    bar.searchMode = null;
+    return open(...args);
+  };
+  const pending = f.tx.activate(f.folder);
+  const chosen = f.chooseNewTab();
+  await f.flush();
+  assert.equal(await pending, true);
+  assert.equal(queries, 0);
+  assert.deepEqual(f.folder.allItems, [chosen]);
+  f.assertReleased();
+});
+
 test("a new folder prompt drops an inherited local filter only when empty", async t => {
   const sources = { BOOKMARKS: 1, HISTORY: 2, TABS: 4, ACTIONS: 8, WORKSPACES: 10 };
   for (const [mode, value, clear] of [
