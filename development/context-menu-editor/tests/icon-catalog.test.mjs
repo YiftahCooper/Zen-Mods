@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {createIconCatalog,iconGallery} from '../src/icon-catalog.mjs';
 
 test('Fluent bytes and browser-provided Zen references retain complete mapped artwork', async () => {
   const text = await readFile(new URL('../assets/catalog.json',import.meta.url),'utf8').catch(()=>null);
@@ -45,6 +46,11 @@ test('Fluent bytes and browser-provided Zen references retain complete mapped ar
       assert.equal(createHash('sha256').update(bytes).digest('hex'),icon.sha256);
       const svg=bytes.toString('utf8');
       assert.match(svg,/<svg\b/);
+      if(['reload-to-stop','stop-to-reload'].includes(icon.id)){
+        assert.match(svg,/viewBox="0 0 20 20"/);
+        assert.equal(svg.match(/<path\b/g)?.length,1);
+        assert.doesNotMatch(svg,/<use\b/);
+      }
       assert.doesNotMatch(svg,/<script\b|<foreignObject\b|\bon\w+\s*=|(?:href|src)\s*=\s*["'](?:https?:|javascript:)/i);
     }
     assert.equal(data.mappings[pack.id].byL10n['tab-context-share-url'],'share','Share has a fixed icon in both packs');
@@ -69,4 +75,18 @@ test('local Fluent glyphs keep their pinned upstream identity and licence', asyn
   }
   const notice=await readFile(new URL('../licenses/FluentUI-System-Icons-MIT.txt',import.meta.url),'utf8');
   assert.match(notice,/^MIT License\n\nCopyright \(c\) 2020 Microsoft Corporation/);
+});
+
+test('every supported icon ID leads to one searchable tile in its own pack',()=>{
+  const {entries}=createIconCatalog();
+  const {choices,tileKeys}=iconGallery(entries);
+  const tiles=new Map(choices.map(tile=>[`${tile.pack}:${tile.id}`,tile]));
+  assert.equal(tiles.size,284);
+  assert.equal(new Set(choices.map(tile=>tile.src)).size,tiles.size);
+  for(const item of entries){
+    const tile=tiles.get(tileKeys.get(`${item.pack}:${item.id}`));
+    assert.equal(tile.pack,item.pack);
+    const keywords=[tile.label,...tile.tags];
+    for(const term of [item.label,...item.tags])assert.ok(keywords.includes(term),term);
+  }
 });

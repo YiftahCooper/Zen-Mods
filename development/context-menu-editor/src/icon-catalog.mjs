@@ -39,3 +39,39 @@ export function createIconCatalog(baseURL = DEFAULT_ICON_BASE) {
     },
   });
 }
+
+// These Zen 1.26b files have different names but byte-identical SVGs.
+// Keep their IDs separate in the catalogue so old saves and menu mappings
+// continue to resolve to the exact resource they requested.
+const SAME_ZEN_ART = new Map([
+  ['persistent-storage-blocked','extension-blocked'],
+  ['tab-audio-muted-small','media-mute'],
+  ['privateBrowsing','private-window'],
+  ['zoom-out','unpin'],
+]);
+const SHARED_NAMES = new Map([
+  ['AI-chat','Sparkles'], ['unpin','Minus'], ['extension-blocked','Blocked'],
+]);
+
+/** One picker tile per picture, searchable by every name it had. */
+export function iconGallery(entries) {
+  const groups = new Map(), tileKeys = new Map();
+  for (const icon of entries) {
+    const id = icon.pack === 'zen' && SAME_ZEN_ART.get(icon.id);
+    const src = id ? entries.find(item=>item.pack==='zen' && item.id===id)?.src : null;
+    const key = `${icon.pack}:${src || icon.src}`;
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(icon);
+  }
+  const choices = [];
+  for (const group of groups.values()) {
+    // Prefer the name of the artwork itself, e.g. Close instead of Remove tab.
+    const primary = group.find(icon=>icon.src.endsWith(`/${icon.id}.svg`)) || group[0];
+    const key = `${primary.pack}:${primary.id}`;
+    for (const icon of group) tileKeys.set(`${icon.pack}:${icon.id}`,key);
+    if (group.length === 1) choices.push(primary);
+    else choices.push({...primary,label:SHARED_NAMES.get(primary.id) || primary.label,
+      tags:group.flatMap(icon=>[icon.label,...icon.tags])});
+  }
+  return {choices,tileKeys};
+}

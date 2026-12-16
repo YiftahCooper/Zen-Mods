@@ -5,6 +5,7 @@ import {
 } from './model.mjs';
 import {ROOTS} from './registry.mjs';
 import {textIcon,rowIcon,loadableImage} from './icons.mjs';
+import {iconGallery} from './icon-catalog.mjs';
 import {appendFittedSymbol,fitSymbol} from './icon-view.mjs';
 
 const HTML = 'http://www.w3.org/1999/xhtml';
@@ -524,7 +525,8 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const help = node('p','',{class:'cme-help'});editor.append(help);
     const helpText = () => savedDraft().iconOwner?'This icon comes from its mod. Choose another icon, or change Show This Icon, to replace it.':view.options.showIcons?'Choose an icon, then save.':'Choose an icon, then save. Icons are off in Appearance.';
     const preview = node('div',null,{class:'cme-icon-preview','aria-label':'Icon preview'});
-    // Mark only the resolved catalogue entry, even when the icon is hidden.
+    const {choices,tileKeys} = iconGallery(icons.catalog());
+    // Mark the shared tile for the resolved entry, even when the icon is hidden.
     // Owner artwork and unmatched rows do not select a gallery tile.
     const draftIcon = () => iconDecision(descriptor(), savedDraft()).face;
     // Always the resolved icon, never the raw choice: a saved icon missing from
@@ -532,7 +534,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     // its artwork over a saved choice (Codex re-check of 3c673b1).
     const chosenAsset = () => {
       const resolved = draftIcon();
-      return resolved?.pack && resolved.id ? `${resolved.pack}:${resolved.id}` : null;
+      return resolved?.pack && resolved.id ? tileKeys.get(`${resolved.pack}:${resolved.id}`) : null;
     };
     const markGallery = () => { const chosen=chosenAsset();
       for (const tile of editor.querySelectorAll('[data-icon-asset]')) {
@@ -590,7 +592,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const gallerySearch=node('input',null,{type:'search',placeholder:'Find an icon','aria-label':'Find a built-in icon'}), galleryItems=node('div',null,{class:'cme-gallery-items'});
     const packFilter=node('select',null,{'aria-label':'Built-in icon pack'});packFilter.append(node('option','All Packs',{value:''}),node('option','FluentUI',{value:'fluent'}),node('option','ZenUI',{value:'zen'}));
     const renderGallery=()=>{galleryItems.replaceChildren();const search=gallerySearch.value.toLocaleLowerCase();
-      for(const asset of icons.catalog().filter(asset=>(!packFilter.value||asset.pack===packFilter.value)&&`${asset.label} ${(asset.tags||[]).join(' ')}`.toLocaleLowerCase().includes(search))) {
+      for(const asset of choices.filter(asset=>(!packFilter.value||asset.pack===packFilter.value)&&`${asset.label} ${(asset.tags||[]).join(' ')}`.toLocaleLowerCase().includes(search))) {
         const pick=button('',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value={kind:'asset',pack:asset.pack,id:asset.id};local.valid=true;local.error='';draw();announce('Icon ready. Choose Save Icon.');},{'data-icon-asset':asset.id,'data-icon-pack':asset.pack,'aria-label':`${asset.label} (${asset.pack})`,title:asset.label});pick.append(iconImage(asset.src,asset.fallbackSrc),node('span',asset.label));galleryItems.append(pick);
       }
       markGallery();

@@ -94,8 +94,9 @@ submenu, try typing *folder* in **Find an icon**.
 
 ![The Built-in tab with the Folder icon selected for Organise and a preview above the search.](screenshots/icon-picker.png)
 
-- **Built-in** offers 307 choices. Search both styles with **All Packs**
+- **Built-in** offers 284 choices. Search both styles with **All Packs**
   or narrow it to **FluentUI** or **ZenUI** (Zen's own icons).
+  Searching for *Remove tab* or *Close all* finds the same ZenUI **Close** icon.
 - **Image** lets you **Choose File**, **Paste** an image or enter a direct
   `https://` link under **Image Link** and click **Load Image**. Pasting a
   link into the paste area or using **Paste** loads it immediately.
@@ -222,7 +223,7 @@ pixel offsets stay with them.
   **Reset Saved Settings** keeps a copy in your Zen profile before
   resetting them.
 
-Context Menu Editor **0.2.21** was tested with Sine in fresh Zen **1.26b**
+Context Menu Editor **0.2.22** was tested with Sine in fresh Zen **1.26b**
 profiles on Linux, including alongside Better Zen Folders.
 A future Zen update could affect these menus.
 
@@ -240,6 +241,9 @@ profile. When you reset unreadable settings, the old copy goes to
 <details>
 <summary>Version history</summary>
 
+- **0.2.22** shows each picture once in the icon picker. You can still
+  search by its other names. Saved choices still work. **Reload outline**
+  and **Stop outline** now show a single frame at menu size.
 - **0.2.21** keeps familiar icons such as the pencil for **Edit Pinned URL → Edit…**.
   It stops guessing from words like “copy” and leaves unfamiliar commands
   and submenus without a default icon blank.

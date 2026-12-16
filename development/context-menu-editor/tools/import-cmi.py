@@ -253,7 +253,11 @@ def local_mapping(table, pack_id):
     return {key:(value.get(pack_id) if isinstance(value, dict) else value) for key, value in table.items()
             if not isinstance(value, dict) or pack_id in value}
 
-def adopt_svg(data):
+# The upstream files are horizontal animation strips. Only the first frame
+# belongs in a static picker or menu.
+FIRST_FRAMES = {"reload-to-stop": ("reload", "Reload outline"), "stop-to-reload": ("close", "Stop outline")}
+
+def adopt_svg(data, icon_id):
     text = data.decode("utf-8")
     if re.search(r"<!DOCTYPE|<!ENTITY|<script\b|<foreignObject\b|\bon\w+\s*=", text, re.I):
         raise ValueError("Active SVG content")
@@ -264,6 +268,15 @@ def adopt_svg(data):
                 raise ValueError("External SVG reference")
             if re.search(r"url\(\s*['\"]?(?!#)", value, re.I):
                 raise ValueError("External CSS reference")
+    if icon_id in FIRST_FRAMES:
+        frame, _ = FIRST_FRAMES[icon_id]
+        path = element.find(f".//{{*}}path[@id='{frame}']")
+        first = element.find(".//{*}use")
+        if path is None or first is None or first.get("href") != "#" + frame:
+            raise ValueError(f"Unexpected first frame in {icon_id}")
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" '
+                f'fill="none" stroke="context-fill" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round">\n'
+                f'  <path d="{path.attrib["d"]}"/>\n</svg>\n').encode("utf-8")
     # The artwork keeps the browser's context paint (0.2.12, r2-8): menus, the
     # editor's list and its icon gallery set fill and stroke to the text colour
     # with -moz-context-properties, so an icon takes its row's text colour
@@ -309,7 +322,9 @@ def build(archive):
                         raise ValueError("Unexpected browser icon URI")
                     entry.update(browserPath=uri)
                 else:
-                    adopted=adopt_svg(original)
+                    adopted=adopt_svg(original, icon_id)
+                    if icon_id in FIRST_FRAMES:
+                        entry["label"]=FIRST_FRAMES[icon_id][1]
                     destination=ROOT/target
                     destination.parent.mkdir(parents=True,exist_ok=True)
                     destination.write_bytes(adopted)

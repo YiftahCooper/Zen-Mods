@@ -863,3 +863,38 @@ test('Automatic never invents an icon for a saved extension command after its po
   assert.ok(noIcon(f.el.querySelector('.cme-icon-preview')));
   assert.equal(f.saves,0);
 });
+
+test('identical Zen artwork shares one tile, search terms and selection without rewriting saved choices',t=>{
+  const initial=mergeInventory(createState(),'content',items);
+  initial.roots.content.records.copy.icon={kind:'asset',pack:'zen',id:'remove-tab'};
+  const f=fixture({initial,realIcons:true});
+  t.after(()=>{f.ui.destroy();f.dom.window.close();});
+  const tiles=()=>[...f.el.querySelectorAll('[data-icon-asset]')];
+  const search=value=>{const field=f.el.querySelector('.cme-gallery input');field.value=value;fire(f,field,'input');};
+  action(f,'copy','icon').click();
+  assert.equal(tiles().length,284);
+  assert.equal(tiles().filter(t=>t.dataset.iconPack==='fluent').length,153);
+  assert.equal(tiles().filter(t=>t.matches('[aria-pressed=true]')).length,1);
+  const select=f.el.querySelector('.cme-gallery select');
+  select.value='zen';fire(f,select,'change');
+  assert.equal(tiles().length,131);
+  for(const query of ['close all','remove tab']){
+    search(query);
+    assert.deepEqual(tiles().map(tile=>tile.dataset.iconAsset),['close']);
+    assert.equal(tiles()[0].getAttribute('aria-pressed'),'true');
+  }
+  f.el.querySelector('[data-icon-action="save"]').click();
+  assert.equal(f.saves,0);
+  assert.equal(f.state.roots.content.records.copy.icon.id,'remove-tab');
+  action(f,'copy','icon').click();
+  const pack=f.el.querySelector('.cme-gallery select');
+  pack.value='zen';fire(f,pack,'change');
+  search('zoom out');
+  assert.equal(tiles().length,1);
+  tiles()[0].click();
+  search('unpin');
+  assert.equal(tiles().length,1);
+  assert.equal(tiles()[0].getAttribute('aria-pressed'),'true');
+  f.el.querySelector('[data-icon-action="save"]').click();
+  assert.equal(f.state.roots.content.records.copy.icon.id,'unpin');
+});

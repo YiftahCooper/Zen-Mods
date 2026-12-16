@@ -32,7 +32,7 @@ function asset(result,id,pack='fluent') {
   else assert.match(result.src,new RegExp(`/assets/packs/${pack}/${id}\\.svg$`));
 }
 
-test('gallery exposes bundled Fluent and browser-provided Zen sources with search tags',()=>{
+test('catalogue keeps all saved icon IDs and both packs’ search tags',()=>{
   const p=platform(), icons=createIconService(p.window,{baseURL:'https://preview.invalid/mod/'}), catalog=icons.catalog();
   assert.equal(catalog.length,307);assert.deepEqual([...new Set(catalog.map(i=>i.pack))],['fluent','zen']);
   const copy=catalog.find(i=>i.pack==='fluent'&&i.id==='edit-copy');

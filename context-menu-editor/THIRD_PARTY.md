@@ -17,6 +17,7 @@ CSS supplies the exact command/localization mappings. Broken upstream references
 to `sidebars-right`, `edit-theme` and `new-tab` use existing `sidebar-right`,
 `color` and `plus` artwork, respectively. The full upstream styling, settings and
 folding script are not included.
+The picker uses the first frame of the FluentUI reload and stop animation strips.
 Local mappings assign Back, Forward, Reload and Stop to existing artwork in
 both packs. Move to Folder uses a folder glyph, and Better Zen Folders' Move
 to Space uses the move-tab glyph instead of a generic menu fallback. These
@@ -42,7 +43,7 @@ checks its SHA-256, and writes the adopted file; `tools/import-cmi.py` verifies
 the adopted bytes. The ZenUI pack adds references, not copies, to the installed
 browser's `selectable/moon.svg`, `sparkles.svg`, `circle-bars-filter.svg`,
 `selectable/chat.svg` and `paintbrush.svg`; a missing resource uses the
-matching local Fluent glyph or `info.svg`. Further local mappings assign
+matching local Fluent glyph when available. Further local mappings assign
 existing artwork to rows CMI does not map (unload, AI, tab-group, move, full
 screen, bookmark, folder, space and toolbar commands, and the container
 submenu's current localization IDs). `assets/catalog.json` lists every local
@@ -80,8 +81,8 @@ it uses `chrome://browser/skin/` resource URLs inside Zen. This does not apply t
 collection's MIT license to the browser's artwork. `assets/zen-browser-icons.json`
 records 120 matching filenames and 27 semantic aliases verified in Zen 1.23.2b,
 build 20261009073723. These are the installed browser's current drawings, which
-may differ from the older CMI bodies. A missing resource uses a local Fluent
-fallback. Browser artwork remains part of Zen's existing distribution.
+may differ from the older CMI bodies. A missing resource uses its matching Fluent
+icon when available. Browser artwork remains part of Zen's existing distribution.
 
 The CMI repository provides one MIT notice for its mixed collection. Independent
 per-drawing ownership for its FluentUI folder remains unresolved; the pack name

@@ -1095,14 +1095,14 @@
         },
         {
           "id": "reload-to-stop",
-          "label": "Reload to stop",
+          "label": "Reload outline",
           "tags": [
             "reload",
             "to",
             "stop"
           ],
           "path": "assets/packs/fluent/reload-to-stop.svg",
-          "sha256": "e63e3e908fdfc2c35fe336b3f2e391f7d5bda293382fc9b5483e2bcbdae08459",
+          "sha256": "4c584b0f95d47b094e0bc97e87c9d43e241658cfb2609e097dbb1cc71d006f94",
           "originalSha256": "89dc5905edc325094d21a39fd9a48d2f1d22afad34083caa05ad6f4a14eff807"
         },
         {
@@ -1328,14 +1328,14 @@
         },
         {
           "id": "stop-to-reload",
-          "label": "Stop to reload",
+          "label": "Stop outline",
           "tags": [
             "stop",
             "to",
             "reload"
           ],
           "path": "assets/packs/fluent/stop-to-reload.svg",
-          "sha256": "b1b6721d28652435a7da8fee7347680f6327ce138459bc2e3d660505eeea15b7",
+          "sha256": "d9a14de60de087f401101d41c09f35fe3225a15457ebd8f7fc395c95a491fe8b",
           "originalSha256": "1ff11d7770309ddfec292775a9ea40489591a71844689b700e87e0c513d2a411"
         },
         {
