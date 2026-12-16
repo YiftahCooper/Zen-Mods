@@ -251,9 +251,9 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 [data-cme-root] [data-cme-item][data-cme-navigation="true"] > .menu-text { display: inline !important; visibility: visible !important; }
 [data-cme-root][data-cme-rounded="true"] [data-cme-item] { border-radius: 5px; }
 [data-cme-root] menuseparator[data-cme-item] { opacity: var(--cme-separator-opacity, .5); }
-/* Unmanaged menus with decorated browser rows (0.2.3): rows keep their native
-   padding, and each undecorated row's empty native icon slot takes the same
-   width as a decoration, so every label stays aligned. Checks still render. */
+/* Keep labels aligned when there's no known icon. Use the empty native
+   slot so there's no decoration to render or announce. */
+[data-cme-root] [data-cme-icons="blank"] > .menu-icon,
 [data-cme-decorated] > :is(menu, menuitem):not([data-cme-item]) > .menu-icon {
   display: revert !important; width: max(20px, var(--cme-icon-size, 16px)); min-width: max(20px, var(--cme-icon-size, 16px));
   height: var(--cme-icon-size, 16px); object-fit: contain; margin-inline: 0 var(--cme-icon-gap, 8px);

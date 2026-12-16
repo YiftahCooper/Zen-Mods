@@ -40,7 +40,7 @@ test('gallery exposes bundled Fluent and browser-provided Zen sources with searc
   const zenCopy=catalog.find(i=>i.pack==='zen'&&i.id==='edit-copy');
   assert.equal(zenCopy.src,'chrome://browser/skin/zen-icons/edit-copy.svg');assert.equal(zenCopy.fallbackSrc,copy.src);
   const zenOnly=catalog.find(i=>i.pack==='zen'&&i.id==='dart-down');
-  assert.equal(zenOnly.fallbackSrc,'https://preview.invalid/mod/assets/packs/fluent/info.svg');
+  assert.equal(zenOnly.fallbackSrc,undefined);
   assert.equal(catalog.filter(i=>i.pack==='zen'&&i.src.startsWith('chrome://browser/skin/')).length,153,'147 CMI references plus 6 local Zen skin references');
   const zenQR=catalog.find(i=>i.pack==='zen'&&i.id==='qr-code');
   assert.equal(zenQR.src,'chrome://browser/content/sharing/qr-code.svg');
@@ -52,7 +52,7 @@ test('resolved native assets carry local fallback artwork and retain Zen aliases
   const copy=icons.resolve({nativeId:'context-copy'},{},{iconPack:'zen'});
   assert.equal(copy.src,'chrome://browser/skin/zen-icons/edit-copy.svg');assert.equal(copy.fallbackSrc,'https://preview.invalid/mod/assets/packs/fluent/edit-copy.svg');
   const pinned=icons.resolve({}, {icon:{kind:'asset',pack:'zen',id:'remove-tab'}}, {iconPack:'fluent'});
-  assert.equal(pinned.src,'chrome://browser/skin/zen-icons/close.svg');assert.equal(pinned.fallbackSrc,'https://preview.invalid/mod/assets/packs/fluent/info.svg');
+  assert.equal(pinned.src,'chrome://browser/skin/zen-icons/close.svg');assert.equal(pinned.fallbackSrc,undefined);
   assert.equal(icons.resolve({nativeId:'context-copy'},{},{iconPack:'fluent'}).fallbackSrc,undefined);p.dom.window.close();
 });
 test('exact native and localization mappings outrank labels and owner artwork',()=>{
@@ -89,16 +89,22 @@ test('custom PNG and Unicode take priority and disable controls return no decora
   assert.deepEqual(icons.resolve(descriptor,{icon:{kind:'text',text:'🔖'}},{}),{type:'text',text:'🔖',source:'custom'});
   assert.equal(icons.resolve(descriptor,{showIcon:false},{}),null);assert.equal(icons.resolve(descriptor,{}, {showIcons:false}),null);p.dom.window.close();
 });
-test('unknown mod actions retain owner artwork before semantic guesses',()=>{
+test('unknown mod actions retain valid owner artwork only',()=>{
   const p=platform(), icons=createIconService(p.window), descriptor={key:'mod:new-owner',label:'Copy message',iconURL:'moz-extension://owner/art.svg'};
   assert.deepEqual(icons.resolve(descriptor,{}, {monochromeExtensions:true}),{type:'image',src:'moz-extension://owner/art.svg',monochrome:true,source:'owner'});
-  assert.equal(icons.resolve({...descriptor,iconURL:'javascript:alert(1)'},{},{}).source,'semantic');p.dom.window.close();
+  assert.equal(icons.resolve({...descriptor,iconURL:'javascript:alert(1)'},{},{}),null);p.dom.window.close();
 });
-test('generic action semantics work for unrelated mod IDs and avoid conflicting actions',()=>{
+test('Automatic leaves unmatched commands and submenus blank in either pack',()=>{
   const p=platform(), icons=createIconService(p.window);
-  for(const [descriptor,id] of [[{nativeId:'another-copy-selection'},'edit-copy'],[{label:'Save selected text'},'save'],[{label:'Translate phrase'},'translations'],[{key:'other-define-word'},'spell-check'],[{label:'Look up dictionary'},'spell-check']])asset(icons.resolve(descriptor,{},{}),id);
-  for(const label of ['Copy and translate selection','Save or delete','Random feature'])asset(icons.resolve({label},{},{}),'info');
-  asset(icons.resolve({kind:'submenu',label:'Copy and translate'},{kind:'submenu'},{}),'menu');p.dom.window.close();
+  for(const iconPack of ['zen','fluent']){
+    for(const row of [{nativeId:'another-copy-selection'},{key:'other-define-word'},{label:'Save selected text'},
+      {label:'Copy and translate selection'},{label:'Random feature'},{kind:'native-menu',label:'Download'},
+      {kind:'submenu',label:'Organise'}]){
+      assert.equal(icons.resolve(row,{}, {iconPack}),null,JSON.stringify(row));
+      assert.equal(icons.resolve(row,{icon:{kind:'text',text:'★'}},{iconPack}).text,'★');
+    }
+  }
+  p.dom.window.close();
 });
 test('file input is sniffed and normalized to a transparent 32px PNG with aspect preserved',async()=>{
   const p=platform({width:80,height:20}), icons=createIconService(p.window), file=new p.window.File([PNG],'wide.png',{type:'application/octet-stream'});
@@ -273,17 +279,17 @@ test('0.2.11 icon audit: outline glyphs, right meanings, distinct neighbours',()
   const opens=['placesContext_open:newtab','placesContext_open:newcontainertab','placesContext_open:newwindow','placesContext_open:newprivatewindow'].map(nativeId=>id({nativeId}));
   assert.deepEqual(opens,['tab','container-tab','window','private-window']);
   assert.equal(id({nativeId:'placesContext_new:separator'}),'line-horizontal-1');
-  // The filled star never appears by default; semantic bookmark rows use the outline.
-  assert.equal(id({nativeId:'mod-bookmark-thing',label:'Bookmark this'}),'bookmark-hollow');
+  // A bookmark keyword alone does not identify a command.
+  assert.equal(id({nativeId:'mod-bookmark-thing',label:'Bookmark this'}),undefined);
   // The owner's mods: outline glyphs instead of their own filled artwork, no doubled sticky icon.
   const owned='chrome://browser/skin/zen-icons/selectable/palette.svg';
   assert.equal(id({nativeId:'better-zen-folders-folder-colour',iconURL:owned}),'color');
-  assert.equal(icons.resolve({kind:'command',nativeId:'better-zen-folders-sticky-folder'},{},{iconPack:'fluent'})?.source,'fallback');
+  assert.equal(icons.resolve({kind:'command',nativeId:'better-zen-folders-sticky-folder'},{},{iconPack:'fluent'}),null);
   assert.equal(id({nativeId:'define-word-menu',iconURL:'chrome://sine/content/define-word/assets/define-word.svg'}),'book-open');
-  // Glance Bubbles' ID-less rows, by mod and exact label; other mods or labels fall back.
+  // Glance Bubbles' ID-less rows, by mod and exact label; other mods with the same label stay plain.
   const bubble=label=>id({nativeId:null,label,source:{kind:'mod',id:'glance-bubbles',name:'Glance Bubbles'}});
   assert.deepEqual(['Open as Glance','Open as tab','Close page'].map(bubble),['ext-link','tab','close']);
-  assert.equal(id({nativeId:null,label:'Open as tab',source:{kind:'mod',id:'another-mod'}}),'open');
+  assert.equal(id({nativeId:null,label:'Open as tab',source:{kind:'mod',id:'another-mod'}}),undefined);
   assert.equal(id({nativeId:null,label:'Open as tab',source:{kind:'mod',id:'glance-bubbles'}},'zen'),'tab');
 });
 
@@ -297,4 +303,20 @@ test('extension artwork, explicit choices and visibility take precedence over su
  assert.equal(icons.resolve(row,{icon:{kind:'text',text:'A'}}).text,'A');
  assert.equal(icons.resolve(row,{showIcon:false}),null);
  assert.equal(icons.resolve(row,{}, {showIcons:false}),null);
+});
+
+test('verified commands keep useful icons in both packs regardless of language',t=>{
+  const p=platform(),icons=createIconService(p.window);
+  t.after(()=>p.dom.window.close());
+  for(const iconPack of ['fluent','zen']){
+    for(const [nativeId,id] of [
+      ['context_zen-edit-pinned-url','edit'],['context_shareSelectedTabs','share'],
+      ['context-pdfjs-copy-page','edit-copy'],['placesContext_deleteFolder','edit-delete'],
+      ['context_zenSpaceLock','security'],['context-printframe','print'],
+    ]){
+      const icon=icons.resolve({nativeId,label:'Translated command'}, {}, {iconPack});
+      assert.equal(icon.source,'builtin');
+      assert.equal(icon.id,id);
+    }
+  }
 });

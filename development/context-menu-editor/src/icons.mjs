@@ -7,33 +7,19 @@ const DEADLINE = 8000;
 const PNG_PREFIX = 'data:image/png;base64,';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const IMAGE_SCHEMES = /^(?:chrome:|resource:|moz-extension:|https?:|data:image\/)/iu;
-const FAMILIES = [
-  ['edit-copy', /\bcopy\b/u], ['edit-cut', /\bcut\b/u], ['edit-paste', /\bpaste\b/u],
-  ['edit-undo', /\bundo\b/u], ['edit-redo', /\bredo\b/u],
-  ['edit-delete', /\b(?:delete|remove|trash)\b/u], ['save', /\b(?:save|download|export)\b/u],
-  ['translations', /\b(?:translate|translation|translations)\b/u],
-  ['spell-check', /\b(?:define|definition|dictionary|spell)\b/u],
-  ['search-glass', /\b(?:search|find)\b/u], ['print', /\bprint\b/u],
-  ['bookmark-hollow', /\bbookmark\b/u], ['share', /\bshare\b/u], ['open', /\bopen\b/u],
-  ['settings', /\b(?:settings|configure|preferences)\b/u], ['edit', /\b(?:edit|rename)\b/u],
-  ['close', /\bclose\b/u], ['hide', /\bhide\b/u], ['reload', /\b(?:reload|refresh)\b/u],
-  ['pin', /\bpin\b/u], ['unpin', /\bunpin\b/u], ['help', /\bhelp\b/u],
-];
 
 /** What the menu shows beside a row: the one decision that both the menu
  * (controller.mjs) and the icon editor's preview use. `resolve` is the icon
  * service's resolve. A row whose icon belongs to its mod (iconOwner) is left as
  * the mod draws it, so it shows the mod's own artwork whatever Show Icons or
  * Show This Icon say, and nothing when the mod gives it none. Any other row
- * needs Show Icons and Show This Icon, then shows the chosen or suggested icon;
- * the generic placeholder is not drawn beside a native tick or dot. Returns an
+ * needs Show Icons and Show This Icon. Returns an
  * icon ({type:'image',src} or {type:'text',text}) or null. */
 export function rowIcon(resolve, descriptor = {}, record = {}, options = {}) {
   if (descriptor.kind === 'separator' || record.kind === 'separator') return null;
   if (record.iconOwner) return descriptor.iconURL ? {type:'image',src:descriptor.iconURL,monochrome:false,source:'owner',native:true} : null;
   if (options.showIcons === false || record.showIcon === false) return null;
-  const icon = resolve(descriptor, record, options);
-  return icon?.source === 'fallback' && descriptor.status ? null : icon;
+  return resolve(descriptor, record, options);
 }
 
 /** Whether a page may load this artwork itself (the settings preview). */
@@ -85,12 +71,6 @@ function httpsURL(value, window) {
   if (url.username || url.password) throw new Error('Use an image link without credentials.');
   return url.href;
 }
-function semanticIcon(descriptor) {
-  const words = [descriptor.nativeId, descriptor.key, descriptor.label].filter(value => typeof value === 'string')
-    .map(value => value.replace(/([a-z])([A-Z])/gu,'$1 $2').replace(/[_:\-.]/gu,' ').toLowerCase()).join(' ');
-  const matches = FAMILIES.filter(([,pattern]) => pattern.test(words));
-  return matches.length === 1 ? matches[0][0] : null;
-}
 
 /** User imports never change a record; callers save the returned value explicitly. */
 export function createIconService(window, {baseURL = DEFAULT_ICON_BASE, fetch:fetchOption} = {}) {
@@ -107,7 +87,7 @@ export function createIconService(window, {baseURL = DEFAULT_ICON_BASE, fetch:fe
   }
   function resolve(descriptor = {}, record = {}, options = {}) {
     if(record.iconOwner){
-      if(record.showIcon!==false&&typeof descriptor.iconURL==='string'&&descriptor.iconURL.length<=LOCAL_LIMIT&&IMAGE_SCHEMES.test(descriptor.iconURL))return {type:'image',src:descriptor.iconURL,monochrome:false,source:'owner'};
+      if(record.showIcon!==false&&loadableImage(descriptor.iconURL))return {type:'image',src:descriptor.iconURL,monochrome:false,source:'owner'};
       return null;
     }
     if (options.showIcons === false || record.showIcon === false || descriptor.kind === 'separator' || record.kind === 'separator') return null;
@@ -125,17 +105,10 @@ export function createIconService(window, {baseURL = DEFAULT_ICON_BASE, fetch:fe
     // Only explicit user choices or the extension's own artwork apply to these rows.
     const exact = !descriptor.webExtension && catalog.mapped(pack,descriptor.nativeId,descriptor.l10nId,descriptor.source?.kind === 'mod' ? descriptor.source.id : null,descriptor.label);
     if (exact) return asset(exact,'builtin');
-    if (typeof descriptor.iconURL === 'string' && descriptor.iconURL.length <= LOCAL_LIMIT && IMAGE_SCHEMES.test(descriptor.iconURL)) {
+    if (loadableImage(descriptor.iconURL)) {
       return {type:'image',src:descriptor.iconURL,monochrome:options.monochromeExtensions === true,source:'owner'};
     }
-    if (descriptor.webExtension) return null;
-    const family = semanticIcon(descriptor);
-    if (family) {
-      const entry = catalog.find(pack,family);
-      if (entry) return asset(entry,'semantic');
-    }
-    const container = ['submenu','native-menu'].includes(record.kind || descriptor.kind);
-    return asset(catalog.find(pack,container ? 'menu' : 'info'),'fallback');
+    return null;
   }
 
   // One deadline encloses reading, streaming and image decoding. The internal

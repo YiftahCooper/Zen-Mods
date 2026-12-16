@@ -164,8 +164,8 @@ LOCAL_BY_ID = {
     # Tab menu: the dark badge goes; the close rows get distinct glyphs.
     "context_closeTabOptions":{"fluent":"dismiss-square-multiple"},
     "context_closeDuplicateTabs":{"fluent":"dismiss-square"},
-    "context_closeTabsToTheStart":{"fluent":"panel-top-contract"},
-    "context_closeTabsToTheEnd":{"fluent":"panel-bottom-contract"},
+    "context_closeTabsToTheStart":{"fluent":"panel-top-contract","zen":"close"},
+    "context_closeTabsToTheEnd":{"fluent":"panel-bottom-contract","zen":"close"},
     "context_closeOtherTabs":both("close"),
     # The row says Mute Tab (Unmute Tab only while muted): show the action.
     "context_toggleMuteTab":both("media-mute"), "context_toggleMuteSelectedTabs":both("media-mute"),
@@ -175,8 +175,8 @@ LOCAL_BY_ID = {
     "context_openTabInWindow":{"fluent":"window-new","zen":"window"}, "context_openTabInMiniWindow":both("popup"),
     # Page menu.
     "context-copyaudiourl":both("link"), "context-pdfjs-copy":both("edit-copy"),
-    "context-copyemail":both("mail"), "context-copyphone":{"fluent":"phone"},
-    "context-imagetext":{"fluent":"scan-text"}, "context-video-saveimage":both("camera"),
+    "context-copyemail":both("mail"), "context-copyphone":{"fluent":"phone","zen":"edit-copy"},
+    "context-imagetext":{"fluent":"scan-text","zen":"edit-copy"}, "context-video-saveimage":both("camera"),
     "context-openframeintab":both("tab"), "context-openframe":both("window"),
     "context-bookmarkframe":both("bookmark-hollow"), "context-openlinkinsplitview":both("split"),
     # Bookmarks menu: each Open row names where it opens, instead of one shared glyph.
@@ -198,6 +198,23 @@ LOCAL_BY_ID = {
     "better-zen-folders-edit-url":both("edit"), "better-zen-folders-update-url":both("reload"),
     # Define Word's open book, in the pack's outline style.
     "define-word-menu":{"fluent":"book-open"},
+    # Verified Zen 1.26b commands that used to depend on English keywords.
+    "context_zen-edit-pinned-url":both("edit"), "context_shareSelectedTabs":both("share"),
+    "context_zenSpaceLock":both("security"), "context_zenLockSpacesNow":both("security"),
+    "contentsharing_sharefolder":both("share"), "placesContext_show:info":both("edit"),
+    "placesContext_show_folder:info":both("edit"), "placesContext_deleteFolder":both("edit-delete"),
+    "placesContext_delete_history":both("edit-delete"), "placesContext_deleteHost":both("forget"),
+    "toolbar-context-remove-extension":both("edit-delete"), "toolbar-context-remove-from-toolbar":both("unpin"),
+    "context-pdfjs-copy-page":both("edit-copy"), "context-pdfjs-cut-page":both("edit-cut"),
+    "context-pdfjs-delete-page":both("edit-delete"), "context-pdfjs-save-page":both("save"),
+    "context-saveframe":both("save"), "context-reloadframe":both("reload"), "context-printframe":both("print"),
+    "context-openlinksmartwindow":both("window"), "spell-add-dictionaries-main":both("add-to-dictionary"),
+    "spell-no-suggestions":both("spell-check"), "context-remove-highlight":both("highlight"),
+    "context_addTabToGroup":{"fluent":"TabGroup-add","zen":"container-tab"},
+    "context_addTabToGroupNewGroup":{"fluent":"TabGroup-add","zen":"plus"},
+    "context_addTabToSavedGroup":both("history"),
+    # The Zen pack has no crossed-eye glyph. Keep the native radio dots there.
+    **{f"zen-context-menu-compact-mode-hide-{part}":{"fluent":"hide"} for part in ("sidebar","toolbar","both")},
 }
 # Rows another of the owner's mods adds without an ID, by mod ID and exact label.
 # The editor already identifies such rows by their label (B2), so a renamed row

@@ -96,7 +96,7 @@ test('every listed row has an exact glyph in both packs (the Zen pack has no hid
     continue;
    }
    const icon=icons.resolve(descriptor,{},{iconPack});
-   if(iconPack==='zen'&&(row.id==='context_HidePictureInPictureToggle'||row.l10nId==='library-downloads-menu-hide')){assert.notEqual(icon.source,'builtin');continue;}
+   if(iconPack==='zen'&&(row.id==='context_HidePictureInPictureToggle'||row.l10nId==='library-downloads-menu-hide')){assert.equal(icon,null);continue;}
    assert.equal(icon?.source,'builtin',`${menu} ${row.id||row.l10nId} ${iconPack}`);
   }
  }

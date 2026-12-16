@@ -49,8 +49,8 @@ test('check and radio rows get real glyphs but no generic placeholder beside the
  assert.equal(m.src('cme-test-unknown-check'),null);
  assert.equal(m.src('context-media-playbackrate-150x'),null);
  for(const id of ['cme-test-unknown-check','context-media-playbackrate-150x'])assert.equal(m.w.document.getElementById(id).getAttribute('data-cme-icons'),'on');
- // A plain command still gets the generic placeholder so the icon column stays aligned.
- assert.equal(m.src('cme-test-unknown-command'),`${BASE}assets/packs/fluent/info.svg`);
+ assert.equal(m.src('cme-test-unknown-command'),null);
+ assert.equal(m.w.document.getElementById('cme-test-unknown-command').getAttribute('data-cme-icons'),'blank');
  m.close();
 });
 

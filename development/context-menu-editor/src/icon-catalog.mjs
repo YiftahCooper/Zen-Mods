@@ -16,7 +16,7 @@ export function createIconCatalog(baseURL = DEFAULT_ICON_BASE) {
     if(icon.browserPath && !/^chrome:\/\/browser\/(?:skin|content\/sharing)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.svg$/u.test(icon.browserPath))throw new Error('Invalid built-in browser icon reference.');
     return Object.freeze({
       pack:pack.id, id:icon.id, label:displayName(icon.label), src:icon.browserPath || base + icon.path,
-      ...(icon.browserPath ? {fallbackSrc:localFluent.get(icon.id) || localFluent.get('info')} : {}),
+      ...(icon.browserPath && localFluent.has(icon.id) ? {fallbackSrc:localFluent.get(icon.id)} : {}),
       tags:Object.freeze([...icon.tags]),
     });
   })));

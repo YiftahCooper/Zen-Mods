@@ -82,21 +82,19 @@ recognise a row, Zen keeps displaying it as usual.
 
 ## Choose an icon
 
-The mod adds icons automatically. A row that already shows a tick or dot,
-such as a playback speed, can keep just that mark. Built-in icons match
-the text colour when you point at a row. Pictures, emoji and extension
-icons normally keep their colours.
+The editor adds icons to commands it recognises. Other commands keep
+their own icons or stay blank. Extensions keep their own icons too.
+You can choose an icon for any command or submenu in the editor.
 
-Extension commands keep the icons the extension provides. If it provides
-none, the space stays blank. You can still choose an icon for any command
-that appears in the editor.
+Built-in icons match the text colour when you point at a row. Pictures,
+emoji and extension icons normally keep their colours.
 
 Click a row's icon or choose **⋯ → Change Icon…**. For the Organise
 submenu, try typing *folder* in **Find an icon**.
 
 ![The Built-in tab with the Folder icon selected for Organise and a preview above the search.](screenshots/icon-picker.png)
 
-- **Built-in** offers 307 icons. Search both styles with **All Packs**
+- **Built-in** offers 307 choices. Search both styles with **All Packs**
   or narrow it to **FluentUI** or **ZenUI** (Zen's own icons).
 - **Image** lets you **Choose File**, **Paste** an image or enter a direct
   `https://` link under **Image Link** and click **Load Image**. Pasting a
@@ -105,8 +103,8 @@ submenu, try typing *folder* in **Find an icon**.
 
 The preview shows what you'll see in the menu at your chosen size.
 **Show This Icon** is on by default for the editor's icons. Untick it to
-hide this one. **Automatic** ticks the box again and restores the suggested
-icon, or the extension’s original choice.
+hide this one. **Automatic** ticks the box again and restores the default
+icon. If there’s no default, the preview says **No icon**.
 Choose **Save Icon** to keep your choice or **Cancel** to discard it.
 
 If another mod controls an icon, it keeps control until you save a different
@@ -224,7 +222,7 @@ pixel offsets stay with them.
   **Reset Saved Settings** keeps a copy in your Zen profile before
   resetting them.
 
-Context Menu Editor **0.2.20** was tested with Sine in fresh Zen **1.26b**
+Context Menu Editor **0.2.21** was tested with Sine in fresh Zen **1.26b**
 profiles on Linux, including alongside Better Zen Folders.
 A future Zen update could affect these menus.
 
@@ -242,6 +240,9 @@ profile. When you reset unreadable settings, the old copy goes to
 <details>
 <summary>Version history</summary>
 
+- **0.2.21** keeps familiar icons such as the pencil for **Edit Pinned URL → Edit…**.
+  It stops guessing from words like “copy” and leaves unfamiliar commands
+  and submenus without a default icon blank.
 - **0.2.20** stops adding guessed icons to extension menus. For example,
   **Add login** inside a **Copy** submenu no longer gets a copy icon.
 - **0.2.19** puts **Menu Options** on the toolbar. Use the **⋯** on a

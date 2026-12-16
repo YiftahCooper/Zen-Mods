@@ -354,7 +354,7 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   // Top-level logos still use the same size and alignment as browser icons.
   const nativeExtension=descriptor.webExtension&&!off&&(!icon||(descriptor.parentKey&&icon.source==='owner'));
   if(record.iconOwner||nativeExtension){attr(c,node,'data-cme-icons','owner');return;}
-  attr(c,node,'data-cme-icons',off?'off':'on');
+  attr(c,node,'data-cme-icons',off?'off':(icon||descriptor.status?'on':'blank'));
   if(icon)prependIcon(c,node,icon,options);
  }
  function prependIcon(c,node,icon,options){

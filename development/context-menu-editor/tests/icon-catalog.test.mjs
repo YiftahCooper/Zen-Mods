@@ -16,7 +16,8 @@ test('Fluent bytes and browser-provided Zen references retain complete mapped ar
   assert.deepEqual(data.packs.map(pack=>pack.icons.length),[153,154]);
   // 560 through 0.2.2, 0.2.3's ID mappings for unmanaged menus (24 Fluent, 23 Zen: no Zen hide glyph),
   // then 0.2.11's icon audit (29 Fluent, 23 Zen; Sticky Folder's doubled pin removed from both).
-  assert.equal(Object.values(data.mappings).reduce((count,mapping)=>count+Object.keys(mapping.byId).length,0),659);
+  // 0.2.21 adds 59 exact mappings across the two packs.
+  assert.equal(Object.values(data.mappings).reduce((count,mapping)=>count+Object.keys(mapping.byId).length,0),718);
   const browserManifest=JSON.parse(await readFile(new URL('../assets/zen-browser-icons.json',import.meta.url),'utf8'));
   assert.deepEqual(await readdir(new URL('../assets/packs/',import.meta.url)),['fluent'],'No copied Zen artwork is packaged.');
   for(const pack of data.packs){

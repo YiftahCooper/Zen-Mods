@@ -148,7 +148,7 @@ test('a saved PNG icon is validated once across menu openings',t=>{
  const icons=createIconService(w,{fetch:()=>{throw new Error('offline');}}),record={kind:'command',icon:{kind:'image',data:PNG32}};
  for(let i=0;i<5;i++)assert.equal(icons.resolve({key:'a',kind:'command'},record,{}).src,PNG32);
  assert.equal(decodes,1);
- assert.equal(icons.resolve({key:'a',kind:'command'},{kind:'command',icon:{kind:'image',data:'data:image/png;base64,AAAA'}},{}).source,'fallback');
+ assert.equal(icons.resolve({key:'a',kind:'command'},{kind:'command',icon:{kind:'image',data:'data:image/png;base64,AAAA'}},{}),null);
 });
 
 test('creation stacks are formatted only when a node is attributed, with unchanged attribution',t=>{

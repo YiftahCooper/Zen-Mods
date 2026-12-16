@@ -7,7 +7,7 @@ import {createIconService} from '../src/icons.mjs';
 import {createMenuController} from '../src/controller.mjs';
 
 const items = [
-  {key:'copy',kind:'command',label:'Copy',parentKey:null,available:true},
+  {key:'copy',nativeId:'context-copy',kind:'command',label:'Copy',parentKey:null,available:true},
   {key:'paste',kind:'command',label:'Paste',parentKey:null,available:true},
   {key:'owner',kind:'native-menu',label:'Owner menu',parentKey:null,available:true},
   {key:'child',kind:'command',label:'Copy selection',parentKey:'owner',boundary:'owner',available:true},
@@ -710,8 +710,7 @@ test('unreadable saved settings: everything waits, but Reset Saved Settings work
 // must preview what the menu then shows.
 // The rows the matrix runs on (Codex re-check of c1e8606): Reload Tab, which
 // has its own icon, as a command and as a checkbox; and a row with no icon of
-// its own as a command (the generic Info icon) and as a checkbox or radio
-// (no generic icon beside a native tick or dot).
+// its own as a command, checkbox or radio.
 const ROW_KINDS=[
   {id:'context_reloadTab',label:'Reload Tab',type:null},
   {id:'context_reloadTab',label:'Reload Tab',type:'checkbox'},
@@ -766,7 +765,7 @@ function savedChoiceFixture(cell,icon){
 }
 const cellName=cell=>JSON.stringify({...cell,kind:`${cell.kind.label}${cell.kind.type?` (${cell.kind.type})`:''}`});
 test('row-icon matrix: the preview, the gallery and the row button agree with the menu, in all 80 cells',async()=>{
-  const suggested={};
+  let reloadIcon;
   for(const cell of MATRIX){
     const name=cellName(cell),key=cell.kind.id;
     const f=matrixFixture(cell);const saved={...f.state.roots.content.records[key]};
@@ -777,19 +776,19 @@ test('row-icon matrix: the preview, the gallery and the row button agree with th
     assert.equal(preview,menu,name);
     const gallery=galleryShows(f);assert.equal(gallery,await galleryShould(saved,f.state.options,cell.art,cell.kind),'gallery: '+name);
     if(preview!==null&&preview!==PNG)assert.equal(gallery,preview,'the gallery marks the icon the preview shows: '+name);
-    // What each cell should show: a mod's row keeps the mod's artwork (or none);
-    // any other row needs both switches, then shows its suggested icon: Reload's
-    // own, or for a row with none the generic Info icon, except beside a native
-    // tick or dot (checkbox or radio), where it shows none, nor marks one.
-    const generic=cell.kind.id==='cme_qzx_row',status=Boolean(cell.kind.type);
+    const unmapped=cell.kind.id==='cme_qzx_row';
     if(cell.owned)assert.equal(menu,cell.art?PNG:null,name);
-    else if(cell.show&&cell.global&&cell.art&&generic)assert.equal(menu,PNG,name);
-    else if(cell.show&&cell.global&&!(generic&&status)){assert.ok(menu&&menu!==PNG,name);suggested[cell.kind.id]??=menu;assert.equal(menu,suggested[cell.kind.id],name);}
-    else assert.equal(menu,null,name);
-    if(generic&&status&&!cell.art)assert.equal(gallery,null,'no generic icon is marked beside a tick or dot: '+name);
+    else if(!cell.show||!cell.global)assert.equal(menu,null,name);
+    else if(unmapped)assert.equal(menu,cell.art?PNG:null,name);
+    else {
+      assert.ok(menu&&menu!==PNG,name);
+      reloadIcon??=menu;
+      assert.equal(menu,reloadIcon,name);
+    }
+    if(unmapped)assert.equal(gallery,null,'no guessed icon is marked: '+name);
     f.ui.destroy();
   }
-  assert.notEqual(suggested.context_reloadTab,suggested.cme_qzx_row,'Reload has its own icon, the other row the generic one');
+  assert.ok(reloadIcon,'Reload has an exact icon');
 });
 test('row-icon matrix: Save Icon with nothing changed saves nothing and keeps a mod\'s ownership',()=>{
   for(const cell of MATRIX){
