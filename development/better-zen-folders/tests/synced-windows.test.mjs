@@ -259,6 +259,7 @@ function hooked(c) {
     async explicitUnloadTabs(tabs) { for (const t of tabs) t.attrs.add('pending'); return true; },
   }});
   Object.assign(c.w.host.document, {addEventListener: (n, f) => listeners.set(n, f), removeEventListener: n => listeners.delete(n)});
+  c.a.preferences = {get: key => key === "folderTabClose" ? "close" : undefined};
   const hooks = new api.FolderPinNativeHooks(c.w.host, c.policy, c.a, r => results.push(r));
   hooks.start();
   const event = () => ({target: c.w.here.cmd, preventDefault() {}, stopImmediatePropagation() {}, getModifierState: () => false});

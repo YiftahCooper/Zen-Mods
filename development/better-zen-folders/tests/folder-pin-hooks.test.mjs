@@ -14,7 +14,7 @@ function fixture() {
   };
   const host={gZenPinnedTabManager:manager,TabContextMenu:{contextTab:tab},gBrowser:{selectedTab:tab},
     document:{getElementById:()=>cmd,addEventListener:(n,f,o)=>listeners.set(n,{f,o}),removeEventListener:(n,f)=>{if(listeners.get(n)?.f===f)listeners.delete(n);}}};
-  const adapters={classify:t=>t?.scope,getStartupResetEnabled:()=>false,isRestorationReady:()=>true,reportError:e=>calls.push(['error',e])};
+  const adapters={preferences:{get:key=>key==="folderTabClose"?"close":undefined},classify:t=>t?.scope,getStartupResetEnabled:()=>false,isRestorationReady:()=>true,reportError:e=>calls.push(['error',e])};
   const policy={active:true,reset:async t=>{calls.push(['reset',t]);return {ok:true};},
     edit:async t=>{calls.push(['edit',t]);return {ok:true};},update:async t=>{calls.push(['update',t]);return {ok:true};},
     close:async ts=>{calls.push(['close',ts]);return {ok:true};},unload:async ts=>{calls.push(['unload',ts]);return {ok:true};}};
@@ -22,6 +22,49 @@ function fixture() {
   const event=()=>({target:cmd,stopped:0,prevented:0,stopImmediatePropagation(){this.stopped++;},stopPropagation(){this.stopped++;},preventDefault(){this.prevented++;},getModifierState:()=>false});
   return {host,manager,tab,root,adapters,policy,hooks,calls,listeners,cmd,event,results};
 }
+
+function followZen() {
+  const f=fixture();
+  f.adapters.preferences.get=()=>'zen';
+  f.host.Services={prefs:{getStringPref:()=>'reset-unload-switch'}};
+  f.adapters.getId=t=>t.id;
+  f.policy.coordinator={locks:new Map()};
+  f.policy.blocked=()=>null;
+  f.policy.store={read:t=>({explicit:!!t.explicit})};
+  return f;
+}
+
+test('Follow Zen keeps the bound shortcut for pins and skips stale resets after Unpin URL',()=>{
+  const f=followZen(), command=f.listeners.get('command').f;
+  f.tab.explicit=true;
+  const pin=f.event();
+  command(pin);
+  assert.equal(pin.prevented,0);
+  assert.deepEqual(f.calls,[]);
+  f.tab.explicit=false;
+  for (const [multiSelectedTabsCount,ctrlKey] of [[0,true],[2,true],[2,false]]) {
+    Object.assign(f.host.gBrowser,{multiSelectedTabsCount,selectedTabs:[f.tab,f.root]});
+    const key={...f.event(),ctrlKey};
+    command(key);
+    assert.equal(key.prevented,1);
+    assert.deepEqual(f.calls.pop(),['native-close',key,f.tab,{behavior:'unload-switch'}]);
+  }
+});
+
+test('Follow Zen protects an unpinned split pane without changing other native actions',()=>{
+  const f=followZen(), sibling={scope:'regular-folder'};
+  f.tab.explicit=true;
+  f.tab.group={hasAttribute:name=>name==='split-view-group',tabs:[f.tab,sibling]};
+  for (const [behavior,expected] of [['reset-switch','switch'],['reset-unload-switch','unload-switch'],['close','close']]) {
+    const e=f.event();
+    f.manager.onCloseTabShortcut(e,f.tab,{behavior,closeIfPending:true});
+    assert.deepEqual(f.calls.pop(),['native-close',e,f.tab,{behavior:expected,closeIfPending:true}]);
+  }
+  const e=f.event();
+  f.manager.onCloseTabShortcut(e,f.tab,{behavior:'reset'});
+  assert.equal(e.prevented,1);
+  assert.deepEqual(f.calls,[]);
+});
 
 test('folder Reset and implicit-context Reset use policy while root calls stay native',async()=>{
   const f=fixture();await f.manager.resetPinnedTab();assert.deepEqual(f.calls,[['reset',f.tab]]);

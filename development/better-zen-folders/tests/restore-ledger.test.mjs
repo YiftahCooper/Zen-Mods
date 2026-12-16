@@ -843,6 +843,19 @@ test("ordinary eligible close clears stale metadata before writing its fresh rec
   assert.equal(validateRestoreRecord(fixture.value())?.placement.folderId, "folder-project");
 });
 
+test("Follow Zen leaves middle-click and Ctrl+W native, including on upgrade", () => {
+  const {manager, tab} = makeCloseCaptureFixture();
+  const a = manager.adapters;
+  a.isCloseTabCommand = () => true;
+  a.getCloseCommandTabs = () => [tab];
+  a.closeFolderTabs = a.closeFolderTab = () => assert.fail("must not remove a pin");
+  for (const value of [undefined, "zen", "invalid"]) {
+    a.preferences = {get: () => value};
+    assert.equal(manager.captureCloseCommand({}), false);
+    assert.equal(manager.captureMiddleClick({button: 1, target: {closest: () => tab}}), false);
+  }
+});
+
 test("middle-click suppresses Zen's pinned-tab target handler only after folder removal succeeds", () => {
   const fixture = makeCloseCaptureFixture();
   const target = { closest: selector => selector === "tab" ? fixture.tab : null };

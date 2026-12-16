@@ -440,7 +440,7 @@ zen-folder[collapsed]
   display: none !important;
 }
 
-:is(
+:root[data-bzf-always-close] :is(
     zen-folder > .tab-group-container > tab.tabbrowser-tab,
     zen-folder > .tab-group-container > tab-split-view-wrapper > tab.tabbrowser-tab
   ):not([zen-essential]):not([zen-empty-tab])
@@ -448,7 +448,7 @@ zen-folder[collapsed]
   display: none !important;
 }
 
-:root[zen-sidebar-expanded]
+:root[zen-sidebar-expanded][data-bzf-always-close]
   :is(
     zen-folder > .tab-group-container > tab.tabbrowser-tab,
     zen-folder > .tab-group-container > tab-split-view-wrapper > tab.tabbrowser-tab

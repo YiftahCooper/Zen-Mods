@@ -450,10 +450,11 @@ for (const gesture of ['Ctrl+W','middle','cmd_close','X','tab menu']) for (const
       h.gBrowser.selectedTabs=[t,second];
       if (gesture==='cmd_close') h.gBrowser.selectedTab=second;
     }
+    a.preferences={get:key=>key==="folderTabClose"?"close":undefined};
     const hooks=new api.FolderPinNativeHooks(h,policy,a);
     hooks.start();
     h.__betterZenFoldersFolderPins={policy,hooks,store,adapters:a};
-    const rm=new api.FolderRestoreManager(api.createBrowserRestoreAdapters(h));
+    const rm=new api.FolderRestoreManager(api.createBrowserRestoreAdapters(h,null,a.preferences));
     const event={target:gesture==='middle'?{closest:()=>t}:cmd,ctrlKey:gesture==='Ctrl+W',button:1,
       preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;}};
     const blocked = policy.blocked(t,{closing:true});

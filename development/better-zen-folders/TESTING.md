@@ -27,11 +27,16 @@ this directory run each command separately.
 ```sh
 heavy python3 -B tools/folder_plus_native.py
 heavy python3 -B tools/close_motion_native.py
+heavy python3 -B tools/folder_close_native.py
+heavy python3 -B tools/settings_native.py close
 heavy python3 -B tests/native_controls_linux.py
 heavy python3 -B tests/native_drag_settings_linux.py
 ```
 
-The first two accept `--package PATH` for a comparison build and a repeated
+The third checks the tab button, middle-click, Ctrl+W, undo and saved addresses
+across both close settings. The fourth checks the Sine dropdown and live changes.
+
+The first three accept `--package PATH` for a comparison build and a repeated
 `--with-mod PATH` for other mod folders. The first checks both + buttons,
 the folder menu, Ctrl+T, Escape, close and undo. It also checks that reusing
 an empty tab reveals its new position in a long folder and keeps the

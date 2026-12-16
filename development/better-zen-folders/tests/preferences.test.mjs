@@ -34,6 +34,7 @@ const PROPERTY = Object.freeze({
   movedFolderPosition: "better-zen-folders.moved-folder-position",
   subfolderPosition: "better-zen-folders.subfolder-position",
   colourCodeDragDestinations: "better-zen-folders.colour-code-drag-destinations",
+  folderTabClose: "better-zen-folders.folder-tab-close",
   middleClickFolder: "better-zen-folders.middle-click-folder",
   deleteEmptyRegularFolders: "better-zen-folders.delete-empty-regular-folders",
   decorateMoveToFolderMenu: "better-zen-folders.decorate-move-to-folder-menu",
@@ -113,6 +114,7 @@ test("documented defaults are available through the typed preference service", (
   assert.equal(preferences.get("stickyTabsEnabled"), true);
   assert.equal(preferences.get("stickyFoldersEnabled"), true);
   assert.equal(preferences.get("newTabButtonVisibility"), "hover");
+  assert.equal(preferences.get("folderTabClose"), "zen");
   assert.equal(preferences.get("newTabPosition"), "bottom");
   assert.equal(preferences.get("subfolderPosition"), "bottom");
   assert.equal(preferences.get("dragHoverDelayMs"), 500);

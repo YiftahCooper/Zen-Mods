@@ -69,7 +69,8 @@ sys.path.insert(0, str(WT / 'development' / 'tools'))
 import zenprobe  # noqa: E402
 
 BUILD = WT / 'better-zen-folders'
-PREFS = {'better-zen-folders.folder-url-pins-consent-version': 1,
+PREFS = {'better-zen-folders.folder-tab-close': 'close',
+         'better-zen-folders.folder-url-pins-consent-version': 1,
          'zen.pinned-tab-manager.restore-pinned-tabs-to-pinned-url': False,
          'zen.window-sync.enabled': True}
 INTENT_KEY = 'better-zen-folders.url-pin.v1'

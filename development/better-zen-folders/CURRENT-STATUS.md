@@ -1,8 +1,15 @@
 # Current status and remaining investigation
 
-Current release: **0.3.51** (13 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.52** (16 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.52 (16 Dec 2026)
+
+- Closing Tabs in Folders defaults to Follow Zen for new and existing users.
+  Always Close keeps the previous ×, middle-click and Ctrl+W behaviour.
+  The saved URL setting stays separate. Unpinning a URL prevents a later
+  Ctrl+W from resetting the tab to the old address.
 
 ## 0.3.51 (13 Dec 2026)
 

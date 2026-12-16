@@ -28,7 +28,7 @@ class PackageContractTests(unittest.TestCase):
             ("Folder Preview", ["preview-subfolders"]),
             ("Folder Buttons", ["new-tab-button-visibility", "show-folder-unload-button"]),
             ("Renaming and Deleting", ["rename-on-double-click", "rename-escape-action",
-                                       "middle-click-folder", "delete-empty-regular-folders"]),
+                                       "folder-tab-close", "middle-click-folder", "delete-empty-regular-folders"]),
             ("Tab and Folder Placement", ["new-tab-position", "moved-tab-position",
                                    "subfolder-position", "moved-folder-position"]),
             ("Dragging Tabs", ["drag-timing", "colour-code-drag-destinations"]),
@@ -38,7 +38,8 @@ class PackageContractTests(unittest.TestCase):
             ("Right-Click Menus", ["command-icon-mode", "decorate-move-to-folder-menu", "menu-icon-size-percent"]),
         ])
         rows = {item["property"]: item for item in preferences if "property" in item}
-        self.assertEqual(len(rows), 28)
+        self.assertEqual(len(rows), 29)
+        self.assertEqual(rows["better-zen-folders.folder-tab-close"]["defaultValue"], "zen")
         for item in preferences:
             name = item["label"].split("\n")[0]
             self.assertTrue(all(word[:1].isupper() or word in {"a", "an", "and", "at", "by", "for", "in", "of", "on", "or",
@@ -139,8 +140,9 @@ class PackageContractTests(unittest.TestCase):
         self.assertIn('tab-split-view-wrapper[aria-hidden="true"]', css)
         self.assertNotRegex(css, r"(?m)^\s*\.tab-group-container\s*\{[^}]*display\s*:\s*none")
 
-    def test_folder_children_use_close_not_reset_control(self):
+    def test_folder_children_override_zen_buttons_only_in_always_close(self):
         css = (ROOT / "chrome.css").read_text(encoding="utf-8")
+        self.assertEqual(css.count("[data-bzf-always-close]"), 2)
         self.assertIn(".tab-reset-button", css)
         self.assertIn(".tab-close-button", css)
         self.assertIn(":not([zen-essential]):not([zen-empty-tab])", css)

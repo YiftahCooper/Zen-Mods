@@ -196,10 +196,22 @@ Enter or click elsewhere.
 
 ### Closing a tab
 
-Press Ctrl+W or middle-click a folder tab to close it. **Reopen Closed
-Tab** (Ctrl+Shift+T) puts it back in its folder. A split view counts
-as one row. A tab closed beside a split before
-version 0.3.48 may reopen on the other side.
+Under **Renaming and Deleting**, choose **Closing Tabs in Folders**.
+
+- **Follow Zen** is the default, including after an update. With Zen's
+  default settings, click **−**, press Ctrl+W (Cmd+W on Mac) or middle-click
+  a loaded tab to free memory and keep it in the folder. If you set Zen
+  to close pinned tabs with Ctrl+W, it will still close them.
+  Depending on your Zen settings, a second middle-click on an unloaded
+  tab can remove it.
+- **Always Close** brings back the previous behaviour. Click **×**, press
+  Ctrl+W or middle-click to remove the tab from the folder.
+
+**Pinned URLs in Folders** controls which address a tab returns to.
+You can use either close option with any URL setting.
+
+If you close a tab by mistake, try **Reopen Closed Tab** (Ctrl+Shift+T).
+A split view counts as one row.
 
 **Delete Folders When They Become Empty** is on by default. Turn it off
 to keep a folder when its last tab closes or moves out. Live folders stay
@@ -277,7 +289,7 @@ Essentials (Zen's shortcuts at the top of the sidebar) keep working as usual.
 | --- | --- |
 | **Only Tabs You Pin** (default once enabled) | Choose **Pin URL** for each tab that needs a return address. |
 | **New Tabs Are Pinned** | New tabs in folders get an address automatically. Moved and restored tabs keep their previous choice. |
-| **Every Tab (Zen's Own Behaviour)** | Zen handles all folder tabs. The mod keeps your choices for later and leaves Zen's startup setting as it is. |
+| **Every Tab (Zen's Own Behaviour)** | Zen manages the saved address of each folder tab. The mod keeps your choices for later and leaves Zen's startup setting as it is. |
 
 - **Time to Undo Unpinning** starts at **0 ms**. Enter a wait such as
   **750 ms** to give yourself time to click the pin again and keep it.
@@ -360,8 +372,9 @@ Version 0.3.35 combined several settings. Your choices carry over when you upgra
   switch it off, or turn it off in Zen.
 - Back up your Zen profile before installing. This mod changes how Zen
   closes and restores tabs.
-- Version **0.3.51** was tested with Sine in fresh Zen **1.26b** profiles
-  on Linux alongside [Context Menu Editor](../context-menu-editor/).
+- Version **0.3.52** was tested with Sine in fresh Zen **1.26b** profiles
+  on Linux alongside [Context Menu Editor](../context-menu-editor/) and
+  [Zen Icons](../zen-icons/).
   A future Zen update could affect these features.
 
 ## Install

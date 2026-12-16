@@ -229,6 +229,7 @@ The Sine settings use these defaults:
 | **Renaming and Deleting** | — | — |
 | Double-Click a Folder Name to Rename It | On (0.3 s) | **Off**, **On, Short Wait (0.2 s)**, **On (0.3 s)** or **On, Long Wait (0.5 s)**: how long a single click on the title text waits for a second click. Icons and blank row space stay immediate. Older values show as "(Custom)". Replaces the checkbox and Folder Title Click Delay (0.3.35). |
 | Escape While Renaming | Keeps the New Name | **Keeps the New Name** or **Cancels the Change**, for tabs and folders. Clicking away saves. Uses Zen's native rename editor. |
+| Closing Tabs in Folders | Follow Zen | **Follow Zen** uses Zen's pinned tab settings. **Always Close** removes the tab with ×, Ctrl+W or a middle-click. |
 | Middle-Click a Folder Name | Asks, Then Deletes | **Asks, Then Deletes** (Zen's in-window dialog box; Cancel is the default button), **Deletes at Once** or **Does Nothing**. Zen's context-menu **Delete Folder** never asks. Replaces two checkboxes (0.3.35). |
 | Delete Folders When They Become Empty | Enabled | Removes an ordinary folder after its final real tab is gone. Live folders are not affected. |
 | **Tab and Folder Placement** | — | — |
@@ -788,12 +789,13 @@ keys (0.3.32, December 2026):
   Firefox records the delete, by wrapping `TabState.collect`) was held after
   three Codex reviews; `NESTED-UNDO-OPTIONS.md` compares the options.
 
-For individual folder tabs, the visible X and middle-click use native removal.
-The native Close Tab command (`Ctrl+W`) also closes a folder tab instead of
-resetting/unloading it. A selection consisting entirely of eligible folder tabs
-uses native bulk removal. Essentials, placeholders, ordinary pins, and mixed
-selections retain Zen's native command behavior. The mod does not change the
-global pinned-tab close preference or bypass native before-unload handling.
+**Follow Zen** leaves the tab button, middle-click and Ctrl+W to Zen.
+With separate URL pins enabled, a reset skips any address the user unpinned.
+If a split includes such a pane, the whole split skips the reset. Zen still
+performs the requested unload or switch. An explicit **Always Close** shows
+× and uses native removal for individual folder tabs and selections made up
+of eligible folder tabs. Neither option changes Zen's global pinned-tab
+preference or bypasses native before-unload handling.
 
 Group restoration shares remapped ancestor identities across nested sibling
 paths, so an occupied old folder ID does not create multiple replacement parents.

@@ -8,7 +8,7 @@ Choose a mod below to see its features, screenshots and settings. [Install each 
 
 | Mod | What it does | Install source |
 | --- | --- | --- |
-| [Better Zen Folders](better-zen-folders/) | Sticky tabs, clearer folder controls, colours, grouped previews and precise drag destinations. | [Better Zen Folders folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/better-zen-folders) |
+| [Better Zen Folders](better-zen-folders/) | Sticky tabs, folder colours, grouped previews and precise drag destinations. Choose whether Ctrl+W follows Zen or always closes a folder tab. | [Better Zen Folders folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/better-zen-folders) |
 | [Zen Icons](zen-icons/) | Searchable icons, emoji and custom images for tabs, folders and Spaces. | [Zen Icons folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/zen-icons) |
 | [Glance Controls](glance-controls/) | Choose the side (or follow the sidebar), vertical position, size, order, and visibility of Glance buttons, with a Copy URL button. | [Glance Controls folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls) |
 | [Glance Bubbles](glance-bubbles/) | Open links in floating bubbles while you read, or minimise an open Glance (a link preview) to a bubble. | [Glance Bubbles folder](https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-bubbles) |

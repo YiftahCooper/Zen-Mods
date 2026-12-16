@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.51
+// Better Zen Folders 0.3.52
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -1809,15 +1809,43 @@ export class FolderPinNativeHooks {
         // command excludes pins from bulk removal. Keep safe mixed selections native.
         const active = tab.group?.hasAttribute?.("split-view-group") ? tab.group.tabs : [tab];
         const targets = event.ctrlKey || event.metaKey || event.altKey ? active : this.host.gBrowser.selectedTabs;
-        if (!this.canClose(targets)) this.consume(event);
-        return;
+        if (!this.canClose(targets)) return this.consume(event);
+        if (alwaysCloseFolderTabs(this.adapters)) return;
       }
       if (!this.isFolder(tab)) return;
+      if (!alwaysCloseFolderTabs(this.adapters)) {
+        // Zen bound the keyboard handler before our wrapper was installed.
+        // Only replace it when a saved but unpinned address needs protection.
+        const options = this.zenCloseOptions(event, [tab], {});
+        if (options?.behavior) {
+          this.consume(event);
+          void this.host.gZenPinnedTabManager.onCloseTabShortcut(event, tab, options);
+        }
+        return;
+      }
       this.consume(event);
       void this.complete(() => this.policy.close([tab], event));
     };
   }
   isFolder(tab) { return this.adapters.classify(tab) === "regular-folder"; }
+  zenCloseOptions(event, tabs, options) {
+    // Zen expands a split and resets every pane, including old addresses
+    // retained for undo after Unpin URL. Keep its unload/switch actions.
+    const targets = tabs.flatMap(t => t.group?.hasAttribute?.("split-view-group") ? t.group.tabs : [t]);
+    if (!this.canClose(targets)) {
+      this.consume(event);
+      return null;
+    }
+    const behavior = options.behavior ?? this.host.Services.prefs.getStringPref(
+      "zen.pinned-tab-manager.close-shortcut-behavior", "switch");
+    if (!behavior.startsWith("reset") || targets.every(t => !this.isFolder(t)
+        || (this.policy.store.read(t).explicit && !this.policy.blocked(t)))) return options;
+    if (behavior === "reset") {
+      this.consume(event);
+      return null;
+    }
+    return {...options, behavior: behavior.replace(/^reset-/, "")};
+  }
   checkDirectClose(event, tab) {
     if (!tab || event.defaultPrevented) return;
     if (!this.canClose(tab.multiselected ? this.host.gBrowser.selectedTabs : [tab])) this.consume(event);
@@ -1890,6 +1918,11 @@ export class FolderPinNativeHooks {
         const selectedTabs = selected ?? this.host.gBrowser.selectedTab;
         const tabs = Array.isArray(selectedTabs) ? selectedTabs : [selectedTabs];
         if (!tabs.some(tab => this.isFolder(tab))) return native();
+        if (!alwaysCloseFolderTabs(this.adapters) && !options.alwaysUnload && !options.folderToUnload && !options.noClose) {
+          const adjusted = this.zenCloseOptions(event, tabs, options);
+          if (!adjusted) return;
+          return adjusted === options ? native() : native(event, selected, adjusted);
+        }
         this.consume(event);
         const folders = tabs.filter(tab => this.isFolder(tab)), roots = tabs.filter(tab => !this.isFolder(tab));
         if (roots.some(tab => this.adapters.classify(tab) !== 'root')) {
@@ -2075,6 +2108,7 @@ export class FolderPinRuntime {
       this.unavailable('unsupported-native-capabilities');return;
     }
     const a = this.adapters = createBrowserFolderPinAdapters(host);
+    a.preferences = this.preferences;
     a.reportError = error => this.reportError(error);
     this.store = new FolderPinIntentStore(a);
     const consentKey = 'better-zen-folders.folder-url-pins-consent-version';
@@ -3773,7 +3807,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.51", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.52", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -4330,6 +4364,7 @@ export const PREFERENCE_DEFINITIONS = Object.freeze({
     ["bottom", "top"],
   ),
   colourCodeDragDestinations: preferenceDefinition("colour-code-drag-destinations", "boolean", true),
+  folderTabClose: preferenceDefinition("folder-tab-close", "string", "zen", ["zen", "close"]),
   // Middle-Click a Folder Name: "ask", "delete" or "off". Replaces two checkboxes in 0.3.35.
   middleClickFolder: preferenceDefinition("middle-click-folder", "string", "ask", ["ask", "delete", "off"]),
   deleteEmptyRegularFolders: preferenceDefinition(
@@ -7290,6 +7325,10 @@ function isRestorableFolderTab(tab, adapters) {
   return directItem === tab || adapters.isSupportedSplitWrapper?.(directItem) === true;
 }
 
+function alwaysCloseFolderTabs(adapters) {
+  return adapters.preferences?.get?.("folderTabClose") === "close";
+}
+
 function isClosableFolderTab(tab, adapters) {
   if (adapters.isSupportedTab?.(tab) !== true) return false;
   if (adapters.isEssential?.(tab) === true || adapters.isEmptyTab?.(tab) === true) return false;
@@ -8445,6 +8484,15 @@ export class FolderRestoreManager {
       signal,
     });
     this.closeCommandTarget = eventTarget;
+    const root = eventTarget?.document?.documentElement;
+    if (root) {
+      const reflectClose = () => {
+        if (alwaysCloseFolderTabs(this.adapters)) root.setAttribute("data-bzf-always-close", "");
+        else root.removeAttribute("data-bzf-always-close");
+      };
+      reflectClose();
+      this.unsubscribeClose = this.adapters.preferences?.subscribe?.("folderTabClose", reflectClose);
+    }
     eventTarget?.addEventListener("command", this.boundCaptureCloseCommand, {
       capture: true,
       signal,
@@ -8469,6 +8517,8 @@ export class FolderRestoreManager {
     // Close a deletion question this instance still has open.
     try { this.pendingFolderDeleteAbort?.abort(); } catch (error) { this.reportError(error); }
     this.pendingFolderDeleteAbort = null;
+    this.unsubscribeClose?.();
+    this.closeCommandTarget?.document?.documentElement?.removeAttribute("data-bzf-always-close");
     this.closeCommandTarget?.removeEventListener?.("command", this.boundCaptureCloseCommand, true);
     this.closeCommandTarget = null;
     for (const state of [...this.pendingNativeGroupStates]) {
@@ -8953,6 +9003,7 @@ export class FolderRestoreManager {
   captureCloseCommand(event) {
     if (
       this.destroyed || event.defaultPrevented
+      || !alwaysCloseFolderTabs(this.adapters)
       || this.adapters.isCloseTabCommand?.(event) !== true
       || typeof this.adapters.closeFolderTabs !== "function"
     ) return false;
@@ -8983,7 +9034,7 @@ export class FolderRestoreManager {
     const tab = event.target?.closest?.("tab") ?? null;
     if (tab) {
       if (
-        !isClosableFolderTab(tab, this.adapters)
+        !alwaysCloseFolderTabs(this.adapters) || !isClosableFolderTab(tab, this.adapters)
         || typeof this.adapters.closeFolderTab !== "function"
       ) return false;
       try {
@@ -11483,7 +11534,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.51 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.52 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

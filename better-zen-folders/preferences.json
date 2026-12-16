@@ -118,6 +118,17 @@
   },
   {
     "type": "dropdown",
+    "property": "better-zen-folders.folder-tab-close",
+    "label": "Closing Tabs in Folders\nFollow Zen uses your pinned tab settings. Always Close removes the tab with ×, Ctrl+W or a middle-click.",
+    "defaultValue": "zen",
+    "placeholder": false,
+    "options": [
+      { "value": "zen", "label": "Follow Zen" },
+      { "value": "close", "label": "Always Close" }
+    ]
+  },
+  {
+    "type": "dropdown",
     "property": "better-zen-folders.middle-click-folder",
     "label": "Middle-Click a Folder Name\nDeleting a folder closes all its tabs. The confirmation tells you what you can recover.",
     "defaultValue": "ask",

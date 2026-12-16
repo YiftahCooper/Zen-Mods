@@ -134,6 +134,7 @@ def run(screen, zen, base):
     enter('folder', 'recipes', 'bottom')
     cancel('regular')
     cancel('shortcut')
+    js("Services.prefs.setStringPref('better-zen-folders.folder-tab-close', 'close')")
     x.xdo('key', 'ctrl+w')
     x.xdo('key', 'ctrl+shift+t')
     check('reopened in folder', js("""return await until(() => gBrowser.selectedTab.group === T.folder &&

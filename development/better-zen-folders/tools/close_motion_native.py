@@ -42,6 +42,7 @@ def run(screen, zen, base):
         return m.chrome(rs.WRAP % source, *args)
 
     if not js("""
+        Services.prefs.setStringPref('better-zen-folders.folder-tab-close', 'close');
         T.base = arguments[0];
         T.home = await T.tab('mail');
         const tabs = await Promise.all(Array.from({length:26}, (_,i) => T.tab('plan?t=Chapter' + i)));

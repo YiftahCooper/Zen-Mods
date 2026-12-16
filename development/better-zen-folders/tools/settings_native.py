@@ -264,6 +264,30 @@ def shoot_dialog(s, z, name):
     return files
 
 
+def case_close(s):
+    z = s.zen('bzf-settings-close', mods=[MOD], prefs=BASE)
+    try:
+        z.ready()
+        s.fit(z)
+        js(z, OPEN_SETTINGS)
+        label = js(z, """
+          const row = window.__settings.w.document.getElementById('better-zen-folders-folder-tab-close');
+          row.scrollIntoView({block: 'center'}); await sleep(400);
+          return row.querySelector('menulist').getAttribute('label');
+        """)
+        check('Follow Zen is selected by default', label == 'Follow Zen', str(label))
+        s.grab(OUT / 'close.png')
+        fit = js(z, FITS)
+        check('both close choices fit', not fit['overflow'] and
+              not any('folder-tab-close' in p for p in fit['problems']), str(fit))
+        for choice in ('close', 'zen'):
+            saved = js(z, SET_MENU, 'folder-tab-close', choice)
+            active = js(z, "return document.documentElement.hasAttribute('data-bzf-always-close')")
+            check(f'{choice} takes effect immediately', saved == choice and active == (choice == 'close'))
+    finally:
+        z.close()
+
+
 def case_window(s):
     prefs = {**BASE, 'better-zen-folders.sticky': 'off', 'better-zen-folders.folder-url-pins': 'off'}
     z = s.zen('bzf-settings-window', mods=[MOD], prefs=prefs)
@@ -723,7 +747,7 @@ def case_unload(s):
 
 CASES = {'before': case_before, 'migrate': case_migrate, 'downgrade': case_downgrade, 'failwrite': case_failwrite,
          'dropdowns': case_dropdowns, 'delays': case_delays, 'unload': case_unload, 'window': case_window,
-         'effects': case_effects, 'ionicons': case_ionicons}
+         'effects': case_effects, 'ionicons': case_ionicons, 'close': case_close}
 
 
 def main(argv):

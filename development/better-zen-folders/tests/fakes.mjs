@@ -301,6 +301,7 @@ export function makeCloseCaptureFixture({
   };
   const manager = new FolderRestoreManager({
     ...nested.adapters,
+    preferences: {get: key => key === "folderTabClose" ? "close" : undefined},
     isSupportedTab: tab => tab.unsupported !== true,
     isEssential: tab => tab.essential === true,
     isEmptyTab: tab => tab.empty === true,
@@ -395,7 +396,7 @@ export function makeFolderHeaderMiddleClickFixture({
 
   const native = makeFolder("native", { zen: false });
   root.appendChild(native.folder);
-  const preferenceValues = { middleClickDelete, middleClickDeleteConfirm };
+  const preferenceValues = { folderTabClose: "close", middleClickDelete, middleClickDeleteConfirm };
 
   const manager = new FolderRestoreManager({
     preferences: {
