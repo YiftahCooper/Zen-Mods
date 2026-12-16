@@ -98,6 +98,8 @@ export function discoverRoot(root,{resolveSource=()=>null}={}) {
    const restriction=protectedNodes.has(node)?'This owner-managed action and its adjacent separator must stay together.':groupLocked||tag==='menugroup'?'This owner-managed group requires a movement adapter.':boundary?'Keep this command inside its native submenu to preserve command handling.':'';
    const dependencyGroup=[...dependencyGroups].find(([,members])=>members.includes(node))?.[0].id;
    items.push({key,kind,label:node.getAttribute('label')||node.getAttribute('aria-label')||(kind==='separator'?'Separator':key),parentKey,nativeId:node.id||null,l10nId:node.getAttribute('data-l10n-id')||null,iconURL:artwork(node),...['checkbox','radio'].includes(node.getAttribute('type'))?{status:true}:{},available:!unavailable(node)&&!unavailable(inherited),boundary,locked,restriction,...dependencyGroup?{dependencyGroup}:{}});
+   // Gecko marks every WebExtension row, including nested commands without images.
+   if(node.classList.contains('webextension-menuitem'))items[items.length-1].webExtension=true;
    const source=sources.get(node);if(source)items[items.length-1].source=source;
    if(anonymous.has(key))items[items.length-1].identity='mod-label';
    nodes.set(key,node);meta.set(key,{navigation:inherited,protected:protectedNodes.has(node)});

@@ -286,3 +286,15 @@ test('0.2.11 icon audit: outline glyphs, right meanings, distinct neighbours',()
   assert.equal(id({nativeId:null,label:'Open as tab',source:{kind:'mod',id:'another-mod'}}),'open');
   assert.equal(id({nativeId:null,label:'Open as tab',source:{kind:'mod',id:'glance-bubbles'}},'zen'),'tab');
 });
+
+test('extension artwork, explicit choices and visibility take precedence over suggested icons',t=>{
+ const p=platform(),icons=createIconService(p.window);
+ t.after(()=>p.dom.window.close());
+ const row={webExtension:true,nativeId:'addon-menuitem-_copy',label:'Copy',l10nId:'main-context-menu-copy'};
+ assert.equal(icons.resolve(row),null);
+ row.iconURL='moz-extension://example/copy.svg';
+ assert.deepEqual(icons.resolve(row,{}, {monochromeExtensions:true}),{type:'image',src:row.iconURL,monochrome:true,source:'owner'});
+ assert.equal(icons.resolve(row,{icon:{kind:'text',text:'A'}}).text,'A');
+ assert.equal(icons.resolve(row,{showIcon:false}),null);
+ assert.equal(icons.resolve(row,{}, {showIcons:false}),null);
+});

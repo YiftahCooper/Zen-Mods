@@ -851,3 +851,16 @@ test('the gallery marks the resolved icon for a saved choice, not the raw choice
    f.el.querySelector('[data-icon-action="save"]').click();assert.equal(f.saves,1,'Save writes the choice');
    assert.equal(f.state.roots.content.records[key].iconOwner,undefined,'the mod no longer owns the row');f.ui.destroy();}
 });
+
+test('Automatic never invents an icon for a saved extension command after its popup closes',t=>{
+  const key='sample_tools-menuitem-_copy_new';
+  const initial=mergeInventory(createState(),'content',[{key,kind:'command',parentKey:null}]);
+  initial.roots.content.records[key].name='Add login';
+  const f=fixture({initial,realIcons:true});
+  t.after(()=>{f.ui.destroy();f.dom.window.close();});
+  assert.equal(action(f,key,'icon').querySelector('img'),null);
+  action(f,key,'icon').click();
+  f.el.querySelector('[data-icon-action="automatic"]').click();
+  assert.ok(noIcon(f.el.querySelector('.cme-icon-preview')));
+  assert.equal(f.saves,0);
+});

@@ -349,8 +349,12 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   // whose icon belongs to its mod keeps the mod's own artwork (or none): the
   // editor leaves it as the mod drew it.
   const icon=rowIcon(resolveIcon,descriptor,record,options);
-  if(record.iconOwner){attr(c,node,'data-cme-icons','owner');return;}
-  attr(c,node,'data-cme-icons',options.showIcons===false||record.showIcon===false?'off':'on');
+  const off=options.showIcons===false||record.showIcon===false;
+  // Keep native spacing for plain extension rows and their submenu artwork.
+  // Top-level logos still use the same size and alignment as browser icons.
+  const nativeExtension=descriptor.webExtension&&!off&&(!icon||(descriptor.parentKey&&icon.source==='owner'));
+  if(record.iconOwner||nativeExtension){attr(c,node,'data-cme-icons','owner');return;}
+  attr(c,node,'data-cme-icons',off?'off':'on');
   if(icon)prependIcon(c,node,icon,options);
  }
  function prependIcon(c,node,icon,options){
@@ -475,6 +479,7 @@ export function createMenuController(window,{getState,resolveIcon=()=>null,resol
   c.cleanLinkAvailable=usable('context-stripOnShareLink');
   attr(c,c.root,'data-cme-root',c.root.id);
   attr(c,c.root,'data-cme-rounded',String(options.rounded!==false));
+  if(options.monochromeExtensions)attr(c,c.root,'data-cme-grey-extensions','true');
   // A strength that rounds to 0% (saved by 0.2.12 and older, or imported) hides
   // the lines too, so they leave no empty gap, as the slider's Hidden says.
   attr(c,c.root,'data-cme-separators',separatorPercent(options)===0?'off':'on');

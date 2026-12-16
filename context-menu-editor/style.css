@@ -230,6 +230,8 @@ input.cme-name { padding: 3px 6px !important; min-height: 28px !important; }
 :is([data-cme-root], [data-cme-decorated]) .cme-decoration img { width: var(--cme-icon-size, 16px); height: var(--cme-icon-size, 16px); max-width: 100%; max-height: 100%; object-fit: contain; }
 :is([data-cme-root], [data-cme-decorated]) .cme-decoration.cme-monochrome { filter: grayscale(1); }
 :is([data-cme-root], [data-cme-decorated]) .cme-decoration img[data-cme-monochrome] { filter: grayscale(1); }
+/* Keep extension-provided submenu images in their native column, even in grey. */
+[data-cme-grey-extensions] .webextension-menuitem[image] > img.menu-icon { filter: grayscale(1); }
 /* Suppress only decorative owner images; the native check/radio slot stays intact. */
 :is([data-cme-root], [data-cme-decorated]) [data-cme-item][data-cme-icons="off"] .menu-iconic-icon,
 :is([data-cme-root], [data-cme-decorated]) [data-cme-item][data-cme-icons="on"] .menu-iconic-icon,

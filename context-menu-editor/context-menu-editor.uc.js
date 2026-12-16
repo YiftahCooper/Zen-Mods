@@ -1,4 +1,4 @@
-// Context Menu Editor 0.2.19 — generated from src/entry.mjs.
+// Context Menu Editor 0.2.20 — generated from src/entry.mjs.
 // Run node build.mjs; native qualification is reported separately.
 (() => {
   // project:src/model.mjs
@@ -800,11 +800,12 @@
         }
       }
       const pack = options.iconPack === "zen" ? "zen" : "fluent";
-      const exact = catalog.mapped(pack, descriptor.nativeId, descriptor.l10nId, descriptor.source?.kind === "mod" ? descriptor.source.id : null, descriptor.label);
+      const exact = !descriptor.webExtension && catalog.mapped(pack, descriptor.nativeId, descriptor.l10nId, descriptor.source?.kind === "mod" ? descriptor.source.id : null, descriptor.label);
       if (exact) return asset(exact, "builtin");
       if (typeof descriptor.iconURL === "string" && descriptor.iconURL.length <= LOCAL_LIMIT && IMAGE_SCHEMES.test(descriptor.iconURL)) {
         return { type: "image", src: descriptor.iconURL, monochrome: options.monochromeExtensions === true, source: "owner" };
       }
+      if (descriptor.webExtension) return null;
       const family = semanticIcon(descriptor);
       if (family) {
         const entry = catalog.find(pack, family);
@@ -1227,6 +1228,7 @@
         const restriction = protectedNodes.has(node) ? "This owner-managed action and its adjacent separator must stay together." : groupLocked || tag === "menugroup" ? "This owner-managed group requires a movement adapter." : boundary ? "Keep this command inside its native submenu to preserve command handling." : "";
         const dependencyGroup = [...dependencyGroups].find(([, members]) => members.includes(node))?.[0].id;
         items.push({ key, kind, label: node.getAttribute("label") || node.getAttribute("aria-label") || (kind === "separator" ? "Separator" : key), parentKey, nativeId: node.id || null, l10nId: node.getAttribute("data-l10n-id") || null, iconURL: artwork(node), ...["checkbox", "radio"].includes(node.getAttribute("type")) ? { status: true } : {}, available: !unavailable(node) && !unavailable(inherited), boundary, locked, restriction, ...dependencyGroup ? { dependencyGroup } : {} });
+        if (node.classList.contains("webextension-menuitem")) items[items.length - 1].webExtension = true;
         const source = sources.get(node);
         if (source) items[items.length - 1].source = source;
         if (anonymous.has(key)) items[items.length - 1].identity = "mod-label";
@@ -1920,11 +1922,13 @@
       if (record.hidden || record.removed || options.hideUnavailable && bool(node, "disabled") || !descriptor.available || cleanLinkHides) attr(c, node, "hidden", "true");
       if (descriptor.kind === "separator") return;
       const icon = rowIcon(resolveIcon, descriptor, record, options);
-      if (record.iconOwner) {
+      const off = options.showIcons === false || record.showIcon === false;
+      const nativeExtension = descriptor.webExtension && !off && (!icon || descriptor.parentKey && icon.source === "owner");
+      if (record.iconOwner || nativeExtension) {
         attr(c, node, "data-cme-icons", "owner");
         return;
       }
-      attr(c, node, "data-cme-icons", options.showIcons === false || record.showIcon === false ? "off" : "on");
+      attr(c, node, "data-cme-icons", off ? "off" : "on");
       if (icon) prependIcon(c, node, icon, options);
     }
     function prependIcon(c, node, icon, options) {
@@ -2034,6 +2038,7 @@
       c.cleanLinkAvailable = usable("context-stripOnShareLink");
       attr(c, c.root, "data-cme-root", c.root.id);
       attr(c, c.root, "data-cme-rounded", String(options.rounded !== false));
+      if (options.monochromeExtensions) attr(c, c.root, "data-cme-grey-extensions", "true");
       attr(c, c.root, "data-cme-separators", separatorPercent(options) === 0 ? "off" : "on");
       style(c, c.root, "--cme-icon-size", `${options.iconSize ?? 16}px`);
       style(c, c.root, "--cme-icon-gap", `${options.iconGap ?? 8}px`);
@@ -2914,6 +2919,9 @@
     function rowRecord(key) {
       return draft?.key === key && draft.savedDraft ? draft.savedDraft() : records()[key] || {};
     }
+    function iconDescriptor(key, live) {
+      return live || { webExtension: /^[\w-]+-menuitem-_/.test(key) };
+    }
     function iconDecision(descriptor, record) {
       const decide = (rec, options) => {
         try {
@@ -2937,7 +2945,7 @@
     }
     function paintRowIcon(key) {
       const target = rowFor(key)?.querySelector('[data-action="icon"]');
-      if (target) decorateIcon(target, descriptors().find((item) => item.key === key), rowRecord(key));
+      if (target) decorateIcon(target, iconDescriptor(key, descriptors().find((item) => item.key === key)), rowRecord(key));
     }
     function dragStart(event, key) {
       if (!event.dataTransfer) return;
@@ -3019,7 +3027,7 @@
           icon.setAttribute("aria-haspopup", "dialog");
           icon.setAttribute("aria-expanded", "false");
           icon.classList.add("cme-icon-button");
-          decorateIcon(icon, descriptor, rowRecord(key));
+          decorateIcon(icon, iconDescriptor(key, descriptor), rowRecord(key));
           main.append(icon);
         } else main.append(node("span", "—", { class: "cme-separator-preview", "aria-hidden": "true" }));
         const name = actionButton(label, "label", () => beginRename(key), `Rename ${label}`);
@@ -3212,7 +3220,7 @@
       const row = [...element.querySelectorAll("[data-cme-key]")].find((el) => el.dataset.cmeKey === key);
       if (!row) return;
       const record = records()[key], label = labelFor(key), editor = node("div", null, { class: "cme-icon-editor", "data-icon-editor": "", role: "group", "aria-label": `Icon for ${label}` });
-      const descriptor = () => descriptors().find((item) => item.key === key) || {};
+      const descriptor = () => iconDescriptor(key, descriptors().find((item) => item.key === key));
       const initialShow = record.iconOwner ? Boolean(descriptor().iconURL) : record.showIcon !== false;
       draft = { key, raw: expectedRaw, revision, value: record.icon, show: initialShow, element: editor, controller: null, pending: false, valid: true };
       const local = draft;
@@ -3271,9 +3279,9 @@
         local.valid = true;
         local.error = "";
         draw();
-        announce("Suggested icon selected. Choose Save Icon.");
+        announce("Automatic selected. Choose Save Icon.");
       });
-      automatic.title = "Use the icon the editor suggests for this row, and show it.";
+      automatic.title = descriptor().webExtension ? "Use the extension’s own icon, if it has one." : "Use the icon the editor suggests for this row, and show it.";
       const show = node("input", null, { type: "checkbox", "data-icon-show": "", "aria-label": `Show icon for ${label}` });
       show.checked = local.show;
       show.addEventListener("change", () => {
@@ -4198,7 +4206,7 @@
   var TOPIC = "context-menu-editor-inventory";
   var OWNER_WRITE_TOPIC = "context-menu-editor-owner-write";
   var BASE = "chrome://sine/content/context-menu-editor/";
-  var VERSION = true ? "0.2.19" : "dev";
+  var VERSION = true ? "0.2.20" : "dev";
   var loadSineMods = async () => ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default.getMods();
   function sharedMarkup(services, build) {
     try {

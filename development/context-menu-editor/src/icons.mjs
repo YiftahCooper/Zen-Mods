@@ -121,11 +121,14 @@ export function createIconService(window, {baseURL = DEFAULT_ICON_BASE, fetch:fe
       try { return {type:'text',text:textIcon(icon.text,window).text,source:'custom'}; } catch { /* Invalid saved choices fall back safely. */ }
     }
     const pack = options.iconPack === 'zen' ? 'zen' : 'fluent';
-    const exact = catalog.mapped(pack,descriptor.nativeId,descriptor.l10nId,descriptor.source?.kind === 'mod' ? descriptor.source.id : null,descriptor.label);
+    // Extension labels and IDs can describe a parent action (e.g. Copy → Add login).
+    // Only explicit user choices or the extension's own artwork apply to these rows.
+    const exact = !descriptor.webExtension && catalog.mapped(pack,descriptor.nativeId,descriptor.l10nId,descriptor.source?.kind === 'mod' ? descriptor.source.id : null,descriptor.label);
     if (exact) return asset(exact,'builtin');
     if (typeof descriptor.iconURL === 'string' && descriptor.iconURL.length <= LOCAL_LIMIT && IMAGE_SCHEMES.test(descriptor.iconURL)) {
       return {type:'image',src:descriptor.iconURL,monochrome:options.monochromeExtensions === true,source:'owner'};
     }
+    if (descriptor.webExtension) return null;
     const family = semanticIcon(descriptor);
     if (family) {
       const entry = catalog.find(pack,family);

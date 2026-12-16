@@ -87,6 +87,10 @@ such as a playback speed, can keep just that mark. Built-in icons match
 the text colour when you point at a row. Pictures, emoji and extension
 icons normally keep their colours.
 
+Extension commands keep the icons the extension provides. If it provides
+none, the space stays blank. You can still choose an icon for any command
+that appears in the editor.
+
 Click a row's icon or choose **⋯ → Change Icon…**. For the Organise
 submenu, try typing *folder* in **Find an icon**.
 
@@ -101,7 +105,8 @@ submenu, try typing *folder* in **Find an icon**.
 
 The preview shows what you'll see in the menu at your chosen size.
 **Show This Icon** is on by default for the editor's icons. Untick it to
-hide this one. **Automatic** picks a suggested icon and ticks the box again.
+hide this one. **Automatic** ticks the box again and restores the suggested
+icon, or the extension’s original choice.
 Choose **Save Icon** to keep your choice or **Cancel** to discard it.
 
 If another mod controls an icon, it keeps control until you save a different
@@ -219,7 +224,7 @@ pixel offsets stay with them.
   **Reset Saved Settings** keeps a copy in your Zen profile before
   resetting them.
 
-Context Menu Editor **0.2.19** was tested with Sine in fresh Zen **1.26b**
+Context Menu Editor **0.2.20** was tested with Sine in fresh Zen **1.26b**
 profiles on Linux, including alongside Better Zen Folders.
 A future Zen update could affect these menus.
 
@@ -237,6 +242,8 @@ profile. When you reset unreadable settings, the old copy goes to
 <details>
 <summary>Version history</summary>
 
+- **0.2.20** stops adding guessed icons to extension menus. For example,
+  **Add login** inside a **Copy** submenu no longer gets a copy icon.
 - **0.2.19** puts **Menu Options** on the toolbar. Use the **⋯** on a
   row to change just that command.
 - **0.2.18** keeps your place after removing or moving a row. Pressing Enter

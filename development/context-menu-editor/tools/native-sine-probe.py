@@ -89,7 +89,7 @@ def local_mod_sources(workspace):
             (collection/'glance-controls', ('copy-url.uc.js','button-order.uc.js','settings.uc.js','chrome.css','content.css','preferences.json','theme.json')),
             (workspace/'zen-even-better-new-tab-button', ('newtab-layout.uc.mjs','settings-preview.uc.js','userChrome.css','preferences.json','theme.json')),
             (collection/'zen-icons', ('ZenIcons.uc.js','runtime.sys.mjs','ZenEmojisData.min.mjs','chrome.manifest',
-                'modules','lucide','display-lucide','ionicons','blank-tab.svg','chrome.css','preferences.json','theme.json')),
+                'modules','lucide','display-lucide','ionicons','blank-tab.svg','chrome.css','content.css','preferences.json','theme.json')),
         ]
     # Older stand-alone workspaces have a separate Zen Icons package inventory.
     return [

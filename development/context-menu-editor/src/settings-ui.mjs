@@ -328,6 +328,11 @@ export function createSettingsUI(window, {store, registry, icons}) {
   // shown: what the menu shows. face: the same with Show Icons and Show This
   // Icon set aside, so a hidden icon can still be drawn (muted) and marked.
   function rowRecord(key) { return draft?.key===key&&draft.savedDraft ? draft.savedDraft() : records()[key] || {}; }
+  // Gecko removes extension rows on close. For saved edits with no live row,
+  // recognise its string menu ID without retaining the label or image.
+  function iconDescriptor(key, live) {
+    return live || {webExtension:/^[\w-]+-menuitem-_/.test(key)};
+  }
   function iconDecision(descriptor, record) {
     const decide = (rec, options) => { try { return rowIcon(icons.resolve, descriptor || {}, rec, options); } catch { return null; } };
     return {shown:decide(record, view.options), face:decide({...record,showIcon:true}, {...view.options,showIcons:true}), owner:Boolean(record.iconOwner)};
@@ -343,7 +348,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   }
   function paintRowIcon(key) {
     const target = rowFor(key)?.querySelector('[data-action="icon"]');
-    if (target) decorateIcon(target, descriptors().find(item=>item.key===key), rowRecord(key));
+    if (target) decorateIcon(target, iconDescriptor(key, descriptors().find(item=>item.key===key)), rowRecord(key));
   }
   function dragStart(event, key) {
     if (!event.dataTransfer) return;
@@ -395,7 +400,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
       const enabled = node('input', null, {type:'checkbox','data-action':'enabled','data-focus':`${key}:enabled`,'aria-label':`Enable ${label}`});
       enabled.checked = !record.hidden; enabled.addEventListener('change', () => itemChange(key, {hidden:!enabled.checked}, `${label} ${enabled.checked ? 'enabled' : 'disabled'}.`)); main.append(enabled);
       if (record.kind !== 'separator') {
-        const icon = actionButton('', 'icon', () => openIconEditor(key), `Edit icon for ${label}`);icon.setAttribute('aria-haspopup','dialog');icon.setAttribute('aria-expanded','false'); icon.classList.add('cme-icon-button');decorateIcon(icon, descriptor, rowRecord(key));main.append(icon);
+        const icon = actionButton('', 'icon', () => openIconEditor(key), `Edit icon for ${label}`);icon.setAttribute('aria-haspopup','dialog');icon.setAttribute('aria-expanded','false'); icon.classList.add('cme-icon-button');decorateIcon(icon, iconDescriptor(key, descriptor), rowRecord(key));main.append(icon);
       } else main.append(node('span', '—', {class:'cme-separator-preview','aria-hidden':'true'}));
       const name=actionButton(label,'label',()=>beginRename(key),`Rename ${label}`);name.classList.add('cme-name');name.dataset.focus=`${key}:name`;name.title='Click to rename';
       name.addEventListener('keydown',event=>{if(event.key==='F2'){event.preventDefault();beginRename(key);}});main.append(name);
@@ -513,7 +518,7 @@ export function createSettingsUI(window, {store, registry, icons}) {
   function openIconEditor(key) {
     cancelDraft();const row = [...element.querySelectorAll('[data-cme-key]')].find(el => el.dataset.cmeKey === key);if (!row) return;
     const record = records()[key], label = labelFor(key), editor = node('div', null, {class:'cme-icon-editor','data-icon-editor':'',role:'group','aria-label':`Icon for ${label}`});
-    const descriptor = () => descriptors().find(item=>item.key===key) || {};
+    const descriptor = () => iconDescriptor(key, descriptors().find(item=>item.key===key));
     // Show This Icon starts as the menu row is: a row whose icon belongs to its
     // mod shows the mod's artwork when there is some, whatever was saved.
     const initialShow = record.iconOwner ? Boolean(descriptor().iconURL) : record.showIcon !== false;
@@ -573,8 +578,8 @@ export function createSettingsUI(window, {store, registry, icons}) {
     const draftButton = (text,action,callback) => button(text,callback,{'data-icon-action':action,'aria-label':`${text} icon for ${label}`});
     // One button (b18, 0.2.11): the suggested icon, shown. It replaces Automatic
     // (suggested icon, visibility kept) and Reset icon (the same, and shown).
-    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Suggested icon selected. Choose Save Icon.');});
-    automatic.title='Use the icon the editor suggests for this row, and show it.';
+    const automatic=draftButton('Automatic','automatic',()=>{local.controller?.abort();local.pending=false;local.touched=true;local.value=undefined;local.show=true;show.checked=true;local.valid=true;local.error='';draw();announce('Automatic selected. Choose Save Icon.');});
+    automatic.title=descriptor().webExtension?'Use the extension’s own icon, if it has one.':'Use the icon the editor suggests for this row, and show it.';
     const show=node('input',null,{type:'checkbox','data-icon-show':'','aria-label':`Show icon for ${label}`});show.checked=local.show;show.addEventListener('change',()=>{local.show=show.checked;draw();});
     const showLabel=node('label','Show This Icon');showLabel.prepend(show);const previewBar=node('div',null,{class:'cme-icon-preview-bar'});previewBar.append(preview,showLabel,automatic);editor.append(previewBar);
     const tabs=node('div',null,{role:'tablist','aria-label':'Icon source',class:'cme-icon-tabs'}),panels={};

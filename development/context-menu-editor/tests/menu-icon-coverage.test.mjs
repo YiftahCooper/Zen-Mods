@@ -53,3 +53,28 @@ test('check and radio rows get real glyphs but no generic placeholder beside the
  assert.equal(m.src('cme-test-unknown-command'),`${BASE}assets/packs/fluent/info.svg`);
  m.close();
 });
+
+for(const monochromeExtensions of [false,true])test(`extension menus keep native artwork and blank slots (grey: ${monochromeExtensions})`,async t=>{
+ const m=await open(t,'<menupopup id="contentAreaContextMenu">'+
+  '<menuitem id="context-copy" label="Copy"></menuitem>'+
+  '<menu class="webextension-menuitem" id="addon-menuitem-_root" label="Search" image="moz-extension://example/logo.svg"><menupopup>'+
+  '<menu class="webextension-menuitem" id="addon-menuitem-_copyCode" label="Copy verification code"><menupopup>'+
+  '<menuitem class="webextension-menuitem" id="addon-menuitem-_copyCode_new" label="Add login"></menuitem></menupopup></menu>'+
+  '<menuitem class="webextension-menuitem" id="addon-menuitem-_generate" label="Generate password (copied)"></menuitem>'+
+  '<menuitem class="webextension-menuitem" id="addon-menuitem-_engine" label="Search" image="moz-extension://example/engine.svg"></menuitem>'+
+  '<menuitem class="webextension-menuitem" id="addon-menuitem-_option" type="checkbox" checked="true" label="Copy"></menuitem>'+
+  '</menupopup></menu><menuitem class="webextension-menuitem" id="other-menuitem-_save" label="Save"></menuitem></menupopup>',{monochromeExtensions});
+ assert.equal(m.root.hasAttribute('data-cme-grey-extensions'),monochromeExtensions);
+ assert.ok(m.src('context-copy'));
+ assert.equal(m.src('addon-menuitem-_root'),'moz-extension://example/logo.svg');
+ const submenu=m.root.querySelector('menu > menupopup');
+ for(const item of [...submenu.querySelectorAll('menu,menuitem'),m.root.lastElementChild]){
+  assert.equal(item.getAttribute('data-cme-icons'),'owner',item.id);
+  assert.equal(item.querySelector('.cme-decoration'),null,item.id);
+ }
+ assert.equal(submenu.querySelector('[image]').getAttribute('image'),'moz-extension://example/engine.svg');
+ assert.equal(submenu.querySelector('[type=checkbox]').getAttribute('checked'),'true');
+ m.close();
+ assert.equal(m.root.hasAttribute('data-cme-grey-extensions'),false);
+ assert.equal(m.root.querySelector('.cme-decoration,[data-cme-item]'),null);
+});
