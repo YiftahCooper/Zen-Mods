@@ -48,6 +48,10 @@ reviewing or testing mod code.
 - Screenshots: sharp (`zenshot.py` with `scale=2`), cropped to the feature, staged fictional
   content only, and checked by eye before committing. Keep the script that regenerates them
   in `development/<mod>/`.
+- Don't refresh the Sine store submissions (`sineorg/store` pull requests #1487 to #1492) after
+  each round of work. Each refresh sends the owner a batch of emails, and the store's star
+  updates bring the merge conflicts back within hours. Refresh them once, when the store merges
+  `sineorg/store#1524` or a maintainer starts reviewing the mods.
 - The repository is public. Never commit profile names, personal paths, API keys, session
   files, profiler output or tab URLs.
 
