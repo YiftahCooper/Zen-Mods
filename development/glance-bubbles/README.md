@@ -591,8 +591,8 @@ The trial ran on the `glance-bubbles` branch with `homepage` pointing there (Sin
 for updates at `homepage`, and the folder didn't exist on `main` yet). The release commit
 switches `homepage` to `main` and bumps `updatedAt`, then `main` fast-forwards to it. A
 copy installed from the branch updates once from the branch, picks up the new
-`homepage`, and follows `main` from then on. Keep the branch on GitHub until such
-copies have updated.
+`homepage`, and follows `main` from then on. Such copies have since updated, and the
+branch has been deleted.
 
 ## Plan
 
