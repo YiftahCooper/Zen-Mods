@@ -9,7 +9,11 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - When a split view left its folder and only one of its tabs had a pinned URL, that URL
   was lost or replaced by the page shown, because Zen unpins and pins a split as a whole.
   The split now stays pinned, the pinned URL is kept, and the other tab saves its own
-  page. `tests/native_drag_settings_linux.py` checks both tab orders with real clicks.
+  page.
+- A tab dragged from its folder to the unpinned tabs stays pinned if it has a pinned URL,
+  but the URL became the page shown: Zen clears it after the move. It is now given back.
+- `tests/native_drag_settings_linux.py` checks both with real clicks and drags. Not checked
+  in a second synced window.
 
 ## 0.3.54 (22 Dec 2026)
 

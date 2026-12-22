@@ -851,6 +851,7 @@ export class FolderPinLifecycle {
   constructor(adapters, store, policy) {
     this.adapters = adapters; this.store = store; this.policy = policy;
     this.active = false; this.generation = 0;
+    this.repinned = new WeakMap(); // tab -> pinned URL to give back once Zen has cleared it
   }
   start() { this.active = true; }
   destroy() { this.active = false; this.generation++; }
@@ -929,8 +930,15 @@ export class FolderPinLifecycle {
         const staysPinned = scope === "root" && !explicit && a.isNativePinned(tab)
           && Boolean(a.splitTabs?.(tab).some(other => this.store.read(other).explicit));
         this.store.write(tab, explicit || staysPinned);
-        if (staysPinned) a.savePinnedPage(tab);
-        else if (scope === "root") a.setRootPlacement(tab, explicit);
+        if (staysPinned) {
+          // Another window's copy may not have the page's history, and its save reaches every window.
+          if (!a.isSyncMirror?.()) a.savePinnedPage(tab);
+        } else if (scope === "root") {
+          // Zen already unpinned a tab dropped among the unpinned ones. It clears the
+          // address later, then asks for a new one (see setPinnedTabState below).
+          if (explicit && !a.isNativePinned(tab)) this.repinned.set(tab, token.baseline);
+          a.setRootPlacement(tab, explicit);
+        }
       }
       token.result = {ok: true};
     } catch (error) {
@@ -1112,6 +1120,12 @@ export class FolderPinOriginHooks {
       const token = this.transactions.get(tab);
       if (scope === 'root' && token) {
         token.nativeCapture ??= native;
+        return Promise.resolve();
+      }
+      const saved = this.lifecycle.repinned.get(tab);
+      this.lifecycle.repinned.delete(tab);
+      if (scope === 'root' && saved && !this.adapters.getSavedBaseline(tab)) {
+        this.adapters.setSavedBaseline(tab, saved);
         return Promise.resolve();
       }
       return native();

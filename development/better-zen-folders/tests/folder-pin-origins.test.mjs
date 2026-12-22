@@ -64,7 +64,27 @@ for(const pinnedFirst of [true,false])test(`a split view leaving its folder keep
  f.hooks.destroy();f.hooks.start();
  f.hooks.transaction(split,'move',()=>f.browser.ungroupTab());await f.hooks.flush();
  assert.deepEqual([a,b].map(t=>[t.folder,t.pinned,t.baseline?.entry.url,f.store.read(t).explicit]),[[null,true,'saved',true],[null,true,'b',true]]);
+ // Zen repeats the move in other windows, whose copies must not save their own page.
+ folder.addTabs(split);b.baseline=null;f.store.write(b,false);adapters.isSyncMirror=()=>true;
+ f.hooks.transaction(split,'move',()=>f.browser.ungroupTab());await f.hooks.flush();
+ assert.deepEqual([b.pinned,b.baseline,f.store.read(b).explicit],[true,null,true]);
  assert.deepEqual(f.errors,[]);f.hooks.destroy();
+});
+test('a tab dropped among the unpinned tabs keeps its pinned URL',async()=>{
+ const f=fixture(),folder=f.host.gZenFolders._createFolderNode(),tab=f.tab(),later=[];
+ // Zen handles TabPinned and TabUnpinned later, in order.
+ f.hooks.destroy();
+ f.host.gZenWindowSync={async setPinnedTabState(t){t.baseline={entry:{url:t.current}};}};
+ f.browser.pinTab=t=>{if(!t.pinned){t.pinned=true;later.push(()=>t.baseline??f.host.gZenWindowSync.setPinnedTabState(t));}};
+ f.browser.unpinTab=t=>{if(t.pinned){t.pinned=false;t.folder=null;later.push(()=>{t.baseline=null;});}};
+ const settle=async()=>{await f.hooks.flush();for(const event of later.splice(0))await event();};
+ f.hooks.start();
+ tab.current='elsewhere';tab.pinned=true;tab.baseline={entry:{url:'saved'}};folder.addTabs([tab]);await settle();
+ f.hooks.transaction([tab],'move',()=>f.browser.unpinTab(tab));await settle();
+ assert.deepEqual([tab.pinned,tab.baseline?.entry.url],[true,'saved']);
+ // A later pin of the user's own saves the page shown.
+ f.browser.unpinTab(tab);f.browser.pinTab(tab);await settle();
+ assert.equal(tab.baseline.entry.url,'elsewhere');assert.deepEqual(f.errors,[]);f.hooks.destroy();
 });
 for(const pinNew of [false,true])test(`live window.open is a new folder tab, not restored state (pin default=${pinNew})`,async()=>{
  const f=fixture(),folder=f.host.gZenFolders._createFolderNode(),context={};f.prefs.get=()=>pinNew;
