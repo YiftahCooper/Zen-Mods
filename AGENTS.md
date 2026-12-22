@@ -19,6 +19,9 @@ reviewing or testing mod code.
   tests side by side to finish sooner: on 2026-12-22 that used most of the owner's memory
   while they were working. Rerun only the test files a change affects, then the whole suite
   once before release.
+- In tests, never pass a whole fixture, tab or manager to `assert.equal` or `deepEqual`.
+  When it fails, Node prints everything it links to, which used over 4 GB in seconds.
+  Compare first: `assert.ok(manager.batch === null)`.
 - A disposable test does not prove real-window geometry, behaviour next to the owner's
   other mods, or everyday acceptance. Say what was and wasn't proven; the owner's own
   everyday use is the final acceptance.

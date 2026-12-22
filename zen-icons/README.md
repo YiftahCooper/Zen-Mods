@@ -178,7 +178,7 @@ the tab, in case you click twice.
   keep working. Lucide, the eight extra icons, custom pictures and the Default
   square may appear empty until you turn the mod back on or choose another icon.
 
-Zen Icons 0.4.9 was tested with Sine on Zen 1.26b for Linux, on its own and with
+Zen Icons 0.4.9 was tested with Sine on Zen 1.27.1b for Linux, on its own and with
 Better Zen Folders.
 
 ## Install

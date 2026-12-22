@@ -85,7 +85,7 @@ When the buttons are on the right, new bubbles start on the left to keep them cl
   Copy URL, reordering and the preview need JavaScript. If **Follow the Sidebar
   (Old Setting)** appears, untick it to use **Side**.
 
-Glance Controls 0.6.3 was tested with Sine on Zen 1.26b for Linux, including with
+Glance Controls 0.6.3 was tested with Sine on Zen 1.27.1b for Linux, including with
 Glance Bubbles, split view, compact mode, right-to-left layouts and both light and
 dark themes. If a Zen update changes the buttons, check for a mod update.
 

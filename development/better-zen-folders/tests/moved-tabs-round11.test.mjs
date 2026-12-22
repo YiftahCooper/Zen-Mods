@@ -375,7 +375,8 @@ test('a finished command leaves nothing behind, even with a split', async () => 
   try {
     await f.dispatch();
     assert.deepEqual(f.order(), ['empty', 'source', 'split', 'second', 'last']);
-    assert.equal(manager.batch, null);
+    // Not equal(): on failure Node would print the whole linked fixture and use gigabytes.
+    assert.ok(manager.batch === null, 'the batch is dropped');
   } finally {manager.destroy();}
 });
 

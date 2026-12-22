@@ -117,7 +117,7 @@ the button circle. If you close the last browser window, the slider still works.
 - If Zen can't reopen a bubble as a Glance, the page can open in a regular tab.
   If the Minimise button disappears after a Zen update, check for a mod update.
 
-Glance Bubbles 0.1.18 was tested with Sine on Zen 1.26b for Linux, including with
+Glance Bubbles 0.1.18 was tested with Sine on Zen 1.27.1b for Linux, including with
 Glance Controls, split view, both sidebar positions, light and dark themes and
 restored tabs.
 

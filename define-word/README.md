@@ -121,7 +121,7 @@ use smaller text to fit the names.
 - **Shortcut does nothing.** Select the word again. Try the right-click command
   and check **Keyboard Shortcut** for a conflict with another command.
 
-Define Word 0.4.5 was tested with Sine on Zen 1.26b for Linux, including with
+Define Word 0.4.5 was tested with Sine on Zen 1.27.1b for Linux, including with
 [Context Menu Editor](../context-menu-editor/). Merriam-Webster lookups with real
 keys haven't been tested.
 
