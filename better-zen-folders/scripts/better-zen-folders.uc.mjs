@@ -936,7 +936,10 @@ export class FolderPinLifecycle {
         } else if (scope === "root") {
           // Zen already unpinned a tab dropped among the unpinned ones. It clears the
           // address later, then asks for a new one (see setPinnedTabState below).
-          if (explicit && !a.isNativePinned(tab)) this.repinned.set(tab, token.baseline);
+          // Re-pinning one tab of a split view re-pins them all.
+          if (explicit && !a.isNativePinned(tab)) for (const one of [tab, ...a.splitTabs?.(tab) ?? []]) {
+            if (this.store.read(one).explicit) this.repinned.set(one, a.getSavedBaseline(one));
+          }
           a.setRootPlacement(tab, explicit);
         }
       }

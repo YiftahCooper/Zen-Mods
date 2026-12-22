@@ -86,6 +86,18 @@ test('a tab dropped among the unpinned tabs keeps its pinned URL',async()=>{
  f.browser.unpinTab(tab);f.browser.pinTab(tab);await settle();
  assert.equal(tab.baseline.entry.url,'elsewhere');assert.deepEqual(f.errors,[]);f.hooks.destroy();
 });
+test('a split view dropped among the unpinned tabs keeps both pinned URLs',async()=>{
+ const f=fixture(),folder=f.host.gZenFolders._createFolderNode(),split=[f.tab(),f.tab()],later=[];
+ f.hooks.destroy();f.lifecycle.adapters.splitTabs=t=>split.filter(o=>o!==t);
+ f.host.gZenWindowSync={async setPinnedTabState(t){t.baseline={entry:{url:'elsewhere'}};}};
+ f.browser.pinTab=()=>{for(const t of split)if(!t.pinned){t.pinned=true;later.push(()=>t.baseline??f.host.gZenWindowSync.setPinnedTabState(t));}};
+ f.browser.unpinTab=()=>{for(const t of split)if(t.pinned){t.pinned=false;t.folder=null;later.push(()=>{t.baseline=null;});}};
+ f.hooks.start();
+ split.forEach((t,i)=>{t.pinned=true;t.baseline={entry:{url:`saved-${i}`}};});folder.addTabs(split);await f.hooks.flush();
+ f.hooks.transaction(split,'move',()=>f.browser.unpinTab(split[0]));await f.hooks.flush();for(const event of later)await event();
+ assert.deepEqual(split.map(t=>[t.pinned,t.baseline?.entry.url]),[[true,'saved-0'],[true,'saved-1']]);
+ assert.deepEqual(f.errors,[]);f.hooks.destroy();
+});
 for(const pinNew of [false,true])test(`live window.open is a new folder tab, not restored state (pin default=${pinNew})`,async()=>{
  const f=fixture(),folder=f.host.gZenFolders._createFolderNode(),context={};f.prefs.get=()=>pinNew;
  const opened=f.browser.addTab('homepage',{tabGroup:folder,skipLoad:true,openerBrowser:{browsingContext:context},openWindowInfo:{parent:{top:context}}});

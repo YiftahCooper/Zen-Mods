@@ -241,25 +241,28 @@ def exercise(screen, z, out, base):
     js("""Services.perms.addFromPrincipal(Services.scriptSecurityManager.createContentPrincipal(
         Services.io.newURI(arguments[0]), {}), 'zen-developer-mode', Services.perms.DENY_ACTION);""", base)
     # A tab with a pinned URL stays pinned when dropped among the unpinned tabs, on that URL.
-    for split in (False, True):
+    for split, pinned in ((False, 1), (True, 1), (True, 2)):
         js("""await gZenWorkspaces.changeWorkspaceWithID(gZenWorkspaces.getWorkspaces()[0].uuid); await sleep(500);
             const open = path => gBrowser.addTrustedTab(arguments[0] + path, {inBackground:true});
             T.below = ['/1', '/2', '/3'].map(open); T.split = [open('/left'), open('/right')]; await sleep(900);
-            gBrowser.pinTab(T.split[0]); await sleep(500);
+            T.split.slice(0, arguments[2]).forEach(t => gBrowser.pinTab(t)); await sleep(500);
             gZenFolders.createFolder(T.split, {label:'Drag', renameFolder:false}); await sleep(800);
-            gBrowser.selectedTab = T.split[0];
-            T.split[0].linkedBrowser.loadURI(Services.io.newURI(arguments[0] + '/elsewhere'),
-                {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); await sleep(900);
-            if (arguments[1]) { gZenViewSplitter.splitTabs(T.split, 'vsep', 0); await sleep(900); }""", base, split)
+            for (const tab of T.split.slice(0, arguments[2])) {
+              gBrowser.selectedTab = tab;
+              tab.linkedBrowser.loadURI(Services.io.newURI(arguments[0] + '/elsewhere'),
+                  {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); await sleep(900);
+            }
+            if (arguments[1]) { gZenViewSplitter.splitTabs(T.split, 'vsep', 0); await sleep(900); }""", base, split, pinned)
         # Grab a split view away from the first tab's pin badge.
         end = center('T.below[1]')
-        press_drag(center('T.split[1]' if split else 'T.split[0]'), [end[0], end[1] + 8])
+        start = center('T.split[1]' if split else 'T.split[0]')
+        press_drag([start[0] + 12 * (pinned - 1), start[1]], [end[0], end[1] + 8])
         screen.grab(out / 'drag-out.png')
         x.xdo('mouseup', '1', pause=2)
         got = js("""return T.split.map(t => [t.pinned, Boolean(t.closest('zen-folder')),
             t._zenPinnedInitialState?.entry?.url?.replace(arguments[0], '') ?? null])""", base)
-        assert got == [[True, False, '/left'], [True, False, '/right'] if split else [True, True, None]], (split, got)
-        print('PASS', 'a split view' if split else 'a tab', 'dragged to the unpinned tabs keeps its pinned URL')
+        assert got == [[True, False, '/left'], [True, False, '/right'] if split else [True, True, None]], (split, pinned, got)
+        print('PASS', f'a split view ({pinned} pinned)' if split else 'a tab', 'dragged to the unpinned tabs keeps its pinned URL')
     js('await gZenWorkspaces.changeWorkspaceWithID(gZenWorkspaces.getWorkspaces()[0].uuid); await sleep(500)')
 
     js(sn.OPEN_SETTINGS)
