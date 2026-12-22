@@ -160,6 +160,43 @@ def exercise(screen, z, out):
     x.xdo('key', 'Escape', 'Escape', 'Escape', pause=.5)
     print('PASS every Space submenu keeps its folder icons')
 
+    # Zen's own menu moves tabs to another Space, which the mod used to do itself.
+    def move_to_second(position, pinned, row):
+        js("""Services.prefs.setStringPref('better-zen-folders.moved-tab-position', arguments[0]);
+            await gZenWorkspaces.changeWorkspaceWithID(gZenWorkspaces.getWorkspaces()[0].uuid); await sleep(500);
+            T.moved = [1, 2].map(() => gBrowser.addTrustedTab('about:blank', {inBackground:true})); await sleep(400);
+            if (arguments[1]) { T.work.addTabs(T.moved); await sleep(400); }
+            gBrowser.selectedTab = T.moved[0]; await sleep(300);
+            gBrowser.addToMultiSelectedTabs(T.moved[1]); T.moved = gBrowser.selectedTabs;
+            T.moved[0].scrollIntoView({block:'center', behavior:'instant'}); await sleep(300);""", position, pinned)
+        move(center('T.moved[0]'))
+        x.xdo('click', '3', pause=.5)
+        xy = center("document.querySelector('#context_moveTabOptions')")
+        move([xy[0] - 20, xy[1]])
+        move(xy, .8)
+        xy = center(spaces + '[1]')
+        move([xy[0] - 20, xy[1]])
+        move(xy, .8)
+        move(center(f"[...{spaces}[1].querySelectorAll('menuitem')].find(e => {row})"))
+        x.xdo('click', '1', pause=1.5)
+        return js("""const second = gZenWorkspaces.getWorkspaces()[1].uuid;
+            const trip = gBrowser.tabGroups.find(g => g.label === 'Trip');
+            const inTrip = [...trip.groupContainer.children].filter(e => gBrowser.isTab(e) && !e.hasAttribute('zen-empty-tab'));
+            return T.moved.map(t => [t.isConnected, t.getAttribute('zen-workspace-id') === second, t.pinned,
+                t.group?.label ?? null, inTrip.indexOf(t), inTrip.length])""")
+
+    for position in ('bottom', 'top'):
+        got = move_to_second(position, False, "e.label === 'Trip'")
+        first = 0 if position == 'top' else got[0][5] - 2
+        assert got == [[True, True, True, 'Trip', first + i, got[0][5]] for i in range(2)], (position, got)
+        print('PASS two tabs moved to a folder in another Space', position)
+    for from_folder in (False, True):
+        for name, pinned in (('pinned', True), ('unpinned', False)):
+            got = move_to_second('bottom', from_folder, f"e.dataset.l10nId === 'zen-move-tab-{name}'")
+            assert [row[:4] for row in got] == [[True, True, pinned, None]] * 2, (from_folder, name, got)
+            print('PASS two tabs moved to another Space,', name, 'from a folder' if from_folder else 'from the list')
+    js('await gZenWorkspaces.changeWorkspaceWithID(gZenWorkspaces.getWorkspaces()[0].uuid); await sleep(500)')
+
     js(sn.OPEN_SETTINGS)
     fits = js(sn.FITS)
     assert not fits['problems'] and not fits['overflow'], fits

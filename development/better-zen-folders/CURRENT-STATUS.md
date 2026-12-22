@@ -1,8 +1,16 @@
 # Current status and remaining investigation
 
-Current release: **0.3.53** (22 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.54** (22 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.54 (22 Dec 2026)
+
+- Choosing a Space's Pinned in Zen's Move Tab menu for a tab in a folder left the tab
+  unpinned, because a folder tab without a pinned URL leaves its folder unpinned. The menu
+  choice now wins. Dragging a tab out of a folder is unchanged.
+- `tests/native_drag_settings_linux.py` now moves two tabs to another Space with real
+  clicks: into a folder (top and bottom), Pinned and Unpinned, from the list and a folder.
 
 ## 0.3.53 (22 Dec 2026)
 

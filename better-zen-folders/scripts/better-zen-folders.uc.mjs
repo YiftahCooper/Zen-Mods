@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.53
+// Better Zen Folders 0.3.54
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -949,7 +949,7 @@ export class FolderPinOriginHooks {
     Object.assign(this, {host, lifecycle, adapters, preferences});
     this.active = false; this.generation = 0; this.owned = [];
     this.transactions = new WeakMap(); this.duplicates = new Set();this.duplicateIdentities = new WeakMap();
-    this.folders = new WeakSet(); this.pending = new Set(); this.creationOrigin = null;
+    this.folders = new WeakSet(); this.pending = new Set(); this.creationOrigin = null; this.pinning = false;
     this.onRestore = event => {
       if (!this.active || !this.duplicates.has(event.target)) return;
       const identity = this.duplicateIdentities.get(event.target);
@@ -1151,9 +1151,24 @@ export class FolderPinOriginHooks {
         return result;
       });
     }
-    for (const name of ["moveTabToExistingGroup", "moveSplitViewToExistingGroup", "ungroupTab", "moveTabTo", "zenHandleTabMove"]) {
+    for (const name of ["moveTabToExistingGroup", "moveSplitViewToExistingGroup", "moveTabTo", "zenHandleTabMove"]) {
       this.wrap(browser, name, ([item], native) => this.transaction([item], "move", native));
     }
+    // A tab without a pinned URL leaves its folder unpinned. Choosing Pinned in
+    // Zen's Move Tab menu asks for a pin, so it gets a new one once it is out.
+    const menu = this.host.document.getElementById?.('moveTabOptionsMenu'), {signal: stopped} = this.controller;
+    menu?.addEventListener('command', event => {
+      this.pinning = event.target.getAttribute?.('data-l10n-id') === 'zen-move-tab-pinned';
+    }, {capture: true, signal: stopped});
+    menu?.addEventListener('command', () => { this.pinning = false; }, {signal: stopped});
+    this.wrap(browser, "ungroupTab", ([item], native) => {
+      const leaving = this.pinning ? this.members([item]).filter(tab => this.adapters.classify(tab) === 'regular-folder') : [];
+      const result = this.transaction([item], "move", native);
+      for (const tab of leaving) {
+        if (this.adapters.classify(tab) === 'root' && !this.adapters.isNativePinned(tab)) browser.pinTab(tab);
+      }
+      return result;
+    });
     for (const name of ['moveTabForward','moveTabBackward','moveTabToStart','moveTabToEnd']) {
       this.wrap(browser,name,(args,native)=>this.transaction([browser.selectedTab?.splitview ?? browser.selectedTab],'move',native));
     }
@@ -3807,7 +3822,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.53", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.54", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -11540,7 +11555,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.53 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.54 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

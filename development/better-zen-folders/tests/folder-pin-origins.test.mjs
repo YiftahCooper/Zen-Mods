@@ -38,6 +38,21 @@ test('new folder-owned tabs use only the new default; direct moves and root expo
  f.browser.ungroupTab(moved);await f.hooks.flush();assert.equal(moved.pinned,false);
  f.browser.ungroupTab(fresh);await f.hooks.flush();assert.equal(fresh.pinned,true);assert.equal(fresh.baseline.entry.url,'new');
 });
+test("Pinned in Zen's Move Tab menu keeps a tab leaving its folder pinned",async()=>{
+ const f=fixture(),capture=[],bubble=[],menu={addEventListener:(_n,fn,o)=>(o?.capture?capture:bubble).push(fn)},folder=f.host.gZenFolders._createFolderNode(),pin=f.browser.pinTab;
+ f.hooks.destroy();f.host.document.getElementById=id=>id==='moveTabOptionsMenu'?menu:null;
+ // Zen takes a tab out of its group before pinning it.
+ f.browser.pinTab=function(t){if(!t.pinned)this.ungroupTab(t);pin.call(this,t);};
+ menu.addEventListener('command',e=>{f.browser.pinTab(e.tab);f.browser.ungroupTab(e.tab);});
+ f.hooks.start();
+ const choose=(row,tab)=>{for(const fn of [...capture,...bubble])fn({tab,target:{getAttribute:()=>row}});};
+ const tabs=[f.tab(),f.tab(),f.tab(),f.tab()];folder.addTabs(tabs.slice(0,3));await f.hooks.flush();
+ choose('zen-move-tab-pinned',tabs[0]);choose('zen-move-tab-unpinned',tabs[1]);f.browser.ungroupTab(tabs[2]);choose('zen-move-tab-pinned',tabs[3]);
+ await f.hooks.flush();
+ assert.deepEqual(tabs.map(t=>[t.folder,t.pinned]),[[null,true],[null,false],[null,false],[null,true]]);
+ assert.equal(f.store.read(tabs[0]).explicit,true);assert.deepEqual(f.errors,[]);
+ f.hooks.destroy();
+});
 for(const pinNew of [false,true])test(`live window.open is a new folder tab, not restored state (pin default=${pinNew})`,async()=>{
  const f=fixture(),folder=f.host.gZenFolders._createFolderNode(),context={};f.prefs.get=()=>pinNew;
  const opened=f.browser.addTab('homepage',{tabGroup:folder,skipLoad:true,openerBrowser:{browsingContext:context},openWindowInfo:{parent:{top:context}}});
