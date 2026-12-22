@@ -357,6 +357,28 @@ test('single context tab does not pull unrelated selected tabs or duplicate it',
   assert.equal(f.folder.tabs.filter(tab => tab === f.source).length, 1); manager.destroy();
 });
 
+test('a menu command that moves nothing into a folder does not group later moves', async () => {
+  const f = fixture('top'), manager = f.start();
+  try {
+    f.item.setAttribute('data-l10n-id', 'zen-move-tab-pinned');
+    f.menu.fire({type:'command', target:f.item}, true);
+    await f.native.pinTabToFolder(f.source, f.folder);
+    await f.native.pinTabToFolder(f.second, f.folder);
+    assert.deepEqual(f.order(), ['empty', 'second', 'source', 'last']);
+  } finally {manager.destroy();}
+});
+
+test('a finished command leaves nothing behind, even with a split', async () => {
+  const f = fixture('top'), {tabs} = f.split('tab-group');
+  f.host.gBrowser.selectedTabs = [f.source, ...tabs, f.second];
+  const manager = f.start();
+  try {
+    await f.dispatch();
+    assert.deepEqual(f.order(), ['empty', 'source', 'split', 'second', 'last']);
+    assert.equal(manager.batch, null);
+  } finally {manager.destroy();}
+});
+
 test('partial native success reorders only the tab that arrived', async () => {
   const f = fixture(); f.setAccept(tab => tab === f.source); const manager = f.start(); await f.dispatch();
   assert.deepEqual(f.order(), ['empty', 'source', 'last']); assert.equal(f.second.parentElement, f.normal); manager.destroy();

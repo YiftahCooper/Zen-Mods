@@ -1,6 +1,6 @@
 """Real folder drops, menu moves and settings input on a private Xvfb screen.
 
-Run with heavy python3 development/better-zen-folders/tests/native_drag_settings_linux.py.
+Run with development/tools/run-test.sh python3 development/better-zen-folders/tests/native_drag_settings_linux.py.
 Set up xdotool, zenshot and zenprobe as in ../tools/xdo_helpers.py. To use a newer
 Zen, set ZENPROBE_ZEN. ZENSHOT_DISPLAY chooses the private screen.
 """
@@ -133,6 +133,32 @@ def exercise(screen, z, out):
             return tab.group === T.media && (arguments[1] === 'top'
               ? tab.nextElementSibling === T.c : tab === T.media.groupContainer.lastElementChild)""", name, position)
         print('PASS Move Tab to Folder', position)
+
+    # Going from one Space's submenu to the next must not strip the open one.
+    js("""const first = gZenWorkspaces.activeWorkspace;
+        await gZenWorkspaces.createAndSaveWorkspace('Second'); await sleep(500);
+        const tabs = [1, 2].map(() => gBrowser.addTrustedTab('about:blank', {inBackground:true})); await sleep(300);
+        const trip = gZenFolders.createFolder([tabs[0]], {label:'Trip', renameFolder:false}); await sleep(300);
+        gZenFolders.createFolder([tabs[1]], {label:'Bags', renameFolder:false,
+            insertAfter:trip.groupContainer.lastElementChild}); await sleep(300);
+        await gZenWorkspaces.changeWorkspaceWithID(first); await sleep(700);""")
+    move(center('T.i'))
+    x.xdo('click', '3', pause=.5)
+    move(center("document.querySelector('#context_moveTabOptions')"), .7)
+    spaces = "document.querySelectorAll('#moveTabOptionsMenu > menu')"
+    xy = center(spaces + '[0]')
+    move([xy[0] - 20, xy[1]])
+    for index, names in [(0, ['Work', 'Media', 'Home']), (1, ['Trip', 'Bags']), (0, ['Work', 'Media', 'Home'])]:
+        xy = center(f'{spaces}[{index}]')
+        move([xy[0] - 20, xy[1]])
+        move(xy, 1)
+        rows = js(f"""const menu = {spaces}[{index}];
+            return [menu.menupopup.state, [...menu.querySelectorAll('.better-zen-folders-decorated-folder-item')]
+                .filter(e => e.querySelector('svg')?.getBoundingClientRect().width > 8).map(e => e.label)]""")
+        assert rows == ['open', names], (index, rows)
+    screen.grab(out / 'move-tab-spaces.png', (0, 350, 900, 900))
+    x.xdo('key', 'Escape', 'Escape', 'Escape', pause=.5)
+    print('PASS every Space submenu keeps its folder icons')
 
     js(sn.OPEN_SETTINGS)
     fits = js(sn.FITS)

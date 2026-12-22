@@ -1,6 +1,6 @@
 """Exercise folder controls with X11 input on a private zenshot display.
 
-    heavy python3 -B development/better-zen-folders/tests/native_controls_linux.py
+    development/tools/run-test.sh python3 -B development/better-zen-folders/tests/native_controls_linux.py
 
 Requires the zenshot and xdo_helpers prerequisites. Set ZENPROBE_ZEN to test
 a different build. Uses the two shipped packages, Better Zen Folders and Zen

@@ -16,6 +16,10 @@ testing. Publication, source checks, native checks and user acceptance are disti
   address bar ignored typing. The list is now closed before the address bar opens.
 - Zen 1.27 clears an old address bar filter itself (zen-browser/desktop#17259), so the
   mod's own clearing is gone. `tools/folder_plus_native.py --two-toolbars` still checks it.
+- With Zen 1.27, deleting a folder with subfolders and reopening it could put a subfolder
+  in the wrong place: Zen now closes the tabs one by one, and each close replaced the saved
+  positions of the rest. Tabs being deleted with their folder keep the record made before
+  the first one closed.
 - Nested-folder undo stays: zen-browser/desktop#17152 is not merged.
 - Zen 1.27b made accents and folders light blue; 1.27.1b reverted that. The mod gives the
   same folder colours as plain Zen on 1.27.1b.

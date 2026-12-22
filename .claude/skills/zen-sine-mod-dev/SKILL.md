@@ -89,7 +89,7 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
 
 ### Linux (WSL) runtime: the default
 
-- `development/tools/setup-linux-zen.sh [version]` (zenprobe expects 1.25.1b) downloads the Zen Linux build into
+- `development/tools/setup-linux-zen.sh [version]` (zenprobe expects 1.27.1b) downloads the Zen Linux build into
   `.backup-scratch/zen-<version>-linux/` and adds Sine's loader. The 1.25b Linux build has
   the same BuildID as the Windows one.
 - `development/tools/zenshot.py` draws a disposable Zen on a private Xvfb screen so menus and
@@ -138,7 +138,10 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
   re-baselined on 1.25b. Before calling a failure a regression, rerun the same check on a
   baseline worktree of `main` (`git worktree add ../<repo>-main-baseline main`). Call it a
   regression only if the baseline passes.
-- **Disposable Zen instances:** run at most two at once.
+- **Everything that tests goes through `development/tools/run-test.sh COMMAND...`:** one at a
+  time across all agents, at most 3 CPUs and 4 GB. Never run suites or Zens side by side.
+  One Zen peaks near 1.2 GB. The Better Zen Folders suite peaks near 0.8 GB with its
+  2 workers; without a cap Node starts 11, each able to open its own Chromium.
 
 ### Harnesses by repo
 

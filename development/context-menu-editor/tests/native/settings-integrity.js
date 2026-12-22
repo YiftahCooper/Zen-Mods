@@ -32,6 +32,8 @@ try{
  const ui=await settingsFor(w),a=originalA.id,b=originalB.id,c=originalC.id;
  ui.rename(a,'My alpha action');
  ui.row(a).querySelector('[data-action="icon"]').click();ui.pop().querySelector('[data-icon-tab="symbol"]').click();const text=ui.pop().querySelector('[data-icon-text]');text.value='★';text.dispatchEvent(new ui.page.Event('input',{bubbles:true}));ui.pop().querySelector('[data-icon-action="save"]').click();
+ // Made-up items get no automatic icon, so the item that must keep its icon chooses one.
+ ui.row(b).querySelector('[data-action="icon"]').click();ui.pop().querySelector('[data-icon-tab="symbol"]').click();const mark=ui.pop().querySelector('[data-icon-text]');mark.value='◆';mark.dispatchEvent(new ui.page.Event('input',{bubbles:true}));ui.pop().querySelector('[data-icon-action="save"]').click();
  const group=ui.add('submenu');let name=ui.row(group).querySelector('[data-action="name"]');name.value='QA tools';ui.key(name,'Enter');ui.move(a,group);
  const separator=ui.add('separator');ui.move(b,group);const nested=ui.add('submenu');name=ui.row(nested).querySelector('[data-action="name"]');name.value='Nested tools';ui.key(name,'Enter');ui.move(c,nested);
  checks.nestedSubmenusAndSeparatorPersist=state().roots[rootId].records[group].children.join('|')===[a,separator,b,nested].join('|')&&state().roots[rootId].records[nested].children[0]===c;

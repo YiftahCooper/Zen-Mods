@@ -83,7 +83,7 @@ await stage('validChoiceAfterInvalidImport',async()=>{
   await waitFor(()=>/active|external/.test(status()),'invalid import before valid '+choice);
   if(choice==='built-in'){select('built-in');settings.querySelector('[data-icon-asset]').click();}else iconAction(choice).click();
   const feedback=status(),unchanged=raw()===before;
-  checks['validChoiceClearsImportError_'+choice]=/ready|suggested/i.test(feedback)&&!/active|external/.test(feedback)&&unchanged&&!!iconAction('save');
+  checks['validChoiceClearsImportError_'+choice]=/ready|automatic selected/i.test(feedback)&&!/active|external/.test(feedback)&&unchanged&&!!iconAction('save');
   save();const value=saved();checks['validChoiceSaves_'+choice]=choice==='built-in'?value?.kind==='asset':!value;
   details.recoveredInvalidImports.push({choice,feedback,unchangedBeforeSave:unchanged,savedKind:value?.kind||'automatic'});
  }

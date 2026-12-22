@@ -47,7 +47,7 @@ if(process.argv.includes('--python')){
  result=spawnSync(python,['-m','unittest','discover','-s','tests','-p','test*.py','-v'],{cwd:project,env,stdio:'inherit'});
 }else{
  const tests=(await readdir(join(project,'tests'))).filter(n=>n.endsWith('.test.mjs')).sort().map(n=>join('tests',n));
- result=spawnSync(process.execPath,['--test',...tests],{cwd:project,env,stdio:'inherit'});
+ result=spawnSync(process.execPath,['--test','--test-concurrency=2',...tests],{cwd:project,env,stdio:'inherit'});
 }
 if(result.error)throw result.error;
 if(result.signal)throw Error('Test process terminated by '+result.signal);

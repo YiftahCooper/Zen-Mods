@@ -1,7 +1,7 @@
 """Check four Sine settings panels in disposable Zen. Run through heavy in WSL.
 
-    heavy python3 development/tools/check_settings_layout.py --shots
-    heavy python3 development/tools/check_settings_layout.py --dark-rtl
+    development/tools/run-test.sh python3 development/tools/check_settings_layout.py --shots
+    development/tools/run-test.sh python3 development/tools/check_settings_layout.py --dark-rtl
 
 Use ZENPROBE_ZEN, ZENPROBE_SINE and ZENSHOT_DISPLAY as for zenshot.py.
 --shots writes double-resolution crops to .backup-scratch/settings-layout.

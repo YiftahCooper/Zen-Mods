@@ -25,12 +25,12 @@ browser executable and `ZENSHOT_DISPLAY` to an unused private display. From
 this directory run each command separately.
 
 ```sh
-heavy python3 -B tools/folder_plus_native.py
-heavy python3 -B tools/close_motion_native.py
-heavy python3 -B tools/folder_close_native.py
-heavy python3 -B tools/settings_native.py close
-heavy python3 -B tests/native_controls_linux.py
-heavy python3 -B tests/native_drag_settings_linux.py
+../tools/run-test.sh python3 -B tools/folder_plus_native.py
+../tools/run-test.sh python3 -B tools/close_motion_native.py
+../tools/run-test.sh python3 -B tools/folder_close_native.py
+../tools/run-test.sh python3 -B tools/settings_native.py close
+../tools/run-test.sh python3 -B tests/native_controls_linux.py
+../tools/run-test.sh python3 -B tests/native_drag_settings_linux.py
 ```
 
 The third checks the tab button, middle-click, Ctrl+W, undo and saved addresses
@@ -84,7 +84,7 @@ technical verification summary and changed source/tests are normally sufficient.
 
 ## Disposable native Zen probes
 
-On Linux or WSL, the Python tools in `tools/` drive the Linux Zen 1.25.1b build from
+On Linux or WSL, the Python tools in `tools/` drive the Linux Zen 1.27.1b build from
 `development/tools/` (`zenprobe.py`, `zenshot.py`) on a private Xvfb screen. Set
 `ZENSHOT_DISPLAY` to your own display; `zenshot.py` refuses a display another run is
 already using.

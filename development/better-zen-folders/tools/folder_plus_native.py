@@ -1,6 +1,6 @@
 """Exercise both + buttons with real clicks and keys in disposable Linux Zen.
 
-    ZENSHOT_DISPLAY=127.0.0.1:88 heavy python3 -B development/better-zen-folders/tools/folder_plus_native.py
+    ZENSHOT_DISPLAY=127.0.0.1:88 development/tools/run-test.sh python3 -B development/better-zen-folders/tools/folder_plus_native.py
 
 Pass --with-mod PATH once per additional mod, e.g. --with-mod ../zen-even-better-new-tab-button.
 Zen, Xvfb and xdotool setup is in zenprobe.py, zenshot.py and xdo_helpers.py.

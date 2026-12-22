@@ -12,7 +12,7 @@ with ZENPROBE_ZEN.
         z.ready()
         print(z.m.chrome('return Services.appinfo.version'))
 
-Things that bite (Zen 1.25.1b, December 2026):
+Things that bite (Zen 1.27.1b, December 2026):
 - Don't close Zen's own empty tab (`zen-empty-tab`, e.g. with gBrowser.removeTab): Zen then
   hangs at quit on an IOUtils shutdown blocker and the session is never saved.
 - Restart tests: this harness sets `browser.startup.page` to 0, which stops tabs coming back
@@ -29,7 +29,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = REPO / '.backup-scratch'
-ZEN_VERSION = '1.25.1b'
+ZEN_VERSION = '1.27.1b'
 
 
 def _shared_scratch():

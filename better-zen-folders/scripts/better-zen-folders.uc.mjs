@@ -6407,7 +6407,10 @@ export class MoveToFolderMenuDecorator {
     this.started = false;
     this.destroyed = false;
     this.boundPopupShowing = this.onPopupShowing.bind(this);
-    this.boundPopupHidden = this.clearAll.bind(this);
+    this.boundPopupHidden = event => {
+      // Each Space's submenu reports here too. Only the whole menu closing ends the decoration.
+      if (event.target === this.menu) this.clearAll();
+    };
     this.boundDestroy = this.destroy.bind(this);
   }
 
@@ -6444,10 +6447,12 @@ export class MoveToFolderMenuDecorator {
     this.menu = null;
   }
 
-  onPopupShowing() {
-    this.clearAll();
+  onPopupShowing(event) {
+    if (event.target === this.menu) this.clearAll();
     if (!this.started || !this.enabled) return;
     for (const item of this.adapters.listNativeItems?.() ?? []) {
+      // A row has no icon to replace until its own submenu opens.
+      if (item.parentElement !== event.target) continue;
       const folder = this.adapters.getItemFolder?.(item) ?? null;
       if (folder?.isZenFolder !== true) continue;
       const customColor = this.colorManager?.getColor?.(folder) ?? null;
@@ -12367,7 +12372,8 @@ export function createBrowserMoveToFolderMenuAdapters(host, preferences = null) 
         preferences?.get?.("menuIconSizePercent") ?? "120");
       const hadColorAttribute = item.hasAttribute?.(MOVE_TO_FOLDER_COLOR_ATTRIBUTE) === true;
       const label = item.getAttribute?.("label") ?? "";
-      const indent = label.match(MOVE_TO_FOLDER_INDENT)?.[0] ?? "";
+      // Our indent is drawn on the live icon, so without one keep Zen's.
+      const indent = liveFolderIcon ? label.match(MOVE_TO_FOLDER_INDENT)?.[0] ?? "" : "";
       const state = {
         originalLabel: indent ? label : null,
         hadItemClass: item.classList?.contains?.(MOVE_TO_FOLDER_ITEM_CLASS) === true,
@@ -12471,10 +12477,19 @@ export class MovedTabsMenuManager {
   constructor(host, preferences) {
     Object.assign(this, {host, preferences});
     this.batch = null;
-    this.capture = () => {
+    this.capture = event => {
+      this.batch = null;
+      // Only folder rows show a name of their own; Zen translates every other row.
+      if (event.target.hasAttribute?.('data-l10n-id')) return;
       // One menu command moves its tabs one at a time. Keep them in order.
       const context = this.host.TabContextMenu?.contextTab;
-      this.batch = {tabs:new Set(context?.multiselected ? this.host.gBrowser.selectedTabs : [context]), items:new Set()};
+      // Zen moves a split once, through its first selected tab.
+      const tabs = new Map();
+      for (const tab of context?.multiselected ? this.host.gBrowser.selectedTabs : [context]) {
+        const item = this.directItem(tab) ?? tab;
+        if (!tabs.has(item)) tabs.set(item, tab);
+      }
+      this.batch = {tabs:new Set(tabs.values()), items:new Set()};
     };
     this.abort = () => this.destroy();
   }
@@ -12531,6 +12546,7 @@ export class MovedTabsMenuManager {
     const tab = this.host.gZenGlanceManager?.getTabOrGlanceParent?.(source) ?? source;
     const item = this.directItem(tab);
     const batch = this.batch?.tabs.delete(source) ? this.batch : {items:new Set()};
+    if (this.batch?.tabs.size === 0) this.batch = null;
     if (!item || item.hasAttribute?.('zen-empty-tab') || this.children(folder).includes(item)) return null;
     batch.items.add(item);
     return {folder, items:[...batch.items], top:this.preferences?.get?.('movedTabPosition') === 'top'};

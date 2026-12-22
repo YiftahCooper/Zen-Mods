@@ -14,6 +14,11 @@ reviewing or testing mod code.
   `development/tools/setup-linux-zen.sh` and `development/tools/zenprobe.py` set one up on
   Linux or WSL; `development/tools/zenshot.py` draws it on a private virtual screen for
   screenshots and menus.
+- Start every test suite and disposable Zen through `development/tools/run-test.sh`. It runs
+  one at a time across all agents and caps it at 3 CPUs and 4 GB. Never go around it or run
+  tests side by side to finish sooner: on 2026-12-22 that used most of the owner's memory
+  while they were working. Rerun only the test files a change affects, then the whole suite
+  once before release.
 - A disposable test does not prove real-window geometry, behaviour next to the owner's
   other mods, or everyday acceptance. Say what was and wasn't proven; the owner's own
   everyday use is the final acceptance.
@@ -67,7 +72,7 @@ reviewing or testing mod code.
 - `development/perf-audit-2026-11/`: the November 2026 performance audit and its benchmark.
 - `development/glance-bubbles/`: design notes, tests and review history for the Glance Bubbles mod.
 - `development/tools/`: the disposable Linux Zen (`setup-linux-zen.sh`), the test harness
-  (`zenprobe.py`) and the screenshot helper (`zenshot.py`); their docstrings list known pitfalls.
+  (`zenprobe.py`), the screenshot helper (`zenshot.py`) and the test limiter (`run-test.sh`); their docstrings list known pitfalls.
 - `development/better-pins/` and the other `development/<mod>/` folders: build, test and
   screenshot tools for each mod. Nothing under a mod's own folder may be dev-only: Sine copies
   the whole folder into users' profiles.

@@ -207,7 +207,8 @@ test("native Move to Folder items gain visible icons and folder colours without 
   const folderB = { id: "b", isZenFolder: true, iconURL: null };
   const itemA = makeItem(folderA, { image: folderA.iconURL });
   const itemB = makeItem(folderB);
-  const items = [itemA, itemB];
+  const items = [itemA, itemB], submenu = {};
+  for (const item of items) item.parentElement = submenu;
   const decorated = [];
   const cleared = [];
   const preference = makePreferenceFixture(true);
@@ -224,7 +225,9 @@ test("native Move to Folder items gain visible icons and folder colours without 
   });
   manager.start(new AbortController().signal);
 
-  menu.emit("popupshowing", {});
+  menu.emit("popupshowing", {target: menu});
+  assert.deepEqual(decorated, []);
+  menu.emit("popupshowing", {target: submenu});
 
   assert.deepEqual(decorated, [
     { item: itemA, folder: folderA, color: "#123456" },
@@ -233,14 +236,42 @@ test("native Move to Folder items gain visible icons and folder colours without 
   assert.equal(items[0], itemA);
   assert.equal(items[1], itemB);
 
-  menu.emit("popuphidden", {});
+  menu.emit("popuphidden", {target: menu});
   assert.deepEqual(cleared, [itemA, itemB]);
+});
+
+test("moving between Space submenus keeps every folder row decorated", () => {
+  const menu = new FakeEventTarget(), first = {}, second = {};
+  const folder = { id: "folder", isZenFolder: true };
+  const items = [makeItem(folder), makeItem(folder)];
+  items[0].parentElement = first;
+  items[1].parentElement = second;
+  const decorated = [], cleared = [];
+  const manager = new MoveToFolderMenuDecorator({
+    ...makePreferenceFixture(true),
+    menuTarget: () => menu,
+    listNativeItems: () => items,
+    getItemFolder: current => current._group,
+    decorateItem: item => decorated.push(item),
+    clearItem: item => cleared.push(item),
+  }, null);
+  manager.start(new AbortController().signal);
+  menu.emit("popupshowing", {target: menu});
+  menu.emit("popupshowing", {target: first});
+  menu.emit("popupshowing", {target: second});
+  menu.emit("popuphidden", {target: first});
+  assert.deepEqual(decorated, items, "each submenu decorates its own rows once");
+  assert.deepEqual(cleared, []);
+  menu.emit("popuphidden", {target: menu});
+  assert.deepEqual(cleared, items);
+  manager.destroy();
 });
 
 test("Move to Folder decoration preference updates immediately and teardown is owned", () => {
   const menu = new FakeEventTarget();
   const folder = { id: "folder", isZenFolder: true };
   const item = makeItem(folder);
+  const submenu = item.parentElement = {};
   const preference = makePreferenceFixture(true);
   let decorations = 0;
   let clears = 0;
@@ -256,15 +287,15 @@ test("Move to Folder decoration preference updates immediately and teardown is o
   }, { getColor: () => "#abcdef" });
   manager.start(controller.signal);
 
-  menu.emit("popupshowing", {});
+  menu.emit("popupshowing", {target: submenu});
   assert.equal(decorations, 1);
   preference.set(false);
   assert.equal(clears, 1);
-  menu.emit("popupshowing", {});
+  menu.emit("popupshowing", {target: submenu});
   assert.equal(decorations, 1);
 
   preference.set(true);
-  menu.emit("popupshowing", {});
+  menu.emit("popupshowing", {target: submenu});
   assert.equal(decorations, 2);
   controller.abort();
   assert.equal(clears, 2);
@@ -488,7 +519,12 @@ test("Move Tab rows are matched to folders by Space, profile and order", () => {
   const rows = adapters.listNativeItems();
   assert.deepEqual(rows.map(adapters.getItemFolder), [folders[1], folders[3], folders[4], folders[5], folders[0]]);
 
-  const inner = menus[0].rows[1];
+  const inner = menus[0].rows[1], find = inner.querySelector, slot = makeIconSlot();
+  adapters.decorateItem(inner, folders[3], "#123456");
+  assert.equal(inner.getAttribute("label"), "\u2003\u2002Inner", "without a live icon Zen's own indent stays");
+  adapters.clearItem(inner);
+  inner.querySelector = selector => selector.includes("menu-iconic-left") ? slot : find(selector);
+  folders[3].querySelector = () => makeVisualNode("svg");
   adapters.decorateItem(inner, folders[3], "#123456");
   assert.equal(inner.getAttribute("label"), "Inner");
   assert.equal(inner.styleProperties.get("--better-zen-folders-menu-depth"), "1");

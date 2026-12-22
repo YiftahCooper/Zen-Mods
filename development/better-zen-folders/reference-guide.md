@@ -324,7 +324,7 @@ folders: folders assigned a preset follow its edits; custom colours don't.
 **Mod ownership:** Better Zen Folders owns folder behaviour, colour presets,
 hierarchy guides and its move-menu presentation. Zen Icons owns icon selection,
 its catalogue/custom artwork and folder-outline choices. **Outline-Free Icon
-Size in Move to Folder (%)** affects only BZF's copied menu artwork, so it stays here;
+Size in Move Menus (%)** affects only BZF's copied menu artwork, so it stays here;
 it does not resize Zen Icons' sidebar artwork. No settings were migrated between
 the mods, and either can still be installed independently.
 
