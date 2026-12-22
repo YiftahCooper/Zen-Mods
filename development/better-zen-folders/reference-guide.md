@@ -138,12 +138,12 @@ See the Round 11 record (historical local reference; not distributed).
 
 The retained palette sits midway between the original vivid
 presets and 0.3.11's muted shades. Existing saved/custom colours are unchanged;
-choose a revised swatch to apply its new shade. The tab menu separates **Move to
-Folder**, **Move to Space**, and **Move Elsewhere**, retaining native commands
-and additional group/profile actions. Space destinations use their saved icons
-and theme colours (a solid or gradient marker, not the window's texture or
-transparency effects). The shared decoration setting controls both kinds
-of destination. Folder **Change Space** is labelled **Move to Space**.
+choose a revised swatch to apply its new shade. Zen 1.27's **Move Tab** menu
+lists each Space's folders; the mod adds their icons and colours and leaves the
+rest of that menu to Zen. In a folder's **Move to Space**, destinations use their
+saved icons and theme colours (a solid or gradient marker, not the window's
+texture or transparency effects). The shared decoration setting controls both
+kinds of destination. Folder **Change Space** is labelled **Move to Space**.
 Closed, outlined sidebar artwork is modestly smaller within the unchanged row
 and icon slot; the already-shorter open artwork retains its native size.
 The user reports the outline-free Move to Folder glyph is now correctly placed.
@@ -234,7 +234,7 @@ The Sine settings use these defaults:
 | Delete Folders When They Become Empty | Enabled | Removes an ordinary folder after its final real tab is gone. Live folders are not affected. |
 | **Tab and Folder Placement** | — | — |
 | Place New Tabs | At the Bottom | **At the Top** or **At the Bottom** for tabs from the folder `+` and **New Tab in Folder**. Available even when the `+` is hidden. |
-| Place Moved Tabs | At the Bottom | **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Selected tabs retain their relative order. Dropping between items or using the hierarchy chooser keeps your chosen position. |
+| Place Moved Tabs | At the Bottom | **At the Top** or **At the Bottom** for Zen's **Move Tab**, **Pin to Folder** in the address bar, and drops onto a folder header. Selected tabs retain their relative order. Dropping between items or using the hierarchy chooser keeps your chosen position. |
 | Place New Subfolders | At the Bottom | **At the Top** or **At the Bottom**: where Zen's **New Subfolder…** inserts the subfolder. |
 | Place Moved Folders | At the Bottom | **At the Top** or **At the Bottom** for **Move to Folder** and drops onto a folder header. Dropping between items keeps your chosen position. |
 | **Dragging Tabs** | — | — |
@@ -251,8 +251,8 @@ The Sine settings use these defaults:
 | Dots on Closed Folders Without an Icon | Disabled | Enable active dots on iconless folders without changing their contents or Sticky visibility. |
 | **Right-Click Menus** | — | — |
 | Menu Icons | On | **Off** removes BZF decorative icons; **On** adds artwork to BZF commands; **On, Context Menu Icons Style** uses CMI for ordinary command icons and checkmarks. Sticky gets separate artwork matching **Sticky Marker**, never in place of its checkmark. |
-| Icons and Colours in Move Menus | Enabled | Shows destination icons and colour markers in **Move to Folder** and **Move to Space**, for tabs and folders. Space themes may use a gradient. Native current-Space checkmarks remain functional. |
-| Outline-Free Icon Size in Move to Folder (%) | 120 | Move to Folder only: 100% retains the original copied glyph size, 120% enlarges it by 20%. Requires menu decoration and Zen Icons' outline-free presentation. Sidebar and outlined icons are unchanged. Since 0.3.37 the settings window takes 75 to 200 (see below). |
+| Icons and Colours in Move Menus | Enabled | Shows destination icons and colour markers for folders in **Move Tab** and **Move to Folder**, and for Spaces in a folder's **Move to Space**. Space themes may use a gradient. Native current-Space checkmarks remain functional. |
+| Outline-Free Icon Size in Move Menus (%) | 120 | Move Tab and Move to Folder only: 100% retains the original copied glyph size, 120% enlarges it by 20%. Requires menu decoration and Zen Icons' outline-free presentation. Sidebar and outlined icons are unchanged. Since 0.3.37 the settings window takes 75 to 200 (see below). |
 
 The two number fields (folder name size, outline-free icon size) accept free entry;
 Enter saves and Escape discards the unfinished edit. Invalid input shows an
@@ -668,8 +668,10 @@ container. This avoids racing Zen's own `connectedCallback()` and never
 replaces or duplicates an existing icon. Zen Icons can then apply default,
 built-in, or custom choices normally.
 
-When **Show Folder Icons and Colours in Move to Folder** is enabled, the mod
-decorates Zen's existing submenu items in place. It restores the missing
+When **Icons and Colours in Move Menus** is enabled, the mod decorates the folder
+rows of Zen's **Move Tab** menu in place. Zen doesn't expose which folder a row
+stands for, so the mod rebuilds Zen's order and decorates a Space's rows only when
+their number and names all match. It restores the missing
 Firefox iconic class and preserves the original native image for cleanup. The
 display source prefers the folder's own direct SVG image, then Zen Icons' live
 compatibility source, then a safely owned native icon URL, with Zen's default
@@ -822,7 +824,7 @@ and pending live-evidence boundaries.
 ## Size limits (0.3.37)
 
 `NUMERIC_EDIT_LIMITS` holds the two size boxes' limits: Folder Name Size 10 to 24 px,
-Outline-Free Icon Size in Move to Folder 75% to 200%. They apply only to a size typed in
+Outline-Free Icon Size in Move Menus 75% to 200%. They apply only to a size typed in
 the settings window: `installNumericSettingsUi` brings a typed number to the nearest limit
 (`clampNumericEdit`) before Sine's change handler saves it, and still refuses text that
 isn't a number. The reader (`parseNumericSetting`) still takes any number above 0, so a

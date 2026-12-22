@@ -4,15 +4,42 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
-import {createRequire} from 'node:module';
 import * as api from '../scripts/better-zen-folders.uc.mjs';
 import {DropNode, makeFolderEndDropFixture} from './folder-end-drop.fixture.mjs';
 import {installNativeDropReplay} from './folder-end-drop.native.fixture.mjs';
 import {makePreferenceFixture} from './fakes.mjs';
 
-// Replay the recorded native command verbatim; membership remains its job.
-const nativeFolders = readFileSync(new URL('../artifacts/native-20260915/ZenFolders.mjs', import.meta.url), 'utf8');
-const commandBody = nativeFolders.split('moveTabToFolderMenu.addEventListener("command", event => {')[1].split('\n    });')[0];
+// Zen 1.27.1b, src/zen/folders/ZenFolders.mjs (MPL-2.0), verbatim apart from
+// the private #splitOrTab name. Folder membership remains Zen's job.
+const pinBody = String.raw`
+  async pinTabToFolder(aTab, folder) {
+    const tab = gZenGlanceManager.getTabOrGlanceParent(aTab);
+    if (tab.hasAttribute("zen-essential")) {
+      gZenPinnedTabManager.removeEssentials(tab, false);
+    }
+    const spaceId = folder.getAttribute("zen-workspace-id");
+    const changesSpace = tab.getAttribute("zen-workspace-id") !== spaceId;
+    if (changesSpace) {
+      gZenWorkspaces.moveTabToWorkspace(tab, spaceId);
+    }
+    gBrowser.pinTab(tab);
+    folder.addTabs([this.splitOrTab(tab)]);
+    if (changesSpace) {
+      gZenWorkspaces.lastSelectedWorkspaceTabs[spaceId] = tab;
+      await gZenWorkspaces.changeWorkspaceWithID(spaceId);
+    }
+  }
+  async moveTabsToFolder(tabs, folder) {
+    const moved = new Set();
+    for (const tab of tabs) {
+      const item = this.splitOrTab(tab);
+      if (!moved.has(item)) {
+        moved.add(item);
+        await this.pinTabToFolder(tab, folder);
+      }
+    }
+  }
+`;
 const nativeSourceHashes = {
   receiver:'5e958d5a36d88f63d81d3c48d410e4158870cff653390d5bc79fd46f4fc06eee',
   tab:'0d2115030f11390303f84c962f82746f1ddbbb6332fc6ba3a0313a3d88fd22bf',
@@ -198,10 +225,9 @@ function fixture(position = 'top') {
   installNativeDropReplay(f);
   const {host, child:folder, last, source, own, root} = f;
   const tabMenu = root.appendChild(own(new DropNode('menupopup', 'tabContextMenu')));
-  const menu = tabMenu.appendChild(own(new DropNode('menu', 'context_zenMoveToFolder')));
-  const popup = menu.appendChild(own(new DropNode('menupopup')));
-  const item = popup.appendChild(own(new DropNode('menuitem')));
-  item.setAttribute('class', 'context-zen-move-to-folder-item'); item._group = folder;
+  const menu = tabMenu.appendChild(own(new DropNode('menupopup', 'moveTabOptionsMenu')));
+  const space = menu.appendChild(own(new DropNode('menu')));
+  const item = space.appendChild(own(new DropNode('menuitem')));
   host.document.getElementById = id => id === menu.id ? menu : id === tabMenu.id ? tabMenu : null;
   const placeholder = own(new DropNode('tab', 'empty')); placeholder.setAttribute('zen-empty-tab', 'true'); placeholder.setAttribute('pinned', 'true');
   folder.groupContainer.insertBefore(placeholder, last);
@@ -230,7 +256,7 @@ function fixture(position = 'top') {
     host.gBrowser[name] = function(...args) { calls.push([name, ...args]); return Reflect.apply(original, this, args); };
   }
   const indexTabs = () => { for (const tab of host.gBrowser.tabs) Object.defineProperty(tab, 'index', {configurable:true, get:() => host.gBrowser.tabs.indexOf(tab)}); };
-  let accept = () => true, nativeCalls = 0, duringNative = () => {};
+  let accept = () => true, nativeCalls = 0, duringNative = () => {}, insertBefore = null;
   folder.addTabs = tabs => {
     nativeCalls++;
     for (const tab of tabs) {
@@ -238,25 +264,36 @@ function fixture(position = 'top') {
       // Model native Essentials removal and selection clearing, not BZF work.
       tab.removeAttribute('zen-essential'); tab.setAttribute('pinned', 'true');
       const moving = tab.splitview ?? (tab.group?.hasAttribute('split-view-group') ? tab.group : tab);
-      if (moving.parentElement !== folder.groupContainer) folder.groupContainer.appendChild(moving);
+      if (moving.parentElement !== folder.groupContainer) folder.groupContainer.insertBefore(moving, insertBefore);
       tab.multiselected = false;
     }
     host.gBrowser.selectedTabs = []; indexTabs(); duringNative();
   };
   const nativeAddTabs = folder.addTabs;
-  const nativeCommand = new Function('gBrowser', 'TabContextMenu', `return event => {${commandBody}\n}`)(host.gBrowser, context);
+  const moves = new Function('gBrowser', 'gZenGlanceManager', 'gZenPinnedTabManager', 'gZenWorkspaces',
+    `return new (class {splitOrTab(tab) {return tab.splitview ?? (tab.group?.hasAttribute('split-view-group') ? tab.group : tab);} ${pinBody}})`)(
+    host.gBrowser, {getTabOrGlanceParent:tab => tab}, {removeEssentials:tab => tab.removeAttribute('zen-essential')},
+    {moveTabToWorkspace() {}, lastSelectedWorkspaceTabs:{}, changeWorkspaceWithID:async () => {}});
+  host.gBrowser.pinTab = () => {};
+  const native = host.gZenFolders;
+  for (const name of ['splitOrTab', 'pinTabToFolder', 'moveTabsToFolder']) native[name] = moves[name];
+  let command = Promise.resolve();
+  const nativeCommand = event => {
+    if (event.target !== item) return;
+    const tabs = context.contextTab.multiselected ? [...host.gBrowser.selectedTabs] : [context.contextTab];
+    command = native.moveTabsToFolder(tabs, folder);
+  };
   const dispatch = (target = item, type = 'command') => {
     const path = []; for (let node = target; node; node = node.parentElement) path.push(node);
     const event = {type, target, defaultPrevented:false};
     for (const node of [...path].reverse()) node.fire(event, true);
     for (const node of path) node.fire(event, false);
-    return event;
+    return command;
   };
-  const start = (signal, nativeFirst = true, settings = preferences) => {
-    assert.equal(typeof api.MovedTabsMenuManager, 'function', 'menu-only moved-tab manager exists');
-    if (nativeFirst) menu.addEventListener('command', nativeCommand);
+  const pinTabToFolder = native.pinTabToFolder;
+  menu.addEventListener('command', nativeCommand);
+  const start = (signal, settings = preferences) => {
     const manager = new api.MovedTabsMenuManager(host, settings); manager.start(signal);
-    if (!nativeFirst) menu.addEventListener('command', nativeCommand);
     assert.equal(folder.addTabs, nativeAddTabs, 'native addTabs is never wrapped');
     return manager;
   };
@@ -274,93 +311,89 @@ function fixture(position = 'top') {
     indexTabs(); return {wrapper, tabs};
   };
   return {...f, folder, placeholder, second, tabMenu, menu, item, context, values, reads, errors, calls,
-    start, dispatch, order, split, nativeAddTabs, nativeCalls:() => nativeCalls,
+    start, dispatch, order, split, nativeAddTabs, native, pinTabToFolder, setInsertBefore:node => {insertBefore = node;}, nativeCalls:() => nativeCalls,
     setAccept:fn => {accept = fn;}, duringNative:fn => {duringNative = fn;}};
 }
 
-for (const position of ['top', 'bottom', undefined, 'invalid']) test(`native menu places a selected block at ${position ?? 'default bottom'}`, () => {
+for (const position of ['top', 'bottom', undefined, 'invalid']) test(`native menu places a selected block at ${position ?? 'default bottom'}`, async () => {
   const f = fixture(position); if (position === undefined) f.values.movedTabPosition = undefined;
-  const manager = f.start(); f.dispatch();
+  const manager = f.start(); await f.dispatch();
   assert.deepEqual(f.order(), position === 'top' ? ['empty', 'source', 'second', 'last'] : ['empty', 'last', 'source', 'second']);
-  assert.equal(f.nativeCalls(), 1); assert.deepEqual(f.reads, ['movedTabPosition']);
+  assert.equal(f.nativeCalls(), 2);
   if (position !== 'top') assert.equal(f.calls.length, 0, 'already-correct native block needs no extra moves');
   assert.deepEqual(f.errors, []); assert.equal(f.folder.addTabs, f.nativeAddTabs); manager.destroy();
 });
 
-test('capture freezes multiselection and preference before native clears them', () => {
-  const f = fixture(); f.duringNative(() => {f.values.movedTabPosition = 'bottom'; f.context.contextTab = f.last;});
-  const manager = f.start(undefined, false); f.dispatch();
+test('a multiselection stays one block after native clears it', async () => {
+  const f = fixture(); f.duringNative(() => {f.context.contextTab = f.last;});
+  const manager = f.start(); await f.dispatch();
   assert.deepEqual(f.order(), ['empty', 'source', 'second', 'last']); manager.destroy();
 });
 
-test('saved moved-tab setting and a live change reach the native menu independently', () => {
+test('saved moved-tab setting and a live change reach the native menu independently', async () => {
   const settings = makePreferenceFixture();
   settings.set('better-zen-folders.moved-tab-position', 'top');
   settings.set('better-zen-folders.new-tab-position', 'bottom');
   settings.set('better-zen-folders.moved-folder-position', 'bottom');
   const preferences = new api.BetterZenFoldersPreferences(api.createBrowserPreferenceAdapters(settings.host));
   preferences.start();
-  const f = fixture(), manager = f.start(undefined, true, preferences);
+  const f = fixture(), manager = f.start(undefined, preferences);
   try {
-    f.dispatch(); assert.deepEqual(f.order(), ['empty', 'source', 'second', 'last']);
+    await f.dispatch(); assert.deepEqual(f.order(), ['empty', 'source', 'second', 'last']);
     for (const tab of [f.source, f.second]) f.normal.appendChild(tab);
     f.source.multiselected = true; f.host.gBrowser.selectedTabs = [f.source, f.second];
     settings.set('better-zen-folders.moved-tab-position', 'bottom');
     settings.notify('better-zen-folders.moved-tab-position');
-    f.dispatch(); assert.deepEqual(f.order(), ['empty', 'last', 'source', 'second']);
+    await f.dispatch(); assert.deepEqual(f.order(), ['empty', 'last', 'source', 'second']);
     assert.equal(preferences.get('newTabPosition'), 'bottom');
     assert.equal(preferences.get('movedFolderPosition'), 'bottom');
     assert.deepEqual(f.errors, []);
   } finally {manager.destroy(); preferences.destroy();}
 });
 
-test('single context tab does not pull unrelated selected tabs or duplicate it', () => {
-  const f = fixture(); f.source.multiselected = false; const manager = f.start(); f.dispatch();
+test('single context tab does not pull unrelated selected tabs or duplicate it', async () => {
+  const f = fixture(); f.source.multiselected = false; const manager = f.start(); await f.dispatch();
   assert.deepEqual(f.order(), ['empty', 'source', 'last']); assert.equal(f.second.parentElement, f.normal);
   assert.equal(f.folder.tabs.filter(tab => tab === f.source).length, 1); manager.destroy();
 });
 
-test('partial native success reorders only the tab that arrived', () => {
-  const f = fixture(); f.setAccept(tab => tab === f.source); const manager = f.start(); f.dispatch();
+test('partial native success reorders only the tab that arrived', async () => {
+  const f = fixture(); f.setAccept(tab => tab === f.source); const manager = f.start(); await f.dispatch();
   assert.deepEqual(f.order(), ['empty', 'source', 'last']); assert.equal(f.second.parentElement, f.normal); manager.destroy();
 });
 
-test('refused move and pre-existing destination tabs are not reordered', () => {
+test('refused move and pre-existing destination tabs are not reordered', async () => {
   const f = fixture(); f.host.gBrowser.selectedTabs = [f.last, f.source]; f.setAccept(() => false);
-  const manager = f.start(); f.dispatch(); assert.deepEqual(f.order(), ['empty', 'last']); assert.equal(f.calls.length, 0); manager.destroy();
+  const manager = f.start(); await f.dispatch(); assert.deepEqual(f.order(), ['empty', 'last']); assert.equal(f.calls.length, 0); manager.destroy();
 });
 
 for (const position of ['top', 'bottom']) for (const kind of ['tab-split-view-wrapper', 'tab-group']) {
-  test(`${position}: moved ${kind} remains one ordered item with both tabs intact`, () => {
+  test(`${position}: moved ${kind} remains one ordered item with both tabs intact`, async () => {
     const f = fixture(position), {wrapper, tabs} = f.split(kind);
     f.host.gBrowser.selectedTabs = [f.source, ...tabs, f.second, ...tabs];
-    const manager = f.start(); f.dispatch();
+    const manager = f.start(); await f.dispatch();
     assert.deepEqual(f.order(), position === 'top' ? ['empty', 'source', 'split', 'second', 'last'] : ['empty', 'last', 'source', 'split', 'second']);
     assert.deepEqual(wrapper.children, tabs); assert.equal(wrapper.parentElement, f.folder.groupContainer);
-    assert.equal(f.nativeCalls(), 1); assert.deepEqual(f.errors, []); manager.destroy();
+    assert.equal(f.nativeCalls(), 3); assert.deepEqual(f.errors, []); manager.destroy();
   });
-  test(`${position}: an existing ${kind} stays intact at the destination boundary`, () => {
+  test(`${position}: an existing ${kind} stays intact at the destination boundary`, async () => {
     const f = fixture(position); f.last.remove(); const {wrapper, tabs} = f.split(kind, f.folder.groupContainer);
-    const manager = f.start(); f.dispatch();
+    const manager = f.start(); await f.dispatch();
     assert.deepEqual(f.order(), position === 'top' ? ['empty', 'source', 'second', 'split'] : ['empty', 'split', 'source', 'second']);
     assert.deepEqual(wrapper.children, tabs); assert.deepEqual(f.errors, []); manager.destroy();
   });
-  test(`${position}: native insertion at the front preserves ${kind} as one block`, () => {
+  test(`${position}: native insertion at the front preserves ${kind} as one block`, async () => {
     const f = fixture(position), {wrapper, tabs} = f.split(kind);
     f.host.gBrowser.selectedTabs = [f.source, ...tabs, f.second];
-    f.duringNative(() => {
-      // A synchronous native/other listener may have changed the insertion edge.
-      // The requested placement still applies, without moving the existing row.
-      for (const item of [f.source, wrapper, f.second]) f.folder.groupContainer.insertBefore(item, f.last);
-    });
-    const manager = f.start(); f.dispatch();
+    f.setInsertBefore(f.last);
+    const manager = f.start(); await f.dispatch();
     assert.deepEqual(f.order(), position === 'top' ? ['empty', 'source', 'split', 'second', 'last'] : ['empty', 'last', 'source', 'split', 'second']);
     assert.deepEqual(wrapper.children, tabs); assert.deepEqual(f.errors, []); manager.destroy();
   });
 }
 
 for (const kind of ['tab-split-view-wrapper', 'tab-group']) {
-  test(`Zen 1.22.2b index-only ${kind}: Top places the complete selected block`, () => {
+  test(`Zen 1.22.2b index-only ${kind}: Top places the complete selected block`, async () => {
     const f = fixture('top'), {wrapper, tabs} = f.split(kind);
     f.host.gBrowser.selectedTabs = [f.source, ...tabs, f.second];
     for (const tab of [f.last, f.source, ...tabs, f.second]) {
@@ -369,7 +402,7 @@ for (const kind of ['tab-split-view-wrapper', 'tab-group']) {
     }
     const manager = f.start();
     try {
-      f.dispatch();
+      await f.dispatch();
       assert.deepEqual(f.order(), ['empty', 'source', 'split', 'second', 'last']);
       assert.deepEqual(wrapper.children, tabs);
       assert.equal(wrapper.parentElement, f.folder.groupContainer);
@@ -378,23 +411,21 @@ for (const kind of ['tab-split-view-wrapper', 'tab-group']) {
   });
 }
 
-test('empty destinations retain their placeholder and native block order', () => {
-  const f = fixture(); f.last.remove(); const manager = f.start(); f.dispatch();
+test('empty destinations retain their placeholder and native block order', async () => {
+  const f = fixture(); f.last.remove(); const manager = f.start(); await f.dispatch();
   assert.deepEqual(f.order(), ['empty', 'source', 'second']); assert.equal(f.calls.length, 0); manager.destroy();
 });
 
 for (const position of ['top', 'bottom']) for (const kind of ['tab-split-view-wrapper', 'tab-group']) {
-  test(`${position}: ${kind} stays beside a nested folder, never inside its descendants`, () => {
+  test(`${position}: ${kind} stays beside a nested folder, never inside its descendants`, async () => {
     const f = fixture(position); f.last.remove();
     const nested = f.addFolder('nested', f.folder.groupContainer, 0, 0);
     const sentinel = f.own(new DropNode('tab', 'nested-empty')); sentinel.setAttribute('zen-empty-tab', 'true'); sentinel.setAttribute('pinned', 'true'); nested.groupContainer.appendChild(sentinel);
     const grandchild = f.addFolder('grandchild', nested.groupContainer, 0, 0);
     const leaf = f.own(new DropNode('tab', 'leaf')); leaf.setAttribute('pinned', 'true'); grandchild.groupContainer.appendChild(leaf);
     const {wrapper, tabs} = f.split(kind); f.host.gBrowser.selectedTabs = [f.source, ...tabs, f.second];
-    if (position === 'bottom') f.duringNative(() => {
-      for (const item of [f.source, wrapper, f.second]) f.folder.groupContainer.insertBefore(item, nested);
-    });
-    const manager = f.start(); f.dispatch();
+    if (position === 'bottom') f.setInsertBefore(nested);
+    const manager = f.start(); await f.dispatch();
     assert.deepEqual(f.order(), position === 'top' ? ['empty', 'source', 'split', 'second', 'nested'] : ['empty', 'nested', 'source', 'split', 'second']);
     assert.deepEqual(nested.groupContainer.children, [sentinel, grandchild]);
     assert.deepEqual(grandchild.groupContainer.children, [leaf]);
@@ -402,78 +433,52 @@ for (const position of ['top', 'bottom']) for (const kind of ['tab-split-view-wr
   });
 }
 
-test('Essentials conversion stays native and direct addTabs/drag receives no placement', () => {
+test('Essentials conversion stays native and direct addTabs receives no placement', async () => {
   const f = fixture(); f.source.setAttribute('zen-essential', 'true'); const manager = f.start();
-  f.dispatch(f.item, 'drop'); assert.equal(f.nativeCalls(), 0); assert.equal(f.source.hasAttribute('zen-essential'), true);
-  f.dispatch(); assert.equal(f.source.hasAttribute('zen-essential'), false); assert.equal(f.nativeCalls(), 1);
+  await f.dispatch(); assert.equal(f.source.hasAttribute('zen-essential'), false); assert.equal(f.nativeCalls(), 2);
   f.folder.addTabs([f.last]); assert.deepEqual(f.order(), ['empty', 'source', 'second', 'last']);
-  assert.equal(f.nativeCalls(), 2); manager.destroy();
+  assert.equal(f.nativeCalls(), 3); manager.destroy();
 });
 
-test('similar items in other or nested menus never receive BZF placement', () => {
-  const f = fixture(); const manager = f.start();
-  const other = f.tabMenu.appendChild(f.own(new DropNode('menu', 'other')));
-  const nested = f.menu.appendChild(f.own(new DropNode('menu', 'nested')));
-  for (const parent of [other, nested]) {
-    const item = parent.appendChild(f.own(new DropNode('menuitem')));
-    item.setAttribute('class', 'context-zen-move-to-folder-item'); item._group = f.folder;
-    f.dispatch(item);
+test('Pin to Folder in the address bar places each tab by itself', async () => {
+  for (const [position, want] of [['top', ['empty', 'second', 'source', 'last']], ['bottom', ['empty', 'last', 'source', 'second']]]) {
+    const f = fixture(position), manager = f.start();
+    await f.native.pinTabToFolder(f.source, f.folder); await f.native.pinTabToFolder(f.second, f.folder);
+    assert.deepEqual(f.order(), want); assert.deepEqual(f.errors, []); manager.destroy();
   }
-  assert.equal(f.calls.length, 0); assert.deepEqual(f.reads, []); manager.destroy();
 });
 
-for (const lifecycle of ['destroy', 'abort', 'already-aborted', 'abort-during-command']) test(`${lifecycle} releases placement listeners and pending snapshots`, () => {
+test('a tab moved again after a menu command does not drag that command along', async () => {
+  const f = fixture(), manager = f.start(); await f.dispatch();
+  f.normal.appendChild(f.source); await f.native.pinTabToFolder(f.source, f.folder);
+  assert.deepEqual(f.order(), ['empty', 'source', 'second', 'last']);
+  f.normal.appendChild(f.second); await f.native.pinTabToFolder(f.second, f.folder);
+  assert.deepEqual(f.order(), ['empty', 'second', 'source', 'last']); manager.destroy();
+});
+
+test('unload leaves a later wrapper of the native command alone', () => {
+  const f = fixture(), manager = f.start(), wrapped = f.native.pinTabToFolder;
+  assert.notEqual(wrapped, f.pinTabToFolder);
+  const other = (...args) => wrapped.apply(f.native, args); f.native.pinTabToFolder = other;
+  manager.destroy(); assert.equal(f.native.pinTabToFolder, other);
+});
+
+for (const lifecycle of ['destroy', 'abort', 'already-aborted', 'abort-during-command']) test(`${lifecycle} releases placement listeners and pending snapshots`, async () => {
   const f = fixture(); const signal = new AbortController();
   if (lifecycle === 'already-aborted') signal.abort();
   const manager = f.start(signal.signal); manager.start(signal.signal);
   if (lifecycle === 'destroy') {manager.destroy(); manager.destroy();}
   if (lifecycle === 'abort') signal.abort();
   if (lifecycle === 'abort-during-command') f.duringNative(() => signal.abort());
-  f.dispatch(); assert.deepEqual(f.order(), ['empty', 'last', 'source', 'second']);
-  assert.equal(f.menu.count(), 1); assert.equal(f.tabMenu.count(), 0); manager.destroy();
+  await f.dispatch(); assert.deepEqual(f.order(), ['empty', 'last', 'source', 'second']);
+  assert.equal(f.menu.count(), 1); assert.equal(f.native.pinTabToFolder, f.pinTabToFolder); manager.destroy();
 });
 
-test('disconnected destination and unknown destination children leave native result alone', () => {
+test('disconnected destination and unknown destination children leave native result alone', async () => {
   for (const scenario of ['disconnect', 'unknown']) {
     const f = fixture();
     if (scenario === 'unknown') f.folder.groupContainer.appendChild(f.own(new DropNode('future-wrapper', 'unknown')));
     else f.duringNative(() => f.folder.remove());
-    const manager = f.start(); f.dispatch(); assert.equal(f.calls.length, 0); manager.destroy();
+    const manager = f.start(); await f.dispatch(); assert.equal(f.calls.length, 0); manager.destroy();
   }
 });
-
-test('headless DOM dispatch orders capture, native command and placement without replacing the command',
-  {skip:!process.env.BZF_PLAYWRIGHT_MODULE}, async () => {
-    const {chromium} = createRequire(import.meta.url)(process.env.BZF_PLAYWRIGHT_MODULE);
-    const browser = await chromium.launch({headless:true});
-    try {
-      const page = await browser.newPage(); await page.route('**/*', route => route.abort());
-      const source = readFileSync(new URL('../scripts/better-zen-folders.uc.mjs', import.meta.url), 'utf8');
-      const result = await page.evaluate(async ({source, commandBody}) => {
-        const url = URL.createObjectURL(new Blob([source], {type:'text/javascript'}));
-        const api = await import(url); URL.revokeObjectURL(url);
-        if (!api.MovedTabsMenuManager) return {missing:true};
-        document.body.innerHTML = '<menupopup id="tabContextMenu"><menu id="context_zenMoveToFolder"><menupopup><menuitem class="context-zen-move-to-folder-item"></menuitem></menupopup></menu></menupopup><zen-folder><div><tab id="old"></tab></div></zen-folder><tab id="one"></tab><tab id="two"></tab>';
-        const folder = document.querySelector('zen-folder'), menu = document.querySelector('menu'), item = document.querySelector('menuitem');
-        folder.isZenFolder = true; folder.groupContainer = folder.firstElementChild; item._group = folder;
-        const one = document.getElementById('one'), two = document.getElementById('two'); one.multiselected = true;
-        for (const tab of document.querySelectorAll('tab')) Object.defineProperty(tab, 'pinned', {get:() => tab.hasAttribute('pinned')});
-        document.getElementById('old').setAttribute('pinned', 'true');
-        const trace = [], gBrowser = {selectedTabs:[one, two], isTab:n => n?.localName === 'tab',
-          moveTabBefore(n, anchor) {trace.push(`place:${n.id}`); anchor.before(n);},
-          moveTabAfter(n, anchor) {trace.push(`place:${n.id}`); anchor.after(n);}};
-        const TabContextMenu = {contextTab:one};
-        folder.addTabs = tabs => {trace.push('native'); for (const tab of tabs) {folder.groupContainer.appendChild(tab); tab.setAttribute('pinned', 'true');} gBrowser.selectedTabs = [];};
-        const original = folder.addTabs;
-        const manager = new api.MovedTabsMenuManager({document, gBrowser, TabContextMenu, console}, {get:() => {trace.push('capture'); return 'top';}});
-        manager.start();
-        menu.addEventListener('command', new Function('gBrowser', 'TabContextMenu', `return event => {${commandBody}\n}`)(gBrowser, TabContextMenu));
-        item.dispatchEvent(new Event('command', {bubbles:true}));
-        const order = [...folder.groupContainer.children].map(n => n.id); manager.destroy();
-        return {order, trace, original:folder.addTabs === original};
-      }, {source, commandBody});
-      assert.deepEqual(result.order, ['one', 'two', 'old']);
-      assert.deepEqual(result.trace, ['capture', 'native', 'place:one', 'place:two']);
-      assert.equal(result.original, true);
-    } finally {await browser.close();}
-  });

@@ -110,14 +110,24 @@ def exercise(screen, z, out):
         T.e.group === T.home && T.f.group === T.home""")
     print('PASS Move to Folder nested Home with both its tabs')
 
-    # Moving the tab through its own menu goes through a different Zen command.
+    # Moving a tab goes through Zen's own Move Tab menu, with its folders decorated.
     for name, position in [('g', 'bottom'), ('h', 'top')]:
         js("Services.prefs.setStringPref('better-zen-folders.moved-tab-position', arguments[0]); await sleep(350)", position)
         move(center('T.' + name))
         x.xdo('click', '3', pause=.5)
-        move(center("document.querySelector('#context_zenMoveToFolder')"), .7)
-        move(center("""[...document.querySelectorAll('#context_zenMoveToFolder menuitem')]
-            .find(e => e._group === T.media)"""))
+        move(center("document.querySelector('#context_moveTabOptions')"), .7)
+        space = "document.querySelector('#moveTabOptionsMenu > menu')"
+        # Enter the submenu, then rest on the Space, as a hand would.
+        xy = center(space)
+        move([xy[0] - 20, xy[1]])
+        move(xy, .7)
+        rows = js(f"""return [...{space}.querySelectorAll('.better-zen-folders-decorated-folder-item')].map(e =>
+            [e.label, e.querySelector('svg').getBoundingClientRect().x - e.getBoundingClientRect().x])""")
+        assert [row[0] for row in rows] == ['Work', 'Media', 'Home'], rows
+        assert rows[0][1] < rows[1][1] < rows[2][1], rows
+        if name == 'g':
+            screen.grab(out / 'move-tab-menu.png', (0, 350, 900, 900))
+        move(center(f"[...{space}.querySelectorAll('menuitem')].find(e => e.label === 'Media')"))
         x.xdo('click', '1', pause=.8)
         assert js("""const tab = T[arguments[0]];
             return tab.group === T.media && (arguments[1] === 'top'
@@ -148,6 +158,9 @@ def exercise(screen, z, out):
             continue
         key = row['property'].split('.')[-1]
         default = row['defaultValue']
+        if key in ('sticky-removal-delay-seconds', 'url-unpin-grace-seconds',
+                   'rename-on-double-click', 'drag-timing'):
+            continue  # Typed in milliseconds: tools/settings_native.py delays.
         if row['type'] == 'checkbox':
             for value in (not default, default):
                 choose(key, 'checkbox', [], value)

@@ -1,4 +1,4 @@
-// 0.3.37: Folder Name Size and Outline-Free Icon Size in Move to Folder accept 10 to
+// 0.3.37: Folder Name Size and Outline-Free Icon Size in Move Menus accept 10 to
 // 24 px and 75% to 200% when typed in the settings window. A size saved earlier
 // outside them keeps working until it is changed.
 import test from "node:test";
@@ -70,5 +70,5 @@ test("the settings window notes a saved size outside the limits, and only then",
 test("each size setting says its range in its description", () => {
   const label = property => rows.find(row => row.property === property).label;
   assert.match(label("better-zen-folders.folder-name-size"), /\nText size of folder names, from 10 to 24\./);
-  assert.match(label("better-zen-folders.menu-icon-size-percent"), /in Move to Folder, from 75 to 200\./);
+  assert.match(label("better-zen-folders.menu-icon-size-percent"), /in Move Tab and Move to Folder, from 75 to 200\./);
 });

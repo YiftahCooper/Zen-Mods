@@ -69,13 +69,6 @@ test('native navigation commands have recognizable icons even with localized lab
  }
  p.dom.window.close();
 });
-test('folder and space movement menus have action icons in both packs with localized labels',()=>{
- const p=platform(),icons=createIconService(p.window);
- for(const iconPack of ['fluent','zen'])for(const [nativeId,id] of [['context_zenMoveToFolder',iconPack==='zen'?'folder':'folder-open'],['better-zen-folders-move-space','move-tab']]){
-  asset(icons.resolve({nativeId,label:'Localized action',kind:'native-menu'}, {}, {iconPack}),iconPack==='zen'&&id==='move-tab'?'arrow-corner-down-right':id,iconPack);
- }
- p.dom.window.close();
-});
 test('automatic pack switching preserves explicit pinned artwork',()=>{
   const p=platform(), icons=createIconService(p.window), descriptor={nativeId:'context_zenFolderChangeIcon'};
   asset(icons.resolve(descriptor,{}, {iconPack:'fluent'}),'image-save');

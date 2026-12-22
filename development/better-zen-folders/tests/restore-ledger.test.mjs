@@ -843,6 +843,23 @@ test("ordinary eligible close clears stale metadata before writing its fresh rec
   assert.equal(validateRestoreRecord(fixture.value())?.placement.folderId, "folder-project");
 });
 
+test("tabs of a deleted folder keep the places they had before the first one closed", () => {
+  const { manager, event, tabs, values } = makeFourTabGroupCloseFixture();
+  const slots = () => tabs.map(tab => JSON.parse(values.get(tab)).placement.slot);
+  manager.captureGroupClose(event);
+  const before = slots();
+  // Zen 1.27 lets other work run between closing two of the folder's tabs.
+  for (const tab of tabs) {
+    manager.captureClose({ target: tab, detail: {} });
+    event.target.allItems = event.target.allItems.filter(item => item !== tab);
+    for (const open of tabs.slice(tabs.indexOf(tab) + 1)) {
+      manager.metadataSynchronizer?.synchronizeTab(open, { folderSnapshots: new Map(), folderOrders: new Map() });
+    }
+  }
+  assert.ok(tabs.length > 1);
+  assert.deepEqual(slots(), before);
+});
+
 test("Follow Zen leaves middle-click and Ctrl+W native, including on upgrade", () => {
   const {manager, tab} = makeCloseCaptureFixture();
   const a = manager.adapters;

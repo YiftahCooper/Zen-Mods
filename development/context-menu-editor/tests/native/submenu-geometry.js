@@ -5,7 +5,7 @@ const root=w.document.getElementById('tabContextMenu'),checks={},details={cases:
 const resource=Services.io.getProtocolHandler('resource').QueryInterface(Ci.nsIResProtocolHandler);resource.setSubstitution('cme-geometry',Services.io.newURI(sourceURI));
 const model=ChromeUtils.importESModule('resource://cme-geometry/src/model.mjs');
 const modelJSON=Cu.getGlobalForObject(model.createState).JSON,patch=value=>modelJSON.parse(JSON.stringify(value));
-const ids=['native:tab-context-share-url','context_zenMoveToFolder','better-zen-folders-move-space'];
+const ids=['native:tab-context-share-url','context_moveTabOptions'];
 const inventory=()=>editor.controller.getInventory().find(row=>row.id===root.id)?.items||[];
 const read=()=>model.parseState(editor.store.read().raw),save=state=>editor.store.save(w.JSON.parse(model.serializeState(state)),editor.store.read().raw);
 const menuByKey=key=>key===ids[0]?root.querySelector(':scope > menu.share-tab-url-item'):w.document.getElementById(key);
@@ -36,7 +36,7 @@ try{
  w.gZenFolders.createFolder([],{label:'Geometry destination folder',id:'cme-native-geometry-folder'});
  await open(.2);let items=inventory();
  checks.realNativeShareDiscovered=items.some(item=>item.key===ids[0]&&item.source?.kind==='browser');
- checks.realFolderAndSpaceMenusDiscovered=ids.slice(1).every(key=>items.some(item=>item.key===key));
+ checks.realMoveTabMenuDiscovered=ids.slice(1).every(key=>items.some(item=>item.key===key));
  let state=model.mergeInventory(read(),root.id,items);state.options.iconPack='zen';
  for(const key of state.roots[root.id].children){if(!ids.includes(key))state=model.updateItem(state,root.id,key,patch({hidden:true}));}
  state=model.moveItem(state,root.id,ids[0],null,0,items);save(state);await close();

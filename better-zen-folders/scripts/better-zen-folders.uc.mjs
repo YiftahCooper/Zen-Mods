@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.52
+// Better Zen Folders 0.3.53
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -3807,7 +3807,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.52", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.53", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -6446,15 +6446,10 @@ export class MoveToFolderMenuDecorator {
 
   onPopupShowing() {
     this.clearAll();
-    if (!this.started) return;
+    if (!this.started || !this.enabled) return;
     for (const item of this.adapters.listNativeItems?.() ?? []) {
       const folder = this.adapters.getItemFolder?.(item) ?? null;
       if (folder?.isZenFolder !== true) continue;
-      if (!this.enabled) {
-        this.adapters.showPlainItem?.(item);
-        this.decoratedItems.add(item);
-        continue;
-      }
       const customColor = this.colorManager?.getColor?.(folder) ?? null;
       const color = this.adapters.getFolderDisplayColor?.(folder, customColor) ?? customColor;
       try {
@@ -7877,9 +7872,10 @@ function isRssFeedUrlOptionCommand(event) {
 }
 
 export class RestoreMetadataSynchronizer {
-  constructor(adapters, { isRestoreActive = () => false } = {}) {
+  constructor(adapters, { isRestoreActive = () => false, isBeingDeleted = () => false } = {}) {
     this.adapters = adapters;
     this.isRestoreActive = isRestoreActive;
+    this.isBeingDeleted = isBeingDeleted;
     this.observer = null;
     this.started = false;
     this.destroyed = false;
@@ -8058,6 +8054,7 @@ export class RestoreMetadataSynchronizer {
   }
 
   synchronizeTab(tab, pass) {
+    if (this.isBeingDeleted(tab)) return;
     let current;
     try {
       current = this.adapters.sessionStore.getCustomTabValue(tab, RESTORE_KEY);
@@ -8445,6 +8442,7 @@ export class FolderRestoreManager {
     this.metadataSynchronizer = typeof adapters.listTabs === "function"
       ? new RestoreMetadataSynchronizer(adapters, {
         isRestoreActive: () => this.activeRestoreTransactions > 0,
+        isBeingDeleted: tab => this.groupDeletionTabs.has(tab),
       })
       : null;
     this.boundCaptureClose = this.captureClose.bind(this);
@@ -8453,7 +8451,8 @@ export class FolderRestoreManager {
     // restored group can find the loose tabs Firefox reopened with it.
     this.openedTabs = null;
     this.boundNoteOpenedTab = this.noteOpenedTab.bind(this);
-    // Tabs of a folder being deleted: their closes keep the deletion token.
+    // Tabs of a folder being deleted: they keep the record and deletion token
+    // written before the first of them closed.
     this.groupDeletionTabs = new WeakSet();
     this.boundCaptureNativeGroupCreate = this.captureNativeGroupCreate.bind(this);
     this.boundCaptureMiddleClick = this.captureMiddleClick.bind(this);
@@ -8559,8 +8558,8 @@ export class FolderRestoreManager {
     }
   }
 
-  captureTabRecord(tab, { keepDeletionToken = false } = {}) {
-    if (!keepDeletionToken) this.clearDeletionToken(tab);
+  captureTabRecord(tab) {
+    this.clearDeletionToken(tab);
     try {
       this.adapters.clearRestoreValue(tab);
       if (!isRestorableFolderTab(tab, this.adapters)) return false;
@@ -8575,8 +8574,10 @@ export class FolderRestoreManager {
 
   captureClose(event) {
     if (this.destroyed || event.detail?.adoptedBy || event.detail?.skipSessionStore) return false;
-    const keepDeletionToken = this.groupDeletionTabs.delete(event.target);
-    return this.captureTabRecord(event.target, { keepDeletionToken });
+    // A deleted folder's tabs close one by one. Keep the places recorded for
+    // all of them before the first closed.
+    if (this.groupDeletionTabs.delete(event.target)) return true;
+    return this.captureTabRecord(event.target);
   }
 
   clearDeletionToken(tab) {
@@ -11534,7 +11535,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.52 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.53 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -12038,7 +12039,9 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
   };
 }
 
-const MOVE_TO_FOLDER_ITEM_SELECTOR = ".context-zen-move-to-folder-item";
+const MOVE_TO_FOLDER_ITEM_CLASS = "context-zen-move-to-folder-item";
+// Zen indents a nested folder's label with these spaces, two for each level.
+const MOVE_TO_FOLDER_INDENT = /^(?:\u2003\u2002)+/;
 const MOVE_TO_FOLDER_FALLBACK_ICON = "chrome://browser/skin/zen-icons/folder.svg";
 const MOVE_TO_FOLDER_OWNED_CLASS = "better-zen-folders-decorated-folder-item";
 const MOVE_TO_FOLDER_LIVE_ICON_CLASS = "better-zen-folders-has-live-folder-icon";
@@ -12265,7 +12268,32 @@ function snapshotLiveFolderMenuIcon(host, item, folder, sizePercent = "120") {
 
 export function createBrowserMoveToFolderMenuAdapters(host, preferences = null) {
   const ownership = new WeakMap();
-  const menuTarget = () => host.document?.getElementById?.("context_zenMoveToFolder") ?? null;
+  const nativeFolders = new WeakMap();
+  const menuTarget = () => host.document?.getElementById?.("moveTabOptionsMenu") ?? null;
+  // Zen's Move Tab menu (1.27) keeps each row's folder private. Rebuild its
+  // order (Spaces grouped by profile, then that Space's folders) and use a row
+  // only when every label in its menu agrees.
+  const listNativeItems = () => {
+    const byProfile = new Map();
+    for (const space of host.gZenWorkspaces?.getWorkspaces?.() ?? []) {
+      const profile = space.containerTabId || 0;
+      byProfile.set(profile, [...(byProfile.get(profile) ?? []), space]);
+    }
+    const spaces = [...byProfile.values()].flat();
+    const menus = Array.from(menuTarget()?.children ?? []).filter(item => item.localName === "menu" && !item.id);
+    if (menus.length !== spaces.length) return [];
+    const folders = (host.gBrowser?.tabGroups ?? []).filter(group => group.isZenFolder && !group.isLiveFolder);
+    return menus.flatMap((menu, index) => {
+      if (!menu.getAttribute("label")?.endsWith(spaces[index].name)) return [];
+      const rows = Array.from(menu.querySelectorAll("menuitem")).filter(item => !item.hasAttribute("data-l10n-id"));
+      const own = folders.filter(folder => browserWorkspaceId(folder) === spaces[index].uuid);
+      if (rows.length !== own.length
+        || !rows.every((row, i) => (ownership.get(row)?.originalLabel ?? row.getAttribute("label"))
+          .replace(MOVE_TO_FOLDER_INDENT, "") === own[i].label)) return [];
+      rows.forEach((row, i) => nativeFolders.set(row, own[i]));
+      return rows;
+    });
+  };
   const clearItem = item => {
     const state = ownership.get(item);
     if (!state) return;
@@ -12275,6 +12303,11 @@ export function createBrowserMoveToFolderMenuAdapters(host, preferences = null) 
       return;
     }
     state.liveFolderIcon?.remove?.();
+    if (state.originalLabel) {
+      item.setAttribute("label", state.originalLabel);
+      item.style.removeProperty("--better-zen-folders-menu-depth");
+    }
+    if (!state.hadItemClass) item.classList?.remove?.(MOVE_TO_FOLDER_ITEM_CLASS);
     if (
       !state.hadLiveIconClass
       && state.liveFolderIcon
@@ -12308,10 +12341,8 @@ export function createBrowserMoveToFolderMenuAdapters(host, preferences = null) 
   return {
     preferences,
     menuTarget,
-    listNativeItems: () => Array.from(
-      menuTarget()?.querySelectorAll?.(MOVE_TO_FOLDER_ITEM_SELECTOR) ?? [],
-    ),
-    getItemFolder: item => item?._group ?? null,
+    listNativeItems,
+    getItemFolder: item => nativeFolders.get(item) ?? null,
     showPlainItem: item => {
       clearItem(item);
       ownership.set(item, {plainOnly:true, hadPlainClass:item.classList?.contains?.("better-zen-folders-plain-folder-item") === true});
@@ -12335,7 +12366,11 @@ export function createBrowserMoveToFolderMenuAdapters(host, preferences = null) 
       const liveFolderIcon = snapshotLiveFolderMenuIcon(host, item, folder,
         preferences?.get?.("menuIconSizePercent") ?? "120");
       const hadColorAttribute = item.hasAttribute?.(MOVE_TO_FOLDER_COLOR_ATTRIBUTE) === true;
+      const label = item.getAttribute?.("label") ?? "";
+      const indent = label.match(MOVE_TO_FOLDER_INDENT)?.[0] ?? "";
       const state = {
+        originalLabel: indent ? label : null,
+        hadItemClass: item.classList?.contains?.(MOVE_TO_FOLDER_ITEM_CLASS) === true,
         addedIconic: !hadIconic,
         hadOwnedClass,
         hadLiveIconClass,
@@ -12350,7 +12385,12 @@ export function createBrowserMoveToFolderMenuAdapters(host, preferences = null) 
           item.style?.getPropertyPriority?.(MOVE_TO_FOLDER_COLOR_PROPERTY) ?? "",
       };
       ownership.set(item, state);
-      item.classList?.add?.("menuitem-iconic", MOVE_TO_FOLDER_OWNED_CLASS);
+      item.classList?.add?.("menuitem-iconic", MOVE_TO_FOLDER_OWNED_CLASS, MOVE_TO_FOLDER_ITEM_CLASS);
+      if (indent) {
+        // Indent the coloured icon together with the name.
+        item.setAttribute("label", label.slice(indent.length));
+        item.style.setProperty("--better-zen-folders-menu-depth", String(indent.length / 2));
+      }
       if (liveFolderIcon) item.classList?.add?.(MOVE_TO_FOLDER_LIVE_ICON_CLASS);
       item.setAttribute?.("image", projectedImage);
       if (typeof color === "string" && color.trim() !== "") {
@@ -12413,9 +12453,6 @@ export function createBrowserFolderIconIntegrityAdapters(host) {
   };
 }
 
-// A projection of native menu nodes, not a second destination or command store.
-// Return the nodes before Zen's rebuild/layout passes so those passes continue
-// to see the structure they own. Never clone a command or intercept activation.
 export function spaceThemeMarker(workspace, css) {
   const entries = workspace?.theme?.gradientColors;
   if (!Array.isArray(entries)) return null;
@@ -12433,31 +12470,35 @@ export function spaceThemeMarker(workspace, css) {
 export class MovedTabsMenuManager {
   constructor(host, preferences) {
     Object.assign(this, {host, preferences});
-    this.pending = new WeakMap();
-    this.capture = event => {
-      try { this.snapshot(event); }
-      catch { this.host.console?.warn?.('Better Zen Folders: moved-tab placement snapshot unavailable'); }
-    };
-    this.bubble = event => {
-      const snapshot = this.pending.get(event);
-      this.pending.delete(event);
-      if (!snapshot || !this.started || event.defaultPrevented) return;
-      try { this.place(snapshot); }
-      catch { this.host.console?.warn?.('Better Zen Folders: moved-tab placement unavailable'); }
+    this.batch = null;
+    this.capture = () => {
+      // One menu command moves its tabs one at a time. Keep them in order.
+      const context = this.host.TabContextMenu?.contextTab;
+      this.batch = {tabs:new Set(context?.multiselected ? this.host.gBrowser.selectedTabs : [context]), items:new Set()};
     };
     this.abort = () => this.destroy();
   }
 
   start(signal) {
-    if (this.started || signal?.aborted) return;
-    this.menu = this.host.document?.getElementById?.('context_zenMoveToFolder');
-    this.tabMenu = this.host.document?.getElementById?.('tabContextMenu');
-    if (!this.menu || !this.tabMenu?.contains?.(this.menu)) return;
+    const owner = this.host.gZenFolders, original = owner?.pinTabToFolder;
+    if (this.started || signal?.aborted || typeof original !== 'function') return;
+    const manager = this;
+    async function wrapped(tab, folder) {
+      let move = null;
+      try { move = manager.snapshot(tab, folder); }
+      catch { manager.host.console?.warn?.('Better Zen Folders: moved-tab placement snapshot unavailable'); }
+      const result = await Reflect.apply(original, this, arguments);
+      if (manager.started && move) {
+        try { manager.place(move); }
+        catch { manager.host.console?.warn?.('Better Zen Folders: moved-tab placement unavailable'); }
+      }
+      return result;
+    }
+    owner.pinTabToFolder = wrapped;
+    this.restore = () => { if (owner.pinTabToFolder === wrapped) owner.pinTabToFolder = original; };
+    this.menu = this.host.document?.getElementById?.('moveTabOptionsMenu');
+    this.menu?.addEventListener('command', this.capture, true);
     this.started = true;
-    this.menu.addEventListener('command', this.capture, true);
-    // An ancestor bubbles after Zen's submenu listener regardless of which
-    // listener was registered first. Never replace or cancel the native command.
-    this.tabMenu.addEventListener('command', this.bubble);
     this.signal = signal;
     signal?.addEventListener('abort', this.abort, {once:true});
   }
@@ -12485,19 +12526,14 @@ export class MovedTabsMenuManager {
       && !item.hasAttribute?.('zen-empty-tab'));
   }
 
-  snapshot(event) {
-    this.pending.delete(event);
-    const item = event.target, folder = item?._group;
-    if (!this.started || !item?.classList?.contains('context-zen-move-to-folder-item')
-      || item.closest?.('menu') !== this.menu || !this.eligible(folder)) return;
-    const context = this.host.TabContextMenu?.contextTab;
-    const tabs = context?.multiselected ? Array.from(this.host.gBrowser.selectedTabs ?? []) : [context];
-    const existing = new Set(this.children(folder));
-    const items = [...new Set(tabs.filter(tab => tab?.isConnected
-      && tab.ownerDocument === this.host.document).map(tab => this.directItem(tab)))].filter(item =>
-      item && !existing.has(item) && !item.hasAttribute?.('zen-empty-tab'));
-    if (!items.length) return;
-    this.pending.set(event, {folder, items, top:this.preferences?.get?.('movedTabPosition') === 'top'});
+  snapshot(source, folder) {
+    if (!this.started || !this.eligible(folder)) return null;
+    const tab = this.host.gZenGlanceManager?.getTabOrGlanceParent?.(source) ?? source;
+    const item = this.directItem(tab);
+    const batch = this.batch?.tabs.delete(source) ? this.batch : {items:new Set()};
+    if (!item || item.hasAttribute?.('zen-empty-tab') || this.children(folder).includes(item)) return null;
+    batch.items.add(item);
+    return {folder, items:[...batch.items], top:this.preferences?.get?.('movedTabPosition') === 'top'};
   }
 
   place({folder, items, top}) {
@@ -12558,11 +12594,10 @@ export class MovedTabsMenuManager {
 
   destroy() {
     this.started = false;
+    this.restore?.();
     this.menu?.removeEventListener('command', this.capture, true);
-    this.tabMenu?.removeEventListener('command', this.bubble);
     this.signal?.removeEventListener('abort', this.abort);
-    this.pending = new WeakMap();
-    this.menu = this.tabMenu = this.signal = null;
+    this.restore = this.menu = this.signal = this.batch = null;
   }
 }
 
@@ -12640,72 +12675,23 @@ export class FolderHeaderDropPlacementManager extends MovedTabsMenuManager {
 export class SpaceMoveMenuManager {
   constructor(host, preferences) {
     Object.assign(this, {host, preferences});
-    this.rows = []; this.decorations = new Map(); this.labels = new Map();
-    this.stops = []; this.wrappers = []; this.active = false;
+    this.decorations = new Map(); this.labels = new Map();
     this.show = event => {
-      if (event.target === this.tabMenu) {
-        this.active = true;
-        this.host.gZenWorkspaces?.updateWorkspacesChangeContextMenu?.();
-        this.project();
-      } else if (event.target === this.folderMenu || event.target === this.folderPopup
-        || event.target === this.popup) this.decorate();
+      if (event.target === this.folderMenu || event.target === this.folderPopup) this.decorate();
     };
     this.abort = () => this.destroy();
-  }
-
-  wrap(owner, name, before, after, scope = null) {
-    const original = owner?.[name];
-    if (typeof original !== 'function') return;
-    function wrapped(...args) {
-      before();
-      const call = () => Reflect.apply(original, this, args);
-      const result = scope ? scope(call) : call();
-      after();
-      return result;
-    }
-    owner[name] = wrapped;
-    this.wrappers.push(() => { if (owner[name] === wrapped) owner[name] = original; });
   }
 
   start(signal) {
     if (this.started || signal?.aborted) return;
     const doc = this.host.document;
-    if (typeof doc?.getElementById !== 'function') return;
-    this.tabMenu = doc.getElementById('tabContextMenu');
-    this.folderMenu = doc.getElementById('zenFolderActions');
-    this.nativeMenu = doc.getElementById('context_moveTabOptions');
-    this.nativePopup = doc.getElementById('moveTabOptionsMenu');
-    this.folderCommand = doc.getElementById('context_zenChangeFolderSpace');
+    this.folderMenu = doc?.getElementById?.('zenFolderActions');
+    this.folderCommand = doc?.getElementById?.('context_zenChangeFolderSpace');
     this.folderPopup = this.folderCommand?.querySelector('menupopup');
-    if (!this.tabMenu || !this.nativePopup || !this.nativeMenu) return;
+    if (!this.folderMenu || !this.folderPopup) return;
     this.started = true;
-    this.command = doc.createXULElement('menu');
-    this.command.id = 'better-zen-folders-move-space';
-    this.command.setAttribute('label', 'Move to Space');
-    this.popup = doc.createXULElement('menupopup');
-    this.command.appendChild(this.popup);
-    this.wrap(this.host.gZenWorkspaces, 'updateWorkspacesChangeContextMenu',
-      () => this.returnRows(), () => { if (this.active) this.project(); });
-    this.wrap(this.host.TabContextMenu, '_ensureMenuArranged',
-      () => this.restoreLayout(), () => {}, call => {
-        const context = this.host.TabContextMenu;
-        const original = context.DYNAMIC_MENU_ITEM_SELECTORS;
-        if (!Array.isArray(original)) return call();
-        // Zen's generated Space destinations are not declared by Firefox's
-        // section descriptors. Exempt precisely those native dynamic nodes,
-        // while keeping the layout check active for every other child.
-        const scoped = [...original, '.zen-workspace-context-menu-item'];
-        context.DYNAMIC_MENU_ITEM_SELECTORS = scoped;
-        try { return call(); }
-        finally { if (context.DYNAMIC_MENU_ITEM_SELECTORS === scoped) context.DYNAMIC_MENU_ITEM_SELECTORS = original; }
-      });
-    this.tabMenu.addEventListener('popupshowing', this.show);
-    this.folderMenu?.addEventListener('popupshowing', this.show);
-    for (const name of ['decorateMoveToFolderMenu', 'commandIconMode']) {
-      this.stops.push(this.preferences?.subscribe?.(name, () => {
-        if (this.active) this.project(); else this.decorate();
-      }));
-    }
+    this.folderMenu.addEventListener('popupshowing', this.show);
+    this.stop = this.preferences?.subscribe?.('decorateMoveToFolderMenu', () => this.decorate());
     this.signal = signal; signal?.addEventListener('abort', this.abort, {once:true});
   }
 
@@ -12724,51 +12710,6 @@ export class SpaceMoveMenuManager {
     this.labels.clear();
   }
 
-  returnRows() {
-    this.clearDecoration();
-    for (const {node, next} of [...this.rows].reverse()) {
-      if (node.parentNode === this.popup || node.parentNode === this.separatorStorage) {
-        this.nativePopup.insertBefore(node, next?.parentNode === this.nativePopup ? next : null);
-      }
-    }
-    this.rows = [];
-  }
-
-  restoreLayout() {
-    this.returnRows(); this.command?.remove(); this.restoreLabels();
-    if (this.originalPosition && this.nativeMenu?.parentNode === this.tabMenu) {
-      const {parent, next} = this.originalPosition;
-      if (parent?.isConnected) parent.insertBefore(this.nativeMenu, next?.parentNode === parent ? next : null);
-    }
-    this.originalPosition = null;
-  }
-
-  project() {
-    if (!this.started) return;
-    this.returnRows();
-    const folderMove = this.host.document.getElementById('context_zenMoveToFolder');
-    // Without the native folder anchor, leave the existing move menu intact.
-    if (folderMove?.parentNode !== this.tabMenu) return;
-    this.originalPosition ??= {parent:this.nativeMenu.parentNode, next:this.nativeMenu.nextSibling};
-    folderMove.after(this.command); this.command.after(this.nativeMenu);
-    this.rename(this.nativeMenu, 'Move Elsewhere');
-    this.separatorStorage ??= this.host.document.createDocumentFragment();
-    const nativeRows = [...this.nativePopup.querySelectorAll(':scope > .zen-workspace-context-menu-item')];
-    this.rows = nativeRows.map(node => ({node, next:node.nextSibling}));
-    for (const {node} of this.rows) {
-      (node.hasAttribute('zen-workspace-id') ? this.popup : this.separatorStorage).appendChild(node);
-    }
-    this.command.hidden = this.host.gZenWorkspaces?.privateWindowOrDisabled === true
-      || !this.popup.querySelector('[zen-workspace-id]');
-    // Space movement does not depend on having a second tab for a new window.
-    // Essentials and hidden context tabs remain ineligible.
-    const tab = this.host.TabContextMenu?.contextTab;
-    this.command.disabled = Boolean(tab?.hidden || tab?.hasAttribute?.('zen-essential'));
-    setBzfCommandIcon(this.command, 'chrome://browser/skin/zen-icons/selectable/globe.svg',
-      this.preferences?.get?.('commandIconMode') ?? 'mod', this.host);
-    this.decorate();
-  }
-
   clearDecoration() {
     for (const [item, state] of this.decorations) {
       for (const node of state.nodes) node.remove();
@@ -12784,7 +12725,7 @@ export class SpaceMoveMenuManager {
     this.rename(this.folderCommand, 'Move to Space');
     const doc = this.host.document;
     const enabled = this.preferences?.get?.('decorateMoveToFolderMenu') !== false;
-    const items = [this.popup, this.folderPopup].flatMap(p => [...(p?.querySelectorAll('menuitem[zen-workspace-id]') ?? [])]);
+    const items = [...this.folderPopup.querySelectorAll('menuitem[zen-workspace-id]')];
     for (const item of items) {
       const workspace = this.host.gZenWorkspaces?.getWorkspaceFromId?.(item.getAttribute('zen-workspace-id'));
       if (!workspace) continue;
@@ -12838,15 +12779,11 @@ export class SpaceMoveMenuManager {
 
   destroy() {
     if (!this.started) return;
-    this.active = false;
-    this.restoreLayout();
-    for (const stop of this.stops) stop?.(); this.stops = [];
-    for (const stop of this.wrappers.reverse()) stop(); this.wrappers = [];
-    this.tabMenu.removeEventListener('popupshowing', this.show);
-    this.folderMenu?.removeEventListener('popupshowing', this.show);
-    this.signal?.removeEventListener('abort', this.abort);
-    setBzfCommandIcon(this.command, null, 'off', this.host);
     this.started = false;
+    this.clearDecoration(); this.restoreLabels();
+    this.stop?.();
+    this.folderMenu.removeEventListener('popupshowing', this.show);
+    this.signal?.removeEventListener('abort', this.abort);
   }
 }
 
@@ -13849,23 +13786,10 @@ export function createBrowserNewTabTransactionAdapters(
       return handoff;
     },
     handleNewTab: (...args) => {
-      const opened = host.gZenUIManager.handleNewTab(...args);
-      // Zen can carry a tab's local filter into an empty folder prompt.
-      // Enter then filters existing entries even for a full address.
-      // Keep restored text and any chosen search engine intact.
-      try {
-        const bar = host.gURLBar, sources = host.UrlbarShared?.RESULT_SOURCE;
-        if (opened && sources && bar?.inputField?.value === "") {
-          const mode = bar.searchMode;
-          if (mode?.source != null && !mode.engineName
-              && [sources.TABS, sources.HISTORY, sources.BOOKMARKS, sources.WORKSPACES, sources.ACTIONS]
-                .includes(mode.source)) {
-            bar.searchMode = null;
-            bar.startQuery?.({ allowAutofill: false });
-          }
-        }
-      } catch {} // Retain the folder destination if Zen changes the URL bar.
-      return opened;
+      // The folder's hover list focuses its own search box when it finishes
+      // opening, which would take the address bar's focus. Close it first.
+      host.document?.getElementById?.("zen-folder-tabs-popup")?.hidePopup?.();
+      return host.gZenUIManager.handleNewTab(...args);
     },
     placeCreatedTab: (tab, origin, operation) => {
       const hooks = host.__betterZenFoldersFolderPins?.origins;

@@ -267,16 +267,11 @@ test("Move to Folder decoration preference updates immediately and teardown is o
   menu.emit("popupshowing", {});
   assert.equal(decorations, 2);
   controller.abort();
-  assert.equal(clears, 3, "plain-mode projection is also cleaned up");
+  assert.equal(clears, 2);
   assert.equal(manager.destroyed, true);
 });
 
 test("browser Move to Folder adapter adds and removes only its own presentation", () => {
-  const menu = {
-    querySelectorAll: selector => selector === ".context-zen-move-to-folder-item"
-      ? [nativeImageItem, compatibilityItem, liveSvgItem, fallbackItem]
-      : [],
-  };
   const folderA = {
     id: "a",
     isZenFolder: true,
@@ -313,7 +308,7 @@ test("browser Move to Folder adapter adds and removes only its own presentation"
   const liveSvgItem = makeItem(folderLiveSvg);
   const fallbackItem = makeItem(folderB);
   const adapters = createBrowserMoveToFolderMenuAdapters({
-    document: { getElementById: id => id === "context_zenMoveToFolder" ? menu : null },
+    document: { getElementById: () => null },
     getComputedStyle: () => ({
       getPropertyValue: property => property === "--better-zen-folders-folder-color"
         ? "rgb(1, 2, 3)"
@@ -321,10 +316,6 @@ test("browser Move to Folder adapter adds and removes only its own presentation"
     }),
   }, { getColor: folder => folder === folderA ? "#123456" : null });
 
-  assert.deepEqual(
-    adapters.listNativeItems(),
-    [nativeImageItem, compatibilityItem, liveSvgItem, fallbackItem],
-  );
   adapters.decorateItem(nativeImageItem, folderA, "#123456");
   adapters.decorateItem(compatibilityItem, folderCompatibility, null);
   adapters.decorateItem(liveSvgItem, folderLiveSvg, null);
@@ -461,4 +452,65 @@ test('a folder menu snapshot uses the settled CSS transition target without chan
  assert.equal(clone.style.getPropertyValue('opacity'),'0');
  assert.equal(clone.style.getPropertyValue('transform'),'matrix(.85, 0, .25, .85, -4, 2)');
  assert.equal(sourceBack.computed.opacity,'.00698145');assert.equal(cancelled,0);assert.equal(finished,0);
+});
+
+// Zen 1.27's Move Tab menu: a header for each profile, a submenu for each Space
+// (grouped by profile), and that Space's folders between two separators.
+function moveTabMenu(spaces, folders, change = () => {}) {
+  const text = label => ({hasAttribute:name => name === "data-l10n-id", getAttribute:() => null, label});
+  const submenu = space => {
+    const rows = folders.filter(folder => folder.workspaceId === space.uuid && !folder.isLiveFolder).map(folder => {
+      const row = makeItem(null, folder.depth ? {} : { image:"native.svg", iconic:true });
+      row.setAttribute("label", "\u2003\u2002".repeat(folder.depth) + folder.label);
+      return row;
+    });
+    const menu = { localName:"menu", id:"", rows, getAttribute:() => space.icon ? `${space.icon}  ${space.name}` : space.name,
+      querySelectorAll:() => [text("Pinned"), text("Unpinned"), ...menu.rows, text("New Folder")] };
+    return menu;
+  };
+  const menus = spaces.map(submenu);
+  change(menus);
+  return { menus, popup:{ children:[{localName:"menuitem", id:""}, ...menus, {localName:"menuseparator", id:""},
+    {localName:"menu", id:"another-mod"}] } };
+}
+const folder = (label, workspaceId, depth = 0, extra = {}) => ({ label, workspaceId, depth, isZenFolder:true, ...extra });
+
+test("Move Tab rows are matched to folders by Space, profile and order", () => {
+  const work = { uuid:"w", name:"Work", icon:"🌿", containerTabId:2 };
+  const home = { uuid:"h", name:"Home" }, trip = { uuid:"t", name:"Trip", containerTabId:2 };
+  const folders = [folder("Same", "h"), folder("Same", "w"), folder("Feed", "w", 0, {isLiveFolder:true}),
+    folder("Inner", "w", 1), folder("Deep", "w", 2), folder("Bags", "t")];
+  const { menus, popup } = moveTabMenu([work, trip, home], folders);
+  const adapters = createBrowserMoveToFolderMenuAdapters({
+    document:{ getElementById:id => id === "moveTabOptionsMenu" ? popup : null },
+    gZenWorkspaces:{ getWorkspaces:() => [work, home, trip] }, gBrowser:{ tabGroups:[...folders, {id:"split"}] },
+  });
+  const rows = adapters.listNativeItems();
+  assert.deepEqual(rows.map(adapters.getItemFolder), [folders[1], folders[3], folders[4], folders[5], folders[0]]);
+
+  const inner = menus[0].rows[1];
+  adapters.decorateItem(inner, folders[3], "#123456");
+  assert.equal(inner.getAttribute("label"), "Inner");
+  assert.equal(inner.styleProperties.get("--better-zen-folders-menu-depth"), "1");
+  assert.equal(inner.classList.contains("context-zen-move-to-folder-item"), true);
+  assert.equal(adapters.listNativeItems().length, 5, "a decorated row is still recognised");
+  adapters.clearItem(inner);
+  assert.equal(inner.getAttribute("label"), "\u2003\u2002Inner");
+  assert.equal(inner.styleProperties.size, 0);
+  assert.equal(inner.classes.size, 0);
+});
+
+test("a Move Tab menu that does not match the folder list is left alone", () => {
+  const spaces = [{ uuid:"a", name:"A" }, { uuid:"b", name:"B" }], folders = [folder("One", "a"), folder("Two", "b")];
+  for (const [change, want] of [
+    [menus => menus.pop(), []],
+    [menus => menus[0].rows.push(makeItem(null)), ["Two"]],
+    [menus => menus[0].rows[0].setAttribute("label", "Renamed"), ["Two"]],
+    [menus => { menus[0].getAttribute = () => "Other"; }, ["Two"]],
+  ]) {
+    const { popup } = moveTabMenu(spaces, folders, change);
+    const adapters = createBrowserMoveToFolderMenuAdapters({ document:{ getElementById:() => popup },
+      gZenWorkspaces:{ getWorkspaces:() => spaces }, gBrowser:{ tabGroups:folders } });
+    assert.deepEqual(adapters.listNativeItems().map(row => adapters.getItemFolder(row).label), want);
+  }
 });

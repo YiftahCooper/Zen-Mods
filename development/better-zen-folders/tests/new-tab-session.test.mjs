@@ -121,33 +121,17 @@ test("a folder prompt leaves Zen's own search mode reset alone (zen-browser/desk
   f.assertReleased();
 });
 
-test("a new folder prompt drops an inherited local filter only when empty", async t => {
-  const sources = { BOOKMARKS: 1, HISTORY: 2, TABS: 4, ACTIONS: 8, WORKSPACES: 10 };
-  for (const [mode, value, clear] of [
-    [{source:sources.TABS}, "", true],
-    [{source:sources.HISTORY}, "", true],
-    [{source:sources.BOOKMARKS}, "", true],
-    [{source:sources.WORKSPACES}, "", true],
-    [{source:sources.ACTIONS}, "", true],
-    [{source:sources.TABS}, "Chapter", false],
-    [{source:3, engineName:"Example Search"}, "", false],
-  ]) {
-    const f = fixture(t), bar = f.host.gURLBar;
-    f.host.UrlbarShared = {RESULT_SOURCE:sources};
-    bar.inputField = {value};
-    bar.searchMode = mode;
-    const queries = [];
-    bar.startQuery = () => queries.push(bar.searchMode);
-    const pending = f.tx.activate(f.folder);
-    assert.equal(bar.searchMode, clear ? null : mode);
-    assert.deepEqual(queries, clear ? [null] : []);
-    assert.equal(bar.inputField.value, value);
-    const chosen = f.chooseNewTab();
-    await f.flush();
-    assert.equal(await pending, true);
-    assert.deepEqual(f.folder.allItems, [chosen]);
-    f.assertReleased();
-  }
+test("the hover list is closed before the address bar opens, so it cannot take focus", async t => {
+  const f = fixture(t), order = [];
+  const find = f.host.document?.getElementById;
+  f.host.document = Object.assign(f.host.document ?? {}, {getElementById: id =>
+    id === "zen-folder-tabs-popup" ? {hidePopup: () => order.push("hide")} : find?.call(f.host.document, id) ?? null});
+  const open = f.host.gZenUIManager.handleNewTab;
+  f.host.gZenUIManager.handleNewTab = function(...args) { order.push("open"); return open.apply(this, args); };
+  const pending = f.tx.activate(f.folder);
+  assert.deepEqual(order, ["hide", "open"]);
+  f.chooseNewTab(); await f.flush();
+  assert.equal(await pending, true); f.assertReleased();
 });
 
 test('folder new-tab handoff preserves new versus reused provenance before structural pinning',async t=>{

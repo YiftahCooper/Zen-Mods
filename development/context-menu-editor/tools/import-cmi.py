@@ -357,9 +357,7 @@ def build(archive):
                         by_l10n[match.group(1)]=icon_id
             # Flattened navigation keeps its own semantic icons in either pack.
             by_id.update({"context-back":"arrow-left","context-forward":"arrow-right",
-                          "context-reload":"reload","context-stop":"close",
-                          "context_zenMoveToFolder":"folder-open" if pack_id=="fluent" else "folder",
-                          "better-zen-folders-move-space":"move-tab"})
+                          "context-reload":"reload","context-stop":"close"})
             # SharingUtils' Share submenu has no ID; its localization ID is stable.
             by_l10n.setdefault("tab-context-share-url","share")
             # Local glyphs and exact mappings for rows CMI does not cover.

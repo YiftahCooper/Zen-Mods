@@ -254,24 +254,22 @@ test("disabled menu decoration aligns custom and default destinations without em
   await withPage(async page => {
     const actual = await page.evaluate(async source => {
       const url = URL.createObjectURL(new Blob([source], {type:"text/javascript"}));
-      const {MoveToFolderMenuDecorator, createBrowserMoveToFolderMenuAdapters} = await import(url);
+      const {createBrowserMoveToFolderMenuAdapters} = await import(url);
       URL.revokeObjectURL(url);
       document.body.innerHTML = `<style>
         menuitem {display:flex;padding:8px;font-size:16px}
         .menu-icon {display:none;width:16px;height:16px;margin-right:8px}
         menuitem[image] > .menu-icon {display:block}
-      </style><div id="context_zenMoveToFolder">
+      </style><div>
         <menuitem class="context-zen-move-to-folder-item" image="custom.svg"><img class="menu-icon"><label>Custom</label></menuitem>
         <menuitem class="context-zen-move-to-folder-item"><img class="menu-icon"><label>Default</label></menuitem>
       </div>`;
       const items = [...document.querySelectorAll("menuitem")];
-      items.forEach(item => item._group = {isZenFolder:true});
       const adapters = createBrowserMoveToFolderMenuAdapters(window, {get:()=>false,subscribe:()=>()=>{}});
-      const manager = new MoveToFolderMenuDecorator(adapters);
-      manager.start(); manager.onPopupShowing();
+      items.forEach(adapters.showPlainItem);
       const offsets = items.map(item => item.querySelector("label").getBoundingClientRect().left - item.getBoundingClientRect().left);
       const originals = items.map(item => item.getAttribute("image"));
-      manager.destroy();
+      items.forEach(adapters.clearItem);
       return {offsets, originals, restored:items[0].querySelector("label").getBoundingClientRect().left - items[0].getBoundingClientRect().left};
     }, source);
     assert.deepEqual(actual.offsets, [8,8]);

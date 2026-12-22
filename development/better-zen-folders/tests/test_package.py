@@ -94,7 +94,7 @@ class PackageContractTests(unittest.TestCase):
         row = rows["better-zen-folders.moved-tab-position"]
         self.assertEqual(row["type"], "dropdown")
         self.assertEqual(row["defaultValue"], "bottom")
-        self.assertEqual(row["label"], "Place Moved Tabs\nTabs you move with Move to Folder or drop on a folder's name. A tab dropped between two tabs stays where you dropped it.")
+        self.assertEqual(row["label"], "Place Moved Tabs\nTabs you move into a folder with Move Tab or Pin to Folder, or drop on a folder's name. A tab dropped between two tabs stays where you dropped it.")
         self.assertEqual(row["options"], [
             {"value": "top", "label": "At the Top"},
             {"value": "bottom", "label": "At the Bottom"},
@@ -116,7 +116,7 @@ class PackageContractTests(unittest.TestCase):
         preferences = json.loads((ROOT / "preferences.json").read_text(encoding="utf-8"))
         rows = {item["property"]: item for item in preferences if "property" in item}
         row = rows["better-zen-folders.menu-icon-size-percent"]
-        self.assertEqual(row["label"].split("\n")[0], "Outline-Free Icon Size in Move to Folder (%)")
+        self.assertEqual(row["label"].split("\n")[0], "Outline-Free Icon Size in Move Menus (%)")
         self.assertEqual(row["defaultValue"], "120")
         self.assertEqual(row["conditions"], [{"if": {
             "property": "better-zen-folders.decorate-move-to-folder-menu", "value": True,
@@ -206,7 +206,7 @@ class PackageContractTests(unittest.TestCase):
         for forbidden in ('left:', 'right:'):
             self.assertNotIn(forbidden, css)
         # Sidebar rows/guides must not acquire a compensating margin. Allow only
-        # measured drag destinations and the separate popup's hierarchy rows.
+        # measured drag destinations and hierarchy rows in separate popups.
         uncommented = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
         for selector, declarations in re.findall(r"([^{}]+)\{([^{}]*)\}", uncommented):
             if re.search(r"\bmargin-inline-start\s*:", declarations):
@@ -215,6 +215,8 @@ class PackageContractTests(unittest.TestCase):
                         r"margin-inline-start\s*:\s*var\(--bzf-drop-indent,\s*0px\)\s*;",
                     '#zen-folder-tabs-list[data-bzf-grouped-preview] > .folders-tabs-list-item':
                         r"margin-inline-start\s*:\s*calc\(var\(--bzf-preview-depth,\s*0\)\s*\*\s*14px\)\s*;",
+                    '.context-zen-move-to-folder-item > .better-zen-folders-menu-live-folder-icon':
+                        r"margin-inline-start\s*:\s*calc\(var\(--better-zen-folders-menu-depth,\s*0\)\s*\*\s*1\.25em\)\s*;",
                     '.better-zen-folders-preview-pin':
                         r"margin-inline-start\s*:\s*6px\s*;",
                 }

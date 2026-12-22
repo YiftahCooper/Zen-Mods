@@ -17,8 +17,8 @@ see where **Design specs** belongs.
 
 ![The Work folder open and closed. Short red and blue lines mark the two Sticky tabs.](screenshots/sticky-and-colours.png)
 
-To make a folder, right-click a tab and choose **Move to Folder → New
-Folder**. Give it a name and press Enter. Drag more tabs onto its name.
+To make a folder, right-click a tab, point at **Move Tab** and your Space,
+then choose **New Folder**. Give it a name and press Enter. Drag more tabs onto its name.
 To make a subfolder, right-click the folder and choose **New Subfolder…**.
 
 Sticky also works when you collapse the pinned tabs in a Space (one of
@@ -133,24 +133,27 @@ have no **+**.
 
 ## Moving tabs and folders
 
-Right-click a tab or folder and choose **Move to Folder**. Moving a folder
-takes everything inside it along. Pick a destination in the same Space.
-**Work / Design** means the Design folder inside Work.
+To move a tab, right-click it, point at **Move Tab** and a Space, then pick a
+folder. This is Zen's own menu. The mod adds each folder's icon and colour, and puts the
+tab at the top or bottom of the folder as you choose below.
+
+To move a folder with everything inside it, right-click it and choose **Move
+to Folder**. Pick a destination in the same Space. **Work / Design** means the
+Design folder inside Work.
 
 ![The Home folder's Move to Folder menu shows Work and Work / Design with their icons and colours.](screenshots/move-to-folder.png)
 
-Choose **Move to Space** to move a folder to another Space. With more than
-one Space, tabs also get **Move to Space**. **Move Elsewhere** holds the
-other tab commands, such as **Move to New Window**.
+Choose **Move to Space** to move a folder to another Space.
 
 ![A folder's right-click menu with the colour, Sticky, new tab and move commands.](screenshots/folder-menu.png)
 
 The default for all three settings is **At the Bottom**. Choose **At the
 Top** for any of them.
 
-- **Place Moved Tabs** applies to **Move to Folder** and to tabs you drop
-  on a folder's name. Drop between two tabs to choose the exact spot.
-- **Place Moved Folders** does the same for whole folders.
+- **Place Moved Tabs** applies to **Move Tab**, to **Pin to Folder** in the
+  address bar, and to tabs you drop on a folder's name. Drop between two tabs to choose the exact spot.
+- **Place Moved Folders** applies to **Move to Folder** and to folders you
+  drop on another folder's name.
 - **Place New Subfolders** applies to **New Subfolder…**.
 
 ### Dropping a tab at the end of a folder
@@ -172,8 +175,9 @@ folder closes again.
 ### Menu icons
 
 - **Icons and Colours in Move Menus** is on by default. Turn it off for
-  plain text in **Move to Folder** and **Move to Space**.
-- **Outline-Free Icon Size in Move to Folder (%)** starts at **120**.
+  Zen's own **Move Tab** menu and plain text in **Move to Folder** and **Move
+  to Space**.
+- **Outline-Free Icon Size in Move Menus (%)** starts at **120**.
   If you use [Zen Icons](../zen-icons/) to remove folder outlines, choose
   75 to 200. At 100 the icons are their normal size.
 - **Menu Icons** starts at **On**. The Sticky commands show a dotted
@@ -372,10 +376,11 @@ Version 0.3.35 combined several settings. Your choices carry over when you upgra
   switch it off, or turn it off in Zen.
 - Back up your Zen profile before installing. This mod changes how Zen
   closes and restores tabs.
-- Version **0.3.52** was tested with Sine in fresh Zen **1.26b** profiles
+- Version **0.3.53** was tested with Sine in fresh Zen **1.27.1b** profiles
   on Linux alongside [Context Menu Editor](../context-menu-editor/) and
   [Zen Icons](../zen-icons/).
-  A future Zen update could affect these features.
+  The tab part of the move menus needs Zen 1.27 or later. A future Zen
+  update could affect these features.
 
 ## Install
 

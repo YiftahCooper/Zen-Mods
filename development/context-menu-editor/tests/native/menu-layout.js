@@ -39,7 +39,7 @@ async function capture(name){
  checks[name+'_iconsDecoded']=metrics.every(row=>row.decoded);
  checks[name+'_shareIconVisible']=Boolean(shareImage?.complete&&shareImage.naturalWidth>0&&box(shareImage).width>=15&&w.getComputedStyle(shareImage).visibility==='visible');
  const popups=[];
- for(const menu of [share,w.document.getElementById('context_zenMoveToFolder'),w.document.getElementById('better-zen-folders-move-space')].filter(n=>n&&!n.hidden&&!n.disabled)){
+ for(const menu of [share,w.document.getElementById('context_moveTabOptions')].filter(n=>n&&!n.hidden&&!n.disabled)){
   const popup=menu.querySelector('menupopup');if(!popup)continue;
   menu.open=true;await pause(280);
   const p=popup.getOuterScreenRect(),r=menu.getBoundingClientRect(),left=menu.screenX,top=menu.screenY;

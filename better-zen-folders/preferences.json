@@ -160,7 +160,7 @@
   {
     "type": "dropdown",
     "property": "better-zen-folders.moved-tab-position",
-    "label": "Place Moved Tabs\nTabs you move with Move to Folder or drop on a folder's name. A tab dropped between two tabs stays where you dropped it.",
+    "label": "Place Moved Tabs\nTabs you move into a folder with Move Tab or Pin to Folder, or drop on a folder's name. A tab dropped between two tabs stays where you dropped it.",
     "defaultValue": "bottom",
     "placeholder": false,
     "options": [
@@ -290,13 +290,13 @@
   {
     "type": "checkbox",
     "property": "better-zen-folders.decorate-move-to-folder-menu",
-    "label": "Icons and Colours in Move Menus\nShows each folder's and Space's icon and colour in Move to Folder and Move to Space.",
+    "label": "Icons and Colours in Move Menus\nShows folder icons and colours in Move Tab and Move to Folder, and Space icons and colours in Move to Space.",
     "defaultValue": true
   },
   {
     "type": "string",
     "property": "better-zen-folders.menu-icon-size-percent",
-    "label": "Outline-Free Icon Size in Move to Folder (%)\nSize of folder icons drawn without an outline (a Zen Icons option) in Move to Folder, from 75 to 200. 100 is their normal size.",
+    "label": "Outline-Free Icon Size in Move Menus (%)\nSize of folder icons drawn without an outline (a Zen Icons option) in Move Tab and Move to Folder, from 75 to 200. 100 is their normal size.",
     "defaultValue": "120",
     "placeholder": "120",
     "conditions": [{ "if": { "property": "better-zen-folders.decorate-move-to-folder-menu", "value": true } }]

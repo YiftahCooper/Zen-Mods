@@ -1,8 +1,24 @@
 # Current status and remaining investigation
 
-Current release: **0.3.52** (16 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.53** (22 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.53 (22 Dec 2026)
+
+- Zen 1.27 replaced a tab's Move to Folder with a Move Tab menu that lists every
+  Space and its folders. Folder icons, colours and Place Moved Tabs now work in that
+  menu, and Place Moved Tabs also covers Pin to Folder in the address bar. The mod's
+  own Move to Space and Move Elsewhere for tabs are gone, because Zen's menu does the
+  same. A folder's own Move to Folder and Move to Space are unchanged.
+- Zen 1.27 opens a folder's hover list after 400 ms instead of 500 ms. A click on the
+  folder + at that moment left the list's search box with the keyboard focus, so the
+  address bar ignored typing. The list is now closed before the address bar opens.
+- Zen 1.27 clears an old address bar filter itself (zen-browser/desktop#17259), so the
+  mod's own clearing is gone. `tools/folder_plus_native.py --two-toolbars` still checks it.
+- Nested-folder undo stays: zen-browser/desktop#17152 is not merged.
+- Zen 1.27b made accents and folders light blue; 1.27.1b reverted that. The mod gives the
+  same folder colours as plain Zen on 1.27.1b.
 
 ## 0.3.52 (16 Dec 2026)
 

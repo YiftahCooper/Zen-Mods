@@ -223,7 +223,7 @@ pixel offsets stay with them.
   **Reset Saved Settings** keeps a copy in your Zen profile before
   resetting them.
 
-Context Menu Editor **0.2.22** was tested with Sine in fresh Zen **1.26b**
+Context Menu Editor **0.2.23** was tested with Sine in fresh Zen **1.27.1b**
 profiles on Linux, including alongside Better Zen Folders.
 A future Zen update could affect these menus.
 
@@ -241,6 +241,8 @@ profile. When you reset unreadable settings, the old copy goes to
 <details>
 <summary>Version history</summary>
 
+- **0.2.23** drops built-in icons for two tab menu commands that Zen 1.27
+  replaced with its own **Move Tab** menu.
 - **0.2.22** shows each picture once in the icon picker. You can still
   search by its other names. Saved choices still work. **Reload outline**
   and **Stop outline** now show a single frame at menu size.

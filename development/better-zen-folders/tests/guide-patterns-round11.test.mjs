@@ -230,7 +230,7 @@ test(`production default Space glyph paints a grey circle despite border-radius 
       const {SpaceMoveMenuManager}=await import(url);URL.revokeObjectURL(url);
       const workspace={name:'Unnamed Space',icon,theme:{gradientColors:[{c:[12,34,56]}]}};
       window.manager=new SpaceMoveMenuManager({document,CSS,gZenWorkspaces:{getWorkspaceFromId:()=>workspace}}, {get:()=>true});
-      manager.popup=document.querySelector('menupopup');manager.decorate();
+      manager.folderPopup=document.querySelector('menupopup');manager.decorate();
       const image=document.querySelector('.better-zen-folders-space-icon img');
       if(image && !image.complete) await new Promise(resolve=>image.addEventListener('error',resolve,{once:true}));
     }, {source:input.product,icon});

@@ -19,9 +19,7 @@ to `sidebars-right`, `edit-theme` and `new-tab` use existing `sidebar-right`,
 folding script are not included.
 The picker uses the first frame of the FluentUI reload and stop animation strips.
 Local mappings assign Back, Forward, Reload and Stop to existing artwork in
-both packs. Move to Folder uses a folder glyph, and Better Zen Folders' Move
-to Space uses the move-tab glyph instead of a generic menu fallback. These
-overrides are local to Context Menu Editor.
+both packs. These overrides are local to Context Menu Editor.
 
 The Share submenu rows map by localization ID: Copy Link to `link`, Create QR
 Code to a new `qr-code` entry and More Options to `share`. CMI has no QR

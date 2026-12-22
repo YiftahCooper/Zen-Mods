@@ -1,5 +1,5 @@
 """Pictures behind the limits of the two size boxes (0.3.37): Folder Name Size (px) and
-Outline-Free Icon Size in Move to Folder (%).
+Outline-Free Icon Size in Move Menus (%).
 
 Draws a disposable Zen with this mod and Zen Icons on a private Xvfb screen (see
 development/tools/zenshot.py), at double resolution, and saves to OUT_DIR:
