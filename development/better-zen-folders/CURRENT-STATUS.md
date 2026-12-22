@@ -9,6 +9,9 @@ testing. Publication, source checks, native checks and user acceptance are disti
 - Choosing a Space's Pinned in Zen's Move Tab menu for a tab in a folder left the tab
   unpinned, because a folder tab without a pinned URL leaves its folder unpinned. The menu
   choice now wins. Dragging a tab out of a folder is unchanged.
+- Known limit, not new: when a split view leaves a folder and only one of its tabs has a
+  pinned URL, Zen unpins and pins the whole split, so that URL can become the page shown
+  now (from code review, not reproduced).
 - `tests/native_drag_settings_linux.py` now moves two tabs to another Space with real
   clicks: into a folder (top and bottom), Pinned and Unpinned, from the list and a folder.
 
