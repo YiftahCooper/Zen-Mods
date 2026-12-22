@@ -276,11 +276,12 @@ window (both mods load, no errors).
 - **Settings preview (fixed).** Sine gives every row of its settings dialog `width: 100%`
   plus side padding; the preview box overflowed the dialog by about 12 px. It is now
   `border-box` with no padding.
-- **For the owner to decide (not changed):** in Zen's dark theme on a dark page the
-  loading arc (`--zen-primary-color`) is very dark and hard to see; and with the Glance
-  buttons on the right (Zen's default with the sidebar on the left, or Glance Controls set
-  to right) a bubble at the right edge can cover them in narrower windows (seen at 900
-  and 1000 px wide, not at 1280 px).
+- **Two points the owner then decided:** in Zen's dark theme on a dark page the loading
+  arc (`--zen-primary-color`) was very dark and hard to see; and with the Glance buttons
+  on the right (Zen's default with the sidebar on the left, or Glance Controls set to
+  right) a bubble at the right edge could cover them in narrower windows (seen at 900 and
+  1000 px wide, not at 1280 px). 0.1.12 starts new bubbles clear of the buttons (see
+  "Round 2") and 0.1.13 makes the arc show on any page (see "Round 3").
 
 ## Round 4 (2026-12-08), in 0.1.14: settings and README
 
@@ -583,7 +584,8 @@ A second independent review before the move to `main` found, and 0.1.4 fixes:
   longer a nested button for screen readers.
 
 Known and accepted: in a narrow window a bubble can sit over the Glance's buttons
-(bubbles must stay above an open Glance to allow swapping).
+(bubbles must stay above an open Glance to allow swapping). Since 0.1.12 new bubbles
+start clear of the buttons (see "Round 2"); a bubble dragged there can still cover them.
 
 ## Release (2026-12-03)
 
