@@ -265,6 +265,9 @@ The preview reads that colour from the browser. Run `tests/preview_check.py` for
 pixel comparisons and contrast, and `tests/narrow_settings.py` for the first
 draw of the preview and the sliders in both settings dialogs at 200% zoom.
 
+Zen 1.27 made its own icons readable: 3.3:1 at worst (white accent, dark, hovered)
+against 5.6:1 with this rule. Zen's are much greyer, so the rule stays for its look.
+
 ## Installation and migration tests
 
 `tests/run-migration.ps1` exercises Sine's actual archive extraction and mod registry. By default only the network transport is replaced with local archives. It stages just the catalogue and Glance runtime files, not a whole development checkout.

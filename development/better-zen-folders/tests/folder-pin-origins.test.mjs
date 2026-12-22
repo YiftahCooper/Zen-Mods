@@ -53,6 +53,19 @@ test("Pinned in Zen's Move Tab menu keeps a tab leaving its folder pinned",async
  assert.equal(f.store.read(tabs[0]).explicit,true);assert.deepEqual(f.errors,[]);
  f.hooks.destroy();
 });
+for(const pinnedFirst of [true,false])test(`a split view leaving its folder keeps its pinned URL (pinned tab first=${pinnedFirst})`,async()=>{
+ const f=fixture(),folder=f.host.gZenFolders._createFolderNode(),a=f.tab(),b=f.tab(),split=pinnedFirst?[a,b]:[b,a],{adapters}=f.lifecycle;
+ a.current='elsewhere';b.current='b';a.pinned=true;a.baseline={entry:{url:'saved'}};folder.addTabs(split);await f.hooks.flush();
+ // Zen pins and unpins a split view as a whole, and pinning saves the page shown.
+ adapters.splitTabs=t=>split.filter(o=>o!==t);adapters.savePinnedPage=t=>{t.baseline={entry:{url:t.current}};};
+ f.browser.pinTab=()=>{for(const t of split)if(!t.pinned){t.pinned=true;adapters.savePinnedPage(t);}};
+ f.browser.unpinTab=()=>{for(const t of split){t.pinned=false;t.baseline=null;}};
+ f.browser.ungroupTab=()=>{for(const t of split)t.folder=null;};
+ f.hooks.destroy();f.hooks.start();
+ f.hooks.transaction(split,'move',()=>f.browser.ungroupTab());await f.hooks.flush();
+ assert.deepEqual([a,b].map(t=>[t.folder,t.pinned,t.baseline?.entry.url,f.store.read(t).explicit]),[[null,true,'saved',true],[null,true,'b',true]]);
+ assert.deepEqual(f.errors,[]);f.hooks.destroy();
+});
 for(const pinNew of [false,true])test(`live window.open is a new folder tab, not restored state (pin default=${pinNew})`,async()=>{
  const f=fixture(),folder=f.host.gZenFolders._createFolderNode(),context={};f.prefs.get=()=>pinNew;
  const opened=f.browser.addTab('homepage',{tabGroup:folder,skipLoad:true,openerBrowser:{browsingContext:context},openWindowInfo:{parent:{top:context}}});

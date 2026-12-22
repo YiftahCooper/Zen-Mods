@@ -4,9 +4,11 @@ Run with development/tools/run-test.sh python3 development/better-zen-folders/te
 Set up xdotool, zenshot and zenprobe as in ../tools/xdo_helpers.py. To use a newer
 Zen, set ZENPROBE_ZEN. ZENSHOT_DISPLAY chooses the private screen.
 """
+import http.server
 import json
 import shutil
 import sys
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -48,7 +50,18 @@ def press_drag(start, end):
         move([round(a + (b - a) * i / 18) for a, b in zip(start, end)], .04)
 
 
-def exercise(screen, z, out):
+class Page(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html')
+        self.end_headers()
+        self.wfile.write(f'<title>{self.path}</title>'.encode())
+
+    def log_message(self, *args):
+        pass
+
+
+def exercise(screen, z, out, base):
     def js(body, *args):
         return sn.js(z, 'const T = window.__dragFixture; ' + body, *args)
 
@@ -195,6 +208,34 @@ def exercise(screen, z, out):
             got = move_to_second('bottom', from_folder, f"e.dataset.l10nId === 'zen-move-tab-{name}'")
             assert [row[:4] for row in got] == [[True, True, pinned, None]] * 2, (from_folder, name, got)
             print('PASS two tabs moved to another Space,', name, 'from a folder' if from_folder else 'from the list')
+
+    # Zen pins a split view as a whole, so one tab leaving must not cost the other its URL.
+    for pinned in (0, 1):
+        js("""await gZenWorkspaces.changeWorkspaceWithID(gZenWorkspaces.getWorkspaces()[0].uuid); await sleep(500);
+            const open = path => gBrowser.addTrustedTab(arguments[0] + path, {inBackground:true});
+            T.split = [open('/left'), open('/right')]; await sleep(900);
+            const saved = T.split[arguments[1]];
+            gBrowser.pinTab(saved); await sleep(500);
+            T.work.addTabs(T.split); await sleep(500);
+            gBrowser.selectedTab = saved;
+            saved.linkedBrowser.loadURI(Services.io.newURI(arguments[0] + '/elsewhere'),
+                {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); await sleep(900);
+            gZenViewSplitter.splitTabs(T.split, 'vsep', 0); await sleep(900);
+            T.split[0].scrollIntoView({block:'center', behavior:'instant'}); await sleep(300);""", base, pinned)
+        move(center('T.split[0]'))
+        x.xdo('click', '3', pause=.5)
+        xy = center("document.querySelector('#context_moveTabOptions')")
+        move([xy[0] - 20, xy[1]])
+        move(xy, .8)
+        xy = center(spaces + '[1]')
+        move([xy[0] - 20, xy[1]])
+        move(xy, .8)
+        move(center(f"[...{spaces}[1].querySelectorAll('menuitem')].find(e => e.dataset.l10nId === 'zen-move-tab-pinned')"))
+        x.xdo('click', '1', pause=1.5)
+        got = js("""return T.split.map(t => [t.pinned, Boolean(t.closest('zen-folder')),
+            t._zenPinnedInitialState?.entry?.url?.replace(arguments[0], '')])""", base)
+        assert got == [[True, False, '/left'], [True, False, '/right']], (pinned, got)
+        print('PASS a split view moved to Pinned keeps the pinned URL of tab', pinned + 1)
     js('await gZenWorkspaces.changeWorkspaceWithID(gZenWorkspaces.getWorkspaces()[0].uuid); await sleep(500)')
 
     js(sn.OPEN_SETTINGS)
@@ -248,9 +289,11 @@ def exercise(screen, z, out):
 def main():
     out = sn.zenprobe.HERE / 'bzf-drag'
     out.mkdir(parents=True, exist_ok=True)
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     with sn.Screen(display=x.DISPLAY, size=(1280, 950)) as screen:
         with screen.zen('bzf-drag', mods=[sn.MOD], prefs=sn.BASE) as z:
-            exercise(screen, z, out)
+            exercise(screen, z, out, f'http://127.0.0.1:{server.server_port}')
         shutil.rmtree(z.profile)
 
 

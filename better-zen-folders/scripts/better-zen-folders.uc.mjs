@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.54
+// Better Zen Folders 0.3.55
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -924,8 +924,13 @@ export class FolderPinLifecycle {
         // Restoring before a root pin prevents Zen from inventing a new reset
         // destination. Ordinary export may delete that obsolete native state.
         if (explicit) { writtenBaseline = a.setSavedBaseline(tab, token.baseline);changedBaseline = true; }
-        this.store.write(tab, explicit);
-        if (scope === "root") a.setRootPlacement(tab, explicit);
+        // A split view is pinned as a whole. Unpinning this tab would lose the other's
+        // pinned URL, so it stays pinned and saves its own page, as Zen's pinning does.
+        const staysPinned = scope === "root" && !explicit && a.isNativePinned(tab)
+          && Boolean(a.splitTabs?.(tab).some(other => this.store.read(other).explicit));
+        this.store.write(tab, explicit || staysPinned);
+        if (staysPinned) a.savePinnedPage(tab);
+        else if (scope === "root") a.setRootPlacement(tab, explicit);
       }
       token.result = {ok: true};
     } catch (error) {
@@ -1667,6 +1672,8 @@ export function createBrowserFolderPinAdapters(host, {flushTab} = {}) {
     isSyncMirror: () => String(new Error().stack).includes("/ZenWindowSync.sys.mjs:"),
     isConnected: tab => tab?.isConnected === true && !tab.closing,
     getSavedBaseline: tab => clone(tab?._zenPinnedInitialState ?? null),
+    splitTabs: tab => tab.group?.hasAttribute("split-view-group") ? tab.group.tabs.filter(other => other !== tab) : [],
+    savePinnedPage: tab => host.gZenWindowSync.setPinnedTabState(tab)?.catch(reportError),
     setRootPlacement: (tab, pinned) => {
       if (location(tab)) throw new Error("Cannot export a tab before native movement completes");
       if (pinned !== tab.pinned) host.gBrowser[pinned ? "pinTab" : "unpinTab"](tab);
@@ -3822,7 +3829,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.54", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.55", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -11555,7 +11562,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.54 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.55 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

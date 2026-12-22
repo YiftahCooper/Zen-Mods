@@ -1,17 +1,21 @@
 # Current status and remaining investigation
 
-Current release: **0.3.54** (22 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.55** (22 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.55 (22 Dec 2026)
+
+- When a split view left its folder and only one of its tabs had a pinned URL, that URL
+  was lost or replaced by the page shown, because Zen unpins and pins a split as a whole.
+  The split now stays pinned, the pinned URL is kept, and the other tab saves its own
+  page. `tests/native_drag_settings_linux.py` checks both tab orders with real clicks.
 
 ## 0.3.54 (22 Dec 2026)
 
 - Choosing a Space's Pinned in Zen's Move Tab menu for a tab in a folder left the tab
   unpinned, because a folder tab without a pinned URL leaves its folder unpinned. The menu
   choice now wins. Dragging a tab out of a folder is unchanged.
-- Known limit, not new: when a split view leaves a folder and only one of its tabs has a
-  pinned URL, Zen unpins and pins the whole split, so that URL can become the page shown
-  now (from code review, not reproduced).
 - `tests/native_drag_settings_linux.py` now moves two tabs to another Space with real
   clicks: into a folder (top and bottom), Pinned and Unpinned, from the list and a folder.
 
