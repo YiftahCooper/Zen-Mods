@@ -28,13 +28,15 @@ this directory run each command separately.
 ../tools/run-test.sh python3 -B tools/folder_plus_native.py
 ../tools/run-test.sh python3 -B tools/close_motion_native.py
 ../tools/run-test.sh python3 -B tools/folder_close_native.py
+../tools/run-test.sh python3 -B tools/folder_links_native.py
 ../tools/run-test.sh python3 -B tools/settings_native.py close
 ../tools/run-test.sh python3 -B tests/native_controls_linux.py
 ../tools/run-test.sh python3 -B tests/native_drag_settings_linux.py
 ```
 
 The third checks the tab button, middle-click, Ctrl+W, undo and saved addresses
-across both close settings. The fourth checks the Sine dropdown and live changes.
+across both close settings. The fourth checks link clicks from a closed and an open
+folder. The fifth checks the Sine dropdown and live changes.
 
 The first three accept `--package PATH` for a comparison build and a repeated
 `--with-mod PATH` for other mod folders. The first checks both + buttons,
@@ -84,7 +86,7 @@ technical verification summary and changed source/tests are normally sufficient.
 
 ## Disposable native Zen probes
 
-On Linux or WSL, the Python tools in `tools/` drive the Linux Zen 1.27.1b build from
+On Linux or WSL, the Python tools in `tools/` drive the Linux Zen 1.28b build from
 `development/tools/` (`zenprobe.py`, `zenshot.py`) on a private Xvfb screen. Set
 `ZENSHOT_DISPLAY` to your own display; `zenshot.py` refuses a display another run is
 already using.

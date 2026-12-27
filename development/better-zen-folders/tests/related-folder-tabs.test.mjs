@@ -223,3 +223,30 @@ test('a link from the last folder row reserves space before Zen reveals the new 
   f.browser.addTab('instant',{relatedToCurrent:true,skipAnimation:true});
   assert.equal(animations.length,1);
 });
+
+for(const background of [false,true])test(`a link leaves its closed folder closed (${background?'background':'foreground'})`,t=>{
+  const f=fixture(t),folder=f.folders[0],a=f.tab(folder),shown=[];
+  f.manager.visibility={showInClosedFolder:tab=>shown.push(tab)};
+  // As in Zen: a prototype accessor, and Firefox opens the group a new tab lands in.
+  let closed=true;
+  Object.setPrototypeOf(folder,{get collapsed(){return closed;},set collapsed(value){closed=value;}});
+  folder.hasAttribute=name=>name==='has-active';
+  f.host.onTabOpen=tab=>{tab.group.collapsed=false;tab.selected=f.browser.selectedTab===tab;};
+  f.browser.selectedTab=a;
+  const linked=f.browser.addTab('linked',{relatedToCurrent:true,inBackground:background});
+  assert.ok(linked.group===folder);
+  assert.equal(closed,true);
+  assert.equal(Object.hasOwn(folder,'collapsed'),false,'the folder keeps no override');
+  assert.equal(shown.length,background?1:0,'only a background tab needs its own row');
+  folder.collapsed=false;
+  assert.equal(closed,false,'the folder still opens normally afterwards');
+});
+test('a link whose own tab is not showing in a closed folder keeps the native opening',t=>{
+  const f=fixture(t),folder=f.folders[0],a=f.tab(folder);
+  let closed=true;
+  Object.setPrototypeOf(folder,{get collapsed(){return closed;},set collapsed(value){closed=value;}});
+  f.host.onTabOpen=tab=>{tab.group.collapsed=false;};
+  f.browser.selectedTab=a;
+  f.browser.addTab('linked',{relatedToCurrent:true,inBackground:true});
+  assert.equal(closed,false);
+});

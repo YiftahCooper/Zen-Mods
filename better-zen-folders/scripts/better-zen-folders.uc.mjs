@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.55
+// Better Zen Folders 0.3.56
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -121,12 +121,19 @@ function setStylePropertyIfChanged(style, name, value) {
   if (style?.getPropertyValue?.(name) !== value || style?.getPropertyPriority?.(name)) style?.setProperty?.(name, value);
 }
 
+/** Ignore attempts to open this closed folder during one synchronous native call. */
+function keepFolderClosed(folder, operation) {
+  if (Object.hasOwn(folder,'collapsed')) return operation();
+  Object.defineProperty(folder,'collapsed',{configurable:true,get:() => true,set() {}});
+  try { return operation(); } finally { delete folder.collapsed; }
+}
+
 /** Related creations inherit a real opener's immediate folder. Supply native
  * insertion options before TabOpen instead of relocating an arbitrary new tab.
  * Glance stays transient until its native full-open move identifies both tabs. */
 export class RelatedFolderTabsManager {
-  constructor(host) {
-    this.host = host;this.active = false;this.owned = [];
+  constructor(host, visibility = null) {
+    this.host = host;this.visibility = visibility;this.active = false;this.owned = [];
     this.openingGlance = 0;this.expandingGlance = null;this.freshGlances = new WeakSet();
     this.creatingRelated = null;
     this.folderCreationRequest = null;this.creatingFolderTab = null;
@@ -279,8 +286,14 @@ export class RelatedFolderTabsManager {
       const animate = !options.skipAnimation
         && typeof strip?._canAnimateItemOpen === 'function'
         && typeof strip?._startItemOpenAnimation === 'function';
-      const tab = native([url,{...options,pinned:true,tabGroup:folder,...(animate && {skipAnimation:true})}]);
+      const create = () => native([url,{...options,pinned:true,tabGroup:folder,...(animate && {skipAnimation:true})}]);
+      // Firefox opens a closed group when a tab is added to it (bug 1997096).
+      // A link leaves it closed, and a tab opened in the background still
+      // gets a row under it.
+      const stayClosed = !explicit && folder.collapsed && folder.hasAttribute('has-active');
+      const tab = stayClosed ? keepFolderClosed(folder,create) : create();
       if (tab?.group === folder) {
+        if (stayClosed && !tab.selected) this.visibility?.showInClosedFolder(tab);
         if (explicit) scope.created = tab;
         if (animate) {
           try {
@@ -3225,6 +3238,12 @@ export class StickyFolderVisibilityManager {
     }
     this.refresh();
   }
+  /** Show a tab under its closed folder until the folder is opened and closed again. */
+  showInClosedFolder(tab) {
+    if (!this.started) return;
+    this.exposure.expose(tab);
+    this.schedule();
+  }
   commitDragExpansion(folder) {
     if (!folder?.isZenFolder) return;
     this.exposure.expose(folder);
@@ -3846,7 +3865,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.55", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.56", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -11579,7 +11598,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.55 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.56 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),
@@ -14470,8 +14489,8 @@ export function bootstrapBrowserWindow(host) {
   );
   const pins = new FolderPinRuntime(host,preferences);
   const managers = [preferences, colorManager, iconIntegrityManager, pins];
-  managers.push(new RelatedFolderTabsManager(host));
   const visibility = new StickyFolderVisibilityManager(host, preferences);
+  managers.push(new RelatedFolderTabsManager(host, visibility));
   managers.push(visibility);
   managers.push(new FolderNavigationManager(host));
   managers.push(new FolderPreviewAnchorManager(host));
