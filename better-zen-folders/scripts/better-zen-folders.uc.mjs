@@ -1,4 +1,4 @@
-// Better Zen Folders 0.3.56
+// Better Zen Folders 0.3.57
 // Sticky tabs and folders, folder colours, a + button for new tabs in a folder,
 // grouped folder previews, drop places at nested folder ends and separate URL pins.
 // Design notes and tests: development/better-zen-folders/ in the Zen-Mods repository.
@@ -128,6 +128,12 @@ function keepFolderClosed(folder, operation) {
   try { return operation(); } finally { delete folder.collapsed; }
 }
 
+/** Firefox opens links to another site from an "app tab" (any pinned tab) in a new tab. */
+function setLinksLeavePage(tab, value) {
+  const context = tab.linkedBrowser?.browsingContext;
+  if (context) context.isAppTab = value;
+}
+
 /** Related creations inherit a real opener's immediate folder. Supply native
  * insertion options before TabOpen instead of relocating an arbitrary new tab.
  * Glance stays transient until its native full-open move identifies both tabs. */
@@ -211,9 +217,15 @@ export class RelatedFolderTabsManager {
       if (this.creatingRelated && tab?.group === this.creatingRelated) return;
       return native();
     });
-    this.wrap(glance,'openGlance',(_args,native)=>{
+    this.wrap(glance,'openGlance',([,page],native)=>{
       this.openingGlance++;
-      try { return native(); } finally { this.openingGlance--; }
+      try { return native(); } finally {
+        this.openingGlance--;
+        // openTab pinned this page before Zen made it a Glance. Firefox sends
+        // links to other sites from a pinned page to a new tab, so an ordinary
+        // click in the Glance would leave it. Zen's own Glances aren't pinned.
+        if (page?.pinned && page.hasAttribute('zen-glance-tab')) setLinksLeavePage(page,false);
+      }
     });
     this.wrap(glance,'fullyOpenGlance',([options],native)=>{
       const previous = this.expandingGlance, promotion = {};
@@ -223,6 +235,7 @@ export class RelatedFolderTabsManager {
       // Glance is already selected. Zen moves it while the row is still
       // hidden, then animates its margin. Wait for the full scroll range.
       const {tab,folder} = promotion;
+      if (tab?.pinned) setLinksLeavePage(tab,true);
       if (tab && !options?.forSplit) {
         Promise.resolve(result).then(() => {
           if (this.active && browser.selectedTab === tab && tab.isConnected && !tab.closing
@@ -3865,7 +3878,7 @@ export class DragDiagnosticRecorder {
         configuredDelays[key] = Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : null;
       } catch { configuredDelays[key] = null; }
     }
-    return {schema: 1, diagnosticBuild: "0.3.56", configuredDelays,
+    return {schema: 1, diagnosticBuild: "0.3.57", configuredDelays,
       enabled: this.enabled, capacity: this.capacity, truncated: this.truncated,
       droppedEvents: {...this.droppedEvents}, attempts: this.attempt,
       entries: this.entries.map(entry => ({...entry, reasons: [...entry.reasons]}))};
@@ -11598,7 +11611,7 @@ export function createBrowserFolderColorMenuAdapters(host, preferences = null) {
     }
     const build = String(host.Services?.appinfo?.appBuildID ?? "");
     return {
-      time: Date.now(), diagnosticBuild: "0.3.56 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
+      time: Date.now(), diagnosticBuild: "0.3.57 / preset-links", browserBuild: /^\d{14}$/.test(build) ? build : null,
       storedColor: picker.actions.read?.() ?? null, persistenceReadStatus, persistedColor,
       linkedPreset: picker.actions.readPreset?.() ?? null,
       projectedColor: normalizeFolderColor(folder?.style?.getPropertyValue?.("--better-zen-folders-custom-color")),

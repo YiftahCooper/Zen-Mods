@@ -1,8 +1,18 @@
 # Current status and remaining investigation
 
-Current release: **0.3.56** (27 Dec 2026). The original baseline was **0.3.26**, runtime commit
+Current release: **0.3.57** (27 Dec 2026). The original baseline was **0.3.26**, runtime commit
 `56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
 testing. Publication, source checks, native checks and user acceptance are distinct.
+
+## 0.3.57 (27 Dec 2026)
+
+- An ordinary click on a link to another site, inside a Glance opened from a folder tab,
+  opened a new tab in the folder instead of loading in the Glance. The mod pins that page
+  before Zen makes it a Glance, and Firefox sends such links from any pinned page to a new
+  tab (`browsingContext.isAppTab`). The flag is now off while the page is a Glance and back
+  on when the Glance is expanded. Same fault on Zen 1.26b, so not caused by a Zen update.
+- Zen's own rule stays: in a full folder tab, a link to another site opens as a Glance.
+- `tools/folder_links_native.py` checks it with a real click and fails on 0.3.56.
 
 ## 0.3.56 (27 Dec 2026)
 

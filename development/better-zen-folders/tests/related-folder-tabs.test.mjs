@@ -250,3 +250,22 @@ test('a link whose own tab is not showing in a closed folder keeps the native op
   f.browser.addTab('linked',{relatedToCurrent:true,inBackground:true});
   assert.equal(closed,false);
 });
+
+// Firefox sets isAppTab on every pinned tab, and an app tab sends links to other
+// sites to a new tab. The page openTab pins must not do that while it is a Glance.
+test('an ordinary link inside a Glance stays in it, and an expanded Glance is a normal folder tab again',async t=>{
+  const f=fixture(t),folder=f.folders[0],source=f.tab(folder),glance=f.host.gZenGlanceManager;f.browser.selectedTab=source;
+  const page=f.browser.addTab('elsewhere',{openerBrowser:source.linkedBrowser,relatedToCurrent:true});
+  assert.equal(page.pinned,true);
+  const context=page.linkedBrowser.browsingContext;context.isAppTab=true;
+  await glance.openGlance({},page,source);
+  assert.equal(context.isAppTab,false);
+  await glance.fullyOpenGlance();
+  assert.ok(page.group===folder);assert.equal(context.isAppTab,true);
+});
+test("a Glance made from an unpinned tab is left as Zen made it",async t=>{
+  const f=fixture(t),source=f.tab(),page=f.tab(),context=page.linkedBrowser.browsingContext;f.browser.selectedTab=source;
+  let writes=0;Object.defineProperty(context,'isAppTab',{get:()=>false,set(){writes++;}});
+  await f.host.gZenGlanceManager.openGlance({},page,source);
+  assert.equal(writes,0);
+});

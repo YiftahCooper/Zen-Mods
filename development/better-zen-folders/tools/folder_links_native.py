@@ -24,7 +24,8 @@ class Page(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         port = self.server.server_port
         body = (f'<!doctype html><title>{self.path}</title><p><a id=other href="http://b.localhost:{port}/other">other</a>'
-                f'<p><a id=blank target=_blank href="http://a.localhost:{port}/blank">blank</a>').encode()
+                f'<p><a id=blank target=_blank href="http://a.localhost:{port}/blank">blank</a>'
+                f'<p><a id=back href="http://a.localhost:{port}/back">back</a>').encode()
         self.send_response(200)
         self.send_header('content-type', 'text/html')
         self.end_headers()
@@ -101,8 +102,16 @@ def main():
                 click(link, button, source)
                 got['expanded'] = js("""await until(() => fresh()?.hasAttribute('zen-glance-tab') && !fresh().hasAttribute('busy'));
                     await sleep(700); await gZenGlanceManager.fullyOpenGlance(); await sleep(900);
-                    return [T.folder.collapsed, fresh()?.group === T.folder, T.rows()];""")
+                    return [T.folder.collapsed, fresh()?.group === T.folder, T.rows(), fresh().linkedBrowser.browsingContext.isAppTab];""")
                 js("gBrowser.removeTab(fresh()); T.folder.collapsed = true; gBrowser.selectedTab = T.source; await sleep(900);")
+                # An ordinary link inside the Glance, to another site, loads in the same Glance.
+                click(link, button, source)
+                js("await until(() => fresh()?.hasAttribute('zen-glance-tab') && !fresh().hasAttribute('busy')); await sleep(700);")
+                click('#back', 0, base.replace('a.localhost', 'b.localhost') + 'other')
+                got['ordinary link in Glance'] = js("""const news = () => gBrowser.tabs.filter(t => !T.before.has(t));
+                    await until(() => news().some(t => path(t) === '/back')); await sleep(900);
+                    const result = news().map(t => [path(t), t.hasAttribute('zen-glance-tab')]);
+                    for (const t of news()) gBrowser.removeTab(t); await sleep(900); return result;""")
                 # A link inside the Glance goes to the folder too.
                 click(link, button, source)
                 js("await until(() => fresh()?.hasAttribute('zen-glance-tab') && !fresh().hasAttribute('busy')); await sleep(700);")
@@ -110,7 +119,7 @@ def main():
                 got['link in Glance'] = js("""const find = () => gBrowser.tabs.find(t => !T.before.has(t) && path(t) === '/blank');
                     await until(find); await sleep(900); const result = [T.folder.collapsed, find()?.group === T.folder, T.rows()];
                     gBrowser.removeTab(fresh()); await sleep(900); return result;""")
-                ok = got['link in Glance'] == [True, True, [f'/source{number}', '/blank']] and got['glance closed'] == [True, [f'/source{number}']] and got['expanded'] == [True, True, ['/other']]
+                ok = got['ordinary link in Glance'] == [['/back', True]] and got['link in Glance'] == [True, True, [f'/source{number}', '/blank']] and got['glance closed'] == [True, [f'/source{number}']] and got['expanded'] == [True, True, ['/other'], True]
             failed += not ok
             print('PASS' if ok else 'FAIL', 'closed' if closed else 'open', 'folder,', link,
                   'middle-click' if button else 'click', got, flush=True)
