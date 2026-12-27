@@ -462,7 +462,8 @@ def run_checks(z):
         const observer = subject => {
           const action = dialogs.length ? 'accept' : 'cancel';
           dialogs.push(gBrowser.selectedTab === p && p.hasAttribute('zen-glance-tab'));
-          subject.setTimeout(() => subject.document.querySelector('dialog').getButton(action).click(), 200);
+          // Answer at once: Marionette accepts every "Leave page?" question by itself a moment later.
+          subject.setTimeout(() => subject.document.querySelector('dialog').getButton(action).click(), 20);
         };
         const click = () => T.bubbles().find(b => b._page === p)?.querySelector('.glance-bubble-close').click();
         Services.obs.addObserver(observer, 'common-dialog-loaded');
