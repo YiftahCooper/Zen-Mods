@@ -75,12 +75,12 @@ testing. Publication, source checks, native checks and user acceptance are disti
 
 - Closing Tabs in Folders defaults to Follow Zen for new and existing users.
   Always Close keeps the previous ×, middle-click and Ctrl+W behaviour.
+  The saved URL setting stays separate. Unpinning a URL prevents a later
+  Ctrl+W from resetting the tab to the old address.
 - Why: another user lost tabs because Ctrl+W removed them instead of unloading them. An
   agent recommended the new default and the owner agreed. The owner designed folder tabs
   to close in one click, and was not told that this would change for them too. In their own
   Zen the setting is Always Close.
-  The saved URL setting stays separate. Unpinning a URL prevents a later
-  Ctrl+W from resetting the tab to the old address.
 
 ## 0.3.51 (13 Dec 2026)
 
