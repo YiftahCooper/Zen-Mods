@@ -28,6 +28,9 @@ reviewing or testing mod code.
 - When the owner reports a visual or UI symptom that could mean several things, restate it
   in their words and wait for confirmation before diagnosing.
 - Don't widen scope from one mod to others without agreement.
+- When you recommend changing a default, tell the owner what it changes in their own browser.
+  In December 2026 they agreed to a new closing default for other users' sake, and found out
+  later that their own folder tabs now needed two middle-clicks to close.
 
 ## Publishing
 

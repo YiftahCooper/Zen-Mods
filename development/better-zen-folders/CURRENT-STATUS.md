@@ -13,6 +13,10 @@ testing. Publication, source checks, native checks and user acceptance are disti
   on when the Glance is expanded. Same fault on Zen 1.26b, so not caused by a Zen update.
 - Zen's own rule stays: in a full folder tab, a link to another site opens as a Glance.
 - `tools/folder_links_native.py` checks it with a real click and fails on 0.3.56.
+- Links that still opened in new tabs after this release came from one website. It gives its
+  menu links `target="_blank"` after a failed server request, until the page is reloaded.
+  The same happened in a clean Zen without mods, in a folder and outside. For a report like
+  this, first ask which site it is and check whether its links carry `target="_blank"`.
 
 ## 0.3.56 (27 Dec 2026)
 
@@ -71,6 +75,10 @@ testing. Publication, source checks, native checks and user acceptance are disti
 
 - Closing Tabs in Folders defaults to Follow Zen for new and existing users.
   Always Close keeps the previous ×, middle-click and Ctrl+W behaviour.
+- Why: another user lost tabs because Ctrl+W removed them instead of unloading them. An
+  agent recommended the new default and the owner agreed. The owner designed folder tabs
+  to close in one click, and was not told that this would change for them too. In their own
+  Zen the setting is Always Close.
   The saved URL setting stays separate. Unpinning a URL prevents a later
   Ctrl+W from resetting the tab to the old address.
 
