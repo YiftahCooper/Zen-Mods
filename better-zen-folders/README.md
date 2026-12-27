@@ -124,7 +124,8 @@ Spaces or Actions. You can pick a filter again.
 
 Open a link in a new tab from a folder tab and it appears right after
 the original tab. The same goes for a Glance (Zen's pop-up link preview)
-that you turn into a full tab. The folder scrolls to show it. If you open
+that you turn into a full tab. The folder scrolls to show it. A closed
+folder stays closed and shows the new tab below its name. If you open
 a Glance from a split view (tabs shown side by side), Zen decides where
 the full tab goes.
 
@@ -376,7 +377,7 @@ Version 0.3.35 combined several settings. Your choices carry over when you upgra
   switch it off, or turn it off in Zen.
 - Back up your Zen profile before installing. This mod changes how Zen
   closes and restores tabs.
-- Version **0.3.55** was tested with Sine in fresh Zen **1.27.1b** profiles
+- Version **0.3.56** was tested with Sine in fresh Zen **1.28b** profiles
   on Linux alongside [Context Menu Editor](../context-menu-editor/) and
   [Zen Icons](../zen-icons/).
   The tab part of the move menus needs Zen 1.27 or later. A future Zen
