@@ -12,7 +12,7 @@ with ZENPROBE_ZEN.
         z.ready()
         print(z.m.chrome('return Services.appinfo.version'))
 
-Things that bite (Zen 1.27.1b, December 2026):
+Things that bite (Zen 1.28b, December 2026):
 - Don't close Zen's own empty tab (`zen-empty-tab`, e.g. with gBrowser.removeTab): Zen then
   hangs at quit on an IOUtils shutdown blocker and the session is never saved.
 - Restart tests: this harness sets `browser.startup.page` to 0, which stops tabs coming back

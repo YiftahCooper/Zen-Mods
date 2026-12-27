@@ -11,7 +11,12 @@ testing. Publication, source checks, native checks and user acceptance are disti
   is added to it (bug 1997096, also in Zen 1.26b). That step is now ignored for a link
   when the closed folder already shows the tab it came from. A tab opened in the
   background gets its own row until the folder is opened and closed again.
-- `tools/folder_links_native.py` checks it with real clicks in a closed and an open folder.
+- `tools/folder_links_native.py` checks it with real clicks: a closed and an open folder,
+  closing or expanding a Glance, and a link inside the Glance. It fails on 0.3.55.
+- Found in review, not changed: Zen itself opens a closed folder once all its tabs are in
+  use, so a one-tab folder can still open. The folder can open in a second synced window.
+  A background tab gets no row when only a parent folder is closed.
+- Checked on Zen 1.28b, which changed nothing in how links from folder tabs open.
 
 ## 0.3.55 (22 Dec 2026)
 
