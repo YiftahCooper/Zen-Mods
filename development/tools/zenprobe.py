@@ -29,7 +29,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = REPO / '.backup-scratch'
-ZEN_VERSION = '1.27.1b'
+ZEN_VERSION = '1.28b'
 
 
 def _shared_scratch():

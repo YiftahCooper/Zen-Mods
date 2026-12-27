@@ -3,11 +3,11 @@
 # loader (fx-autoconfig style config.js), so disposable test profiles can load Sine.
 # It never touches an installed Zen or any existing profile.
 #
-# Usage: development/tools/setup-linux-zen.sh [zen-version]   (default 1.27.1b)
+# Usage: development/tools/setup-linux-zen.sh [zen-version]   (default 1.28b)
 # Needs: gh (signed in), tar with xz.
 set -euo pipefail
 
-VERSION="${1:-1.27.1b}"
+VERSION="${1:-1.28b}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST="$REPO_ROOT/.backup-scratch/zen-$VERSION-linux"
 
