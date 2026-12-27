@@ -89,7 +89,7 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
 
 ### Linux (WSL) runtime: the default
 
-- `development/tools/setup-linux-zen.sh [version]` (zenprobe expects 1.27.1b) downloads the Zen Linux build into
+- `development/tools/setup-linux-zen.sh [version]` (zenprobe expects 1.28b) downloads the Zen Linux build into
   `.backup-scratch/zen-<version>-linux/` and adds Sine's loader. The 1.25b Linux build has
   the same BuildID as the Windows one.
 - `development/tools/zenshot.py` draws a disposable Zen on a private Xvfb screen so menus and

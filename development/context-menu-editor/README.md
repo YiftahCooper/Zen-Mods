@@ -223,7 +223,7 @@ pixel offsets stay with them.
   **Reset Saved Settings** keeps a copy in your Zen profile before
   resetting them.
 
-Context Menu Editor **0.2.23** was tested with Sine in fresh Zen **1.27.1b**
+Context Menu Editor **0.2.23** was tested with Sine in fresh Zen **1.28b**
 profiles on Linux, including alongside Better Zen Folders.
 A future Zen update could affect these menus.
 
