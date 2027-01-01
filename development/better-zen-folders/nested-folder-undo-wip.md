@@ -1,5 +1,9 @@
 # Nested-folder undo: parked work (December 2026)
 
+> **Replaced on 8 December 2026.** Undo with subfolders was built another way and released
+> in 0.3.36: see [the design](NESTED-UNDO-OPTIONS.md). This note is the record of the first
+> attempt. Its branch `bzf/nested-undo-wip` no longer exists.
+
 **Goal (owner's Round 3 choice r2-7):** Ctrl+Shift+T brings back a deleted folder
 together with its subfolders. Today Firefox saves the folder as one closed group,
 but each closed tab names only its direct folder. So Zen either reopens the outer

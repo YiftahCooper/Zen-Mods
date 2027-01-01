@@ -8,8 +8,9 @@ this development directory or the whole repository.
 
 ## Where to look
 
-- [Current status and open issues](CURRENT-STATUS.md): what shipped, what was
-  tested, and what still needs investigation or user acceptance.
+- [Current status and open issues](CURRENT-STATUS.md): what is released now, and what still
+  needs investigation or user acceptance.
+- [Release history](RELEASE-HISTORY.md): what each release changed and how it was tested.
 - [Architecture and decisions](ARCHITECTURE.md): managers, persisted state,
   behavior contracts and boundaries with Zen Icons and Better Pins.
 - [Technical reference](reference-guide.md): complete setting descriptions,

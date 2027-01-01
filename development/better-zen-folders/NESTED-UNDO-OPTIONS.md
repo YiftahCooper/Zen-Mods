@@ -71,7 +71,7 @@ its proof, ship E.
   test that fails on `8411f55` and natively (`substitute`). A separate restore in the
   same call with a note naming the folder now stops the step too (`separate`).
 - **Two undos don't interfere.** Only the matched record's tabs lose their tokens (unit
-  test failing on `8411f55`; natively `twoundo`, see `CURRENT-STATUS.md`).
+  test failing on `8411f55`; natively `twoundo`, see `RELEASE-HISTORY.md`).
 - **Closed windows** are read too: SessionStore clones their data before returning it
   (the earlier reason for skipping them was wrong).
 - **The downgrade checks now run 0.3.35.** The harness re-stages the package on a
@@ -107,7 +107,7 @@ Native, Zen 1.25.1b, real keys and clicks (`.backup-scratch/nested-undo-native/v
   0.3.35). `roundtrip`: deleted on 0.3.36, undone on 0.3.35 after a restart, back on 0.3.36,
   deleted and undone again (revision 3 found this never ran 0.3.35; see above). `allsub`: every tab in a subfolder, so nothing comes back
   as a folder (also on 0.3.35); the question now says so.
-- The earlier cases were run again: see `CURRENT-STATUS.md`.
+- The earlier cases were run again: see `RELEASE-HISTORY.md`.
 
 ### Revision 1 (`af1660a`)
 
@@ -136,6 +136,6 @@ Native, Zen 1.25.1b, `tools/nested_undo_native.py`, real keys and clicks:
 
 - README recovery wording: the multi-window advice is for **synced** windows only; plain-Zen
   claims are narrowed to what the committed probes show.
-- `CURRENT-STATUS.md`: the `__SSi` note is corrected (the saved address goes through Zen's
+- `RELEASE-HISTORY.md`: the `__SSi` note is corrected (the saved address goes through Zen's
   `setPinnedInitialState`, which writes it across synced windows; the helper misses peer
   intent records, conflict checks, duplicate cleanup and folder-id checks).

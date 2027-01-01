@@ -1,8 +1,12 @@
-# Current status and remaining investigation
+# Release history
 
-Current release: **0.3.57** (27 Dec 2026). The original baseline was **0.3.26**, runtime commit
-`56789780f376021d276634967961252954f5eee6`. Status is alpha, with limited user
-testing. Publication, source checks, native checks and user acceptance are distinct.
+What changed in each release of Better Zen Folders, newest first, and how it was tested.
+These are records: they were true on their date and are left as they were written. For
+what is true now, read [Current status](CURRENT-STATUS.md).
+
+Add a section here for each release. The first baseline was **0.3.26**, runtime commit
+`56789780f376021d276634967961252954f5eee6`. Publication, source checks, native checks and
+user acceptance are distinct.
 
 ## 0.3.57 (27 Dec 2026)
 
@@ -802,48 +806,3 @@ Those native commands were invoked programmatically, not by physical mouse input
 They do not establish everyday-profile acceptance, every possible creation route,
 or compatibility with later Zen versions. Requalify the affected native source
 when it changes; do not update identity hashes merely to silence a failing check.
-
-## Still open or not exhaustively accepted
-
-1. **Possible persistent custom-colour darkening / swatch mismatch.** Several
-   revisions improved this and exercised gradient-ID isolation and paint. User
-   reports were not conclusively closed across themes/configurations. The collective
-   colour change caused by native window focus is intentionally excluded from the
-   bug list; leave Zen's focus effect alone. Reproduce and compare matching rendered
-   artwork before claiming any remaining colour discrepancy fixed.
-2. **Intermittent startup/rename crash or loader attachment anomaly.** Previous
-   synthetic rename comparisons did not reproduce the reported xul.dll crash.
-   Negative reproduction is not a repair or attribution. Preserve Sine-only
-   compatibility; isolate versions, startup order and synthetic inputs if revisiting.
-3. **Perceived pinned/regular spacing.** Source/isolated measurements and artwork
-   sizing informed prior fixes. The user still perceived a difference. Do not claim
-   that source measurements settle the appearance in every live configuration.
-4. **Drag chooser usability.** The user regarded an earlier iteration as roughly
-   95% satisfactory; later fixes improved unloaded-tab initiation and intermediate
-   ancestor choices. Final everyday-profile acceptance is limited. Distinguish
-   native drag admission, source restoration, chooser eligibility and delay when
-   diagnosing; multi-reason diagnostics are intentional.
-5. **Broader persistence, recovery and compatibility acceptance.** Several concrete
-   recovery defects were repaired and tested; an exhaustive final user checklist
-   has not been returned. Do not mark the whole mod finalised. Compatibility with
-   arbitrary sidebar mods remains unproven.
-
-The folder preview's anchor beside the reported example was later accepted as
-working. The default marker and reorganised settings were also liked; they are
-not outstanding defects merely because older historical notes asked for checks.
-
-## Separate projects and deferred scope
-
-**Better Pins** owns the proposed independent URL pinning plus upper/lower tab-zone
-redesign and folders in either zone. Its feasibility experiments are not shipped
-folder-mod features. Keep folder-specific pin/navigation/close/recovery fixes here.
-Do not delay the folder release for the larger redesign or silently introduce it.
-
-**Tall-folder sidebar scrolling** concerns external split-scrolling rules. Expanding a
-tall folder made ordinary tabs inaccessible; collapse restored them. The supported
-CSS mechanism can drive the regular-tab viewport to zero height while content
-remains present. Early attribution was inferential; later separate native and
-temporary everyday-window evidence superseded that limitation. See the
-[tall-folder investigation recovery summary](../tall-folder-sidebar/README.md) and its
-public SuperPins repair links. This is not a fixed Better Zen Folders bug, and
-shared scrolling must not be added here as its workaround.

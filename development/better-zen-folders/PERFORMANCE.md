@@ -4,7 +4,7 @@ Scope: browser-window runtime (`better-zen-folders.uc.mjs`) as of **0.3.27**.
 Method: static reading of every observer, listener, timer, frame loop and
 SessionStore write, plus Node regressions in `tests/performance-observers.test.mjs`.
 Costs below are reasoned. Reconcile counts were later measured natively in a disposable
-Zen 1.24.1b profile with ~300 tabs (synthetic, headless; see CURRENT-STATUS.md); no
+Zen 1.24.1b profile with ~300 tabs (synthetic, headless; see RELEASE-HISTORY.md); no
 Firefox Profiler trace of an everyday session exists.
 "T" is the number of tabs in the window (the reported session has about 296),
 "F" the number of folders, "P" the projected rows (pins and folder contents of
@@ -81,4 +81,4 @@ and already read before writing where a rollback depends on it.
 ## Native check required
 
 A DOM surrogate cannot prove Gecko's record shapes or layout cost. See
-CURRENT-STATUS.md for the checklist.
+RELEASE-HISTORY.md, candidate 0.3.27, for the checklist.

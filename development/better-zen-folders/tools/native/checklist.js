@@ -6,7 +6,7 @@ const bzfApi=e=>{try{if(['error','warn','exception','assert'].includes(e.level))
 Services.console.registerListener(bzfScript);
 const bzfStorage=Cc['@mozilla.org/consoleAPI-storage;1'].getService(Ci.nsIConsoleAPIStorage);bzfStorage.addLogEventListener(bzfApi,Services.scriptSecurityManager.getSystemPrincipal());
 const bzfStopConsole=()=>{Services.console.unregisterListener(bzfScript);bzfStorage.removeLogEventListener(bzfApi);return bzfConsole;};
-// 0.3.27 native checklist (CURRENT-STATUS.md items 3-7) in a disposable
+// 0.3.27 native checklist (RELEASE-HISTORY.md items 3-7) in a disposable
 // profile. Every section records its own evidence and never aborts the rest.
 (async()=>{
  const w=Services.wm.getMostRecentWindow('navigator:browser'),pause=ms=>new Promise(r=>w.setTimeout(r,ms));
