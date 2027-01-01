@@ -6,6 +6,11 @@ Read this file, then the
 `zen-sine-mod-dev` skill (`.claude/skills/zen-sine-mod-dev/SKILL.md`) before writing,
 reviewing or testing mod code.
 
+Private notes, with the owner's decisions and the open work, are in the folder that holds the
+main checkout (from a worktree, find that checkout with `git rev-parse --git-common-dir`). If
+that folder has an `AGENTS.md`, read it too before you start. Never copy from those notes into
+this public repository.
+
 ## The owner's everyday browser is protected
 
 - Never launch, control or change the owner's everyday Zen, its profile, or anything in
@@ -18,7 +23,8 @@ reviewing or testing mod code.
   one at a time across all agents and caps it at 3 CPUs and 4 GB. Never go around it or run
   tests side by side to finish sooner: on 2026-12-22 that used most of the owner's memory
   while they were working. Rerun only the test files a change affects, then the whole suite
-  once before release.
+  once before release. This limiter takes the place of any shared queue for heavy jobs on the
+  machine, so don't wait in that queue as well.
 - In tests, never pass a whole fixture, tab or manager to `assert.equal` or `deepEqual`.
   When it fails, Node prints everything it links to, which used over 4 GB in seconds.
   Compare first: `assert.ok(manager.batch === null)`.
@@ -31,6 +37,18 @@ reviewing or testing mod code.
 - When you recommend changing a default, tell the owner what it changes in their own browser.
   In December 2026 they agreed to a new closing default for other users' sake, and found out
   later that their own folder tabs now needed two middle-clicks to close.
+
+## What the owner wants in a mod
+
+- **Fixes in proportion to the problem.** Improving a mod is welcome. Don't add code, and the
+  risk that comes with it, for a case that hardly ever happens. What the mod costs while
+  browsing (observers, timers, layout reads, startup work) matters more than its length.
+- **One control for one feature.** Merge settings that steer the same thing, and use the
+  control that fits how a user thinks about the choice.
+- **Times are numbers** the user types, in milliseconds. Don't offer words such as "Slow" or
+  "Normal" instead.
+- **A menu icon only where the mod is sure it fits.** Keep the icons that extensions and other
+  mods bring, and otherwise show none. Don't take away fitting icons.
 
 ## Publishing
 
@@ -51,6 +69,9 @@ reviewing or testing mod code.
 - Screenshots: sharp (`zenshot.py` with `scale=2`), cropped to the feature, staged fictional
   content only, and checked by eye before committing. Keep the script that regenerates them
   in `development/<mod>/`.
+- When a pull request, issue or comment in someone else's repository needs a change, edit the
+  one that is there instead of adding another or opening it again. Keep it short and in plain
+  words. Show the owner the exact text first.
 - Don't refresh the Sine store submissions (`sineorg/store` pull requests #1487 to #1492) after
   each round of work. Each refresh sends the owner a batch of emails, and the store's star
   updates bring the merge conflicts back within hours. Refresh them once, when the store merges
@@ -81,6 +102,7 @@ reviewing or testing mod code.
 
 - `development/perf-audit-2026-11/`: the November 2026 performance audit and its benchmark.
 - `development/glance-bubbles/`: design notes, tests and review history for the Glance Bubbles mod.
+- `development/README.md`: what each folder under `development/` holds.
 - `development/tools/`: the disposable Linux Zen (`setup-linux-zen.sh`), the test harness
   (`zenprobe.py`), the screenshot helper (`zenshot.py`) and the test limiter (`run-test.sh`); their docstrings list known pitfalls.
 - `development/better-pins/` and the other `development/<mod>/` folders: build, test and

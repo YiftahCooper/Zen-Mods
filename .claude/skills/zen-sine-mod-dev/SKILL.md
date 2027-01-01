@@ -18,8 +18,8 @@ disposable Linux profile. Re-check anything here after a Zen update before relyi
   disposable profiles, started `-headless -no-remote -new-instance -profile <scratch>`
   **(checked 2026-12-03)**.
 - `main` of Zen-Mods is what Sine installs from, so pushing to `main` ships to every user,
-  the owner's everyday browser included. Work on a branch; merge to `main`, install, or
-  publish to the Sine marketplace only after the owner accepts.
+  the owner's everyday browser included. Work on a branch. `AGENTS.md`, under "Publishing",
+  says when you may merge and install. Submit to the Sine marketplace only after the owner accepts.
 - Keep run output in the repository's `.backup-scratch/` folder, which is gitignored.
 - The repository is public: no profile names, personal paths, keys or tab URLs in commits.
 
