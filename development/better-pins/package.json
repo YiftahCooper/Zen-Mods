@@ -1,1 +1,0 @@
-{"name":"better-pins","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test --test-concurrency=2 tests/*.test.mjs"}}

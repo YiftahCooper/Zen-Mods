@@ -1,34 +1,33 @@
-# Development sources and recovery notes
+# Source, tests and build tools
 
-Each mod's source, tests and build tools. The installable mod folders at the repository
-root are generated from these.
+Install the mod folders at the repository root through Sine, not this directory.
 
-- [Better Zen Folders](better-zen-folders/README.md): architecture, current status,
-  complete regression suite, versioned fixture inputs and disposable native probes.
-- [Zen Icons](zen-icons/README.md): source, icon catalogue, build and test suite. The
-  Lucide icon assets are regenerated from the pinned `lucide-static` package.
-- [Glance Controls](glance-controls/README.md): unit tests (jsdom), native checks and the
-  README screenshot script.
-- [Glance Bubbles](glance-bubbles/README.md): design notes, native tests and the review
-  history.
-- [Context Menu Editor](context-menu-editor/DEVELOPMENT.md): source modules, unit and native
-  tests, and the build that produces the published `context-menu-editor/` folder.
-- [Define Word](define-word/README.md): source, build (`npm run build`, `npm run check`)
-  and tests (`npm test`, plus native probes in `tests/native/`).
-- [Better Pins](better-pins/README.md): preserved candidate source and fixtures; not
-  currently published as a mod.
+Context Menu Editor, Define Word and Zen Icons are built from the sources here. The other mods
+are edited directly in their own folder at the root, and only their tests are here.
 
-Shared by all mods:
+| Mod | Build | Tests |
+| --- | --- | --- |
+| [Better Zen Folders](better-zen-folders/) | none | `npm test`, `npm run test:python` |
+| [Context Menu Editor](context-menu-editor/) | `npm run build`, `npm run check` | `npm test`, `npm run test:harness`, `npm run test:native` |
+| [Define Word](define-word/) | `npm run build`, `npm run check` | `npm test`; in Zen: [tests/native](define-word/tests/native/) |
+| [Zen Icons](zen-icons/) | `npm run build:sine` | `npm run test:icons`; in Zen: [tests/native](zen-icons/tests/native/) |
+| [Glance Controls](glance-controls/) | none | `node --test tests/*.test.mjs`; in Zen: `python3 -I tests/native_follow_sidebar.py` |
+| [Glance Bubbles](glance-bubbles/) | none | `node --test tests/*.test.mjs`; in Zen: `python3 -I tests/native_bubbles.py` |
 
-- [Test tools](tools/): a disposable Linux Zen (`setup-linux-zen.sh`), the test harness
-  (`zenprobe.py`), screenshots (`zenshot.py`), a check of the settings windows
-  (`check_settings_layout.py`) and the limiter that every test run goes through
-  (`run-test.sh`). Each file says at the top how to use it.
-- [Speed audit, November 2026](perf-audit-2026-11/RESULTS.md): how the mods were made cheap
-  with many tabs open, with the benchmarks in its `tools/`.
-- [Tall-folder sidebar investigation](tall-folder-sidebar/README.md): diagnosis, later native
-  verification and links to the independently published SuperPins repair.
+Run a command in that mod's folder. You need Node.js 24 or later. First run `npm install --ignore-scripts`, with these
+exceptions:
 
-These are development materials. Install individual mod folders from the repository
-root through Sine; do not install this directory. No saved browser profiles, private
-diagnostics or personal recordings belong in this public repository.
+- Context Menu Editor: `npm run setup` instead.
+- Zen Icons: `npm run generate:icons` after it.
+- Glance Controls and Glance Bubbles: the unit tests print the one command they need.
+
+`npm run check` fails unless the published folder is exactly what the build produces.
+
+Shared tools:
+
+- [tools/](tools/): a disposable Linux Zen (`setup-linux-zen.sh`), the test harness (`zenprobe.py`), screenshots
+  (`zenshot.py`), a check of the settings windows (`check_settings_layout.py`) and `run-test.sh`, which runs one test
+  command at a time with limited memory. Each file says at the top how to use it.
+- [perf-audit-2026-11/tools/](perf-audit-2026-11/tools/): benchmarks with hundreds of tabs.
+
+Tests start disposable browser profiles only. Never point them at a profile you use.

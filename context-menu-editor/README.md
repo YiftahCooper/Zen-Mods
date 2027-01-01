@@ -234,7 +234,7 @@ The editor uses `extension.context-menu-editor.settings` in your Zen
 profile. When you reset unreadable settings, the old copy goes to
 `extension.context-menu-editor.settings.recovery`.
 
-[Developer notes and test records](https://github.com/YiftahCooper/Zen-Mods/blob/main/development/context-menu-editor/DEVELOPMENT.md)
+[Source and tests](https://github.com/YiftahCooper/Zen-Mods/tree/main/development/context-menu-editor)
 
 </details>
 

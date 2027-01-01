@@ -101,4 +101,4 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/glance-controls
 ## Credits and licence
 
 Inspired by [psu's Left Side Glance Buttons](https://github.com/psu/zen-mods).
-[Mozilla Public License 2.0](LICENSE) · [All mods](../README.md) · [Developer notes](../development/glance-controls/)
+[Mozilla Public License 2.0](LICENSE) · [All mods](../README.md) · [Tests](../development/glance-controls/)

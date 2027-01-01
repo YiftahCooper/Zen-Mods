@@ -139,4 +139,4 @@ https://github.com/YiftahCooper/Zen-Mods/tree/main/define-word
 Definitions come from Wiktionary, Free Dictionary API, the Academy of the Hebrew
 Language (Milon HaHoveh), Milog and Merriam-Webster. Dictionary content and trademarks
 remain their owners'. [Merriam-Webster attribution](assets/README.md) ·
-[Mozilla Public License 2.0](LICENSE) · [Developer notes](../development/define-word/)
+[Mozilla Public License 2.0](LICENSE) · [Source and tests](../development/define-word/)

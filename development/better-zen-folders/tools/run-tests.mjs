@@ -31,8 +31,7 @@ for(const part of ['chrome.css','preferences.json','theme.json','scripts/better-
 }
 await mkdir(join(project,'scripts'),{recursive:true});
 await cp(join(home,'tools/stage-test-profile.ps1'),join(project,'scripts/stage-test-profile.ps1'));
-await cp(join(home,'reference-guide.md'),join(project,'README.md'));
-await cp(join(home,'verification-history.md'),join(project,'VERIFICATION.md'));
+await cp(join(runtime,'README.md'),join(project,'README.md'));
 await writeFile(join(project,'package.json'),JSON.stringify({type:'module'}));
 console.log('Isolated test project:',project);
 if(process.argv.includes('--prepare'))process.exit(0);

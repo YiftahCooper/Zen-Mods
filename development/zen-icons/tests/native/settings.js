@@ -78,7 +78,7 @@ const done=arguments[arguments.length-1];
   check('Sine reenable retains saved picker defaults',Services.prefs.getBoolPref('zen-icons.tab.show-emoji')===false);
   await pause(300);
   // Sine's own "Unknown pref type 'text'" (it has no text type; the note still shows) is
-  // known and harmless (see development/zen-icons/README.md, 0.4.1). Anything else from
+  // known and harmless. Anything else from
   // Zen Icons or Sine's settings code fails.
   const known=/Unknown pref type 'text'/;
   const ours=errors.filter(e=>/zen-icons|Sine|sine/i.test(e)&&!known.test(e));

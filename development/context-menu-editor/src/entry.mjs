@@ -9,7 +9,7 @@ import {initializeLegacySettings} from './legacy.mjs';
 
 const TOPIC='context-menu-editor-inventory';
 // Announces, before the write, the exact settings value an owner change saves.
-// Other windows then know that write is not a user edit (see B5 in DEVELOPMENT.md).
+// Other windows then know that write is not a user edit.
 const OWNER_WRITE_TOPIC='context-menu-editor-owner-write';
 const BASE='chrome://sine/content/context-menu-editor/';
 // build.mjs replaces __CME_VERSION__ with theme.json's version.

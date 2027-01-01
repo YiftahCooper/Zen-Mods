@@ -29,7 +29,7 @@ class IdentityCleanupTests(unittest.TestCase):
             workspace=probe.local_mods_workspace()
         self.assertEqual(workspace,collection.parent)
         sources=dict(probe.local_mod_sources(workspace))
-        for directory in ('development/better-pins','better-zen-folders','zen-icons','glance-controls'):
+        for directory in ('better-zen-folders','zen-icons','glance-controls'):
             folder=collection/directory
             paths=sources[folder]
             manifest=json.loads((folder/'theme.json').read_text(encoding='utf-8'))

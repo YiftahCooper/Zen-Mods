@@ -50,8 +50,6 @@ The root `theme.json`, `catalogue.css`, and `catalogue-preferences.json` are int
 
 The mods in this repository are under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/), the same licence as Zen and Sine. Each mod folder has its own copy. Bundled icons and other third-party material keep their own licences, listed in each mod's README. Linked forks keep their own licences and upstream credit.
 
-## Development archives
+## Development
 
-Rules for people and AI agents working on these mods are in [AGENTS.md](AGENTS.md) and the [mod development skill](.claude/skills/zen-sine-mod-dev/SKILL.md). The [November 2026 performance audit](development/perf-audit-2026-11/) records how the mods were made cheap with many tabs open, and [Glance Bubbles](development/glance-bubbles/) holds that mod's design notes and tests. [development/tools](development/tools/) sets up a disposable Linux Zen for tests.
-
-[Better Pins candidate 4](development/better-pins/) preserves experimental source, build and test tools, design decisions, known limitations and the inputs needed to resume development. It is a development archive, not an everyday-profile release or an entry in the installable catalogue.
+[development/](development/) holds the source, tests and build tools of each mod, and the commands that run them.

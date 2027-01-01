@@ -77,12 +77,18 @@ def local_mods_workspace(explicit=None):
     raise FileNotFoundError('Local mod workspace not found; pass --workspace')
 SINE_COMMIT = "fb0bd4ca6af888f10648e126947f7d1f82228433"
 
+def better_pins_source(workspace):
+    """Better Pins isn't published. It sits in the private repository around these
+    checkouts, or beside them in a worktree set."""
+    folders = (workspace/'better-pins', workspace/'zen'/'better-pins')
+    return next((folder for folder in folders if (folder/'theme.json').is_file()), folders[0])
+
 def local_mod_sources(workspace):
     """Current local runtime candidates only; never copy profiles or caches."""
     collection=RUNTIME.parent if workspace==RUNTIME.parent.parent else workspace/'Zen-Mods'
     if (collection/'better-zen-folders/theme.json').is_file():
         return [
-            (collection/'development/better-pins', ('scripts/better-pins.uc.mjs','chrome.css','preferences.json','theme.json')),
+            (better_pins_source(workspace), ('scripts/better-pins.uc.mjs','chrome.css','preferences.json','theme.json')),
             (collection/'better-zen-folders', ('scripts/better-zen-folders.uc.mjs','chrome.css','preferences.json','theme.json')),
             (workspace/'Zen-Site-Appearance-Toggle', ('sine/JS','chrome/userChrome.css','preferences.json','theme.json')),
             (workspace/'Search-Engine-Select', ('search-engine-select-runtime.uc.js','style.css','preferences.json','theme.json')),
