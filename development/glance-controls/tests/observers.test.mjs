@@ -2,7 +2,7 @@
 // Glance button MutationObservers, loading twice, the settings list, the 0.4.7
 // Follow the Sidebar carry-over, Glance Bubbles' Minimise button and the large-button fit
 // arithmetic. Both scripts run unchanged inside a jsdom window with small stubs for
-// Services.prefs, ResizeObserver and the Sine unload hook. See ../README.md, "Run unit tests".
+// Services.prefs, ResizeObserver and the Sine unload hook.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

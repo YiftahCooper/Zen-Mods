@@ -8,9 +8,9 @@
     "build": "node build.mjs",
     "check": "node build.mjs --check",
     "test": "node --test --test-concurrency=2 tests/*.test.mjs",
-    "package": "python tools/package.py",
-    "test:harness": "python -B tests/native-harness.test.py",
-    "test:native": "python -B tools/run-native-tests.py"
+    "package": "python3 tools/package.py",
+    "test:harness": "python3 -B tests/native-harness.test.py",
+    "test:native": "python3 -B tools/run-native-tests.py"
   },
   "devDependencies": {
     "jsdom": "26.1.0",

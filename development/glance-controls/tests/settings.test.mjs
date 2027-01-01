@@ -3,7 +3,7 @@
 // settings dialog, with a stand-in browser window. The expected button positions are the
 // ones measured on real Glances in a disposable Zen 1.25.1b (window 1280 x 800, sidebar
 // 186 px on the left, content area at 186,8 of 1086 x 784), so a change to the arithmetic
-// that no longer matches Zen fails here. See ../README.md, "Run unit tests".
+// that no longer matches Zen fails here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
